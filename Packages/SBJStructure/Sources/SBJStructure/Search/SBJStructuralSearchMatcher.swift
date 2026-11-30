@@ -113,13 +113,6 @@ private struct SBJStructuralSearchMatcher {
 
 // MARK: - Internal structural/editor matching
 
-/// Matches display text using the same normalized semantics as the public
-/// String/Predicated API.
-public func sbjPredicated(_ text: String, search: String) -> Bool {
-    guard let matcher = SBJStructuralSearchMatcher(search) else { return true }
-    return matcher.matchesText(text)
-}
-
 /// Matches an arbitrary value for structural/editor search without first
 /// constructing a recursive textual description of the entire value.
 public func sbjPredicated<Value>(_ value: Value, search: String, traversalOptions: SBJTraversalOptions = .all) -> Bool {

@@ -638,7 +638,7 @@ enum SBJValueEditor {
                 context: context, headerOnly: headerOnly
             )
         }
-        if let options = caseIterableOptions(for: Value.self) {
+        if let options = sbjCaseIterableOptions(for: Value.self) {
             return wrapLeaf(
                 SBJCaseIterableEditor(label: label, value: value, options: options, labelIsUnknown: labelIsUnknown, rowStatus: context.branch.status),
                 itemActions: itemActions,
@@ -692,7 +692,7 @@ enum SBJValueEditor {
         if let structural = Value.self as? any SBJMutableStructure.Type {
             return structural._sbjStructuralCollectIssues(value: value, path: path, registry: registry, traversalOptions: traversalOptions)
         }
-        if caseIterableOptions(for: Value.self) != nil { return [] }
+        if sbjCaseIterableOptions(for: Value.self) != nil { return [] }
 
         return [
             SBJEditorCapabilityIssue(

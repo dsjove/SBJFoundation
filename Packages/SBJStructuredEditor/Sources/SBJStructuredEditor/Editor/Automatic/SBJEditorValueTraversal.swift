@@ -1,3 +1,4 @@
+import SBJLocalization
 import SBJStructure
 import SBJUIVocabulary
 #if !os(tvOS) && !os(watchOS)

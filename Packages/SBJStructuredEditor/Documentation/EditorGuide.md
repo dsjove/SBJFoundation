@@ -1,6 +1,6 @@
 # Editor guide
 
-The SwiftUI editor and `@SBJEditable` live in **SBJFoundation**. Structural metadata, constraints, validation, and `@SBJStructure` live in **SBJStructure**. A model annotated with `@SBJEditable` receives both structural and editor generation.
+The SwiftUI editor lives in **SBJStructuredEditor**. Structural metadata, constraints, validation, and `@SBJStructure` live in **SBJStructure**. The editor consumes generated structural metadata.
 
 # Generic SwiftUI editor
 

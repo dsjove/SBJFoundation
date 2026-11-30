@@ -1,8 +1,8 @@
 # SBJStructuredEditor
 
-`SBJStructuredEditor` provides reusable SwiftUI editors for models that conform to `SBJMutableStructure`. It consumes structural metadata from `SBJStructure`; it does not define domain meaning or generate model metadata itself.
+Generate working SwiftUI from an annotated mutable structure instead of hand-maintaining a form for every field. Useful for testing, quick UI prototypes, and data entry over large or frequently changing structures. The host supplies the model binding and can customize presentation and construction.
 
-## Getting started
+## Example
 
 ```swift
 import SwiftUI
@@ -21,43 +21,8 @@ struct ModelEditor<Model: SBJMutableStructure>: View {
 }
 ```
 
-Create a `SBJEditorPresentationModel` for the editing session and retain it while the view is presented. `SBJEditorView` exposes editor rows without prescribing the host scroll container. `SBJEditorScrollView` adds issue navigation and scrolling; `SBJEditorSearchView` can be hosted separately to provide search and filters.
+## Documentation
 
-When the same SwiftUI view identity can edit different documents, supply a stable `documentID` to `SBJEditorView` so the changed-only comparison baseline resets when switching documents, not on every edit.
-
-## Ownership and dependencies
-
-- `SBJLocalization`: semantic labels, accessibility metadata, and domain-level invariants.
-- `SBJStructure`: structural metadata, validation, model construction, traversal, and collection mutation.
-- `SBJUIVocabulary`: reusable buttons, fields, and presentation controls (including merged sharing UI).
-- `SBJLayout`: layout support.
-- `SBJHelp` and `SBJFileResources`: optional bundled help and file resources.
-- `SBJStructuredReport`: report catalog and PDF presentation used by the editor's structure-report affordance.
-
-This package owns UI bindings, control selection, disclosure, validation presentation, editable projections, and editor-only navigation. It does not depend on `SBJStructuredAI`, and it does not own AI-to-visual field identity.
-
-## Controls and editing behavior
-
-The editor provides controls for text, numbers, dates, URLs, colors, booleans, enums, optional values, unit values, and collections. `SBJEditorRegistry` lets a client override controls and value creation. Registry-specific creators take precedence over default structural construction.
-
-Array actions resolve the **current** collection position when invoked, rather than trusting an old row index. Sets and dictionary entries apply uniqueness checks; some collection insertions are unavailable when valid choices are exhausted. Invalid numeric or URL drafts remain in the editing control until a valid value can be committed; they do not overwrite the bound model with invalid data.
-
-The editor projects `sbjProperties` on the `SBJStructured` type according to `SBJTraversalOptions`, whether stored or computed. Read/write properties are editable; immutable and read-only computed properties are hidden by default. Set `traversalOptions: .all` to display them using read-only presentation. Codable is not required. Report documents the complete published definition, including presentation-excluded fields. Both consumers use the same canonical metadata.
-
-## Search, issues, and navigation
-
-Text search and changed/empty filters are presentation controls over structural search semantics. `SBJEditorPresentationModel` coordinates expansion and issue navigation. An issue navigation target uses human-readable path components; it is **not** a stable serialized collection-aware field identity. The proposed external AI field-attention integration remains deferred.
-
-## Help and structure report
-
-The `SBJStructuredEditorNomenclature` and `SBJStructuredEditorSymbology` sets provide shared client-visible metadata. `SBJHelpConfiguration.structuredEditorHelp` registers editor and structure-report nomenclature and symbols. `SBJStructuredReport` supplies the report viewer without moving report functionality into this package.
-
-## Platform behavior and tests
-
-Interactive editor views are unavailable on watchOS and tvOS. Shared model/validation behavior belongs to lower-level packages and is tested there. Editor tests focus on projection, binding, collection mutation, navigation state, and creation rules—not the compiler, exact wording, or SwiftUI rendering snapshots. Interactive focus and scrolling should also be checked in a host application on supported platforms.
-
-See [Architecture](Documentation/Architecture.md), [Public APIs and construction](Documentation/PublicApiAndConstruction.md), [Traversal and rendering](Documentation/TraversalAndRendering.md), and [Controls and test coverage](Documentation/ControlsAndTestCoverage.md).
-
-### Dictionary insertion
-
-Dictionary insertion requires a developer-provided `@SBJDictionary(keyGenerator:)`. The editor first constructs the new value, then calls the generator with the current dictionary and that value. A nil result, collision or invalid key rejects the insertion. Without a generator, no add action is displayed. Existing keys are not separately editable.
+- [Public interfaces](Documentation/PublicInterfaces.md)
+- [Architecture](Documentation/Architecture.md)
+- [API reference](Documentation/APIReference.md)

@@ -23,4 +23,10 @@ struct SBJUnitsTests {
         #expect(VolumeUnit.fluidOunce.abbreviation == "fl oz")
         #expect(MeasurementSystem.imperial.presentedValue == "Imperial")
     }
+    @Test func measurementSystemFiltersUnitsWithoutExcludingUniversalUnits() {
+        #expect(LengthUnit.sbjAvailableUnits(for: nil) == Array(LengthUnit.allCases))
+        #expect(LengthUnit.sbjAvailableUnits(for: .metric) == [.point, .millimeter, .centimeter, .meter, .kilometer])
+        #expect(LengthUnit.sbjAvailableUnits(for: .imperial) == [.point, .inch, .foot, .yard, .mile])
+        #expect(LengthUnit.sbjAvailableUnits(for: .universal) == [.point])
+    }
 }

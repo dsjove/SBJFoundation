@@ -1,3 +1,4 @@
+import SBJLocalization
 import SBJUIVocabulary
 #if !os(tvOS) && !os(watchOS)
 import Foundation
@@ -60,28 +61,12 @@ struct SBJLosslessNumericEditor<Value: FixedWidthInteger & LosslessStringConvert
         }
     }
 
-    private func numberFormatter() -> NumberFormatter {
-        let formatter = NumberFormatter()
-        formatter.locale = locale
-        formatter.numberStyle = .decimal
-        formatter.maximumFractionDigits = 0
-        formatter.generatesDecimalNumbers = true
-        return formatter
-    }
-
     private func parsedValue(_ text: String) -> Value? {
-        guard let number = numberFormatter().number(from: text) else { return nil }
-        return Value(number.stringValue)
+        NumberFormatter.sbjEditing(locale: locale, integral: true).sbjInteger(from: text, as: Value.self)
     }
 
     private func formatted(_ value: Value) -> String {
-        // `String(value)` is a machine-stable bridge into Foundation. It is not
-        // shown to the user; NumberFormatter produces the locale-facing value.
-        guard let number = Decimal(string: String(value), locale: Locale(identifier: "en_US_POSIX"))
-            .map(NSDecimalNumber.init(decimal:)) else {
-            return String(value)
-        }
-        return numberFormatter().string(from: number) ?? String(value)
+        NumberFormatter.sbjEditing(locale: locale, integral: true).sbjString(from: value)
     }
 }
 #endif

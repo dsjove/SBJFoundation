@@ -1,4 +1,5 @@
 import Foundation
+import SBJFileResources
 
 /// Generic discovery and deletion for an app-controlled directory of file packages.
 ///

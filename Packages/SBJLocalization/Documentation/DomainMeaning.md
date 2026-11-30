@@ -47,8 +47,7 @@ The latter use hash lookup as a fast path, with one-to-one structural matching
 when necessary (quadratic in the worst case).
 
 `HasContentCheckable` remains independent: an object may contain stored values
-while containing no meaningful information for the user. Existing primitive and
-container content policies remain unchanged in this iteration.
+while containing no meaningful information for the user. Primitive and container content policies are independent of equivalence.
 
 ## Future direction
 

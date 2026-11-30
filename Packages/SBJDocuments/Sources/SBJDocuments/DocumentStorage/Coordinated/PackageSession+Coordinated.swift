@@ -1,5 +1,6 @@
 #if os(tvOS) || os(macOS)
 import Foundation
+import SBJFileResources
 
 /// Active lifecycle for one package-backed file on macOS and tvOS.
 ///
@@ -221,10 +222,10 @@ final class PackageSession<Document: PackageDocument>: NSObject, NSFilePresenter
 	func resolveContentConflict(keepingCurrent: Bool) async throws {
 		if keepingCurrent {
 			try await saveNow(operation: .conflictResolution)
-			try resolvePackageFileVersions(at: fileURL, keepingCurrent: true)
+			try fileURL.sbjResolveFileVersions(keepingCurrent: true)
 		} else {
 			discardUnsavedChanges()
-			try resolvePackageFileVersions(at: fileURL, keepingCurrent: false)
+			try fileURL.sbjResolveFileVersions(keepingCurrent: false)
 			try await revertToDisk()
 		}
 	}

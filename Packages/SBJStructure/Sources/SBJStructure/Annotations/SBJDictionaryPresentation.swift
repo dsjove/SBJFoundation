@@ -1,10 +1,5 @@
+import SBJLocalization
 import Foundation
-
-/// Field presentation for dictionary keys and values, independent of validation.
-public enum SBJDictionarySortBy: String, Codable, Sendable, Equatable {
-    case key
-    case value
-}
 
 public struct SBJDictionaryPresentationValue: Codable, Sendable, Equatable {
     public var insertable: Bool

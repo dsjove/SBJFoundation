@@ -1,11 +1,9 @@
-# Component responsibilities
+# Architecture
 
-`SBJHelp` deliberately separates three client-facing concerns:
+Resource lookup belongs to SBJFileResources. `SBJHelpConfiguration` supplies application information, symbols, nomenclature and shared content. `SBJHelpTemplateRenderer` expands templates without owning navigation. Format-specific presenters implement `SBJHelpContentPresenter`; the sheet selects a presenter. Link/button/trigger views manage visibility and first-use presentation. Application help authors own trusted content; SBJLocalization owns its shared semantic vocabulary.
 
-- **Configuration:** `SBJHelpConfiguration`, `SBJHelpSymbology` and `SBJHelpNomenclature` provide help-specific defaults and application-supplied vocabularies; underlying semantic types belong to `SBJLocalization`.
-- **Content:** `SBJHelpTemplateRenderer` composes bundled resources, literal replacements, semantic nomenclature, image tokens, and the shared stylesheet. Source content references belong to `SBJFileResources`.
-- **Presentation:** `SBJHelpTrigger` manages one-time presentation and sheet state, `SBJHelpLink` and `SBJHelpButton` provide alternative native control shapes, `SBJHelpSheet` manages shared navigation and About, and content presenters render the resolved source.
+## Package dependencies
 
-Clients can override presentation using `SBJHelpContentPresenter` without changing the content resolution pipeline. HTML uses WebKit where available; the native Markdown presenter has newer platform requirements.
+[SBJLocalization](../../SBJLocalization/README.md), [SBJFileResources](../../SBJFileResources/README.md)
 
-No structure-specific behavior is introduced. General domain nomenclature stays in `SBJLocalization`; file URLs and resource lookup stay in `SBJFileResources`.
+See [Public interfaces](PublicInterfaces.md) for usage and [API reference](APIReference.md) for source declarations.

@@ -16,7 +16,7 @@ Structural **rules** describe the validity of a snapshot. They are only checked 
 
 ## Dictionaries
 
-`@SBJDictionary(minCount:maxCount:key:value:)` describes count and optional member constraints. `key:` and `value:` take literal arrays of existing supported rule configurations, combined with AND semantics. Macro-generated invariant calls are type-checked against the actual key and value types; incompatible rule types are compilation failures. Invariants report failures only when invoked. Structural metadata preserves each configured rule as `.dictionaryKeyRule(...)` or `.dictionaryValueRule(...)`.
+`@SBJDictionary(elementName:minCount:maxCount:key:value:)` describes naming, count and optional member constraints. The overload with `keyGenerator:` accepts a typed closure `([Key: Value], Value) -> Key?` for insertion; nil or a collision rejects insertion. Existing keys are not directly edited in the generic editor. `key:` and `value:` take literal arrays of existing supported rule configurations, combined with AND semantics. Macro-generated invariant calls are type-checked against the actual key and value types; incompatible rule types are compilation failures. Invariants report failures only when invoked. Structural metadata preserves each configured rule as `.dictionaryKeyRule(...)` or `.dictionaryValueRule(...)`.
 
 `@SBJDictionaryPresentation(key:value:insertable:removable:sort:sortBy:)` accepts optional `SBJFieldPresentationValue` instances for key and value labeling and visibility. Sorting is optional (`sort: nil`), with `sortBy: .key` by default; for value sorting, matching values are ordered by key in the same direction. Constrained sorting helpers require comparable types as appropriate. Dictionary storage is not changed.
 

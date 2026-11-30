@@ -1,3 +1,4 @@
+import SBJLocalization
 import Foundation
 
 /// An implementation detail shared by structured models and supported containers.
@@ -96,9 +97,7 @@ extension Set: SBJStructuralMutationNode {
               }) else { throw SBJStructuralMutationError.invalidLocation }
         let updated: Element = try SBJStructuralMutation.replacing(current, at: location.dropFirst(), with: replacement)
         var copy = self
-        copy.remove(current)
-        guard !copy.contains(updated) else { throw SBJStructuralMutationError.collectionCollision }
-        copy.insert(updated)
+        guard copy.sbjReplace(current, with: updated) else { throw SBJStructuralMutationError.collectionCollision }
         return copy
     }
 }

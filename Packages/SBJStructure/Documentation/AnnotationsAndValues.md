@@ -1,6 +1,6 @@
 # Data annotations and value semantics
 
-The `@SBJStructure` and property metadata annotations are declared in SBJStructure. `@SBJEditable` is an SBJFoundation umbrella macro that includes structural generation. Presentation annotations are declared in SBJStructure; UIVocabulary and StructuredEditor consume their configuration values.
+The `@SBJStructure` and property metadata annotations are declared in SBJStructure. Presentation annotations are declared in SBJStructure; UIVocabulary and StructuredEditor consume their configuration values.
 
 # Annotation reference
 
@@ -90,7 +90,7 @@ var ingredients: [RecipeIngredient]
 Parameters:
 
 - `@SBJArrayPresentation(reorderable:)` — whether an editor may expose stored-order changes.
-- `title` — element key path used for human-readable item presentation.
+- `elementName` — element key path used for human-readable item presentation.
 - `minCount`
 - `maxCount`
 - `unique` — requires Hashable elements to be unique.
@@ -119,7 +119,7 @@ Adds dictionary entry-count constraints and optional typed key/value rule arrays
 var modifiers: [String: Int]
 ```
 
-The generic editor stages key renames and rejects collisions instead of overwriting another entry. `@SBJDictionaryPresentation` also configures key/value labels, insert/remove controls, and optional sort direction/target; presentation sorting is not yet integrated into StructuredEditor rows.
+The editor does not edit existing keys directly; insertion requires a typed `keyGenerator` and rejects collisions. `@SBJDictionaryPresentation` also configures key/value labels, insert/remove controls, and optional sort direction/target; presentation sorting is not yet integrated into StructuredEditor rows.
 
 ## `@SBJDate`
 
@@ -189,7 +189,7 @@ A plain `CodableColor` already uses the built-in color editor. `alpha: false` te
 
 ## `@SBJDesignatedInit`
 
-Marks the initializer used as the source-of-truth reconstruction path for Swift source export. See [Swift source export and designated initialization](#swift-source-export-and-designated-initialization).
+Marks the initializer used as the source-of-truth reconstruction path for Swift source export. See [Swift source encoding](SwiftSourceEncoding.md).
 
 ---
 
@@ -227,7 +227,7 @@ let text = data.sbjHexFormat(bytesPerRow: 16)
 let parsed = try text.sbjHexData()
 ```
 
-`Data` provides `sbjHexDescription`, `sbjHexFormat(...)`, and `isZero`. `String` provides throwing `sbjHexData()` and optional `sbjHexToData()` parsing.
+SBJLocalization provides these hexadecimal and Data helpers: `Data` provides `sbjHexDescription`, `sbjHexFormat(...)`, and `isZero`. `String` provides throwing `sbjHexData()` and optional `sbjHexToData()` parsing.
 
 ## URL and UUID parsing
 
@@ -236,7 +236,7 @@ let url = " https://example.com ".sbjURL
 let uuid = "550E8400E29B41D4A716446655440000".sbjUUID
 ```
 
-These are the same parsing rules used by the stock scalar editors.
+`sbjURL` belongs to SBJFileResources and `sbjUUID` to SBJLocalization. Import the corresponding modules.
 
 ## Safe collection mutation
 
@@ -245,7 +245,7 @@ var names: Set = ["one", "two"]
 names.sbjReplace("one", with: "three")
 
 var values = ["one": 1, "two": 2]
-values.sbjRenameKey("one", to: "three")
+values.sbjReplaceKey("one", with: "three")
 ```
 
 Both operations reject collisions and leave the collection unchanged on failure.
@@ -257,7 +257,7 @@ let snapshot = edited.sbjCodableCopy()
 let encodedDifference = edited.sbjEncodedIsDifferent(from: original)
 ```
 
-`sbjCodableCopy()` (available through the structured editor utilities) is useful for independent snapshots. Encoded comparison remains available as a public utility but not as a structural-comparison fallback, but generated SBJ structures normally use field-by-field structural comparison.
+`sbjCodableCopy()` (in SBJStructure Codables) is useful for independent snapshots. Encoded comparison is an independent utility, not a structural-comparison fallback. The copying helper returns the original value if encoding or decoding fails.
 
 ---
 
@@ -271,9 +271,7 @@ Namespace/service types remain where there is no natural primary receiver or whe
 - `SBJContentCheck` — recursive content inspection.
 - `SBJStructuralCompare` — generic structural-equivalence dispatch.
 - `SBJStructureDiagnostics` — UI-independent model diagnostics.
-- `SBJEditorDiagnostics` — editor-specific diagnostics.
 - `SBJDefaultValue` — type-erased context-free creation.
-- `SBJEditorRegistry` — application editor/creator overrides.
 - `SBJSwiftEncoder` — Swift source reconstruction.
 
 ---
@@ -303,41 +301,13 @@ The current package uses Swift tools 6.4 and declares:
 
 - iOS 17+
 - watchOS 10+
+- macOS 14+, Mac Catalyst 17+, tvOS 17+, visionOS 1+
 
 The SwiftUI editor is `@MainActor` where appropriate; structural metadata and model operations remain usable independently of SwiftUI.
 
 
 
-## System accessibility appearances
-
-The generated editor treats system accessibility appearance preferences as part of its presentation contract, not as application-specific polish. Its chrome uses semantic system colors and preserves meaning independently of color.
-
-- **Increase Contrast** strengthens borders, focus rings, hierarchy cues, and validation outlines.
-- **Differentiate Without Color** adds a non-color selection cue to the editor's Changed/Empty filters; row state already uses distinct pencil and dashed-rectangle symbols rather than color alone.
-- **Reduce Transparency** removes translucent validation/header fills where they are not necessary and relies on opaque outlines and structural cues instead. Focus shadows are suppressed.
-- **Light and Dark appearance** use semantic foreground/background styles rather than fixed RGB presentation colors.
-- Color filters should not erase meaning because changed, empty, invalid, disclosure, and selection states have shape/symbol/border cues in addition to color.
-
-The Recipe previews include variants for increased contrast, Differentiate Without Color, Reduce Transparency, and dark increased-contrast appearance so these behaviors can be checked while the structural example remains the same.
-
-
-### Keyboard, focus, and accessibility navigation
-
-The generated editor uses native SwiftUI controls so Full Keyboard Access, Tab/Shift-Tab traversal, menus, toggles, text fields, and buttons retain platform behavior. SBJStructure adds structural semantics around those controls:
-
-- The interactive field control owns the property's accessibility label; the separate visual label is hidden from VoiceOver to avoid duplicate stops.
-- Changed, no-content, and invalid state are folded into the control's spoken label when present.
-- Plain disclosure headers are one semantic accessibility target with an Expanded/Collapsed value. The decorative disclosure glyph is hidden from VoiceOver in that case; promoted editable headers keep the disclosure control separately accessible.
-- Collection remove and reorder actions have explicit labels and action hints.
-- Stable `SBJEditorItemIdentifier` values continue to drive SwiftUI item identity while `SBJEditorIndexPath` represents current position, so reordering preserves the logical view/control identity whenever SwiftUI can preserve focus.
-- Programmatic focus after creating optional values or collection elements continues to use `SBJEditorFocusRequest`; normal keyboard focus remains owned by the native control.
-
-Menu-backed scalar editors use one compact presentation: the selected value followed by a small up/down chevron. This keeps prototype editors dense while preserving an explicit menu affordance and native keyboard/menu behavior.
-
-Use macOS/iPadOS Full Keyboard Access, VoiceOver, Switch Control, and Accessibility Inspector as behavioral tests; these cannot be fully simulated by static SwiftUI previews.
-
-
-### Content semantics and future empty-value annotations
+## Content semantics
 
 `hasContent` represents meaningful user-facing content, not whether a scalar is nonzero
 or truthy. Strings and collections aggregate their contents; optionals are empty
@@ -347,13 +317,6 @@ cases aggregate their associated values. Explicit `HasContentCheckable` behavior
 takes precedence over these defaults. Dictionary values, rather than just the
 presence of keys, determine dictionary content.
 
-**Future feature (not implemented):** consider an `@SBJEmptyValue(...)`
-annotation for individual scalar/POD properties when a domain-specific sentinel
-(e.g. `0`, `false`, or a particular enum case) intentionally means *empty*.
-This would be opt-in, scoped to a property, and must not change the default
-semantics for scalar values throughout the framework.
-
-
 ## Reusable type documentation
 
 `SBJNomenclatureProviding.nomenclature` supplies defaults to properties
@@ -362,10 +325,10 @@ missing attribute independently; declarations remain immutable and explicit
 property annotations take priority. `Optional<Wrapped>` forwards the wrapped
 provider. This is independent of validation rules and presentation annotations.
 
-Accessibility information is not automatically printed in the Data Definition PDF.
+Accessibility information is not automatically printed in the structured report PDF.
 
-## Revised numeric and string constraints (Iteration 6)
+## Numeric and string constraints
 
 `@SBJInteger(max:)` and `@SBJNumber(max:)` constrain inclusive upper bounds. Existing `range:` and `min:` forms remain available. The combined `min:max:` overload emits the same single canonical rule as `range:`. Numeric rule metadata stores only `min` and `max`; the range initializer supplies both bounds.
 
-`@SBJString(allowedValues: ["A", "B"], pattern: "[A-Z]")` applies both constraints to the normalized string after declared trimming. Patterns use ICU syntax and must match the full string. Existing collection member annotation syntax and all unit annotations are unchanged.
+`@SBJString(allowedValues: ["A", "B"], pattern: "[A-Z]")` applies both constraints to the normalized string after declared trimming. Patterns use ICU syntax and must match the full string. 

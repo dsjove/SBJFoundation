@@ -20,4 +20,4 @@ Tag screens and controls are in `Presentation`. Printing-oriented tag chips are 
 
 ## Future design
 
-Consider an explicit persistence error/reporting interface for applications that need to display fetch failures. Any change to deferred deletion should first be validated against the production SwiftData/CloudKit models. Those are future considerations, not current guarantees.
+

@@ -53,7 +53,7 @@ A directive's position is **logical content order**, never an X/Y offset supplie
 
 A break that would divide a **physical Grid row** is not permitted. For `.flow` and `.keepWith` this boundary is merged with the preceding unit (not interpreted as permission to split the row). An explicit `.page` inside a row is a contradictory layout request and raises a precondition failure, rather than producing an incorrect PDF.
 
-A Grid wrapping its tracks **does not currently add implicit page-break permission**. The existing Grid TODO describes a future addition: generate implicit `.flow` boundaries only at confirmed, complete wrapped-row boundaries. This should use the same internal logical-boundary model as explicit groups; no public coordinate-based API or `PageSplitHint` is required.
+A Grid wrapping its tracks does not add implicit page-break permission.
 
 Grid's custom row and column drawing callbacks are page-aware when the Grid contains paginating content: a track crossing pages is scheduled once on each affected page and clipped to its printable content area. Custom cell render callbacks receive the page-adjusted `CellIteration.rect`; a callback wrapping nested paginating content must still render that nested content rather than replacing its render traversal.
 
@@ -70,10 +70,6 @@ A logical unit taller than the printable page is **not fragmented** unless an ex
 ## Page counts, positions, and selected-page rendering
 
 Pagination completes its assignments **before** PDF page drawing, so `PageContext.count` describes the full source document. Selecting a page range suppresses unselected source pages without changing source page numbers. `PaginationPosition` records the position of a section's first drawable unit on the pages actually rendered.
-
-## API migration
-
-The former `PaginationGroup(sectionID:behavior:groupGap:dimension:content:)` initializer and `Renderable` conformance are removed. Callers must provide their layout container explicitly. `Grid` receives directives in its builder but lays out only their actual renderables. This is an intentionally breaking change, not a compatibility layer.
 
 ## Required regression invariants
 

@@ -57,3 +57,8 @@ public extension Array where Element: Predicated {
         filter { $0.predicated(search: search) }
     }
 }
+
+/// Convenience function for matching a text value with the standard normalized predicate.
+public func sbjPredicated(_ text: String, search: String) -> Bool {
+    text.predicated(search: search)
+}

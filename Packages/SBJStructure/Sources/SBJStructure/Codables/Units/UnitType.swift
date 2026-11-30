@@ -21,6 +21,14 @@ public extension UnitType {
     var id: Self { self }
     var symbol: String { foundationUnit.symbol }
 
+    /// Returns units in the requested measurement system, including universal units.
+    /// A nil system permits every unit; this does not modify or validate stored values.
+    static func sbjAvailableUnits(for system: MeasurementSystem?) -> [Self] {
+        Array(allCases).filter { unit in
+            system == nil || unit.measurementSystem == .universal || unit.measurementSystem == system
+        }
+    }
+
     func format(value: Double) -> String {
         numberFormat.format(value)
     }

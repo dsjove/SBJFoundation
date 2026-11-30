@@ -1,3 +1,4 @@
+import SBJLocalization
 import Foundation
 
 /// Editor controls for sets; these settings never enforce collection rules.

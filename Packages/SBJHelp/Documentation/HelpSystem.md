@@ -1,6 +1,6 @@
 # Help System
 
-SBJHelp owns the reusable Help presentation and rendering system. Applications provide their own help resources and application-specific token values; SBJFoundation integrates its feature-specific Help pages.
+SBJHelp owns the reusable Help presentation and rendering system. Applications provide their own help resources and application-specific token values; Feature packages integrate their own help pages.
 
 
 ## Source organization
@@ -109,12 +109,12 @@ Markdown data assets use `SBJMarkdownHelpPresenter`. Template substitutions occu
 parsing, so standard and caller tokens work for Markdown as well as HTML. The presenter converts
 the expanded source to `AttributedString` and displays it in a native SwiftUI scroll view.
 
-Markdown is additive. It does not replace HTML and does not change the legacy asset convention.
+HTML and Markdown use the same bundled resource convention.
 
 ## Help entry control and Mac Catalyst
 
 `SBJHelpLink` is the semantic help entry point for new code. It always routes into the same
-SBJFoundation trigger, sheet, and presenter pipeline.
+SBJHelp trigger, sheet, and presenter pipeline.
 
 Where `SwiftUI.HelpLink` is available, `SBJHelpLink` uses it. The SwiftUI API is explicitly
 unavailable in the iOS SDK, and Mac Catalyst compiles against that SDK surface. On iOS and Catalyst,
@@ -149,13 +149,13 @@ support information without requiring each app to allocate another navigation de
 
 ## Automatic first-use presentation
 
-`SBJHelpTrigger` preserves the legacy `auto` behavior. Presentation history is keyed by the help
+`SBJHelpTrigger` supports the `auto` behavior. Presentation history is keyed by the help
 asset's stable `fullName` and stored in `UserDefaults`. About can independently use the same
 mechanism through `SBJHelpConfiguration.autoPresentAbout`.
 
 ## Testing contract
 
-`Tests/SBJFoundationTests/Help/SBJHelpTests.swift` protects the semantic boundary rather than
+`Tests/SBJHelpTests/Content/SBJHelpTests.swift` protects the semantic boundary rather than
 snapshotting Apple UI. It verifies:
 
 - filename-extension to `UTType` resolution;

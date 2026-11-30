@@ -1,3 +1,4 @@
+import SBJLocalization
 /// Adds Array business rules and editor presentation hints to a coded property in `@SBJStructure`.
 /// An ordinary Array requires no annotation.
 ///

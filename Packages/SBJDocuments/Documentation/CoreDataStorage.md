@@ -1,6 +1,6 @@
 # CoreDataStorage
 
-`CoreDataStorage` is SBJFoundation's reusable persistence layer for apps backed by SwiftData/Core Data, including apps synchronized through CloudKit.
+`CoreDataStorage` is SBJDocuments’ reusable persistence layer for apps backed by SwiftData/Core Data, including apps synchronized through CloudKit.
 
 Its goal is not to hide SwiftData. Its goal is to centralize the lifecycle rules that are easy to get subtly wrong in production: container construction, save behavior, deterministic model insertion/deletion, teardown, logical-root reconciliation, remote-store observation, duplicate-ID repair, and recoverable destructive migrations.
 
@@ -20,7 +20,6 @@ A production CloudKit-backed model is not disposable development state. Before c
 2. the deployed CloudKit schema/data;
 3. older released app versions that may still synchronize with the same container.
 
-`TODO(CoreDataStorage production compatibility)` comments mark places where this constraint is known to matter.
 
 Do not remove or rename persisted fields merely because current source no longer uses them. A deprecated property may need to remain in the model indefinitely for store/CloudKit compatibility.
 
@@ -97,7 +96,7 @@ func tearDown()
 
 as **prepare for deletion**, not as "delete self." `deleteNow()` owns the actual persistent deletion.
 
-`tearDownDeletesSelf` and the historical `TearDownable` spelling are temporary compatibility for older clients. They are intentionally marked for removal after the remaining apps migrate.
+`tearDownDeletesSelf` and `TearDownable` are deprecated compatibility APIs; prefer the current `Teardownable` contract.
 
 ### `CoreDataStorage.ensureLogicalRoot`
 
@@ -137,7 +136,7 @@ observer = PersistentStoreRemoteChangeObserver {
 }
 ```
 
-Foundation observes the store. The app currently decides which domain caches/roots need refresh because Foundation cannot infer arbitrary app-owned state. A TODO records that this may become a higher-level coordinator if the remaining apps demonstrate the same sequence.
+The storage layer observes the store. The app decides which domain caches and roots need refresh because the library cannot infer arbitrary app-owned state.
 
 ### `ModelContext.repairDuplicateUUIDs`
 
@@ -237,7 +236,6 @@ Therefore CoreDataStorage deliberately offers both:
 - nonthrowing/logging `saveChanges()` for routine persistence;
 - throwing `saveIfNeeded()` for operations whose correctness depends on the commit.
 
-`TODO(CoreDataStorage strategy)` marks the unresolved question of automatic retry/escalation. Do not invent a broad error taxonomy until the remaining production apps provide concrete cases.
 
 ## Concurrency and context ownership
 
@@ -260,7 +258,6 @@ When extending this area:
 1. first solve the generic mechanism internally;
 2. make it public only when an app must call it across the package boundary;
 3. prefer one policy closure/strategy at a genuine domain contention point over a collection of speculative configuration options;
-4. record unresolved contention points with detailed `TODO(CoreDataStorage ...)` comments so analysis survives until another app provides evidence.
 
 ## What does not belong here
 
@@ -292,7 +289,6 @@ Before shipping persistence changes:
 10. test duplicate IDs plus any manual foreign-key IDs;
 11. test remote-change arrival after launch;
 12. test restore from a real pre-migration snapshot;
-13. retain detailed production-compatibility TODOs where policy is unresolved.
 
 ## Testing expectations
 

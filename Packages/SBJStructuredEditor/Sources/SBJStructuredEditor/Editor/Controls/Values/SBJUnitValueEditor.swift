@@ -82,14 +82,6 @@ extension PairedUnitValue: _SBJUnitValueEditorValue {
 
 extension PairedUnitValue: SBJTypedEditorValue {}
 
-/// Returns the unit choices available under a declared measurement system.
-/// This affects editor choices only; it does not modify or validate stored values.
-private func sbjAvailableUnits<Unit: UnitType>(for system: MeasurementSystem?) -> [Unit] {
-    Array(Unit.allCases).filter { unit in
-        system == nil || unit.measurementSystem == .universal || unit.measurementSystem == system
-    }
-}
-
 struct SBJPairedUnitValueEditor<Unit: UnitType>: View {
     let label: String
     @Binding var value: PairedUnitValue<Unit>
@@ -143,7 +135,7 @@ struct SBJPairedUnitValueEditor<Unit: UnitType>: View {
     }
 
     private var availableUnits: [Unit] {
-        sbjAvailableUnits(for: unitSystem)
+        Unit.sbjAvailableUnits(for: unitSystem)
     }
 }
 
@@ -177,7 +169,7 @@ struct SBJMixedUnitValueEditor<Unit: UnitType>: View {
     }
 
     private var availableUnits: [Unit] {
-        sbjAvailableUnits(for: unitSystem)
+        Unit.sbjAvailableUnits(for: unitSystem)
     }
 }
 
@@ -199,7 +191,7 @@ struct SBJUnitValueEditor<Unit: UnitType>: View {
             VStack(alignment: .trailing, spacing: 3) {
                 UnitValueControl(
                     value: $value,
-                    units: sbjAvailableUnits(for: unitSystem),
+                    units: Unit.sbjAvailableUnits(for: unitSystem),
                     accessibilityLabel: label,
                     unitEditable: editor == .editable
                 )

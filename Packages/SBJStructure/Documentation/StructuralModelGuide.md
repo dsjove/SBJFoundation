@@ -32,7 +32,7 @@ struct MeasurementRecord: Codable {
 
 ## Search and filtering
 
-
+Structure-aware search uses the published structural definition and traversal selection; it does not require a SwiftUI editor. See the source-linked API reference for the Search types.
 
 ## Default construction
 
@@ -48,6 +48,3 @@ When no complete initializer is selected, a default-constructible structure whos
 
 Presentation annotations express formatting and disclosure preferences as data. They do not create SwiftUI controls. The StructuredEditor consumer implements controls, bindings, navigation, disclosure, and mutation policies.
 
-## More information
-
-See [Annotations and values](AnnotationsAndValues.md), [Source organization](Organization.md), and [Swift source encoding](SwiftSourceEncoding.md).

@@ -1,0 +1,15 @@
+#if !os(watchOS) && canImport(UIKit)
+import UIKit
+
+public extension UIImage {
+	convenience init?(url: URL?) {
+		guard let url else {
+			return nil
+		}
+		guard let data = url.withSecurityScopedAccess({ try? Data(contentsOf: $0) }) else {
+			return nil
+		}
+		self.init(data: data)
+	}
+}
+#endif

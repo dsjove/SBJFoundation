@@ -119,9 +119,6 @@ public struct PhotoColorAdjustments: Codable, Equatable, Sendable {
 }
 
 #if canImport(CoreImage) && !os(watchOS)
-private extension Double {
-    func clamped(to range: ClosedRange<Double>) -> Double { min(max(self, range.lowerBound), range.upperBound) }
-}
 
 // Native image representation belongs at the platform boundary. The filter
 // implementation above has one code path on both platforms.

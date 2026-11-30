@@ -50,11 +50,4 @@ private func sbjCaseIterablePresentation<Value>(_ value: Value) -> String {
     }
     return String(describing: value).uncamelCased
 }
-
-func caseIterableOptions<Value>(for type: Value.Type) -> [Value]? {
-    guard type is any Hashable.Type,
-          let caseIterable = type as? any CaseIterable.Type else { return nil }
-    let values = caseIterable.allCases.compactMap { $0 as? Value }
-    return values.isEmpty ? nil : values
-}
 #endif

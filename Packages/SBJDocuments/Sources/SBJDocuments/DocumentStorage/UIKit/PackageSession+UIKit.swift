@@ -1,5 +1,6 @@
 #if canImport(UIKit) && !os(tvOS) && !os(watchOS)
 import Foundation
+import SBJFileResources
 import UIKit
 
 /// Active lifecycle for one package-backed file on UIKit platforms.
@@ -329,10 +330,10 @@ final class PackageSession<Document: PackageDocument>: UIDocument, @unchecked Se
 	func resolveContentConflict(keepingCurrent: Bool) async throws {
 		if keepingCurrent {
 			try await saveNow(operation: .conflictResolution)
-			try resolvePackageFileVersions(at: fileURL, keepingCurrent: true)
+			try fileURL.sbjResolveFileVersions(keepingCurrent: true)
 		} else {
 			discardUnsavedChanges()
-			try resolvePackageFileVersions(at: fileURL, keepingCurrent: false)
+			try fileURL.sbjResolveFileVersions(keepingCurrent: false)
 			try await revertToDisk()
 		}
 	}

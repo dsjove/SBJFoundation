@@ -146,7 +146,7 @@ public struct SBJEditorRegistry {
                   !existing.contains(candidate) else { return nil }
             return candidate
         }
-        if let cases = caseIterableOptions(for: type) {
+        if let cases = sbjCaseIterableOptions(for: type) {
             return cases.first { !existing.contains($0) }
         }
         guard let candidate = create(type), !existing.contains(candidate) else { return nil }

@@ -1,31 +1,20 @@
 # SBJFoundation
 
-SBJFoundation is a collection of Swift packages for typed document models, structured editing, nomenclature, accessibility, help, reporting, and application integrations. The `Packages/` directory contains the individual products; consumer applications live in separate repositories.
+SBJFoundation is an umbrella Swift package for Apple-platform applications. Add it when an application uses several SBJ libraries and you want a single package dependency and a coordinated set of local library versions. Import the individual modules that supply the functionality you use; the umbrella has no public API of its own. For smaller projects, choose the individual packages instead.
 
-## Structured-model architecture
+## Packages
 
-The structured-data features follow a shared contract:
-
-1. **SBJDataDefinition** owns `@SBJStructure`/extension annotations, declared-property identity, `SBJNomenclature`, constraints, traversal, type/initializer metadata, defaults, construction, and invariant checking. The Swift encoder produces source representations; it is not a runtime Swift interpreter.
-2. **SBJStructuredEditor** is the SwiftUI consumer. It uses typed property descriptors, the shared collection creation infrastructure, and usage policies rather than imposing new model invariants.
-3. **SBJStructuredAI** uses the same structural descriptors to search/read/describe fields, list matching fields, prepare proposed scalar/collection edits, and handle explicit approval. Apple Foundation Models is a tool-calling adapter around this deterministic layer.
-4. **SBJDataDefinitionReport** produces a declaration-level PDF catalog without constructing a model instance. Editor visibility does not imply report exclusion; annotated computed members are documented without invoking getters.
-5. **SBJLocalization**, **SBJUIVocabulary**, and **SBJHelp** provide shared human-facing nomenclature, UI presentation and help.
-
-Nomenclature supplies titles, alternative names, summaries, descriptions, symbols and accessibility metadata. For declarations using `#SBJAutoNomenclature`, the title is derived by macro expansion rather than recomputed by every consumer. A standalone nomenclature may have an empty title; clients that need optional-title semantics can use `nonEmptyTitle`.
-
-## Capability, policy and invariant
-
-These are distinct layers. Swift and typed structural descriptors determine which operations are *possible*. Explicit property constraints and whole-model invariants determine whether a candidate value is *valid*. `SBJUsagePolicy` interprets existing presentation hints for visual and semantic editors; a presentation hint must not expand an unsupported operation or override an invariant. In particular, `insertable`, `removable` and `reorderable` are editor policies rather than intercepted ordinary Swift mutations. The report can describe fields that an editor excludes.
-
-Unit constraints on `@SBJUnitValue` can specify a required unit and an allowed unit system; the `UnitValue<U>` generic parameter establishes its unit family. `defaultUnit` is a construction preference, not automatically a required unit. The former `SBJUnitValuePresentation` duplicate has been removed.
-
-## Construction and approval
-
-`SBJCollectionElementCreatable` and `SBJDefaultValue` are shared by the editors. `SBJRuntimeConstruction` canonicalizes supplied member labels and aliases and constructs typed candidates using defaults with writable-member mutation when supported, otherwise Codable reconstruction. It does not dynamically execute arbitrary custom Swift initializers. Every candidate is subject to invariant validation. An AI proposal is not a mutation: the app must explicitly approve it, at which point revision/policy/invariant checks apply.
-
-## Integration and verification
-
-Read [the Assistant architecture and verification guide](Documentation/StructuredAssistantArchitecture.md) for tool routing, error handling, feedback/voice boundaries, tests and acceptance cases. Package-specific documentation remains in the respective `Packages/<name>/README.md` files. See [Nomenclature integration](Packages/SBJLocalization/Documentation/NomenclatureIntegration.md) for the shared naming/help contract.
-
-The Linux validation of the Phase 8 snapshot performs syntax and source checks only; Xcode builds, platform-specific UI behavior, microphone permissions and live Foundation Models responses must be verified on Apple hardware.
+- [SBJLocalization](Packages/SBJLocalization/README.md) — Single source of truth for business vocabulary, semantic symbols, presentation text, accessibility and business rules.
+- [SBJCamera](Packages/SBJCamera/README.md) — Cross-platform camera capture and native camera adapters.
+- [SBJLocation](Packages/SBJLocation/README.md) — Observable location acquisition and Codable location measurements.
+- [SBJFileResources](Packages/SBJFileResources/README.md) — File content, resource references, scoped access, attachments and preferences.
+- [SBJStructure](Packages/SBJStructure/README.md) — Compile-time annotations, automatic property discovery, structural operations and reusable Codable values.
+- [SBJStructuredAI](Packages/SBJStructuredAI/README.md) — Prototype natural-language interaction with annotated structures.
+- [SBJDocuments](Packages/SBJDocuments/README.md) — App-owned package document storage and SwiftData/Core Data lifecycle utilities.
+- [SBJHelp](Packages/SBJHelp/README.md) — Uniform in-app help with application information and semantic content injection.
+- [SBJUIVocabulary](Packages/SBJUIVocabulary/README.md) — Reusable SwiftUI controls, presentation conventions and platform adapters.
+- [SBJLayout](Packages/SBJLayout/README.md) — Measure-first print layout, pagination and PDF presentation.
+- [SBJStructuredReport](Packages/SBJStructuredReport/README.md) — Type-level reports of business vocabulary, definitions and annotations.
+- [SBJTags](Packages/SBJTags/README.md) — Tag assignment, filtering, SwiftData, Codable, SwiftUI and printable tags.
+- [SBJStructuredEditor](Packages/SBJStructuredEditor/README.md) — Automatically generated SwiftUI editors for annotated structures.
+- [SBJImaging](Packages/SBJImaging/README.md) — Image and movie resources, viewing, editing and media workflows.

@@ -1,3 +1,4 @@
+import SBJLocalization
 import Foundation
 
 /// Portable configuration values associated with structural annotations.
@@ -29,12 +30,6 @@ public struct SBJDataRules: Codable, Sendable, Equatable {
     public init(min: Int? = nil, max: Int? = nil, modulo: Int? = nil) {
         self.min = min; self.max = max; self.modulo = modulo
     }
-}
-
-/// Direction required for an array snapshot to be sorted according to Comparable.
-public enum SBJSortDirection: String, Codable, Sendable, Equatable {
-    case ascending
-    case descending
 }
 
 /// Size constraints for an array. Uniqueness and ordering are intentionally

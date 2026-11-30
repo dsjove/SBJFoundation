@@ -1,3 +1,4 @@
+import SBJLocalization
 import SBJUIVocabulary
 #if !os(tvOS) && !os(watchOS)
 import Foundation
@@ -58,21 +59,12 @@ struct SBJDecimalEditor: View {
         }
     }
 
-    private func formatter() -> NumberFormatter {
-        let formatter = NumberFormatter()
-        formatter.locale = locale
-        formatter.numberStyle = .decimal
-        formatter.generatesDecimalNumbers = true
-        return formatter
-    }
-
     private func parsedDecimal(_ text: String) -> Decimal? {
-        formatter().number(from: text)?.decimalValue
+        NumberFormatter.sbjEditing(locale: locale).sbjDecimal(from: text)
     }
 
     private func formattedDecimal(_ value: Decimal) -> String {
-        formatter().string(from: NSDecimalNumber(decimal: value))
-            ?? NSDecimalNumber(decimal: value).stringValue
+        NumberFormatter.sbjEditing(locale: locale).sbjString(from: value)
     }
 }
 #endif

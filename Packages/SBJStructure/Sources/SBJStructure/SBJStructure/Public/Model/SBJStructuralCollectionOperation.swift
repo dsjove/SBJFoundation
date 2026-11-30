@@ -321,9 +321,7 @@ extension Set: SBJStructuralCollectionNode {
                 throw SBJStructuralCollectionOperationError.typeMismatch
             }
             guard copy.contains(old) else { throw SBJStructuralCollectionOperationError.missingElement }
-            guard old == new || !copy.contains(new) else { throw SBJStructuralCollectionOperationError.collectionCollision }
-            copy.remove(old)
-            copy.insert(new)
+            guard copy.sbjReplace(old, with: new) else { throw SBJStructuralCollectionOperationError.collectionCollision }
         case .removeElement(let location):
             guard let element = copy.first(where: { Self.sbjLocation(for: $0) == location }) else {
                 throw SBJStructuralCollectionOperationError.missingElement
@@ -334,9 +332,7 @@ extension Set: SBJStructuralCollectionNode {
                 throw SBJStructuralCollectionOperationError.missingElement
             }
             guard let value = rawValue as? Element else { throw SBJStructuralCollectionOperationError.typeMismatch }
-            guard old == value || !copy.contains(value) else { throw SBJStructuralCollectionOperationError.collectionCollision }
-            copy.remove(old)
-            copy.insert(value)
+            guard copy.sbjReplace(old, with: value) else { throw SBJStructuralCollectionOperationError.collectionCollision }
         case .removeMember(let rawValue):
             guard let value = rawValue as? Element else { throw SBJStructuralCollectionOperationError.typeMismatch }
             guard copy.remove(value) != nil else { throw SBJStructuralCollectionOperationError.missingElement }

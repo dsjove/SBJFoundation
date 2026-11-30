@@ -67,21 +67,6 @@ private struct BoundProjectionFixture {
     #expect(SBJConstraintProjection([.unitMinimum(2), .unitMinimum(3)]).unitMinimum == 3)
 }
 
-@Test func dictionaryKeyReplacementPreservesOptionalValueAndRejectsCollision() {
-    var entries: [String: Int?] = ["old": nil, "occupied": 42]
-    let collision = entries.sbjReplaceKey("old", with: "occupied")
-    #expect(!collision)
-    #expect(entries.keys.contains("old"))
-    let renamed = entries.sbjReplaceKey("old", with: "new")
-    #expect(renamed)
-    #expect(!entries.keys.contains("old"))
-    #expect(entries.keys.contains("new"))
-    #expect(entries["new"]! == nil)
-    #expect(entries["occupied"]! == 42)
-    let missing = entries.sbjReplaceKey("missing", with: "new")
-    #expect(!missing)
-}
-
 @Test func unitMinimumUsesStoredMagnitudeAfterConversion() throws {
     let mass = UnitValue<MassUnit>(100, unit: .gram)
     try SBJInvariantCheck.requireMinimum(mass, 1, at: .root)

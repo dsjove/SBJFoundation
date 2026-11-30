@@ -62,8 +62,6 @@ let package = Package(
             name: "SBJFoundationTests",
             dependencies: [
                 "SBJFoundation",
-                .product(name: "SBJUIVocabulary", package: "SBJUIVocabulary"),
-                .product(name: "SBJLayout", package: "SBJLayout"),
             ],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),

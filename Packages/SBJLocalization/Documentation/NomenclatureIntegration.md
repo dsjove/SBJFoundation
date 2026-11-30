@@ -76,7 +76,7 @@ Every full help document loads the `SBJHelp` stylesheet via `<style>STYLE_SHEET<
 
 Current nomenclature fields contain `String` values. Stable IDs allow callers and HTML templates to remain independent of translated display wording, but a complete resource-backed locale resolver is still described as *future work* in the localization design documents. Do not claim the current implementation automatically translates these strings.
 
-`SBJDataDefinitionReport` is another consumer: it uses the same property and enum-case `summary`, `details`, and `symbol` when reporting those concepts, while intentionally omitting accessibility overrides. Reporting policy/visibility annotations remain a separate concern from nomenclature. Neither report formatting nor editor choices should create duplicate prose.
+`SBJStructuredReport` is another consumer: it uses the same property and enum-case `summary`, `details`, and `symbol` when reporting those concepts, while intentionally omitting accessibility overrides. Reporting policy/visibility annotations remain a separate concern from nomenclature. Neither report formatting nor editor choices should create duplicate prose.
 
 ## Checks and integration limitations
 

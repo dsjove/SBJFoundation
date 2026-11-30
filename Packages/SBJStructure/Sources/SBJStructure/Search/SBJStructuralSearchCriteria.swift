@@ -1,3 +1,4 @@
+import SBJLocalization
 import Foundation
 
 /// UI-independent search and filtering criteria for structured values.
@@ -25,7 +26,7 @@ public struct SBJStructuralSearchCriteria: Hashable, Sendable {
     /// Returns criteria appropriate for descendants when an ancestor label has
     /// already satisfied the text query. Non-text filters remain active.
     public func descendingPastMatchedLabel(_ label: String) -> Self {
-        guard !searchQuery.isEmpty, sbjPredicated(label, search: searchQuery) else {
+        guard !searchQuery.isEmpty, label.predicated(search: searchQuery) else {
             return self
         }
         var copy = self
@@ -38,7 +39,7 @@ public struct SBJStructuralSearchCriteria: Hashable, Sendable {
     /// useful for compound nodes such as collection entries and enum cases,
     /// which can expose more than one visible label before descending.
     public func descendingPastMatchedLabels(_ labels: String...) -> Self {
-        guard !searchQuery.isEmpty, labels.contains(where: { sbjPredicated($0, search: searchQuery) }) else {
+        guard !searchQuery.isEmpty, labels.contains(where: { $0.predicated(search: searchQuery) }) else {
             return self
         }
         var copy = self
