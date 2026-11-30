@@ -15,14 +15,14 @@ private struct SBJLiveQueryFixture {
 struct SBJAIStructuredQueryLiveTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test(.enabled(if: ProcessInfo.processInfo.environment["SBJ_RUN_LIVE_QUERY_TESTS"] == "1"))
-    func readsCurrentDocument() async throws {
+    func discoversDeclaredPath() async throws {
         try #require(SBJAIAvailability.state == .ready)
         let coordinator = SBJAIAssistantCoordinator<SBJLiveQueryFixture>(snapshot: {
             .init(id: "query-test", revision: 0, model: .init(), allowsEditing: false)
         }, domainInstructions: "Test document.")
         defer { coordinator.deactivate() }
         coordinator.activate()
-        coordinator.submit("What is the score for Quartz in this document? Reply with digits only.")
+        coordinator.submit("What is the key path for Doubled? Reply with the path only.")
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: .seconds(90))
         while coordinator.isResponding && clock.now < deadline {
@@ -30,9 +30,11 @@ struct SBJAIStructuredQueryLiveTests {
         }
         try #require(!coordinator.isResponding, "Native query timed out")
         try #require(coordinator.messages.last?.speaker == .assistant)
-        #expect(coordinator.messages.last?.text.contains("7381") == true)
+        #expect(coordinator.messages.last?.text.contains("root.Doubled") == true)
         #expect(coordinator.structureContext?.paths.contains("$/scores/key:Quartz/value") == true)
-        #expect(coordinator.frameworkTranscript?.contains("readValue") == true)
+        #expect(coordinator.frameworkTranscript?.contains("readValue") == false)
+        #expect(coordinator.frameworkDiagnostics.contains { $0.hasPrefix("Native transcript tools:") && $0.contains("(none reported)") })
+        #expect(!coordinator.frameworkDiagnostics.contains { $0.hasPrefix("Tool registration mismatch:") })
     }
 }
 #endif

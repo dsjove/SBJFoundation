@@ -4,79 +4,95 @@ import FoundationModels
 
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 struct SBJAIReadValueTool: Tool {
-    let name = "readValue"
-    let description = "Read a requested document value. Not for greetings or conversation."
+    let name = SBJAIInstructions.readValueName
+    let description = SBJAIInstructions.readValueDescription
     let snapshot: SBJSemanticReadSnapshot
+    let includesSchemaInInstructions = true
+    var isCurrent: (@MainActor @Sendable () -> Bool)? = nil
+    var model: any LanguageModel = SystemLanguageModel.default
 
     @Generable
     struct Arguments: Sendable {
-        @Guide(description: "Path from root: only numeric field IDs as strings, exact collection keys, or @n array positions. Never include field labels.")
+        @Guide(description: SBJAIInstructions.valuePathGuide)
         let keyPath: [String]
 
     }
 
     @concurrent
     func call(arguments: Arguments) async throws -> String {
-        try await SBJAIReadExecutor(snapshot: snapshot).execute(.read, keyPath: arguments.keyPath)
+        try await SBJAIReadExecutor(snapshot: snapshot, isCurrent: isCurrent, model: model).execute(.read, keyPath: arguments.keyPath)
     }
 }
 
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 struct SBJAIReadKeysTool: Tool {
-    let name = "readKeys"
-    let description = "List current member keys of a requested collection, not its values."
+    let name = SBJAIInstructions.readKeysName
+    let description = SBJAIInstructions.readKeysDescription
     let snapshot: SBJSemanticReadSnapshot
+    let includesSchemaInInstructions = true
+    var isCurrent: (@MainActor @Sendable () -> Bool)? = nil
+    var model: any LanguageModel = SystemLanguageModel.default
 
     @Generable
     struct Arguments: Sendable {
-        @Guide(description: "Path to collection: numeric field IDs and any ancestor member keys.")
+        @Guide(description: SBJAIInstructions.collectionPathGuide)
         let keyPath: [String]
     }
 
     @concurrent
     func call(arguments: Arguments) async throws -> String {
-        try await SBJAIReadExecutor(snapshot: snapshot).execute(.keys, keyPath: arguments.keyPath)
+        try await SBJAIReadExecutor(snapshot: snapshot, isCurrent: isCurrent, model: model).execute(.keys, keyPath: arguments.keyPath)
     }
 }
 
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 struct SBJAIReadDescriptionTool: Tool {
-    let name = "readDescription"
-    let description = "Read the meaning, constraints and choices of a field at a key path, not its current value."
+    let name = SBJAIInstructions.readDescriptionName
+    let description = SBJAIInstructions.readDescriptionDescription
     let snapshot: SBJSemanticReadSnapshot
+    let includesSchemaInInstructions = true
+    var isCurrent: (@MainActor @Sendable () -> Bool)? = nil
+    var model: any LanguageModel = SystemLanguageModel.default
 
     @Generable
     struct Arguments: Sendable {
-        @Guide(description: "Path from root: only numeric field IDs as strings, exact collection keys, or @n array positions. Never include field labels.")
+        @Guide(description: SBJAIInstructions.descriptionPathGuide)
         let keyPath: [String]
     }
 
     @concurrent
     func call(arguments: Arguments) async throws -> String {
-        try await SBJAIReadExecutor(snapshot: snapshot).execute(.describe, keyPath: arguments.keyPath)
+        try await SBJAIReadExecutor(snapshot: snapshot, isCurrent: isCurrent, model: model).execute(.describe, keyPath: arguments.keyPath)
     }
 }
 
-/// Common validation and bounded EBNF text output, independent of argument generation.
+/// Common validation and bounded YAML text output, independent of argument generation.
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 private struct SBJAIReadExecutor: Sendable {
     let snapshot: SBJSemanticReadSnapshot
+    let isCurrent: (@MainActor @Sendable () -> Bool)?
+    let model: any LanguageModel
 
     @concurrent
     func execute(_ operation: SBJSemanticReadOperation, keyPath: [String]) async throws -> String {
         try Task.checkCancellation()
         do {
-            let result = try snapshot.modelQuery(operation, stringKeyPath: keyPath).promptText
-            let model = SystemLanguageModel.default
+            if let isCurrent, !(await isCurrent()) { return SBJSemanticReadResult.error(SBJAIInstructions.staleToolResult).promptText }
+            let result = try snapshot.modelQuery(operation, stringKeyPath: snapshot.relativeToolPath(keyPath)).promptText
             let tokens: Int?
-            if model.isAvailable {
-                do { tokens = try await model.tokenCount(for: result) }
-                catch is CancellationError { throw CancellationError() }
-                catch { tokens = nil }
-            } else { tokens = nil }
+            do {
+                tokens = try await SystemLanguageModel.default.tokenCount(for: result)
+            } catch is CancellationError { throw CancellationError() } catch { tokens = nil }
             try Task.checkCancellation()
-            if let tokens, tokens > max(1, min(384, model.contextSize / 10)) {
-                return SBJSemanticReadResult.error("Result too large. Select a more specific field.").promptText
+            if let isCurrent, !(await isCurrent()) { return SBJSemanticReadResult.error(SBJAIInstructions.staleToolResult).promptText }
+            let capacity: Int
+            if let cloud = model as? PrivateCloudComputeLanguageModel {
+                capacity = try await cloud.contextSize
+            } else {
+                capacity = SystemLanguageModel.default.contextSize
+            }
+            if let tokens, tokens > max(1, capacity / 10) {
+                return SBJSemanticReadResult.error(SBJAIInstructions.resultTooLarge).promptText
             }
             return result
         } catch is CancellationError {

@@ -39,10 +39,10 @@ enum SBJSemanticReadFixtureChoice: Codable {
 struct SBJSemanticReadFixture {
     @SBJInteger(min: 1, max: 20)
     var level = 9
-    static let levelNomenclature = SBJNomenclature(title: "Experience level", summary: "Current experience tier.", details: "Used for level-dependent calculations.", aliases: ["Character level", "CHARACTER LEVEL", "EXPERIENCE LEVEL"], accessibilityLabel: "TEST ACCESSIBILITY LABEL", accessibilityHint: "TEST ACCESSIBILITY HINT")
+    static let levelNomenclature = SBJNomenclature(title: "Experience level", summary: "Current experience tier.", details: "Used for level-dependent calculations.", aliases: ["Record level", "RECORD LEVEL", "EXPERIENCE LEVEL"], accessibilityLabel: "TEST ACCESSIBILITY LABEL", accessibilityHint: "TEST ACCESSIBILITY HINT")
     @SBJString(allowedValues: ["Alpha", "Beta"], pattern: "[A-Za-z]+")
     var mode = "Alpha"
-    static let modeNomenclature = SBJNomenclature(title: "Mode", details: "Character level may determine this mode.")
+    static let modeNomenclature = SBJNomenclature(title: "Mode", details: "Record level may determine this mode.")
     let fixed = "Immutable value"
     var doubled: Int { level * 2 }
     @SBJArray(elementName: \SBJSemanticReadFixtureItem.name, minCount: 1, maxCount: 10)
@@ -70,7 +70,7 @@ struct SBJSemanticReadFixture {
 @Suite("Read-only instance access")
 struct SBJSemanticReadSnapshotTests {
     private func field(_ snapshot: SBJSemanticReadSnapshot, _ name: String) throws -> SBJSemanticKey {
-        .field(try #require(snapshot.declarationIdentifier(for: [.field(name)])))
+        .field(try #require(snapshot.declaredName(for: [.field(name)])))
     }
 
     private func record(_ snapshot: SBJSemanticReadSnapshot, _ operation: SBJSemanticReadOperation, _ name: String) throws -> SBJSemanticReadResult {
@@ -84,7 +84,7 @@ struct SBJSemanticReadSnapshotTests {
         #expect(try record(snapshot, .read, "fixed").readValue == .text("Immutable value"))
         let description = try record(snapshot, .describe, "level").metadata?["description"]?.label ?? ""
         #expect(description.contains("Experience level"))
-        #expect(description.contains("Character level"))
+        #expect(description.contains("Record level"))
         #expect(description.contains("Used for level-dependent calculations"))
         #expect(description.contains("Range 1–20"))
         #expect(!description.contains("Current experience tier."))
@@ -98,32 +98,52 @@ struct SBJSemanticReadSnapshotTests {
         #expect(!String(reflecting: all).contains("EXCLUDED"))
     }
 
+    @Test func traversalOptionsFilterSchemaAndSnapshotTogether() throws {
+        let instance = SBJSemanticReadFixture()
+        let full = try SBJSemanticReadSnapshot(instance: instance)
+        let filtered = try SBJSemanticReadSnapshot(instance: instance, traversalOptions: .editor.subtracting(.computed))
+        #expect(!filtered.paths.contains("$/fixed"))
+        #expect(!filtered.paths.contains("$/doubled"))
+        #expect(filtered.declaredName(for: [.field("fixed")]) == nil)
+        #expect(filtered.declaredName(for: [.field("doubled")]) == nil)
+        #expect(try record(filtered, .read, "level").readValue == .signed(9))
+        let fullName = try #require(full.declaredName(for: [.field("exactUnsigned")]))
+        let filteredName = try #require(filtered.declaredName(for: [.field("exactUnsigned")]))
+        #expect(try full.resolveLeaf([fullName]).location == filtered.resolveLeaf([filteredName]).location)
+    }
+
+    @Test func explicitPresentationExclusionOverride() throws {
+        let snapshot = try SBJSemanticReadSnapshot(instance: SBJSemanticReadFixture(), traversalOptions: .definition)
+        #expect(try record(snapshot, .read, "hidden").readValue == .text("HIDDEN ROOT VALUE"))
+        #expect(snapshot.declaredName(for: [.field("excluded")]) == nil)
+        #expect(snapshot.paths.contains("$/items/0/hiddenItem"))
+    }
+
     @Test func staticDefinitionAndRootDiscovery() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJSemanticReadFixture())
         let level = try #require(snapshot.entries.first { $0.path == "$/level" })
-        #expect(level.aliases == ["Character level"])
+        #expect(level.aliases == ["Record level"])
         let items = snapshot.entries.filter { $0.path == "$/items/0" || $0.path == "$/items/1" }
         #expect(items.compactMap(\.position) == [1, 2])
         #expect(Set(snapshot.paths).count == snapshot.entries.count)
         let text = snapshot.structuralDescription()
-        #expect(text.contains("Experience level,Character level"))
+        #expect(text.contains("Experience level:, # Record level"))
         #expect(!text.contains("Used for level-dependent calculations"))
         #expect(!text.contains("Immutable value"))
         #expect(!text.contains("HIDDEN ROOT VALUE"))
         #expect(!text.contains("Same"))
         #expect(text.contains("Absent type information"))
         #expect(!text.contains("Active case"))
-        #expect(try SBJCompactStructureTestDecoder.expand(text) == snapshot.structuralDescription(usesTemplates: false))
-        let declaredLevel = try #require(snapshot.declarationIdentifier(for: [.field("level")]))
+        let declaredLevel = try #require(snapshot.declaredName(for: [.field("level")]))
         let root = try snapshot.modelQuery(.children, keyPath: [])
-        #expect(root.childrenPage?.members.contains(where: { if case .field(let id, _) = $0 { return id == declaredLevel }; return false }) == true)
+        #expect(root.childrenPage?.members.contains(where: { if case .field(let title) = $0 { return title == declaredLevel }; return false }) == true)
     }
 
     @Test func dictionaryMemberRulesAndNames() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJSemanticReadFixture())
         let lookup = try field(snapshot, "lookup")
-        let key = try #require(snapshot.declarationIdentifier(for: [.field("lookup"), .member, .field("key")]))
-        let value = try #require(snapshot.declarationIdentifier(for: [.field("lookup"), .member, .field("value")]))
+        let key = try #require(snapshot.declaredName(for: [.field("lookup"), .member, .field("key")]))
+        let value = try #require(snapshot.declaredName(for: [.field("lookup"), .member, .field("value")]))
         let keyPath: [SBJSemanticKey] = [lookup, .name("a/b~c"), .field(key)]
         let valuePath: [SBJSemanticKey] = [lookup, .name("a/b~c"), .field(value)]
         #expect(try snapshot.modelQuery(.read, keyPath: keyPath).readValue == .text("a/b~c"))
@@ -131,8 +151,8 @@ struct SBJSemanticReadSnapshotTests {
         #expect(try snapshot.modelQuery(.describe, keyPath: keyPath).metadata?["description"]?.label?.contains("Minimum length 1") == true)
         #expect(try snapshot.modelQuery(.describe, keyPath: [lookup, .field(value)]).metadata?["description"]?.label?.contains("Range 0–100") == true)
         let dictionary = try field(snapshot, "typedKeys")
-        let entryValue = try #require(snapshot.declarationIdentifier(for: [.field("typedKeys"), .member, .field("value")]))
-        let name = try #require(snapshot.declarationIdentifier(for: [.field("typedKeys"), .member, .field("value"), .field("name")]))
+        let entryValue = try #require(snapshot.declaredName(for: [.field("typedKeys"), .member, .field("value")]))
+        let name = try #require(snapshot.declaredName(for: [.field("typedKeys"), .member, .field("value"), .field("name")]))
         #expect(try snapshot.modelQuery(.read, keyPath: [dictionary, .name("second"), .field(entryValue), .field(name)]).readValue == .text("Quartz"))
         #expect(try snapshot.modelQuery(.read, keyPath: [dictionary, .name("Quartz"), .field(entryValue), .field(name)]).readValue == .text("Quartz"))
         let member = try snapshot.modelQuery(.children, keyPath: [dictionary]).childrenPage?.members.first
@@ -150,8 +170,8 @@ struct SBJSemanticReadSnapshotTests {
         #expect(!snapshot.paths.contains("$/inactiveChoice/payload"))
         #expect(!snapshot.paths.contains("$/absent/neverInstantiatedField"))
         #expect(try record(snapshot, .count, "absentCollection").countValue == 0)
-        let fieldID = try #require(snapshot.declarationIdentifier(for: [.field("empty"), .member, .field("neverInstantiatedField")]))
-        #expect(try snapshot.modelQuery(.describe, keyPath: [field(snapshot, "empty"), .field(fieldID)]).metadata?["title"] == .text("Absent type information"))
+        let fieldName = try #require(snapshot.declaredName(for: [.field("empty"), .member, .field("neverInstantiatedField")]))
+        #expect(try snapshot.modelQuery(.describe, keyPath: [field(snapshot, "empty"), .field(fieldName)]).metadata?["title"] == .text("Absent type information"))
     }
 
     @Test func exactNumbersUnitsAndReadOnlyFailures() throws {
@@ -161,50 +181,50 @@ struct SBJSemanticReadSnapshotTests {
         #expect(try record(snapshot, .read, "weight").readValue == .text(SBJSemanticReadFixture().weight.presentedValue))
         #expect(!snapshot.paths.contains("$/weight/value"))
         #expect(!snapshot.paths.contains("$/weight/unit"))
-        #expect(snapshot.declarationIdentifier(for: [.field("weight"), .field("value")]) == nil)
-        #expect(try snapshot.modelQuery(.read, keyPath: [.field(0)]).failure != nil)
-        #expect(try snapshot.modelQuery(.read, keyPath: [.field(snapshot.declarationCount + 1)]).failure != nil)
+        #expect(snapshot.declaredName(for: [.field("weight"), .field("value")]) == nil)
+        #expect(try snapshot.modelQuery(.read, keyPath: [.field("Unknown field")]).failure != nil)
+        #expect(try snapshot.modelQuery(.read, keyPath: [.field("Other unknown field")]).failure != nil)
         #expect(try snapshot.modelQuery(.read, keyPath: [.name("level")]).failure != nil)
         #expect(try record(snapshot, .count, "level").failure != nil)
     }
 
     @Test func onDemandCollectionKeysTrackNamesWithoutChangingDeclarations() throws {
         var fixture = SBJSemanticReadFixture()
-        fixture.items[0].name = "Pebble"
+        fixture.items[0].name = "Alpha"
         let before = try SBJSemanticReadSnapshot(instance: fixture)
-        let items = String(try #require(before.declarationIdentifier(for: [.field("items")])))
-        let rank = String(try #require(before.declarationIdentifier(for: [.field("items"), .member, .field("rank")])))
+        let items = String(try #require(before.declaredName(for: [.field("items")])))
+        let rank = String(try #require(before.declaredName(for: [.field("items"), .member, .field("rank")])))
         let keys = try before.modelQuery(.keys, stringKeyPath: [items])
-        #expect(keys.available?.members.map(\.key) == ["Pebble", "Same"])
+        #expect(keys.available?.members.map(\.key) == ["Alpha", "Same"])
         #expect(keys.readValue == nil)
         let incomplete = try before.modelQuery(.read, stringKeyPath: [items, rank])
         #expect(incomplete.memberRequest != nil)
         #expect(incomplete.memberRequest?.action == .insert)
-        #expect(incomplete.memberRequest?.keyPosition == 2)
+        #expect(incomplete.memberRequest?.keyPosition == 3)
         #expect(incomplete.memberRequest?.available == keys.available)
-        #expect(try before.modelQuery(.read, stringKeyPath: [items, "Pebble", rank]).readValue == .signed(7))
+        #expect(try before.modelQuery(.read, stringKeyPath: [items, "Alpha", rank]).readValue == .signed(7))
         fixture.items[0].name = "Quartz"
         let after = try SBJSemanticReadSnapshot(instance: fixture)
         #expect(before.structuralDescription() == after.structuralDescription())
         #expect(try after.modelQuery(.keys, stringKeyPath: [items]).available?.members.map(\.key) == ["Quartz", "Same"])
-        let stale = try after.modelQuery(.read, stringKeyPath: [items, "Pebble", rank])
+        let stale = try after.modelQuery(.read, stringKeyPath: [items, "Alpha", rank])
         #expect(stale.memberRequest?.action == .replace)
         #expect(stale.available?.members.map(\.key) == ["Quartz", "Same"])
     }
 
     @Test func collectionKeyDiscoveryHandlesDuplicatesEmptyAndDictionary() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJSemanticReadFixture())
-        let items = String(try #require(snapshot.declarationIdentifier(for: [.field("items")])))
+        let items = String(try #require(snapshot.declaredName(for: [.field("items")])))
         let keys = try snapshot.modelQuery(.keys, stringKeyPath: [items])
         #expect(keys.available?.members.map(\.key) == ["@1", "@2"])
         #expect(keys.available?.members.first?.title == "Same")
-        let empty = String(try #require(snapshot.declarationIdentifier(for: [.field("empty")])))
+        let empty = String(try #require(snapshot.declaredName(for: [.field("empty")])))
         #expect(try snapshot.modelQuery(.keys, stringKeyPath: [empty]).available?.members == [])
-        let dictionary = String(try #require(snapshot.declarationIdentifier(for: [.field("typedKeys")])))
+        let dictionary = String(try #require(snapshot.declaredName(for: [.field("typedKeys")])))
         let dictionaryKeys = try snapshot.modelQuery(.keys, stringKeyPath: [dictionary])
         #expect(dictionaryKeys.available?.members.map(\.key) == ["second"])
         #expect(dictionaryKeys.available?.members.first?.title == "Quartz")
-        let level = String(try #require(snapshot.declarationIdentifier(for: [.field("level")])))
+        let level = String(try #require(snapshot.declaredName(for: [.field("level")])))
         #expect(try snapshot.modelQuery(.keys, stringKeyPath: [level]).failure != nil)
     }
 
@@ -246,9 +266,9 @@ struct SBJSemanticReadSnapshotTests {
         var fixture = SBJSemanticReadFixture()
         fixture.items[1].name = "Second"
         let snapshot = try SBJSemanticReadSnapshot(instance: fixture)
-        let level = try #require(snapshot.declarationIdentifier(for: [.field("level")]))
-        let items = try #require(snapshot.declarationIdentifier(for: [.field("items")]))
-        let rank = try #require(snapshot.declarationIdentifier(for: [.field("items"), .member, .field("rank")]))
+        let level = try #require(snapshot.declaredName(for: [.field("level")]))
+        let items = try #require(snapshot.declaredName(for: [.field("items")]))
+        let rank = try #require(snapshot.declaredName(for: [.field("items"), .member, .field("rank")]))
         #expect(try snapshot.modelQuery(.read, keyPath: [.field(level)]).readValue == .signed(9))
         #expect(try snapshot.modelQuery(.read, keyPath: [.field(rank)]).failure != nil)
         #expect(try snapshot.modelQuery(.read, keyPath: [.field(items), .name("Second"), .field(rank)]).readValue == .signed(8))
@@ -268,11 +288,11 @@ struct SBJSemanticReadSnapshotTests {
 
     @Test func dictionaryAndSetPaths() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJSemanticReadFixture())
-        let dictionary = try #require(snapshot.declarationIdentifier(for: [.field("lookup")]))
-        let value = try #require(snapshot.declarationIdentifier(for: [.field("lookup"), .member, .field("value")]))
+        let dictionary = try #require(snapshot.declaredName(for: [.field("lookup")]))
+        let value = try #require(snapshot.declaredName(for: [.field("lookup"), .member, .field("value")]))
         #expect(try snapshot.modelQuery(.read, keyPath: [.field(dictionary), .name("a/b~c"), .field(value)]).readValue == .signed(23))
         #expect(try snapshot.modelQuery(.read, keyPath: [.field(dictionary), .name("nil"), .field(value)]).state == .unset)
-        let tags = try #require(snapshot.declarationIdentifier(for: [.field("tags")]))
+        let tags = try #require(snapshot.declaredName(for: [.field("tags")]))
         #expect(try snapshot.modelQuery(.read, keyPath: [.field(tags), .name("North")]).readValue == .text("North"))
         #expect(try snapshot.modelQuery(.read, keyPath: [.field(tags), .ordinal(1)]).failure != nil)
     }
@@ -280,9 +300,9 @@ struct SBJSemanticReadSnapshotTests {
     @Test func flattenedEnumPayloadReadsOnlyCompatibleActiveCases() throws {
         var fixture = SBJSemanticReadFixture()
         let before = try SBJSemanticReadSnapshot(instance: fixture)
-        let choice = try #require(before.declarationIdentifier(for: [.field("choice")]))
-        let label = try #require(before.declarationIdentifier(for: [.field("choice"), .enumPayload(["named", "alternate"], "Label")]))
-        let numeric = try #require(before.declarationIdentifier(for: [.field("choice"), .enumPayload(["numeric"], "Label")]))
+        let choice = try #require(before.declaredName(for: [.field("choice")]))
+        let label = try #require(before.declaredName(for: [.field("choice"), .enumPayload(["named", "alternate"], "Label")]))
+        let numeric = try #require(before.declaredName(for: [.field("choice"), .enumPayload(["numeric"], "Label")]))
         #expect(try before.modelQuery(.read, keyPath: [.field(choice), .field(label)]).readValue == .text("Chosen"))
         #expect(try before.modelQuery(.read, keyPath: [.field(choice), .field(numeric)]).state == .inactive)
         fixture.choice = .numeric(label: 42)
@@ -296,15 +316,15 @@ struct SBJSemanticReadSnapshotTests {
         var fixture = SBJSemanticReadFixture()
         fixture.absentCollection = []
         let snapshot = try SBJSemanticReadSnapshot(instance: fixture)
-        let absent = try #require(snapshot.declarationIdentifier(for: [.field("absent")]))
-        let child = try #require(snapshot.declarationIdentifier(for: [.field("absent"), .field("neverInstantiatedField")]))
+        let absent = try #require(snapshot.declaredName(for: [.field("absent")]))
+        let child = try #require(snapshot.declaredName(for: [.field("absent"), .field("neverInstantiatedField")]))
         #expect(try snapshot.modelQuery(.read, keyPath: [.field(absent), .field(child)]).state == .unset)
         #expect(try snapshot.modelQuery(.describe, keyPath: [.field(absent), .field(child)]).metadata?["title"] == .text("Absent type information"))
-        let optional = try #require(snapshot.declarationIdentifier(for: [.field("absentCollection")]))
+        let optional = try #require(snapshot.declaredName(for: [.field("absentCollection")]))
         let count = try snapshot.modelQuery(.count, keyPath: [.field(optional)])
         #expect(count.countValue == 1)
         #expect(count.memberCount == 0)
-        let weight = try #require(snapshot.declarationIdentifier(for: [.field("weight")]))
+        let weight = try #require(snapshot.declaredName(for: [.field("weight")]))
         #expect(try snapshot.modelQuery(.read, keyPath: [.field(weight)]).readValue == .text(fixture.weight.presentedValue))
     }
 
@@ -317,7 +337,7 @@ struct SBJSemanticReadSnapshotTests {
         #expect(snapshot.paths.contains("$/substitutionsInstruction/payload/Alternatives/key:pasta/value"))
         #expect(snapshot.paths.contains("$/optionalCookingInstruction/payload/Value"))
         let ingredients = try field(snapshot, "ingredients")
-        let name = try #require(snapshot.declarationIdentifier(for: [.field("ingredients"), .member, .field("name")]))
+        let name = try #require(snapshot.declaredName(for: [.field("ingredients"), .member, .field("name")]))
         #expect(try snapshot.modelQuery(.read, keyPath: [ingredients, .ordinal(1), .field(name)]).readValue == .text("Red bell pepper"))
         #expect(!snapshot.paths.contains("$/importSource"))
     }

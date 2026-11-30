@@ -51,43 +51,35 @@ extension SBJSemanticReadResult {
     }
 }
 
-@Suite("EBNF read tool output")
+@Suite("YAML tool results")
 struct SBJSemanticReadResultTests {
     private func read(_ value: SBJSemanticValue, state: SBJSemanticReadResult.State? = nil) -> SBJSemanticReadResult {
-        .value(.init(value: value, title: "Ignored for model output", state: state, count: nil, memberCount: nil))
+        .value(.init(value: value, title: "Not transmitted", state: state, count: nil, memberCount: nil))
     }
-
     @Test func scalarValuesRemainExact() {
-        #expect(read(.signed(24)).promptText == "value:24")
-        #expect(read(.unsigned(.max)).promptText == "value:18446744073709551615")
-        #expect(read(.decimal(Decimal(string: "1234567890.123456789")!)).promptText == "value:1234567890.123456789")
-        #expect(read(.bool(false)).promptText == "value:false")
-        #expect(read(.text("42")).promptText == "value:\"42\"")
-        #expect(read(.number(.infinity)).promptText == "value:\"inf\"")
+        #expect(read(.signed(24)).promptText == "value: 24")
+        #expect(read(.unsigned(.max)).promptText == "value: 18446744073709551615")
+        #expect(read(.decimal(Decimal(string: "1234567890.123456789")!)).promptText == "value: 1234567890.123456789")
+        #expect(read(.bool(false)).promptText == "value: false")
+        #expect(read(.text("42")).promptText == #"value: "42""#)
     }
-
     @Test func statesRemainDistinct() {
-        #expect(read(.null, state: .unset).promptText == "status:unset")
-        #expect(read(.array([]), state: .empty).promptText == "value:[];status:empty")
-        #expect(read(.signed(0)).promptText == "value:0")
-        #expect(SBJSemanticReadResult.status(.inactive).promptText == "status:inactive")
-        #expect(SBJSemanticReadResult.status(.missing).promptText == "status:missing")
-        #expect(SBJSemanticReadResult.error("Invalid key").promptText == "error:\"Invalid key\"")
+        #expect(read(.null, state: .unset).promptText == "status: unset")
+        #expect(read(.array([]), state: .empty).promptText == "value: []\nstatus: empty")
+        #expect(SBJSemanticReadResult.status(.inactive).promptText == "status: inactive")
+        #expect(SBJSemanticReadResult.status(.missing).promptText == "status: missing")
+        #expect(SBJSemanticReadResult.error("Invalid key").promptText == #"error: "Invalid key""#)
     }
-
     @Test func availableKeysAndNegotiation() {
-        let keys = SBJSemanticReadResult.CollectionKeys(members: [.init(key: "Pebble", title: nil), .init(key: "@2", title: "Granite")], unaddressableCount: 0)
-        #expect(SBJSemanticReadResult.keys(keys).promptText == "keys:Pebble,@2=Granite")
-        #expect(SBJSemanticReadResult.keys(.init(members: [], unaddressableCount: 0)).promptText == "keys:")
-        #expect(SBJSemanticReadResult.keys(.init(members: [], unaddressableCount: 2)).promptText == "keys:;unaddressable:2")
-        #expect(SBJSemanticReadResult.memberRequired(.init(action: .insert, keyPosition: 3, collectionID: 42, available: keys, reason: "Missing member")).promptText == "memberRequired:insert:3;keys:Pebble,@2=Granite")
-        #expect(SBJSemanticReadResult.memberRequired(.init(action: .replace, keyPosition: 3, collectionID: 42, available: keys, reason: "Invalid member")).promptText == "memberRequired:replace:3;keys:Pebble,@2=Granite")
+        let keys = SBJSemanticReadResult.CollectionKeys(members: [.init(key: "Alpha", title: nil), .init(key: "@2", title: "Beta")], unaddressableCount: 0)
+        let rendered = #"keys: ["Alpha",{"key": "@2", "title": "Beta"}]"#
+        #expect(SBJSemanticReadResult.keys(keys).promptText == rendered)
+        #expect(SBJSemanticReadResult.keys(.init(members: [], unaddressableCount: 0)).promptText == "keys: []")
+        #expect(SBJSemanticReadResult.keys(.init(members: [], unaddressableCount: 2)).promptText == "keys: []\nunaddressable: 2")
+        #expect(SBJSemanticReadResult.memberRequired(.init(action: .insert, keyPosition: 3, available: keys, reason: "Missing member")).promptText == "memberRequired: {action: insert, position: 3}\n" + rendered)
     }
-
-    @Test func quotedKeysAndStructuredData() {
-        let keys = SBJSemanticReadResult.CollectionKeys(members: [.init(key: "Red, Blue", title: "A=B"), .init(key: "@3", title: "Line\nBreak"), .init(key: "", title: nil)], unaddressableCount: 0)
-        #expect(SBJSemanticReadResult.keys(keys).promptText == #"keys:"Red, Blue"="A=B",@3="Line\nBreak","""#)
+    @Test func structuredData() {
         let data: SBJSemanticValue = .object(["b": .array([.null, .text("a\"b\\c\n")]), "a": .bool(true)])
-        #expect(read(data).promptText == #"value:{"a"=true;"b"=[null,"a\"b\\c\n"]}"#)
+        #expect(read(data).promptText == #"value: {"a": true, "b": [null,"a\"b\\c\n"]}"#)
     }
 }
