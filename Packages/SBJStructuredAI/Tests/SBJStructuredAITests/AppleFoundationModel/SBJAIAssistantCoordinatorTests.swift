@@ -1,11 +1,25 @@
-#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS)
+#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
+import Foundation
 import FoundationModels
 import Testing
 @testable import SBJStructuredAI
 
-@Suite("Conversation-only coordinator")
+@Suite("Structured assistant coordinator")
 @MainActor
 struct SBJAIAssistantCoordinatorTests {
+    @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+    @Test func toolRegistrationRespectsEditingAndPersistence() throws {
+        let editable = SBJAssistantDocument(id: "test", revision: 1, model: SBJTransactionFixture(), allowsEditing: true)
+        let readOnly = SBJAssistantDocument(id: "test", revision: 1, model: SBJTransactionFixture(), allowsEditing: false)
+        let context = try SBJSemanticReadSnapshot(instance: editable.model)
+        let coordinator = SBJAIAssistantCoordinator(snapshot: { editable }, persist: { _, _, _, _ in }, domainInstructions: "Test document.")
+        let readers = ["readValue", "readKeys", "readDescription", "readCollectionState"]
+        #expect(coordinator.sessionTools(context, document: editable, id: UUID()).map(\.name) == readers + ["mutateValue", "mutateCollection"])
+        #expect(coordinator.sessionTools(context, document: readOnly, id: UUID()).map(\.name) == readers)
+        let noPersistence = SBJAIAssistantCoordinator(snapshot: { editable }, domainInstructions: "Test document.")
+        #expect(noPersistence.sessionTools(context, document: editable, id: UUID()).map(\.name) == readers)
+    }
+
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func printInstructionsWithoutNativeSession() throws {
         let coordinator = SBJAIAssistantCoordinator<Int>(snapshot: {
@@ -17,7 +31,7 @@ struct SBJAIAssistantCoordinatorTests {
         coordinator.printInstructions()
         #expect(coordinator.messages.count == 1)
         #expect(coordinator.messages.last?.speaker == .diagnostic)
-        let expected = coordinator.instructions + "\n" + SBJAIInstructions.noTools + "\n\n" + SBJAIInstructions.structureHeading + context.structuralDescription(usesTemplates: true)
+        let expected = SBJAIInstructions.completeInstructions(domain: "Test document.", keyDump: context.structuralDescription())
         #expect(coordinator.messages.last?.text == expected)
         #expect(coordinator.exportText.contains(expected))
         #expect(coordinator.sessionInstructions == nil)
@@ -29,8 +43,8 @@ struct SBJAIAssistantCoordinatorTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func instructionsStartWithDomain() {
         let coordinator = SBJAIAssistantCoordinator<Int>(snapshot: { nil }, domainInstructions: "The business domain is Inventory Record.")
-        #expect(coordinator.instructions == "The business domain is Inventory Record.\n\n" + SBJAIInstructions.session)
-        #expect(!coordinator.instructions.contains("readKeys"))
+        #expect(coordinator.instructions == SBJAIInstructions.baseInstructions(domain: "The business domain is Inventory Record."))
+        #expect(coordinator.instructions.contains("readKeys"))
         #expect(!coordinator.instructions.contains("nextOffset"))
     }
 

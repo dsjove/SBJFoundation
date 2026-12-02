@@ -72,12 +72,20 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 
 ## [SBJStructuredAI/Core/SBJAIAvailability.swift](../Sources/SBJStructuredAI/Core/SBJAIAvailability.swift)
 
+- `public enum SBJAIModel` (separate compiler-guarded declarations; noAI only on unsupported builds; noAI, system, privateCloudCompute, url on backend-capable builds; native model injection via `.model(...)` requires OS 27, and is represented by `.injectedModel` on supported builds)
+- `public static var supportsBackend: Bool` (legacy-safe runtime gate)
+- `makeAssistant(..., model: SBJAIModel, ...) async throws` resolves and prepares the selected model. The system-only overload remains synchronous. `.noAI` returns nil without loading a model or reading the snapshot; its state is `.unsupported` and visibility is false.
+- `SBJAIModelPreparing` and `SBJAIModelMetrics` are optional model capabilities.
+- `LanguageModel.tokenCount(for:) async throws -> Int?` and `contextCapacity() async throws -> Int?` report native metrics when available.
+- `.url(URL)` validates the resource directory and throws until CoreAI is linked.
+- `public static func state(for model: SBJAIModel) -> SBJAssistantState`
+- `public static func isVisible(for model: SBJAIModel) -> Bool`
 - `public enum SBJAIAvailability` ([source](../Sources/SBJStructuredAI/Core/SBJAIAvailability.swift#L8))
 - `public static var isVisible: Bool` ([source](../Sources/SBJStructuredAI/Core/SBJAIAvailability.swift#L9))
 - `public static func makeAssistant<Root>(` ([source](../Sources/SBJStructuredAI/Core/SBJAIAvailability.swift#L15))
-- `public static var state: SBJAssistantState` ([source](../Sources/SBJStructuredAI/Core/SBJAIAvailability.swift#L36))
-- `public static func message(for state: SBJAssistantState) -> String?` ([source](../Sources/SBJStructuredAI/Core/SBJAIAvailability.swift#L46))
-- `public static func classify(_ availability: SystemLanguageModel.Availability) -> SBJAssistantState` ([source](../Sources/SBJStructuredAI/Core/SBJAIAvailability.swift#L59))
+- `public static var state: SBJAssistantState` ([source](../Sources/SBJStructuredAI/Core/SBJAIAvailability.swift#L35))
+- `public static func message(for state: SBJAssistantState) -> String?` ([source](../Sources/SBJStructuredAI/Core/SBJAIAvailability.swift#L45))
+- `public static func classify(_ availability: SystemLanguageModel.Availability) -> SBJAssistantState` ([source](../Sources/SBJStructuredAI/Core/SBJAIAvailability.swift#L58))
 
 ## [SBJStructuredAI/Core/SBJAssistantCoordinating.swift](../Sources/SBJStructuredAI/Core/SBJAssistantCoordinating.swift)
 
@@ -155,14 +163,13 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 - `public let childCount: Int` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L47))
 - `public let count: Int?` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L48))
 - `public let rootType: String` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L95))
-- `public let rootWord: String` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L96))
-- `public let entries: [Entry]` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L98))
-- `public var declarationCount: Int` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L101))
-- `public var maximumDepth: Int` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L102))
-- `public init<Root>(instance: Root, rootWord: String = "root", traversalOptions: SBJTraversalOptions = .all) throws` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L104))
-- `public func structuralDescription() -> String` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L133))
-- `public func modelQuery(_ operation: SBJSemanticReadOperation, keyPath: [SBJSemanticKey],` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L159))
-- `public var paths: [String]` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L434))
+- `public let entries: [Entry]` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L97))
+- `public var declarationCount: Int` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L100))
+- `public var maximumDepth: Int` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L101))
+- `public init<Root>(instance: Root, traversalOptions: SBJTraversalOptions = .all) throws` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L103))
+- `public func structuralDescription() -> String` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L131))
+- `public func modelQuery(_ operation: SBJSemanticReadOperation, keyPath: [SBJSemanticKey],` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L146))
+- `public var paths: [String]` ([source](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticReadSnapshot.swift#L473))
 
 ## [SBJStructuredAI/Core/Semantics/SBJSemanticValue.swift](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticValue.swift)
 
@@ -246,3 +253,31 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 - `public func stop()` ([source](../Sources/SBJStructuredAI/Presentation/SBJAssistantSpeechController.swift#L127))
 - `public func speak(_: String)` ([source](../Sources/SBJStructuredAI/Presentation/SBJAssistantSpeechController.swift#L128))
 
+
+## Structural encoding strategies
+
+Choose the communication format independently of `SBJAIModel` using the
+`structuralEncoding:` argument to either assistant factory. The default is
+`SBJExpandedKeyPathEncoding()` and retains the original complete listing.
+
+```swift
+structuralEncoding: SBJExpandedKeyPathEncoding()
+// or:
+structuralEncoding: SBJYAMLStructuralEncoding(useAnchors: false)
+// or:
+structuralEncoding: SBJYAMLStructuralEncoding(useAnchors: true)
+```
+
+Each conforms to `SBJStructuralEncoding`, with separate schema, path, read and
+value instructions; schema encoding; document encoding; and read-result
+encoding. The public snapshot exposes `schemaRoot` and `documentValue` so
+external implementations can work without FoundationModels. Tool argument
+schemas, canonical path resolution, and edit approval are unchanged.
+The YAML strategy uses a document mapping with compound tags and alias comments;
+its optional anchors mapping reuses identical non-leaf field bodies. The YAML document encoding is a
+semantic projection, not a persistence format. By default only the declared
+schema is sent initially, and document data is read through tools. Set
+`includeDocumentInInstructions: true` on either strategy to also provide the
+current semantic snapshot (increases context usage). Tools remain authoritative.
+The diagnostics identify the strategy and encoded sizes and report elapsed
+request duration and the reflected error on failed requests.

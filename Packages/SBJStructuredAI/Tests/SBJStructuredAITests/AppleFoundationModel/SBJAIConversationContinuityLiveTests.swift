@@ -1,4 +1,4 @@
-#if DEBUG && canImport(FoundationModels) && !os(watchOS) && !os(tvOS)
+#if DEBUG && canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
 import Foundation
 import Testing
 @testable import SBJStructuredAI

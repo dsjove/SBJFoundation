@@ -1,4 +1,4 @@
-#if DEBUG && canImport(FoundationModels) && !os(watchOS) && !os(tvOS)
+#if DEBUG && canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
 import Foundation
 import SBJStructure
 import Testing
@@ -30,10 +30,10 @@ struct SBJAIStructuredQueryLiveTests {
         }
         try #require(!coordinator.isResponding, "Native query timed out")
         try #require(coordinator.messages.last?.speaker == .assistant)
-        #expect(coordinator.messages.last?.text.contains("root.Doubled") == true)
+        #expect(coordinator.messages.last?.text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "doubled")
         #expect(coordinator.structureContext?.paths.contains("$/scores/key:Quartz/value") == true)
-        #expect(coordinator.frameworkTranscript?.contains("readValue") == false)
-        #expect(coordinator.frameworkDiagnostics.contains { $0.hasPrefix("Native transcript tools:") && $0.contains("(none reported)") })
+        #expect(coordinator.frameworkTranscript?.contains("readValue") == true)
+        #expect(coordinator.frameworkDiagnostics.contains { $0.hasPrefix("Native transcript tools:") && $0.contains("readCollectionState") })
         #expect(!coordinator.frameworkDiagnostics.contains { $0.hasPrefix("Tool registration mismatch:") })
     }
 }

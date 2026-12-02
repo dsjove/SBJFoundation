@@ -63,7 +63,7 @@ public enum SBJSemanticReadResult: Sendable, Equatable {
     case status(State)
     case error(String)
     case description(SBJSemanticValue)
-    // Internal semantic inspection operations, not registered model tools.
+    // Deterministic semantic inspection operations.
     case count(Count)
     case children(Children)
 }
@@ -71,27 +71,31 @@ public enum SBJSemanticReadResult: Sendable, Equatable {
 extension SBJSemanticReadResult {
     /// Tool output is a native String (PromptRepresentable). No JSON encoding,
     /// GeneratedContent construction or model-generated result schema is needed.
-    var promptText: String {
+    var promptText: String { renderPrompt(valueEncoder: Self.render) }
+
+    func renderPrompt(valueEncoder: (SBJSemanticValue) -> String) -> String {
         switch self {
         case .value(let read):
             if read.state == .unset { return "status: unset" }
-            return "value: " + Self.render(read.value) + (read.state.map { "\nstatus: " + $0.rawValue } ?? "")
-        case .keys(let available): return Self.renderKeys(available)
+            return "value: " + valueEncoder(read.value) + (read.state.map { "\nstatus: " + $0.rawValue } ?? "")
+        case .keys(let available): return Self.renderKeys(available, valueEncoder: valueEncoder)
         case .memberRequired(let request):
-            return "memberRequired: {action: \(request.action.rawValue), position: \(request.keyPosition)}\n" + Self.renderKeys(request.available)
+            return "memberRequired: {action: \(request.action.rawValue), position: \(request.keyPosition)}\n" + Self.renderKeys(request.available, valueEncoder: valueEncoder)
         case .status(let state): return "status: " + state.rawValue
         case .error(let message): return "error: " + Self.quoted(message)
-        case .description(let data): return "description: " + Self.render(data)
-        case .count, .children: return "error: " + Self.quoted(SBJAIInstructions.unsupportedOperation)
+        case .description(let data): return "description: " + valueEncoder(data)
+        case .count(let count):
+            return "count: \(count.count)" + (count.memberCount.map { "\nmemberCount: \($0)" } ?? "") + (count.state.map { "\nstatus: " + $0.rawValue } ?? "")
+        case .children: return "error: " + Self.quoted(SBJAIInstructions.unsupportedOperation)
         }
     }
 
-    private static func renderKeys(_ available: CollectionKeys) -> String {
+    private static func renderKeys(_ available: CollectionKeys, valueEncoder: (SBJSemanticValue) -> String) -> String {
         let members = available.members.map { member -> SBJSemanticValue in
             if let title = member.title { return .object(["key": .text(member.key), "title": .text(title)]) }
             return .text(member.key)
         }
-        return "keys: " + render(.array(members)) + (available.unaddressableCount > 0 ? "\nunaddressable: \(available.unaddressableCount)" : "")
+        return "keys: " + valueEncoder(.array(members)) + (available.unaddressableCount > 0 ? "\nunaddressable: \(available.unaddressableCount)" : "")
     }
 
     static func render(_ value: SBJSemanticValue) -> String {

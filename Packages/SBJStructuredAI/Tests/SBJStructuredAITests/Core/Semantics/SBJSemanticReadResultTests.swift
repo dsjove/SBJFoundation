@@ -51,7 +51,7 @@ extension SBJSemanticReadResult {
     }
 }
 
-@Suite("YAML tool results")
+@Suite("Native text tool results")
 struct SBJSemanticReadResultTests {
     private func read(_ value: SBJSemanticValue, state: SBJSemanticReadResult.State? = nil) -> SBJSemanticReadResult {
         .value(.init(value: value, title: "Not transmitted", state: state, count: nil, memberCount: nil))
@@ -77,6 +77,10 @@ struct SBJSemanticReadResultTests {
         #expect(SBJSemanticReadResult.keys(.init(members: [], unaddressableCount: 0)).promptText == "keys: []")
         #expect(SBJSemanticReadResult.keys(.init(members: [], unaddressableCount: 2)).promptText == "keys: []\nunaddressable: 2")
         #expect(SBJSemanticReadResult.memberRequired(.init(action: .insert, keyPosition: 3, available: keys, reason: "Missing member")).promptText == "memberRequired: {action: insert, position: 3}\n" + rendered)
+    }
+    @Test func collectionStateOutput() {
+        #expect(SBJSemanticReadResult.count(.init(title: "Items", count: 0, memberCount: nil, state: .empty)).promptText == "count: 0\nstatus: empty")
+        #expect(SBJSemanticReadResult.count(.init(title: "Optional items", count: 1, memberCount: 3, state: nil)).promptText == "count: 1\nmemberCount: 3")
     }
     @Test func structuredData() {
         let data: SBJSemanticValue = .object(["b": .array([.null, .text("a\"b\\c\n")]), "a": .bool(true)])

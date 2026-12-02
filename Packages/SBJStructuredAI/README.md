@@ -1,6 +1,6 @@
 # SBJStructuredAI
 
-Explore natural-language interaction with annotated SBJStructure models without coupling the host UI to Apple Foundation Models. This is a prototype: current sessions receive the declared YAML hierarchy; live-value and mutation tools are not registered.
+Natural-language interaction with annotated SBJStructure models without coupling the host UI to Apple Foundation Models. The native model receives a fully expanded key listing and uses typed tools for live reads, collection inspection and reviewed mutations. The package retains its legacy deployment targets; AI is available only on supported OS/device configurations.
 
 ## Example
 
@@ -11,7 +11,14 @@ let assistant = SBJAIAvailability.makeAssistant(
 )
 assistant?.prewarm()
 ```
-Here `currentDocument` is the host's optional `SBJAssistantDocument` snapshot. Call from the main actor. The current build supplies the declared hierarchy only; live reads and mutations are disabled.
+
+Here `currentDocument` is the host's optional `SBJAssistantDocument` snapshot. Call from the main actor. Supply a persistence callback for editable, structurally mutable documents. The default model is on-device; existing optional Private Cloud Compute support does not require access to build the package.
+
+The full schema and registered tools must fit the selected model's context. If they do not, the assistant reports the measured size without truncation.
+
+## Validation
+
+Build and run tests in Xcode using a supported SDK and the sibling SBJLocalization and SBJStructure packages. Deterministic semantic tests do not require a model. Native live tests are opt-in with `SBJ_RUN_LIVE_QUERY_TESTS=1` or `SBJ_RUN_LIVE_CONTINUITY_TESTS=1` on a supported device.
 
 ## Documentation
 

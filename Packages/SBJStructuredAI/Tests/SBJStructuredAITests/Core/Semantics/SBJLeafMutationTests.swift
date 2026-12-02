@@ -36,13 +36,12 @@ struct SBJLeafMutationTests {
         let root = SBJSemanticReadFixture()
         let snapshot = try SBJSemanticReadSnapshot(instance: root)
         let lookup = try fieldName(snapshot, [.field("lookup")])
-        let value = try fieldName(snapshot, [.field("lookup"), .member, .field("value")])
         let key = try fieldName(snapshot, [.field("lookup"), .member, .field("key")])
         let tags = try fieldName(snapshot, [.field("tags")])
         let optionalItems = try fieldName(snapshot, [.field("optionalItems")])
-        #expect(try candidate(root, snapshot, [lookup, "a/b~c", value], "31").lookup["a/b~c"] == .some(31))
+        #expect(try candidate(root, snapshot, [lookup, "a/b~c"], "31").lookup["a/b~c"] == .some(31))
         #expect(throws: (any Error).self) { try candidate(root, snapshot, [lookup, "a/b~c", key], "new") }
-        #expect(throws: (any Error).self) { try candidate(root, snapshot, [lookup, "nil", value], "31") }
+        #expect(throws: (any Error).self) { try candidate(root, snapshot, [lookup, "nil"], "31") }
         #expect(try candidate(root, snapshot, [tags, "North"], "East").tags == ["East", "South"])
         #expect(throws: (any Error).self) { try candidate(root, snapshot, [tags, "North"], "South") }
         #expect(try candidate(root, snapshot, [optionalItems, "@1"], "5").optionalItems == [5, nil, 3])

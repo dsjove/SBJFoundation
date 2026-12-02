@@ -1,4 +1,4 @@
-#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS)
+#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
 import Foundation
 import FoundationModels
 import Testing
@@ -9,16 +9,16 @@ struct SBJAIMutateValueToolTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func returnsActualOutcomeAndPreservesNegotiation() async throws {
         let applied = SBJAIMutateValueTool { path, value in
-            #expect(path == ["root", "Items", "@1", "Rank number"])
+            #expect(path == ["Items", "@1", "Rank number"])
             #expect(value == "12")
             return SBJAIInstructions.mutationApplied
         }
         #expect(applied.name == "mutateValue")
-        #expect(try await applied.call(arguments: .init(keyPath: ["root", "Items", "@1", "Rank number"], value: "12")) == "status: applied")
+        #expect(try await applied.call(arguments: .init(keyPath: ["Items", "@1", "Rank number"], value: "12")) == "status: applied")
         let rejected = SBJAIMutateValueTool { _, _ in SBJAIInstructions.mutationRejected }
-        #expect(try await rejected.call(arguments: .init(keyPath: ["root", "Items"], value: "12")) == "status: rejected")
-        let invalid = SBJAIMutateValueTool { _, _ in throw SBJLeafMutationError.resolution("memberRequired: {action: replace, position: 3}\nkeys: [\"@1\",\"@2\"]") }
-        #expect(try await invalid.call(arguments: .init(keyPath: ["root", "Items", "bad"], value: "12")) == "memberRequired: {action: replace, position: 3}\nkeys: [\"@1\",\"@2\"]")
+        #expect(try await rejected.call(arguments: .init(keyPath: ["Items"], value: "12")) == "status: rejected")
+        let invalid = SBJAIMutateValueTool { _, _ in throw SBJLeafMutationError.resolution("memberRequired: {action: replace, position: 2}\nkeys: [\"@1\",\"@2\"]") }
+        #expect(try await invalid.call(arguments: .init(keyPath: ["Items", "bad"], value: "12")) == "memberRequired: {action: replace, position: 2}\nkeys: [\"@1\",\"@2\"]")
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
@@ -26,7 +26,7 @@ struct SBJAIMutateValueToolTests {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJTransactionFixture())
         let field = String(try #require(snapshot.declaredName(for: [.field("level")])))
         let tool = SBJAIReadValueTool(snapshot: snapshot, isCurrent: { false })
-        #expect(try await tool.call(arguments: .init(keyPath: ["root", field])) == SBJSemanticReadResult.error(SBJAIInstructions.staleToolResult).promptText)
+        #expect(try await tool.call(arguments: .init(keyPath: [field])) == SBJSemanticReadResult.error(SBJAIInstructions.staleToolResult).promptText)
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)

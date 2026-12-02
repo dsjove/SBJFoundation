@@ -4,9 +4,64 @@ import SBJStructure
 import FoundationModels
 #endif
 
+/// Model selection on SDKs and architectures supporting the native backend.
+#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
+public enum SBJAIModel {
+    case noAI
+    case system
+    case privateCloudCompute
+    case url(URL)
+    case injectedModel(NativeModel)
+
+    public var enabled: Bool {
+        switch self {
+		case .noAI:
+			return false
+		case .system:
+			return true
+		case .privateCloudCompute:
+			return true
+		case .url(_):
+			return true
+		case .injectedModel(_):
+			return true
+		}
+    }
+
+    /// Keeps OS 27-only types out of the enum's stored layout on older runtimes.
+    public struct NativeModel {
+        let instance: Any
+        let availability: @MainActor () -> SBJAssistantState
+
+        fileprivate init(instance: Any, availability: @escaping @MainActor () -> SBJAssistantState) {
+            self.instance = instance
+            self.availability = availability
+        }
+    }
+
+    @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+    public static func model(_ instance: any LanguageModel, availability: @escaping @MainActor () -> SBJAssistantState = { .ready }) -> Self {
+        .injectedModel(NativeModel(instance: instance, availability: availability))
+    }
+}
+#else
+/// Model selection on platforms without the native backend.
+public enum SBJAIModel {
+    case noAI
+}
+#endif
+
 @MainActor
 public enum SBJAIAvailability {
 	public static var isVisible: Bool { state.isVisible }
+
+    /// Runtime support, independent of the selected model's availability.
+    public static var supportsBackend: Bool {
+        #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
+        if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) { return true }
+        #endif
+        return false
+    }
 
 	/// Create an assistant for a supported SDK/runtime without exposing its concrete type.
 	/// Disabled or preparing Apple Intelligence is still a valid presentation state.
@@ -16,16 +71,15 @@ public enum SBJAIAvailability {
 		snapshot: @escaping @MainActor () -> SBJAssistantDocument<Root>?,
 		persist: (@MainActor (Root, String, Int, @escaping @MainActor (Result<Void, Error>) -> Void) -> Void)? = nil,
 		domainInstructions: String,
-        rootWord: String = "root",
-        usePrivateCloudCompute: Bool = false,
         traversalOptions: SBJTraversalOptions = .all,
+        structuralEncoding: any SBJStructuralEncoding = SBJExpandedKeyPathEncoding(),
 		diagnostic: (@MainActor (SBJAssistantDiagnostic, UUID, Int) -> Void)? = nil,
 		displayError: @escaping @MainActor (String) -> String = { $0 }
 	) -> (any SBJAssistantCoordinating & SBJAssistantPresenting)? {
 		#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
 		if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
 			return SBJAIAssistantCoordinator(
-				snapshot: snapshot, persist: persist, domainInstructions: domainInstructions, rootWord: rootWord, usePrivateCloudCompute: usePrivateCloudCompute, traversalOptions: traversalOptions,
+				snapshot: snapshot, persist: persist, domainInstructions: domainInstructions, traversalOptions: traversalOptions, structuralEncoding: structuralEncoding,
 				diagnostic: diagnostic, displayError: displayError
 			)
 		}
@@ -33,14 +87,57 @@ public enum SBJAIAvailability {
 		return nil
 	}
 
+	public static func makeAssistant<Root>(
+		snapshot: @escaping @MainActor () -> SBJAssistantDocument<Root>?,
+		persist: (@MainActor (Root, String, Int, @escaping @MainActor (Result<Void, Error>) -> Void) -> Void)? = nil,
+		domainInstructions: String,
+        model: SBJAIModel,
+        traversalOptions: SBJTraversalOptions = .all,
+        structuralEncoding: any SBJStructuralEncoding = SBJExpandedKeyPathEncoding(),
+		diagnostic: (@MainActor (SBJAssistantDiagnostic, UUID, Int) -> Void)? = nil,
+		displayError: @escaping @MainActor (String) -> String = { $0 }
+	) async throws -> (any SBJAssistantCoordinating & SBJAssistantPresenting)? {
+        #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
+        if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
+            guard let (instance, availability) = try await model.resolve() else { return nil }
+            try Task.checkCancellation()
+            return SBJAIAssistantCoordinator(
+                snapshot: snapshot, persist: persist, domainInstructions: domainInstructions,
+                model: instance, modelAvailability: availability, traversalOptions: traversalOptions, structuralEncoding: structuralEncoding,
+                diagnostic: diagnostic, displayError: displayError
+            )
+        }
+		#endif
+        return nil
+	}
+
 	public static var state: SBJAssistantState {
+        #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
+        if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
+            return state(for: .system)
+        }
+        #endif
+        return .unsupported
+    }
+
+    public static func isVisible(for model: SBJAIModel) -> Bool { state(for: model).isVisible }
+
+    public static func state(for model: SBJAIModel) -> SBJAssistantState {
 		#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
 		if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
-			return classify(SystemLanguageModel.default.availability)
-		}
-		#endif
-		return .unsupported
-	}
+            switch model {
+            case .noAI: return .unsupported
+            case .system: return SystemLanguageModel.default.assistantState(fallback: { .unknown })
+            case .privateCloudCompute: return PrivateCloudComputeLanguageModel().assistantState(fallback: { .unknown })
+            case .url: return .unknown // No loader linked yet.
+            case .injectedModel(let native):
+                guard let instance = native.instance as? any LanguageModel else { return .unsupported }
+                return instance.assistantState(fallback: native.availability)
+            }
+        }
+        #endif
+        return .unsupported
+    }
 
 	/// Provider-specific guidance is owned by the Apple adapter, not the views.
 	public static func message(for state: SBJAssistantState) -> String? {

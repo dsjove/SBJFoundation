@@ -93,7 +93,6 @@ public struct SBJSemanticReadSnapshot: Sendable {
 	}
 
 	public let rootType: String
-    public let rootWord: String
     let traversalOptions: SBJTraversalOptions
 	public let entries: [Entry]
 	private let root: Node
@@ -101,10 +100,9 @@ public struct SBJSemanticReadSnapshot: Sendable {
 	public var declarationCount: Int { staticStructure.declarations.count }
 	public var maximumDepth: Int { entries.map(\.depth).max() ?? 0 }
 
-	public init<Root>(instance: Root, rootWord: String = "root", traversalOptions: SBJTraversalOptions = .all) throws {
+	public init<Root>(instance: Root, traversalOptions: SBJTraversalOptions = .all) throws {
 		let rootType = Swift.type(of: instance as Any)
 		self.rootType = String(describing: rootType)
-        self.rootWord = rootWord.isEmpty ? "root" : rootWord
         self.traversalOptions = traversalOptions
 		let root = try Self.build(instance as Any, type: rootType, path: "$", name: "$",
 								  title: (rootType as? any SBJNomenclatureProviding.Type)?.nomenclature.nonEmptyTitle ?? String(describing: rootType),
@@ -130,28 +128,21 @@ public struct SBJSemanticReadSnapshot: Sendable {
 	}
 
 	/// The complete type-derived definition, independent of instance contents.
-    public func structuralDescription() -> String { yamlStructure(rootWord: rootWord) }
+    public func structuralDescription() -> String { keyDump() }
 
-    func structuralDescription(usesTemplates: Bool) -> String {
-        yamlStructure(rootWord: rootWord, usesTemplates: usesTemplates)
+    public var documentValue: SBJSemanticValue { root.readValue }
+
+    public var schemaRoot: SBJKeyPathSchema.Node? { staticStructure.schemaRoot }
+
+    func schemaEntries() -> [SBJKeyPathSchema.Entry] {
+        guard let root = staticStructure.schemaRoot else { return [] }
+        return SBJKeyPathSchema.entries(root)
     }
 
-    func yamlStructure(rootWord: String, usesTemplates: Bool = true) -> String {
-        guard let root = staticStructure.yamlRoot else { return "" }
-        return SBJYAMLStructure.render(root, rootWord: rootWord, usesTemplates: usesTemplates)
-    }
+    func keyDump() -> String { schemaEntries().map(\.text).joined(separator: "\n") }
 
     func declaredName(for path: [SBJStaticReadStructure.Step]) -> String? {
         staticStructure.declarations.first { $0.path == path }?.title
-    }
-
-    // The native tool argument is an array to preserve literal periods in keys.
-    // The first component is the application-supplied root name.
-    func relativeToolPath(_ path: [String]) throws -> [String] {
-        guard path.first == rootWord else {
-            throw SBJLeafMutationError.resolution(SBJSemanticReadResult.error("Key path must start with \(rootWord).").promptText)
-        }
-        return Array(path.dropFirst())
     }
 
     /// Walk the declared shape and the corresponding runtime node together.
@@ -260,6 +251,9 @@ public struct SBJSemanticReadSnapshot: Sendable {
         var node: Node? = root
         let declarations = staticStructure.declarations
         var declaration = declarations.first { $0.path.isEmpty }
+        // The model schema describes dictionary values directly. The public
+        // typed API retains explicit key/value entry fields for Swift callers.
+        let modelPath = keys.contains { if case .text = $0 { return true }; return false }
         var status: SBJSemanticReadResult.State?
         func failure(_ message: String) -> SBJSemanticReadResult { .error(message) }
         func immediate(_ parent: [Step]) -> [SBJStaticReadStructure.Declaration] {
@@ -277,6 +271,28 @@ public struct SBJSemanticReadSnapshot: Sendable {
                 return parent.children.first(where: { $0.name == "payload" })?.children.first { $0.name == name }
             case .member: return nil
             }
+        }
+        func declared(_ path: [Step]) -> SBJStaticReadStructure.Declaration? {
+            declarations.first { $0.path == path }
+        }
+        func memberPath(_ parent: [Step], kind: SBJStaticReadStructure.Kind?) -> [Step] {
+            let member = parent + [.member]
+            return modelPath && kind == .dictionary ? member + [.field("value")] : member
+        }
+        // Does this component address a structural child rather than select
+        // a member? Set layers are transparent in generated structural paths.
+        func matchesMemberField(_ name: String, parent: [Step], kind: SBJStaticReadStructure.Kind?) -> Bool {
+            var candidate = memberPath(parent, kind: kind)
+            while declared(candidate)?.kind == .set && modelPath { candidate.append(.member) }
+            return !matchingFields(name, in: immediate(candidate)).isEmpty
+        }
+        func enterMember(kind: SBJStaticReadStructure.Kind?) {
+            path = memberPath(path, kind: kind)
+            if modelPath, kind == .dictionary, let entry = node {
+                node = select(.field("value"), from: entry)
+                if node == nil { location = nil; status = .missing }
+            }
+            declaration = declared(path)
         }
         func memberKeys(_ collection: Node) -> SBJSemanticReadResult.CollectionKeys {
             let names = collection.children.map { $0.dictionaryKey ?? $0.title }
@@ -296,11 +312,28 @@ public struct SBJSemanticReadSnapshot: Sendable {
             return .init(members: members, unaddressableCount: collection.children.count - members.count)
         }
         func memberRequired(_ collection: Node, at index: Int, action: SBJSemanticReadResult.KeyAction, reason: String) -> SBJSemanticReadResult {
-            .memberRequired(.init(action: action, keyPosition: index + 2, 
+            .memberRequired(.init(action: action, keyPosition: index + 1, 
                                   available: memberKeys(collection), reason: reason))
         }
         for (index, component) in keys.enumerated() {
             if node?.kind == .absent { node = nil; status = .unset }
+            // Structural metadata paths omit set selectors. Walk those
+            // layers statically without choosing an arbitrary live member.
+            if modelPath, operation == .describe, case .text(let text) = component,
+               !component.isLiteralMember, declaration?.kind == .set {
+                var candidate = path + [.member]
+                while declared(candidate)?.kind == .set { candidate.append(.member) }
+                let kind = declared(candidate)?.kind
+                if !matchingFields(text, in: immediate(candidate)).isEmpty ||
+                   (text == "*" && (kind == .array || kind == .dictionary)) {
+                    path = candidate
+                    declaration = declared(path)
+                    node = nil
+                    location = nil
+                }
+            }
+            let containerKind = declaration?.kind
+            let declaredCollection = containerKind == .array || containerKind == .dictionary || containerKind == .set
             let key: SBJSemanticKey
             switch component {
             case .typed(let typed): key = typed
@@ -315,8 +348,12 @@ public struct SBJSemanticReadSnapshot: Sendable {
                     } else if node?.kind == .array, text.hasPrefix("@"), let ordinal = Int(text.dropFirst()) {
                         key = .ordinal(ordinal)
                     } else { key = .name(text) }
-                } else if text == "*", operation == .describe { key = .name(text) }
-                else { key = .field(text) }
+                } else if text == "*" && (operation == .describe || declaredCollection) {
+                    key = .name(text)
+                } else if modelPath, node == nil, declaredCollection {
+                    // A collection with no live value cannot resolve a concrete member.
+                    key = .name(text)
+                } else { key = .field(text) }
             }
             switch key {
             case .field(let name):
@@ -343,15 +380,22 @@ public struct SBJSemanticReadSnapshot: Sendable {
                 declaration = next
             case .name, .ordinal, .contentContains, .contentEquals:
                 if case .name("*") = key, operation == .describe, !keys[index].isLiteralMember {
-                    guard node?.kind.isCollection == true || declaration?.isCollection == true else { return failure(SBJAIInstructions.notCollection) }
-                    path.append(.member)
-                    declaration = declarations.first { $0.path == path }
+                    guard containerKind == .array || containerKind == .dictionary || (!modelPath && containerKind == .set) else {
+                        return failure(SBJAIInstructions.notCollection)
+                    }
                     node = nil
+                    location = nil
+                    enterMember(kind: containerKind)
                     continue
                 }
                 guard let current = node else { return .status(status ?? .missing) }
                 guard current.kind.isCollection else { return failure(SBJAIInstructions.expectedField(index + 1)) }
                 if case .name("*") = key, !keys[index].isLiteralMember {
+                    // A wildcard in a generated path belongs to an array or
+                    // dictionary. A preceding set needs an explicit live key.
+                    if modelPath, current.kind == .set {
+                        return memberRequired(current, at: index, action: .insert, reason: SBJAIInstructions.insertMember)
+                    }
                     return memberRequired(current, at: index, action: .replace, reason: SBJAIInstructions.replaceMember)
                 }
                 let matches: [Node]
@@ -375,7 +419,7 @@ public struct SBJSemanticReadSnapshot: Sendable {
                 guard matches.count == 1 else {
                     // A numeric string at a collection may be a genuine member name.
                     // Only after lookup fails, check whether it is a declared member field.
-                    if matches.isEmpty, case .name(let name) = key, !matchingFields(name, in: immediate(path + [.member])).isEmpty {
+                    if matches.isEmpty, case .name(let name) = key, matchesMemberField(name, parent: path, kind: containerKind) {
                         return memberRequired(current, at: index, action: .insert, reason: SBJAIInstructions.insertMember)
                     }
                     return memberRequired(current, at: index, action: .replace, reason: matches.isEmpty ? SBJAIInstructions.replaceMember : SBJAIInstructions.ambiguousMember)
@@ -383,14 +427,13 @@ public struct SBJSemanticReadSnapshot: Sendable {
                 node = matches[0]
                 if let component = node?.mutationComponent { if !component.isEmpty { location?.append(component) } }
                 else { location = nil }
-                path.append(.member)
-                declaration = declarations.first { $0.path == path }
+                enterMember(kind: containerKind)
             }
         }
         if operation == .describe, let declaration { return .description(declaration.metadata) }
         guard let node else { return .status(status ?? .missing) }
         resolved?(node, location)
-        let state: SBJSemanticReadResult.State? = node.kind == .absent ? .unset : (operation == .read && node.hasContent == false ? .empty : nil)
+        let state: SBJSemanticReadResult.State? = node.kind == .absent ? .unset : ((operation == .read && node.hasContent == false) || (operation == .count && node.kind.isCollection && node.children.isEmpty) ? .empty : nil)
         let memberCount = node.optionalCount != nil && node.kind.isCollection ? node.children.count : nil
         switch operation {
         case .read:

@@ -56,11 +56,10 @@ struct SBJMemberSelectionTests {
     @Test func selectorSyntaxDoesNotShadowLiteralKeys() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJMemberSelectionFixture())
         let lookup = try fieldName(snapshot, [.field("lookup")])
-        let value = try fieldName(snapshot, [.field("lookup"), .member, .field("value")])
         let keys = try snapshot.modelQuery(.keys, stringKeyPath: [lookup])
         #expect(keys.available?.members.contains(where: { $0.key == "literal:where content has:book" }) == true)
-        #expect(try snapshot.modelQuery(.read, stringKeyPath: [lookup, "literal:where content has:book", value]).readValue == .text("literal value"))
-        #expect(try snapshot.modelQuery(.read, stringKeyPath: [lookup, "where content has:book", value]).readValue == .text("Book of spells"))
+        #expect(try snapshot.modelQuery(.read, stringKeyPath: [lookup, "literal:where content has:book"]).readValue == .text("literal value"))
+        #expect(try snapshot.modelQuery(.read, stringKeyPath: [lookup, "where content has:book"]).readValue == .text("Book of spells"))
     }
 
     @Test func bothMutationToolsUseContentResolution() throws {

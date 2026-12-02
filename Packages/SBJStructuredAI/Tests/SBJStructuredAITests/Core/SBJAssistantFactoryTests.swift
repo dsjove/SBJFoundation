@@ -1,6 +1,9 @@
 import Foundation
 import Testing
 import SBJStructuredAI
+#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
+import FoundationModels
+#endif
 
 @Suite("Public assistant factory")
 @MainActor
@@ -24,7 +27,61 @@ struct SBJAssistantFactoryTests {
         #expect(assistant == nil)
     }
 
+    @Test func noAIIsHiddenAndDoesNotCreateAssistant() async throws {
+        #expect(SBJAIAvailability.state(for: .noAI) == .unsupported)
+        #expect(!SBJAIAvailability.isVisible(for: .noAI))
+        var reads = 0
+        let assistant = try await SBJAIAvailability.makeAssistant(snapshot: {
+            reads += 1
+            return nil as SBJAssistantDocument<Int>?
+        }, domainInstructions: "Test document.", model: .noAI)
+        #expect(assistant == nil)
+        #expect(reads == 0)
+    }
+
+    @Test func explicitSelectionsRespectUnsupportedRuntime() async throws {
+        guard !SBJAIAvailability.supportsBackend else { return }
+        #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
+        let models: [SBJAIModel] = [.noAI, .system, .privateCloudCompute, .url(FileManager.default.temporaryDirectory)]
+        #else
+        let models: [SBJAIModel] = [.noAI]
+        #endif
+        for model in models {
+            #expect(SBJAIAvailability.state(for: model) == .unsupported)
+            #expect(!SBJAIAvailability.isVisible(for: model))
+            var reads = 0
+            let assistant = try await SBJAIAvailability.makeAssistant(snapshot: {
+                reads += 1
+                return nil as SBJAssistantDocument<Int>?
+            }, domainInstructions: "Test document.", model: model)
+            #expect(assistant == nil)
+            #expect(reads == 0)
+        }
+    }
+
     #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
+    @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+    @Test func explicitSystemModelUsesNativeAvailability() async throws {
+        let model = SBJAIModel.model(SystemLanguageModel.default, availability: { .unknown })
+        #expect(SBJAIAvailability.state(for: model) == SBJAIAvailability.state)
+        #expect(SBJAIAvailability.isVisible(for: model) == SBJAIAvailability.isVisible)
+        let result = try await SBJAIAvailability.makeAssistant(snapshot: { nil as SBJAssistantDocument<Int>? }, domainInstructions: "Test document.", model: model)
+        let assistant = try #require(result)
+        #expect(assistant.availabilityState == SBJAIAvailability.state)
+    }
+
+    @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+    @Test func urlLoadingThrowsUntilLinked() async throws {
+        let url = FileManager.default.temporaryDirectory
+        #expect(SBJAIAvailability.state(for: .url(url)) == .unknown)
+        do {
+            _ = try await SBJAIAvailability.makeAssistant(snapshot: { nil as SBJAssistantDocument<Int>? }, domainInstructions: "Test document.", model: .url(url))
+            Issue.record("URL loading should throw until CoreAI is linked")
+        } catch SBJAIModelLoadError.coreAILoaderUnavailable(let actual) {
+            #expect(actual == url)
+        } catch { Issue.record("Unexpected error: \(error)") }
+    }
+
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func hostLifecycleAndFeedbackUseOnlyPublicProtocols() throws {
         var document: SBJAssistantDocument<Int>? = .init(id: "test", revision: 3, model: 42, allowsEditing: false)

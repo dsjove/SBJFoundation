@@ -5,6 +5,7 @@ import SBJStructure
 /// The model-facing definition is derived solely from declared types. Paths
 /// describe declarations, not instance addresses or collection cardinalities.
 struct SBJStaticReadStructure: Sendable {
+    enum Kind: Sendable { case leaf, structure, array, set, dictionary }
 	enum Step: Equatable, Sendable {
 		case field(String), member, enumPayload([String], String), memberName
 	}
@@ -16,7 +17,7 @@ struct SBJStaticReadStructure: Sendable {
 		let description: String
 		let info: SBJNomenclature?
 		let cases: [String]
-		let isCollection: Bool
+		let kind: Kind
 
 		var metadata: SBJSemanticValue {
 			var fields: [String: SBJSemanticValue] = [
@@ -35,12 +36,12 @@ struct SBJStaticReadStructure: Sendable {
 	}
 
     let declarations: [Declaration]
-    let yamlRoot: SBJYAMLStructure.Node?
+    let schemaRoot: SBJKeyPathSchema.Node?
 
     init(type: Any.Type, traversalOptions: SBJTraversalOptions = .all) throws {
         var builder = Builder(traversalOptions: traversalOptions)
         let info = (type as? any SBJNomenclatureProviding.Type)?.nomenclature
-        yamlRoot = try builder.node(type: type, title: info?.nonEmptyTitle ?? String(describing: type),
+        schemaRoot = try builder.node(type: type, title: info?.nonEmptyTitle ?? String(describing: type),
                                    path: [], info: info, description: SBJSemanticDescription.type(type), ancestors: [])
         declarations = builder.declarations
     }
@@ -60,13 +61,14 @@ struct SBJStaticReadStructure: Sendable {
 
 		mutating func node(type declared: Any.Type, title: String, path: [Step], info supplied: SBJNomenclature?,
 						   description: String, ancestors: Set<ObjectIdentifier>,
-						   constraints: [SBJPropertyConstraint] = [], collectionMember: Bool = false, omitDeclaration: Bool = false, hints: [SBJPropertyHint] = [], configuredMemberName: Bool = false) throws -> SBJYAMLStructure.Node? {
+						   constraints: [SBJPropertyConstraint] = [], collectionMember: Bool = false, hints: [SBJPropertyHint] = [], configuredMemberName: Bool = false) throws -> SBJKeyPathSchema.Node? {
 			var type = declared
-			var optional = false
+			var optionalCount = 0
 			while case .optional(let wrapped)? = SBJStructuralType.container(of: type) {
-				optional = true
+				optionalCount += 1
 				type = wrapped
 			}
+			let optional = optionalCount > 0
 			let info = supplied ?? (type as? any SBJNomenclatureProviding.Type)?.nomenclature
 			let identity = ObjectIdentifier(type)
 			guard !ancestors.contains(identity), ancestors.count < 128 else {
@@ -75,7 +77,7 @@ struct SBJStaticReadStructure: Sendable {
 			var next = ancestors
 			next.insert(identity)
 			let container = SBJStructuralType.container(of: type)
-			let kind: SBJYAMLStructure.Kind
+			let kind: Kind
 			switch container {
 			case .array?: kind = .array
 			case .set?: kind = .set
@@ -83,28 +85,36 @@ struct SBJStaticReadStructure: Sendable {
 			default: kind = !SBJStructuralType.isAtomic(type) && (type is any SBJStructured.Type || type is any SBJStructuredEnum.Type) ? .structure : .leaf
 			}
 			let enumeration = type as? any SBJEnumCaseIdentifiable.Type
-			if !omitDeclaration { declarations.append(.init(title: title, path: path, type: String(describing: declared),
+			declarations.append(.init(title: title, path: path, type: String(describing: declared),
 									  description: description, info: info, cases: enumeration?.sbjCaseNames ?? [],
-									  isCollection: container != nil || optional)) }
+									  kind: kind))
 			let projection = SBJConstraintProjection(constraints)
-			var children: [SBJYAMLStructure.Node] = []
-            var nested = false
+			var children: [SBJKeyPathSchema.Node] = []
+            var tags = String(repeating: "o", count: optionalCount)
 			switch container {
 			case .array(let element)?, .set(let element)?:
-				nested = SBJStructuralType.container(of: element) != nil
+				tags += kind == .array ? "a" : "s"
 				if let child = try node(type: element, title: "Element", path: path + [.member], info: nil,
 										description: SBJSemanticDescription.join([SBJSemanticDescription.type(element), SBJSemanticDescription.rules(projection.collectionElement.constraints)]),
-										ancestors: next, constraints: projection.collectionElement.constraints, collectionMember: true, omitDeclaration: !nested, configuredMemberName: SBJStructuralCollectionKeys.title(in: hints) != nil) {
-					// Collection element shape is implicit; nested collections retain a node.
-					children = nested ? [child] : child.children
+										ancestors: next, constraints: projection.collectionElement.constraints, collectionMember: true, configuredMemberName: SBJStructuralCollectionKeys.title(in: hints) != nil) {
+					// Fold all wrappers into the field tag. Preserve the original
+                    // element declaration path for the typed resolver.
+                    tags += child.tags
+                    children = child.children
 				}
 			case .dictionary(let key, let value)?:
+                tags += "d"
 				let entryPath = path + [.member]
-				let keyNode = try node(type: key, title: "Key", path: entryPath + [.field("key")], info: nil,
+				_ = try node(type: key, title: "Key", path: entryPath + [.field("key")], info: nil,
 									   description: SBJSemanticDescription.join([SBJSemanticDescription.type(key), SBJSemanticDescription.rules(projection.dictionaryKey.constraints)]), ancestors: next, constraints: projection.dictionaryKey.constraints)
 				let valueNode = try node(type: value, title: "Value", path: entryPath + [.field("value")], info: nil,
 										 description: SBJSemanticDescription.join([SBJSemanticDescription.type(value), SBJSemanticDescription.rules(projection.dictionaryValue.constraints)]), ancestors: next, constraints: projection.dictionaryValue.constraints, collectionMember: true, configuredMemberName: SBJStructuralCollectionKeys.title(in: hints) != nil)
-				children = [keyNode, valueNode].compactMap { $0 }
+				// Preserve explicit entry key/value paths in the typed API;
+                // the collection tag describes the dictionary value directly.
+                if let valueNode {
+                    tags += valueNode.tags
+                    children = valueNode.children
+                }
 			default:
 				if SBJStructuralType.isAtomic(type) {
 					break
@@ -115,23 +125,22 @@ struct SBJStaticReadStructure: Sendable {
 				}
 			}
 			if collectionMember, configuredMemberName, kind == .structure, !SBJCollectionItemIdentification.hasDeclaredName(type) {
-				declarations.append(.init(title: "name", path: path + [.memberName], type: "String?", description: SBJAIInstructions.memberNameDescription, info: nil, cases: [], isCollection: false))
-				children.append(.init(title: "name", kind: .leaf, optional: true, children: []))
+				declarations.append(.init(title: "name", path: path + [.memberName], type: "String?", description: SBJAIInstructions.memberNameDescription, info: nil, cases: [], kind: .leaf))
+				children.append(.init(title: "name", tags: "o", children: []))
 			}
 			// Empty structures are omitted, but optional presence and collection
 			// counts remain addressable even when their element type is opaque.
-			if kind == .structure, children.isEmpty, !optional, enumeration == nil {
-				if !omitDeclaration { declarations.removeLast() }
+			if kind == .structure, children.isEmpty, !optional, enumeration == nil, !collectionMember {
+				declarations.removeLast()
 				return nil
 			}
-            return .init(title: title, aliases: Self.aliases(title, info), kind: kind,
-                         optional: optional, children: children,
-                         nested: nested)
+            return .init(title: title, aliases: Self.aliases(title, info),
+                         tags: tags, children: children)
 
 		}
 
-		mutating func properties<Root: SBJStructured>(_ type: Root.Type, path: [Step], ancestors: Set<ObjectIdentifier>) throws -> [SBJYAMLStructure.Node] {
-			var result: [SBJYAMLStructure.Node] = []
+		mutating func properties<Root: SBJStructured>(_ type: Root.Type, path: [Step], ancestors: Set<ObjectIdentifier>) throws -> [SBJKeyPathSchema.Node] {
+			var result: [SBJKeyPathSchema.Node] = []
 			for declaration in SBJStructuralTraversal.definition(of: type, options: traversalOptions) {
 				let property = declaration.metadata
 				if let child = try node(type: declaration.valueType, title: declaration.displayName,
@@ -147,7 +156,7 @@ struct SBJStaticReadStructure: Sendable {
 			let type: ObjectIdentifier
 		}
 
-		mutating func enumChildren<Root: SBJStructuredEnum>(_ type: Root.Type, path: [Step], ancestors: Set<ObjectIdentifier>) throws -> [SBJYAMLStructure.Node] {
+		mutating func enumChildren<Root: SBJStructuredEnum>(_ type: Root.Type, path: [Step], ancestors: Set<ObjectIdentifier>) throws -> [SBJKeyPathSchema.Node] {
 			// Merge same-named, same-typed payloads. Case membership is retained
 			// in the read path; a declaration never selects an inactive payload.
 			var groups: [(name: String, type: Any.Type, cases: [String])] = []
@@ -163,7 +172,7 @@ struct SBJStaticReadStructure: Sendable {
 					}
 				}
 			}
-			var result: [SBJYAMLStructure.Node] = []
+			var result: [SBJKeyPathSchema.Node] = []
 			for group in groups {
 				let ambiguous = groups.filter { $0.name == group.name }.count > 1
 				let title = ambiguous ? group.name + " " + group.cases.joined(separator: "/") : group.name

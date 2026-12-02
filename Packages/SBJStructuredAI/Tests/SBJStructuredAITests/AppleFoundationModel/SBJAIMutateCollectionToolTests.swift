@@ -1,4 +1,4 @@
-#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS)
+#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
 import Foundation
 import FoundationModels
 import Testing
@@ -9,7 +9,7 @@ struct SBJAIMutateCollectionToolTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func returnsCountAndActualReviewOutcome() async throws {
         let tool = SBJAIMutateCollectionTool { request in
-            #expect(request.keyPath == ["root", "Items"])
+            #expect(request.keyPath == ["Items"])
             if request.operation == "count" { return "value: 2" }
             #expect(request.member == "@1")
             #expect(request.position == 2)
@@ -17,10 +17,10 @@ struct SBJAIMutateCollectionToolTests {
             return SBJAIInstructions.mutationApplied
         }
         #expect(tool.name == "mutateCollection")
-        #expect(try await tool.call(arguments: .init(keyPath: ["root", "Items"], operation: "count", member: nil, position: nil, value: nil)) == "value: 2")
-        #expect(try await tool.call(arguments: .init(keyPath: ["root", "Items"], operation: "move", member: "@1", position: 2, value: nil)) == "status: applied")
+        #expect(try await tool.call(arguments: .init(keyPath: ["Items"], operation: "count", member: nil, position: nil, value: nil)) == "value: 2")
+        #expect(try await tool.call(arguments: .init(keyPath: ["Items"], operation: "move", member: "@1", position: 2, value: nil)) == "status: applied")
         let rejected = SBJAIMutateCollectionTool { _ in SBJAIInstructions.mutationRejected }
-        #expect(try await rejected.call(arguments: .init(keyPath: ["root", "Items"], operation: "clear", member: nil, position: nil, value: nil)) == "status: rejected")
+        #expect(try await rejected.call(arguments: .init(keyPath: ["Items"], operation: "clear", member: nil, position: nil, value: nil)) == "status: rejected")
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
