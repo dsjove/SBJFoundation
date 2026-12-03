@@ -11,30 +11,79 @@ struct SBJStructuralEncodingTests {
         let root = Node(title: "root", children: [
             .init(title: "First", children: body),
             .init(title: "Second", children: body),
-            .init(title: "Third", tags: "a", children: body)
+            .init(title: "Third", aliases: ["alternate"], tags: "a", children: body)
         ])
-        let plain = SBJYAMLStructuralEncoding().encodeSchema(root)
-        let anchored = SBJYAMLStructuralEncoding(useAnchors: true).encodeSchema(root)
+        let plain = SBJYAMLStructuralEncoding(useAnchors: false).encodeSchema(root)
+        let anchored = SBJYAMLStructuralEncoding().encodeSchema(root)
+        #expect(SBJYAMLStructuralEncoding().useAnchors)
+        #expect(anchored == SBJYAMLStructuralEncoding(useAnchors: true).encodeSchema(root))
         #expect(!plain.contains("&s1"))
         #expect(!plain.contains("*s1"))
         #expect(anchored.contains("first: *s1"))
         #expect(anchored.contains("second: *s1"))
-        #expect(anchored.contains("third: !a\n"))
+        #expect(anchored.contains("!a third: *s1 # alternate"))
         #expect(anchored.utf8.count < plain.utf8.count)
-        #expect(plain.contains("hit points: !o null # hp"))
+        #expect(plain.contains("!o hit points: # hp"))
     }
 
-    @Test func defaultAndYAMLUseSameSnapshot() throws {
+    @Test func yamlAnchorIdentityPreservesChildMetadata() {
+        let root = Node(title: "root", children: [
+            .init(title: "First", children: [.init(title: "Name", aliases: ["label"], children: [])]),
+            .init(title: "Second", children: [.init(title: "NAME", aliases: ["LABEL"], children: [])]),
+            .init(title: "Third", children: [.init(title: "Name", aliases: ["other"], children: [])]),
+            .init(title: "Fourth", children: [.init(title: "Name", aliases: ["label"], tags: "o", children: [])])
+        ])
+        let encoded = SBJYAMLStructuralEncoding().encodeSchema(root)
+        #expect(encoded.contains("first: *s1"))
+        #expect(encoded.contains("second: *s1"))
+        #expect(encoded.contains("third:\n    name: # other"))
+        #expect(encoded.contains("fourth:\n    !o name: # label"))
+        #expect(!encoded.contains("&s2"))
+    }
+
+    @Test func yamlSchemaOmitsExplicitNullLeaves() {
+        let root = Node(title: "root", children: [
+            .init(title: "Name", children: []),
+            .init(title: "Age", tags: "o", children: []),
+            .init(title: "Notes", aliases: ["remarks"], tags: "a", children: []),
+            .init(title: "Health", children: [.init(title: "HP", children: [])])
+        ])
+        let expected = "document:\n  name:\n  !o age:\n  !a notes: # remarks\n  health:\n    hp:"
+        for useAnchors in [false, true] {
+            #expect(SBJYAMLStructuralEncoding(useAnchors: useAnchors).encodeSchema(root) == expected)
+        }
+    }
+
+    @Test func expandedAndYAMLUseSameSnapshot() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJNestedSchemaFixture())
         let flat = SBJExpandedKeyPathEncoding()
         let yaml = SBJYAMLStructuralEncoding()
         #expect(flat.encodeKeyPaths(snapshot) == snapshot.structuralDescription())
         #expect(yaml.encodeKeyPaths(snapshot).contains("equipment:"))
-        #expect(yaml.encodeKeyPaths(snapshot).contains("!aodds"))
-        #expect(flat.completeInstructions(domain: "Test", snapshot: snapshot) == SBJAIInstructions.completeInstructions(domain: "Test", keyDump: snapshot.structuralDescription()))
+        #expect(yaml.encodeKeyPaths(snapshot).contains("!aodds equipment:"))
+        #expect(flat.completeInstructions(domain: "Test", snapshot: snapshot) == flat.baseInstructions(domain: "Test") + "\n\n" + flat.structureHeading + "\n" + snapshot.structuralDescription())
+        #expect(yaml.completeInstructions(domain: "Test", snapshot: snapshot).hasSuffix(yaml.encodeKeyPaths(snapshot)))
         #expect(!yaml.completeInstructions(domain: "Test", snapshot: snapshot).contains("─── document snapshot ───"))
         let withDocument = SBJYAMLStructuralEncoding(includeDocumentInInstructions: true)
         #expect(withDocument.completeInstructions(domain: "Test", snapshot: snapshot).hasSuffix(withDocument.encodeDocument(snapshot)))
+    }
+
+    @Test func sessionPolicyIsIndependentOfStrategy() throws {
+        let snapshot = try SBJSemanticReadSnapshot(instance: SBJNestedSchemaFixture())
+        let encoding = InstructionProbeEncoding()
+        let instructions = SBJSessionInstructions(domain: "Domain first", encoding: encoding)
+        let full = instructions.complete(snapshot: snapshot)
+        #expect(full.hasPrefix("Domain first\n\n"))
+        #expect(full.contains("probe schema guidance"))
+        #expect(full.contains("probe path guidance"))
+        #expect(full.contains("probe read guidance"))
+        #expect(full.contains("Require user approval"))
+        #expect(full.contains("Use readValue for actual values"))
+        #expect(full.contains("─── probe schema ───\nprobe schema data"))
+        #expect(full.hasSuffix("probe document data"))
+        #expect(!full.contains("The key listing is the complete declared schema"))
+        #expect(!full.contains("The YAML document mapping is the declared schema"))
+        #expect(full == encoding.completeInstructions(domain: "Domain first", snapshot: snapshot))
     }
 
     @Test func readResultUsesSelectedEncoding() {
@@ -43,4 +92,17 @@ struct SBJStructuralEncodingTests {
         #expect(SBJYAMLStructuralEncoding().encodeReadResult(result) == "value:\n  \"hp\": 42")
         #expect(SBJYAMLStructuralEncoding().encodeReadResult(.status(.unset)) == "status: unset")
     }
+}
+
+private struct InstructionProbeEncoding: SBJStructuralEncoding {
+    let name = "Instruction probe"
+    let schemaInstructions = "probe schema guidance"
+    let keyPathInstructions = "probe path guidance"
+    let readInstructions = "probe read guidance"
+    let documentInstructions = "probe document guidance"
+    let structureHeading = "─── probe schema ───"
+    let includeDocumentInInstructions = true
+    func encodeKeyPaths(_ snapshot: SBJSemanticReadSnapshot) -> String { "probe schema data" }
+    func encodeDocument(_ snapshot: SBJSemanticReadSnapshot) -> String { "probe document data" }
+    func encodeValue(_ value: SBJSemanticValue) -> String { "probe value" }
 }

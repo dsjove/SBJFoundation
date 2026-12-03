@@ -48,6 +48,8 @@ public enum SBJAIModel {
 /// Model selection on platforms without the native backend.
 public enum SBJAIModel {
     case noAI
+
+    public var enabled: Bool { false }
 }
 #endif
 
@@ -72,16 +74,16 @@ public enum SBJAIAvailability {
 		persist: (@MainActor (Root, String, Int, @escaping @MainActor (Result<Void, Error>) -> Void) -> Void)? = nil,
 		domainInstructions: String,
         traversalOptions: SBJTraversalOptions = .all,
-        structuralEncoding: any SBJStructuralEncoding = SBJExpandedKeyPathEncoding(),
+        structuralEncoding: any SBJStructuralEncoding = SBJYAMLStructuralEncoding(),
 		diagnostic: (@MainActor (SBJAssistantDiagnostic, UUID, Int) -> Void)? = nil,
 		displayError: @escaping @MainActor (String) -> String = { $0 }
 	) -> (any SBJAssistantCoordinating & SBJAssistantPresenting)? {
 		#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
 		if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
-			return SBJAIAssistantCoordinator(
-				snapshot: snapshot, persist: persist, domainInstructions: domainInstructions, traversalOptions: traversalOptions, structuralEncoding: structuralEncoding,
+			return SBJAIAssistantCoordinator(context: .init(
+				snapshot: snapshot, persist: persist, domainInstructions: domainInstructions, model: SystemLanguageModel.default, modelIsPrepared: false, modelAvailability: { .ready }, traversalOptions: traversalOptions, structuralEncoding: structuralEncoding,
 				diagnostic: diagnostic, displayError: displayError
-			)
+			))
 		}
 		#endif
 		return nil
@@ -93,7 +95,7 @@ public enum SBJAIAvailability {
 		domainInstructions: String,
         model: SBJAIModel,
         traversalOptions: SBJTraversalOptions = .all,
-        structuralEncoding: any SBJStructuralEncoding = SBJExpandedKeyPathEncoding(),
+        structuralEncoding: any SBJStructuralEncoding = SBJYAMLStructuralEncoding(),
 		diagnostic: (@MainActor (SBJAssistantDiagnostic, UUID, Int) -> Void)? = nil,
 		displayError: @escaping @MainActor (String) -> String = { $0 }
 	) async throws -> (any SBJAssistantCoordinating & SBJAssistantPresenting)? {
@@ -101,11 +103,11 @@ public enum SBJAIAvailability {
         if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
             guard let (instance, availability) = try await model.resolve() else { return nil }
             try Task.checkCancellation()
-            return SBJAIAssistantCoordinator(
+            return SBJAIAssistantCoordinator(context: .init(
                 snapshot: snapshot, persist: persist, domainInstructions: domainInstructions,
-                model: instance, modelAvailability: availability, traversalOptions: traversalOptions, structuralEncoding: structuralEncoding,
+                model: instance, modelIsPrepared: true, modelAvailability: availability, traversalOptions: traversalOptions, structuralEncoding: structuralEncoding,
                 diagnostic: diagnostic, displayError: displayError
-            )
+            ))
         }
 		#endif
         return nil

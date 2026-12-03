@@ -8,6 +8,25 @@ import Testing
 @MainActor
 struct SBJAIAssistantCoordinatorTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+    @Test func publicFactoriesDefaultToYAML() async throws {
+        let document = SBJAssistantDocument(id: "test", revision: 1, model: 42, allowsEditing: false)
+        let snapshot = try SBJSemanticReadSnapshot(instance: document.model)
+        let expected = SBJYAMLStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: snapshot)
+        let firstResult = SBJAIAvailability.makeAssistant(snapshot: { document }, domainInstructions: "Test document.")
+        let first = try #require(firstResult)
+        first.printInstructions()
+        #expect(first.messages.last?.text == expected)
+        let secondResult = try await SBJAIAvailability.makeAssistant(snapshot: { document }, domainInstructions: "Test document.", model: .system)
+        let second = try #require(secondResult)
+        second.printInstructions()
+        #expect(second.messages.last?.text == expected)
+        let explicitResult = SBJAIAvailability.makeAssistant(snapshot: { document }, domainInstructions: "Test document.", structuralEncoding: SBJExpandedKeyPathEncoding())
+        let explicit = try #require(explicitResult)
+        explicit.printInstructions()
+        #expect(explicit.messages.last?.text == SBJExpandedKeyPathEncoding().completeInstructions(domain: "Test document.", snapshot: snapshot))
+    }
+
+    @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func toolRegistrationRespectsEditingAndPersistence() throws {
         let editable = SBJAssistantDocument(id: "test", revision: 1, model: SBJTransactionFixture(), allowsEditing: true)
         let readOnly = SBJAssistantDocument(id: "test", revision: 1, model: SBJTransactionFixture(), allowsEditing: false)
@@ -31,7 +50,7 @@ struct SBJAIAssistantCoordinatorTests {
         coordinator.printInstructions()
         #expect(coordinator.messages.count == 1)
         #expect(coordinator.messages.last?.speaker == .diagnostic)
-        let expected = SBJAIInstructions.completeInstructions(domain: "Test document.", keyDump: context.structuralDescription())
+        let expected = SBJYAMLStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: context)
         #expect(coordinator.messages.last?.text == expected)
         #expect(coordinator.exportText.contains(expected))
         #expect(coordinator.sessionInstructions == nil)
@@ -43,7 +62,7 @@ struct SBJAIAssistantCoordinatorTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func instructionsStartWithDomain() {
         let coordinator = SBJAIAssistantCoordinator<Int>(snapshot: { nil }, domainInstructions: "The business domain is Inventory Record.")
-        #expect(coordinator.instructions == SBJAIInstructions.baseInstructions(domain: "The business domain is Inventory Record."))
+        #expect(coordinator.instructions == SBJYAMLStructuralEncoding().baseInstructions(domain: "The business domain is Inventory Record."))
         #expect(coordinator.instructions.contains("readKeys"))
         #expect(!coordinator.instructions.contains("nextOffset"))
     }
@@ -61,6 +80,19 @@ struct SBJAIAssistantCoordinatorTests {
         let original = Transcript(entries: [initial, first, answer1, second, answer2, third, answer3, failed])
         let condensed = SBJAIAssistantCoordinator<Int>.condensedTranscript(original)
         #expect(Array(condensed).map(\.id) == [initial, second, answer2, third, answer3].map(\.id))
+    }
+
+    @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+    @Test func recoveryRequiresRemovableHistory() {
+        let initial = Transcript.Entry.instructions(.init(segments: [], toolDefinitions: []))
+        let prompt = Transcript.Entry.prompt(.init(segments: []))
+        let answer = Transcript.Entry.response(.init(segments: []))
+        let fresh = SBJAIAssistantCoordinator<Int>.recoveryTranscript(Transcript(entries: [initial]))
+        #expect(fresh == nil)
+        let failed = SBJAIAssistantCoordinator<Int>.recoveryTranscript(Transcript(entries: [initial, prompt]))
+        #expect(failed == nil)
+        let recovered = SBJAIAssistantCoordinator<Int>.recoveryTranscript(Transcript(entries: [initial, prompt, answer]))
+        #expect(recovered.map { Array($0).map(\.id) } == [initial.id])
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)

@@ -28,6 +28,7 @@ struct SBJAssistantFactoryTests {
     }
 
     @Test func noAIIsHiddenAndDoesNotCreateAssistant() async throws {
+        #expect(!SBJAIModel.noAI.enabled)
         #expect(SBJAIAvailability.state(for: .noAI) == .unsupported)
         #expect(!SBJAIAvailability.isVisible(for: .noAI))
         var reads = 0

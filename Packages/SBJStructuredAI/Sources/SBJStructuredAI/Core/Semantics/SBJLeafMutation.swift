@@ -3,11 +3,11 @@ import SBJLocalization
 import SBJStructure
 
 enum SBJLeafMutationError: LocalizedError {
-    case notLeaf, resolution(String), immutable, unsupportedValue, invalidValue
+    case notLeaf, resolution(SBJSemanticReadResult), immutable, unsupportedValue, invalidValue
     var errorDescription: String? {
         switch self {
         case .notLeaf: "Select an existing writable leaf."
-        case .resolution(let message): message
+        case .resolution(let result): result.promptText
         case .immutable: "The selected value is read-only."
         case .unsupportedValue: "This leaf type has no mutation adapter."
         case .invalidValue: "The replacement is invalid for this leaf type."

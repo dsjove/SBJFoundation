@@ -38,7 +38,7 @@ struct SBJStaticReadStructure: Sendable {
     let declarations: [Declaration]
     let schemaRoot: SBJKeyPathSchema.Node?
 
-    init(type: Any.Type, traversalOptions: SBJTraversalOptions = .all) throws {
+    init(type: Any.Type, traversalOptions: SBJTraversalOptions) throws {
         var builder = Builder(traversalOptions: traversalOptions)
         let info = (type as? any SBJNomenclatureProviding.Type)?.nomenclature
         schemaRoot = try builder.node(type: type, title: info?.nonEmptyTitle ?? String(describing: type),
@@ -125,7 +125,7 @@ struct SBJStaticReadStructure: Sendable {
 				}
 			}
 			if collectionMember, configuredMemberName, kind == .structure, !SBJCollectionItemIdentification.hasDeclaredName(type) {
-				declarations.append(.init(title: "name", path: path + [.memberName], type: "String?", description: SBJAIInstructions.memberNameDescription, info: nil, cases: [], kind: .leaf))
+				declarations.append(.init(title: "name", path: path + [.memberName], type: "String?", description: SBJSemanticMessages.memberNameDescription, info: nil, cases: [], kind: .leaf))
 				children.append(.init(title: "name", tags: "o", children: []))
 			}
 			// Empty structures are omitted, but optional presence and collection
@@ -178,7 +178,7 @@ struct SBJStaticReadStructure: Sendable {
 				let title = ambiguous ? group.name + " " + group.cases.joined(separator: "/") : group.name
 				if let child = try node(type: group.type, title: title,
 										path: path + [.enumPayload(group.cases, group.name)], info: nil,
-										description: SBJSemanticDescription.join([SBJSemanticDescription.type(group.type), SBJAIInstructions.casesDescription(group.cases)]),
+										description: SBJSemanticDescription.join([SBJSemanticDescription.type(group.type), SBJSemanticMessages.casesDescription(group.cases)]),
 										ancestors: ancestors) { result.append(child) }
 			}
 			return result

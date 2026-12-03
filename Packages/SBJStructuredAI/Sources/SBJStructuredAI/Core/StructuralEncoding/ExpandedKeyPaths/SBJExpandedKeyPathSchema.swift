@@ -19,22 +19,34 @@ extension SBJKeyPathSchema {
     /// represented by their own rows and by wildcard components in descendants.
     struct Entry: Sendable {
         let keys: [String]
+        let wildcardPositions: Set<Int>
         let tag: String
         let aliases: [String]
-        var pathText: String { keys.map { $0 == "*" ? $0 : SBJKeyPathSchema.scalar($0) }.joined(separator: ", ") }
-        var text: String { pathText + (tag.isEmpty ? "" : " !" + tag) + (aliases.isEmpty ? "" : " # " + aliases.map { $0.contains(",") || $0.contains("\n") || $0.contains("\r") ? SBJKeyPathSchema.scalar($0) : $0 }.joined(separator: ", ")) }
+        var pathText: String { keys.enumerated().map { wildcardPositions.contains($0.offset) ? "*" : SBJKeyPathSchema.scalar($0.element) }.joined(separator: ", ") }
+        var text: String { pathText + (tag.isEmpty ? "" : " !" + tag) + (aliases.isEmpty ? "" : " # " + aliases.map { $0.contains(",") || $0.contains("\n") || $0.contains("\r") || $0.contains("#") ? SBJKeyPathSchema.scalar($0) : $0 }.joined(separator: ", ")) }
     }
     static func entries(_ root: Node) -> [Entry] {
         var result: [Entry] = []
-        func visit(_ node: Node, parents: [String]) {
+        func visit(_ node: Node, parents: [String], wildcards: Set<Int>) {
             let path = parents + [node.title.lowercased()]
-            result.append(.init(keys: path, tag: node.tags, aliases: node.aliases.map { $0.lowercased() }))
+            result.append(.init(keys: path, wildcardPositions: wildcards, tag: node.tags, aliases: node.aliases.map { $0.lowercased() }))
             let members = node.tags.filter { $0 == "a" || $0 == "d" }.map { _ in "*" }
-            for child in node.children { visit(child, parents: path + members) }
+            for child in node.children { visit(child, parents: path + members, wildcards: wildcards.union(path.count..<(path.count + members.count))) }
         }
         let members = root.tags.filter { $0 == "a" || $0 == "d" }.map { _ in "*" }
-        for child in root.children { visit(child, parents: members) }
+        for child in root.children { visit(child, parents: members, wildcards: Set(members.indices)) }
         return result
     }
 
+}
+
+// Compatibility and diagnostics for the expanded representation only.
+extension SBJSemanticReadSnapshot {
+    /// The complete expanded type-derived definition, independent of instance contents.
+    public func structuralDescription() -> String { SBJExpandedKeyPathEncoding().encodeKeyPaths(self) }
+
+    func schemaEntries() -> [SBJKeyPathSchema.Entry] {
+        guard let root = schemaRoot else { return [] }
+        return SBJKeyPathSchema.entries(root)
+    }
 }

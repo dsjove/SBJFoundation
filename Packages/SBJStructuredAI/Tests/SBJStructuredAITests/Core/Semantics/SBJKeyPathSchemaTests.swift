@@ -32,11 +32,21 @@ struct SBJKeyPathSchemaTests {
         """)
     }
 
+    @Test func quotesLiteralWildcardAndCommentDelimiter() {
+        let root = Node(title: "root", children: [
+            .init(title: "Items", tags: "a", children: [
+                .init(title: "*", aliases: ["hash#alias"], children: [])
+            ])
+        ])
+        #expect(SBJKeyPathSchema.entries(root).map(\.text) == [
+            "items !a", #"items, *, "*" # "hash#alias""#
+        ])
+    }
+
     @Test func instructionAssembly() {
-        let listing = "first, hit points !o # hp"
         let domain = "Business domain: test"
-        #expect(SBJAIInstructions.completeInstructions(domain: domain, keyDump: listing) ==
-                domain + "\n\n" + SBJAIInstructions.session + "\n\n" + SBJAIInstructions.structureHeading + listing)
+        #expect(SBJSessionInstructions(domain: domain, encoding: SBJExpandedKeyPathEncoding()).base ==
+                domain + "\n\n" + SBJExpandedKeyPathEncoding().instructions.joined(separator: "\n"))
     }
 
     @Test func nestedTagsFromDeclaredSwiftTypes() throws {

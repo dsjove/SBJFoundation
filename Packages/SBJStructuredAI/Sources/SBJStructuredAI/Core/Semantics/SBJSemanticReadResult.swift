@@ -73,7 +73,7 @@ extension SBJSemanticReadResult {
     /// GeneratedContent construction or model-generated result schema is needed.
     var promptText: String { renderPrompt(valueEncoder: Self.render) }
 
-    func renderPrompt(valueEncoder: (SBJSemanticValue) -> String) -> String {
+    public func renderPrompt(valueEncoder: (SBJSemanticValue) -> String) -> String {
         switch self {
         case .value(let read):
             if read.state == .unset { return "status: unset" }
@@ -86,7 +86,7 @@ extension SBJSemanticReadResult {
         case .description(let data): return "description: " + valueEncoder(data)
         case .count(let count):
             return "count: \(count.count)" + (count.memberCount.map { "\nmemberCount: \($0)" } ?? "") + (count.state.map { "\nstatus: " + $0.rawValue } ?? "")
-        case .children: return "error: " + Self.quoted(SBJAIInstructions.unsupportedOperation)
+        case .children: return "error: " + Self.quoted(SBJSemanticMessages.unsupportedOperation)
         }
     }
 

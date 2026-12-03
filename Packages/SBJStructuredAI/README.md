@@ -1,6 +1,6 @@
 # SBJStructuredAI
 
-Natural-language interaction with annotated SBJStructure models without coupling the host UI to Apple Foundation Models. The native model receives a fully expanded key listing and uses typed tools for live reads, collection inspection and reviewed mutations. The package retains its legacy deployment targets; AI is available only on supported OS/device configurations.
+Natural-language interaction with annotated SBJStructure models without coupling the host UI to Apple Foundation Models. The native model receives a complete declared schema using a selectable structural encoding (anchored YAML by default, or YAML without anchors or expanded key paths) and uses typed tools for live reads, collection inspection and reviewed mutations. The package retains its legacy deployment targets; AI is available only on supported OS/device configurations.
 
 ## Example
 
@@ -14,7 +14,9 @@ assistant?.prewarm()
 
 Here `currentDocument` is the host's optional `SBJAssistantDocument` snapshot. Call from the main actor. Supply a persistence callback for editable, structurally mutable documents. The default model is on-device; existing optional Private Cloud Compute support does not require access to build the package.
 
-The full schema and registered tools must fit the selected model's context. If they do not, the assistant reports the measured size without truncation.
+Choose `SBJExpandedKeyPathEncoding()` or `SBJYAMLStructuralEncoding(useAnchors: false)` to compare representations independently of model selection. Both strategies optionally include the live document snapshot in initial instructions; the default is schema only.
+
+The full schema and registered tools must fit the selected model's context. If they do not, the assistant reports the measured size when available without truncation.
 
 ## Validation
 

@@ -8,9 +8,9 @@ enum SBJSemanticDescription {
 	static func nomenclature(_ info: SBJNomenclature?) -> String {
 		guard let info else { return "" }
 		return [
-			info.nonEmptyTitle.map(SBJAIInstructions.titleDescription),
+			info.nonEmptyTitle.map(SBJSemanticMessages.titleDescription),
 			info.details,
-			info.aliases.isEmpty ? nil : SBJAIInstructions.aliasesDescription(info.aliases),
+			info.aliases.isEmpty ? nil : SBJSemanticMessages.aliasesDescription(info.aliases),
 		].compactMap { $0 }.joined(separator: ". ")
 	}
 
@@ -32,8 +32,8 @@ enum SBJSemanticDescription {
 		}
 		return join([
 			property.info?.nonEmptyTitle == nil ? property.displayName : "",
-			SBJAIInstructions.propertyTypeDescription(property.valueType, category: String(describing: property.kind)),
-			SBJAIInstructions.propertyAccessDescription(stored: property.storage == .stored, writable: property.access == .readWrite),
+			SBJSemanticMessages.propertyTypeDescription(property.valueType, category: String(describing: property.kind)),
+			SBJSemanticMessages.propertyAccessDescription(stored: property.storage == .stored, writable: property.access == .readWrite),
 			nomenclature(property.info),
 			rules(constraints, property.hints),
 		])

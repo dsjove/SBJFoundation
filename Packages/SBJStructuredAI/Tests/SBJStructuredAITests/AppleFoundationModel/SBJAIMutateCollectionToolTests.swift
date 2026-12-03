@@ -8,18 +8,19 @@ import Testing
 struct SBJAIMutateCollectionToolTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func returnsCountAndActualReviewOutcome() async throws {
-        let tool = SBJAIMutateCollectionTool { request in
+        let toolContext = testToolContext(try SBJSemanticReadSnapshot(instance: 0))
+        let tool = SBJAIMutateCollectionTool(context: toolContext) { request in
             #expect(request.keyPath == ["Items"])
             if request.operation == "count" { return "value: 2" }
             #expect(request.member == "@1")
             #expect(request.position == 2)
             #expect(request.value == nil)
-            return SBJAIInstructions.mutationApplied
+            return SBJAINativeToolGuidance.mutationApplied
         }
         #expect(tool.name == "mutateCollection")
         #expect(try await tool.call(arguments: .init(keyPath: ["Items"], operation: "count", member: nil, position: nil, value: nil)) == "value: 2")
         #expect(try await tool.call(arguments: .init(keyPath: ["Items"], operation: "move", member: "@1", position: 2, value: nil)) == "status: applied")
-        let rejected = SBJAIMutateCollectionTool { _ in SBJAIInstructions.mutationRejected }
+        let rejected = SBJAIMutateCollectionTool(context: toolContext) { _ in SBJAINativeToolGuidance.mutationRejected }
         #expect(try await rejected.call(arguments: .init(keyPath: ["Items"], operation: "clear", member: nil, position: nil, value: nil)) == "status: rejected")
     }
 

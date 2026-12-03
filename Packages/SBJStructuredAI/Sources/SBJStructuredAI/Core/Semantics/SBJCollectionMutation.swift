@@ -36,7 +36,7 @@ enum SBJCollectionMutation {
         let adapter: any SBJAICollectionAdapter
         if addressesContents {
             guard let inner = optional?.aiWrappedCollection else {
-                throw SBJLeafMutationError.resolution(SBJSemanticReadResult.status(.unset).promptText)
+                throw SBJLeafMutationError.resolution(SBJSemanticReadResult.status(.unset))
             }
             adapter = inner
         } else { adapter = outer }

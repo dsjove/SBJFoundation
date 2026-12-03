@@ -14,10 +14,10 @@ public enum SBJSemanticReadError: LocalizedError, Equatable, Sendable {
 
 	public var errorDescription: String? {
 		switch self {
-		case .graphTooDeep(let path): SBJAIInstructions.graphTooDeep(path)
-		case .duplicatePath(let path): SBJAIInstructions.duplicatePath(path)
-		case .noDocument: SBJAIInstructions.noDocument
-		case .inconsistentPayload(let path): SBJAIInstructions.inconsistentPayload(path)
+		case .graphTooDeep(let path): SBJSemanticMessages.graphTooDeep(path)
+		case .duplicatePath(let path): SBJSemanticMessages.duplicatePath(path)
+		case .noDocument: SBJSemanticMessages.noDocument
+		case .inconsistentPayload(let path): SBJSemanticMessages.inconsistentPayload(path)
 		}
 	}
 }
@@ -127,19 +127,9 @@ public struct SBJSemanticReadSnapshot: Sendable {
 		self.staticStructure = try SBJStaticReadStructure(type: rootType, traversalOptions: traversalOptions)
 	}
 
-	/// The complete type-derived definition, independent of instance contents.
-    public func structuralDescription() -> String { keyDump() }
-
     public var documentValue: SBJSemanticValue { root.readValue }
 
     public var schemaRoot: SBJKeyPathSchema.Node? { staticStructure.schemaRoot }
-
-    func schemaEntries() -> [SBJKeyPathSchema.Entry] {
-        guard let root = staticStructure.schemaRoot else { return [] }
-        return SBJKeyPathSchema.entries(root)
-    }
-
-    func keyDump() -> String { schemaEntries().map(\.text).joined(separator: "\n") }
 
     func declaredName(for path: [SBJStaticReadStructure.Step]) -> String? {
         staticStructure.declarations.first { $0.path == path }?.title
@@ -149,26 +139,26 @@ public struct SBJSemanticReadSnapshot: Sendable {
     /// A missing optional or inactive payload does not prevent a metadata read.
     public func modelQuery(_ operation: SBJSemanticReadOperation, keyPath: [SBJSemanticKey],
                            childrenOffset: Int = 0, childrenLimit: Int? = nil) throws -> SBJSemanticReadResult {
-        try query(operation, keys: keyPath.map { .typed($0) }, childrenOffset: childrenOffset, childrenLimit: childrenLimit)
+        try query(operation, keys: keyPath.map { .typed($0) }, childrenOffset: childrenOffset, childrenLimit: childrenLimit, resolved: nil)
     }
 
     /// Interpret generated string keys in the context of the node being traversed.
     func modelQuery(_ operation: SBJSemanticReadOperation, stringKeyPath: [String]) throws -> SBJSemanticReadResult {
-        try query(operation, keys: stringKeyPath.map { .text($0) })
+        try query(operation, keys: stringKeyPath.map { .text($0) }, childrenOffset: 0, childrenLimit: nil, resolved: nil)
     }
 
     /// Use the identical resolver as readValue. Synthetic names, keys, absent
     /// values and non-leaves cannot become mutation targets.
     func resolveLeaf(_ keyPath: [String]) throws -> (location: [String], title: String) {
         var target: (location: [String], title: String)?
-        let result = try query(.read, keys: keyPath.map { .text($0) }) { node, location in
+        let result = try query(.read, keys: keyPath.map { .text($0) }, childrenOffset: 0, childrenLimit: nil) { node, location in
             if node.kind == .scalar, let location, !location.isEmpty {
                 target = (location, node.title)
             }
         }
         guard let target else {
             if case .value = result { throw SBJLeafMutationError.notLeaf }
-            throw SBJLeafMutationError.resolution(result.promptText)
+            throw SBJLeafMutationError.resolution(result)
         }
         return target
     }
@@ -176,22 +166,22 @@ public struct SBJSemanticReadSnapshot: Sendable {
     /// Resolve a collection or optional using the same path negotiation as reads.
     func resolveCollection(_ keyPath: [String]) throws -> [String] {
         var target: [String]?
-        let result = try query(.read, keys: keyPath.map { .text($0) }) { node, location in
+        let result = try query(.read, keys: keyPath.map { .text($0) }, childrenOffset: 0, childrenLimit: nil) { node, location in
             if node.kind.isCollection || node.optionalCount != nil { target = location }
         }
         if let target, !target.isEmpty { return target }
         if case .value = result { throw SBJStructuralCollectionOperationError.unsupportedOperation }
-        throw SBJLeafMutationError.resolution(result.promptText)
+        throw SBJLeafMutationError.resolution(result)
     }
 
     func resolveCollectionMember(_ keyPath: [String], member: String, parent: [String]) throws -> String {
         var target: [String]?
-        let result = try query(.read, keys: (keyPath + [member]).map { .text($0) }) { _, location in
+        let result = try query(.read, keys: (keyPath + [member]).map { .text($0) }, childrenOffset: 0, childrenLimit: nil) { _, location in
             target = location
         }
         if let target, target.count == parent.count + 1, target.starts(with: parent), let last = target.last { return last }
         if case .value = result { throw SBJStructuralCollectionOperationError.missingElement }
-        throw SBJLeafMutationError.resolution(result.promptText)
+        throw SBJLeafMutationError.resolution(result)
     }
 
     private static let containsPrefix = "where content has:"
@@ -243,8 +233,8 @@ public struct SBJSemanticReadSnapshot: Sendable {
     }
 
     private func query(_ operation: SBJSemanticReadOperation, keys: [QueryKey],
-                       childrenOffset: Int = 0, childrenLimit: Int? = nil,
-                       resolved: ((Node, [String]?) -> Void)? = nil) throws -> SBJSemanticReadResult {
+                       childrenOffset: Int, childrenLimit: Int?,
+                       resolved: ((Node, [String]?) -> Void)?) throws -> SBJSemanticReadResult {
         var location: [String]? = []
         typealias Step = SBJStaticReadStructure.Step
         var path: [Step] = []
@@ -358,7 +348,7 @@ public struct SBJSemanticReadSnapshot: Sendable {
             switch key {
             case .field(let name):
                 if let current = node, current.kind.isCollection, operation == .read || operation == .keys {
-                    return memberRequired(current, at: index, action: .insert, reason: SBJAIInstructions.insertMember)
+                    return memberRequired(current, at: index, action: .insert, reason: SBJSemanticMessages.insertMember)
                 }
                 let direct = matchingFields(name, in: immediate(path))
                 let shape = operation == .describe && direct.isEmpty ? matchingFields(name, in: immediate(path + [.member])) : []
@@ -381,7 +371,7 @@ public struct SBJSemanticReadSnapshot: Sendable {
             case .name, .ordinal, .contentContains, .contentEquals:
                 if case .name("*") = key, operation == .describe, !keys[index].isLiteralMember {
                     guard containerKind == .array || containerKind == .dictionary || (!modelPath && containerKind == .set) else {
-                        return failure(SBJAIInstructions.notCollection)
+                        return failure(SBJSemanticMessages.notCollection)
                     }
                     node = nil
                     location = nil
@@ -389,14 +379,14 @@ public struct SBJSemanticReadSnapshot: Sendable {
                     continue
                 }
                 guard let current = node else { return .status(status ?? .missing) }
-                guard current.kind.isCollection else { return failure(SBJAIInstructions.expectedField(index + 1)) }
+                guard current.kind.isCollection else { return failure(SBJSemanticMessages.expectedField(index + 1)) }
                 if case .name("*") = key, !keys[index].isLiteralMember {
                     // A wildcard in a generated path belongs to an array or
                     // dictionary. A preceding set needs an explicit live key.
                     if modelPath, current.kind == .set {
-                        return memberRequired(current, at: index, action: .insert, reason: SBJAIInstructions.insertMember)
+                        return memberRequired(current, at: index, action: .insert, reason: SBJSemanticMessages.insertMember)
                     }
-                    return memberRequired(current, at: index, action: .replace, reason: SBJAIInstructions.replaceMember)
+                    return memberRequired(current, at: index, action: .replace, reason: SBJSemanticMessages.replaceMember)
                 }
                 let matches: [Node]
                 switch key {
@@ -408,7 +398,7 @@ public struct SBJSemanticReadSnapshot: Sendable {
                         matches = current.children.filter { Self.sameName($0.title, name) && ($0.hasMemberTitle || ($0.kind == .scalar && $0.value?.label != nil)) }
                     }
                 case .ordinal(let ordinal):
-                    guard current.kind == .array else { return failure(SBJAIInstructions.invalidOrdinal) }
+                    guard current.kind == .array else { return failure(SBJSemanticMessages.invalidOrdinal) }
                     matches = current.children.filter { $0.position == ordinal }
                 case .contentContains(let text):
                     matches = current.children.filter { Self.contentMatches($0, text: text, exact: false) }
@@ -420,9 +410,9 @@ public struct SBJSemanticReadSnapshot: Sendable {
                     // A numeric string at a collection may be a genuine member name.
                     // Only after lookup fails, check whether it is a declared member field.
                     if matches.isEmpty, case .name(let name) = key, matchesMemberField(name, parent: path, kind: containerKind) {
-                        return memberRequired(current, at: index, action: .insert, reason: SBJAIInstructions.insertMember)
+                        return memberRequired(current, at: index, action: .insert, reason: SBJSemanticMessages.insertMember)
                     }
-                    return memberRequired(current, at: index, action: .replace, reason: matches.isEmpty ? SBJAIInstructions.replaceMember : SBJAIInstructions.ambiguousMember)
+                    return memberRequired(current, at: index, action: .replace, reason: matches.isEmpty ? SBJSemanticMessages.replaceMember : SBJSemanticMessages.ambiguousMember)
                 }
                 node = matches[0]
                 if let component = node?.mutationComponent { if !component.isEmpty { location?.append(component) } }
@@ -444,11 +434,11 @@ public struct SBJSemanticReadSnapshot: Sendable {
             if let cases = node.caseMetadata { metadata["cases"] = cases }
             return .description(.object(metadata))
         case .count:
-            guard let count = node.count else { return failure(SBJAIInstructions.notCountable) }
+            guard let count = node.count else { return failure(SBJSemanticMessages.notCountable) }
             return .count(.init(title: node.title, count: count, memberCount: memberCount, state: state))
         case .keys:
             if node.kind == .absent { return .status(.unset) }
-            guard node.kind.isCollection else { return failure(SBJAIInstructions.notCollection) }
+            guard node.kind.isCollection else { return failure(SBJSemanticMessages.notCollection) }
             return .keys(memberKeys(node))
         case .children:
             let children: [SBJSemanticReadResult.Child]
@@ -505,7 +495,7 @@ public struct SBJSemanticReadSnapshot: Sendable {
 		// Use a reserved internal path that cannot collide with a Swift property.
 		node.children.append(.init(path: path(node.path, memberNameKey), name: memberNameKey,
 								   title: "name", swiftType: "String?", kind: title == nil ? .absent : .scalar,
-								   description: SBJAIInstructions.memberNameDescription, value: title.map(SBJSemanticValue.text) ?? .null, children: []))
+								   description: SBJSemanticMessages.memberNameDescription, value: title.map(SBJSemanticValue.text) ?? .null, children: []))
 	}
 
 	private static func memberTitle(_ value: Any, type: Any.Type, hints: [SBJPropertyHint]) -> String? {
@@ -614,7 +604,7 @@ public struct SBJSemanticReadSnapshot: Sendable {
                         addMemberName(to: &valueNode, title: memberName, type: valueType)
                     }
 					return Node(path: entryPath, name: component, title: title, swiftType: "Entry<\(typeName(keyType)),\(typeName(valueType))>",
-								kind: .entry, description: SBJAIInstructions.dictionaryEntryDescription, value: nil,
+								kind: .entry, description: SBJSemanticMessages.dictionaryEntryDescription, value: nil,
 								children: [keyNode, valueNode], nomenclature: typeNomenclature(valueType), dictionaryKey: label, hasMemberTitle: memberName != nil, mutationComponent: child.location)
 				}
 				return node(.dictionary, children: children)
@@ -628,7 +618,7 @@ public struct SBJSemanticReadSnapshot: Sendable {
 		if let presentation = value as? any SBJTextPresentable {
 			return node(.presentationOnly, value: .object(["presentationOnly": .text(presentation.presentedValue)]))
 		}
-		return node(.unavailable, value: .object(["unavailable": .text(SBJAIInstructions.unavailableValue(type))]))
+		return node(.unavailable, value: .object(["unavailable": .text(SBJSemanticMessages.unavailableValue(type))]))
 	}
 
 	private static func objectChildren<Root: SBJStructured>(_ root: Root, parent: String, depth: Int, traversalOptions: SBJTraversalOptions) throws -> [Node] {
@@ -647,7 +637,7 @@ public struct SBJSemanticReadSnapshot: Sendable {
 		let caseName = root.sbjCaseName
 		let info = Root.sbjCaseNomenclature(for: caseName)
 		let tag = Node(path: path(parent, "caseName"), name: "caseName", title: "Active case", swiftType: "String", kind: .scalar,
-					   description: SBJSemanticDescription.join([SBJAIInstructions.enumCaseDescription, SBJSemanticDescription.nomenclature(info)]), value: .text(caseName), children: [], nomenclature: info)
+					   description: SBJSemanticDescription.join([SBJSemanticMessages.enumCaseDescription, SBJSemanticDescription.nomenclature(info)]), value: .text(caseName), children: [], nomenclature: info)
 		guard let active = Root.sbjAssociatedCases.first(where: { $0.matches(root) }) else { return [tag] }
 		let parts = root.sbjStructuralAssociatedChildren().dropFirst()
 		guard parts.count == active.associatedValues.count,

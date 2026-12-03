@@ -8,16 +8,18 @@ import Testing
 struct SBJAIMutateValueToolTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func returnsActualOutcomeAndPreservesNegotiation() async throws {
-        let applied = SBJAIMutateValueTool { path, value in
+        let toolContext = testToolContext(try SBJSemanticReadSnapshot(instance: 0))
+        let applied = SBJAIMutateValueTool(context: toolContext) { path, value in
             #expect(path == ["Items", "@1", "Rank number"])
             #expect(value == "12")
-            return SBJAIInstructions.mutationApplied
+            return SBJAINativeToolGuidance.mutationApplied
         }
         #expect(applied.name == "mutateValue")
         #expect(try await applied.call(arguments: .init(keyPath: ["Items", "@1", "Rank number"], value: "12")) == "status: applied")
-        let rejected = SBJAIMutateValueTool { _, _ in SBJAIInstructions.mutationRejected }
+        let rejected = SBJAIMutateValueTool(context: toolContext) { _, _ in SBJAINativeToolGuidance.mutationRejected }
         #expect(try await rejected.call(arguments: .init(keyPath: ["Items"], value: "12")) == "status: rejected")
-        let invalid = SBJAIMutateValueTool { _, _ in throw SBJLeafMutationError.resolution("memberRequired: {action: replace, position: 2}\nkeys: [\"@1\",\"@2\"]") }
+        let result = SBJSemanticReadResult.memberRequired(.init(action: .replace, keyPosition: 2, available: .init(members: [.init(key: "@1", title: nil), .init(key: "@2", title: nil)], unaddressableCount: 0), reason: "Select a member"))
+        let invalid = SBJAIMutateValueTool(context: toolContext) { _, _ in throw SBJLeafMutationError.resolution(result) }
         #expect(try await invalid.call(arguments: .init(keyPath: ["Items", "bad"], value: "12")) == "memberRequired: {action: replace, position: 2}\nkeys: [\"@1\",\"@2\"]")
     }
 
@@ -25,8 +27,8 @@ struct SBJAIMutateValueToolTests {
     @Test func staleSnapshotDoesNotReturnValues() async throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJTransactionFixture())
         let field = String(try #require(snapshot.declaredName(for: [.field("level")])))
-        let tool = SBJAIReadValueTool(snapshot: snapshot, isCurrent: { false })
-        #expect(try await tool.call(arguments: .init(keyPath: [field])) == SBJSemanticReadResult.error(SBJAIInstructions.staleToolResult).promptText)
+        let tool = SBJAIReadValueTool(context: testToolContext(snapshot, isCurrent: { false }))
+        #expect(try await tool.call(arguments: .init(keyPath: [field])) == SBJSemanticReadResult.error(SBJAINativeToolGuidance.staleToolResult).promptText)
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
