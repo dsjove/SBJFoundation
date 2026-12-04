@@ -90,6 +90,7 @@ struct SBJStaticReadStructure: Sendable {
 									  kind: kind))
 			let projection = SBJConstraintProjection(constraints)
 			var children: [SBJKeyPathSchema.Node] = []
+            var bodyTypeName = String(describing: type)
             var tags = String(repeating: "o", count: optionalCount)
 			switch container {
 			case .array(let element)?, .set(let element)?:
@@ -101,6 +102,7 @@ struct SBJStaticReadStructure: Sendable {
                     // element declaration path for the typed resolver.
                     tags += child.tags
                     children = child.children
+                    bodyTypeName = child.bodyTypeName ?? String(describing: element)
 				}
 			case .dictionary(let key, let value)?:
                 tags += "d"
@@ -114,6 +116,7 @@ struct SBJStaticReadStructure: Sendable {
                 if let valueNode {
                     tags += valueNode.tags
                     children = valueNode.children
+                    bodyTypeName = valueNode.bodyTypeName ?? String(describing: value)
                 }
 			default:
 				if SBJStructuralType.isAtomic(type) {
@@ -135,7 +138,7 @@ struct SBJStaticReadStructure: Sendable {
 				return nil
 			}
             return .init(title: title, aliases: Self.aliases(title, info),
-                         tags: tags, children: children)
+                         tags: tags, children: children, bodyTypeName: bodyTypeName)
 
 		}
 

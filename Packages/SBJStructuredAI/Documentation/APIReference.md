@@ -272,7 +272,7 @@ structuralEncoding: SBJYAMLStructuralEncoding(useAnchors: true)
 Each conforms to `SBJStructuralEncoding`, with separate schema, path, optional read and
 document guidance; schema encoding; document encoding; and read-result
 encoding. The common session policy is assembled using the selected strategy.
-`instructions`, `baseInstructions(domain:)` and `completeInstructions(domain:snapshot:)`
+`instructions`, `baseInstructions(domain:allowsMutation:)` and `completeInstructions(domain:snapshot:allowsMutation:)`
 remain public inspection conveniences, not overridable protocol requirements. The public snapshot exposes `schemaRoot` and `documentValue` so
 external implementations can work without FoundationModels. `SBJSemanticReadResult.renderPrompt(valueEncoder:)` is public for reusing the default result envelope. Read failures and mutation resolution failures are rendered by the selected strategy. Native applied/rejected/count outcomes retain their fixed contract. Tool argument
 schemas, canonical path resolution, and edit approval are unchanged.
@@ -284,3 +284,8 @@ schema is sent initially, and document data is read through tools. Set
 current semantic snapshot (increases context usage). Tools remain authoritative.
 The diagnostics identify the strategy and encoded sizes and report elapsed
 request duration and the reflected error on failed requests.
+
+
+Session instructions permit ordinary domain conversation and apply key-path output rules only to explicit key-path requests. Built-in instructions contain no illustrative schema examples. Mutation guidance is included only when the document is editable, its root supports mutation, and a persistence callback is supplied (the same policy as mutation tool registration). Public instruction inspection conveniences default to read-only guidance; pass `allowsMutation: true` to inspect editable-session instructions.
+
+`SBJKeyPathSchema.Node.bodyTypeName` is optional descriptive metadata, defaulting to nil for manually constructed nodes. It identifies the unwrapped body type for anchor definition labels; it is not part of YAML anchor equivalence or key paths. Framework diagnostics include actual native tool definitions and direct execution summaries for each inference attempt, including zero-call attempts. Standalone tool token estimates need not sum to the combined estimate.

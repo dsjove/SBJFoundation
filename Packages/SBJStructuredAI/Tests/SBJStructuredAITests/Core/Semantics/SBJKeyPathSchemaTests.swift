@@ -45,7 +45,7 @@ struct SBJKeyPathSchemaTests {
 
     @Test func instructionAssembly() {
         let domain = "Business domain: test"
-        #expect(SBJSessionInstructions(domain: domain, encoding: SBJExpandedKeyPathEncoding()).base ==
+        #expect(SBJSessionInstructions(domain: domain, encoding: SBJExpandedKeyPathEncoding(), allowsMutation: false).base ==
                 domain + "\n\n" + SBJExpandedKeyPathEncoding().instructions.joined(separator: "\n"))
     }
 

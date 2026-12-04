@@ -27,3 +27,6 @@ Build and run tests in Xcode using a supported SDK and the sibling SBJLocalizati
 - [Public interfaces](Documentation/PublicInterfaces.md)
 - [Architecture](Documentation/Architecture.md)
 - [API reference](Documentation/APIReference.md)
+
+
+Session instructions permit ordinary domain conversation and apply key-path output rules only to explicit key-path requests. Built-in instructions contain no illustrative schema examples. Mutation guidance is included only when the document is editable, its root supports mutation, and a persistence callback is supplied (the same policy as mutation tool registration). Public instruction inspection conveniences default to read-only guidance; pass `allowsMutation: true` to inspect editable-session instructions.

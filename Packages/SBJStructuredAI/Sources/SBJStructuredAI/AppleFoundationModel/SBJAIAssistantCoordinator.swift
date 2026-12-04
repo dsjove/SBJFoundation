@@ -24,13 +24,13 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
     /// Available for inspection without parsing the native session transcript.
     private(set) var structureContext: SBJSemanticReadSnapshot?
     var frameworkDiagnostics: [String] {
-        guard let context = structureContext else { return [] }
+        guard let context = structureContext else { return executionDiagnostics }
         return [
             "Static structure: \(context.rootType), \(context.declarationCount) declarations, \(context.entries.count) snapshot nodes",
             "Structural encoding: \(structuralEncoding.name)",
             "Encoded schema: \(structuralEncoding.encodeKeyPaths(context).utf8.count) UTF-8 bytes",
             "Encoded document (\(structuralEncoding.includeDocumentInInstructions ? "included" : "not included") at session start): \(structuralEncoding.encodeDocument(context).utf8.count) UTF-8 bytes",
-        ] + tokenDiagnostics
+        ] + tokenDiagnostics + executionDiagnostics
     }
     private(set) var frameworkTranscript: String?
     var canSubmit: Bool { isActive && !isResponding && !isPersisting && pendingProposal == nil && hasDocument && availabilityState == .ready }
@@ -41,12 +41,15 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
     private let context: SBJAIContext<Root>
     private var snapshot: @MainActor () -> SBJAssistantDocument<Root>? { context.snapshot }
     private var diagnostic: (@MainActor (SBJAssistantDiagnostic, UUID, Int) -> Void)? { context.diagnostic }
-    var instructions: String { context.instructions.base }
+    var instructions: String { context.instructions(allowsMutation: snapshot().map { allowsMutation(for: $0) } ?? false).base }
     private var tokenDiagnostics: [String] = []
     private var domainInstructions: String { context.domainInstructions }
     private var model: any LanguageModel { context.model }
     private var modelAvailability: @MainActor () -> SBJAssistantState { context.modelAvailability }
     private var registeredToolNames: [String] = []
+    private var toolTrace: SBJAIToolTrace?
+    private var executionDiagnostics: [String] = []
+    private var activeTraceAttempt: (trace: SBJAIToolTrace, offset: Int, attempt: Int)?
     private var structuralEncoding: any SBJStructuralEncoding { context.structuralEncoding }
     private var traversalOptions: SBJTraversalOptions { context.traversalOptions }
     private var session: LanguageModelSession?
@@ -271,7 +274,7 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
             }
             let modelDuration = preparationStarted.duration(to: .now)
             let preflightStarted = ContinuousClock.now
-            let selected = try await self.prepareInstructions(context, tools: tools)
+            let selected = try await self.prepareInstructions(context, tools: tools, allowsMutation: self.allowsMutation(for: document))
             try Task.checkCancellation()
             guard self.preparationID == id, self.sessionDocument == version,
                   self.snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
@@ -296,6 +299,10 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
         return []
     }
 
+    private func allowsMutation(for document: SBJAssistantDocument<Root>) -> Bool {
+        supportsMutation && document.allowsEditing
+    }
+
     func sessionTools(_ context: SBJSemanticReadSnapshot, document: SBJAssistantDocument<Root>, id: UUID) -> [any Tool] {
         let version = DocumentVersion(document)
         let current: @MainActor @Sendable () -> Bool = { [weak self] in
@@ -303,14 +310,16 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
             return self.sessionToolID == id && self.isActive && self.isResponding && !self.mutationAttempted &&
                 self.snapshot().map(DocumentVersion.init) == version
         }
-        let toolContext = self.context.toolContext(snapshot: context, isCurrent: current)
+        let trace = SBJAIToolTrace()
+        toolTrace = trace
+        let toolContext = self.context.toolContext(snapshot: context, isCurrent: current, trace: trace)
         var tools: [any Tool] = [
             SBJAIReadValueTool(context: toolContext),
             SBJAIReadKeysTool(context: toolContext),
             SBJAIReadDescriptionTool(context: toolContext),
             SBJAIReadCollectionStateTool(context: toolContext),
         ]
-        if supportsMutation && document.allowsEditing {
+        if allowsMutation(for: document) {
             let leaf = SBJAIMutateValueTool(context: toolContext) { [weak self] path, value in
                 guard let self, current(), !Task.isCancelled else { return toolContext.structuralEncoding.encodeReadResult(.error(SBJAINativeToolGuidance.staleToolResult)) }
                 return try await self.requestLeafMutation(document: document, context: context, path: path, value: value)
@@ -333,6 +342,15 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
             ?? LanguageModelSession(model: model, tools: tools, instructions: text)
         session = next
         recordNativeToolDiagnostics(next.transcript, expected: tools.map(\.name))
+        tokenDiagnostics.removeAll { $0.hasPrefix("Native tool definition:") }
+        for entry in next.transcript {
+            if case .instructions(let instructions) = entry {
+                for definition in instructions.toolDefinitions {
+                    tokenDiagnostics.append("Native tool definition: \(definition.name)\nDescription: \(definition.description)\nArgument schema: \(String(reflecting: definition.parameters))")
+                }
+                break
+            }
+        }
         let started = ContinuousClock.now
         next.prewarm()
         tokenDiagnostics.removeAll { $0.hasPrefix("Native prewarm hint duration:") }
@@ -369,26 +387,23 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
             } else {
                 context = try SBJSemanticReadSnapshot(instance: document.model, traversalOptions: traversalOptions)
             }
-            let text = completeInstructions(context)
+            let text = self.context.instructions(allowsMutation: allowsMutation(for: document)).complete(snapshot: context)
             messages.append(.init(speaker: .diagnostic, text: text))
         } catch {
             messages.append(.init(speaker: .diagnostic, text: error.localizedDescription))
         }
     }
 
-    private func completeInstructions(_ context: SBJSemanticReadSnapshot) -> String {
-        self.context.instructions.complete(snapshot: context)
-    }
-
     /// Measure the complete schema before prewarming. Never silently truncate it.
-    private func prepareInstructions(_ context: SBJSemanticReadSnapshot, tools: [any Tool]) async throws -> (text: String, diagnostics: [String]) {
-        let full = completeInstructions(context)
+    private func prepareInstructions(_ context: SBJSemanticReadSnapshot, tools: [any Tool], allowsMutation: Bool) async throws -> (text: String, diagnostics: [String]) {
+        let composition = self.context.instructions(allowsMutation: allowsMutation)
+        let full = composition.complete(snapshot: context)
         let toolTokens = try await optionalMetric { try await model.tokenCount(for: tools) }
         let fullTokens = try await optionalMetric { try await model.tokenCount(for: Instructions { full }) }
         let capacity = try await optionalMetric { try await model.contextCapacity() }
-        let baseTokens = try await optionalMetric { try await model.tokenCount(for: Instructions { instructions }) }
+        let baseTokens = try await optionalMetric { try await model.tokenCount(for: Instructions { composition.base }) }
         let appTokens = try await optionalMetric { try await model.tokenCount(for: Instructions { domainInstructions }) }
-        let packageTokens = try await optionalMetric { try await model.tokenCount(for: Instructions { self.context.instructions.package }) }
+        let packageTokens = try await optionalMetric { try await model.tokenCount(for: Instructions { composition.package }) }
         let structure = structuralEncoding.encodeKeyPaths(context)
         let structureTokens = try await optionalMetric { try await model.tokenCount(for: Instructions { structure }) }
         var diagnostics = [
@@ -399,6 +414,10 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
             "Configured tools: \(tools.map(\.name).joined(separator: ", "))"
         ]
         diagnostics += model.assistantCapabilityDiagnostics
+        for tool in tools {
+            let count = try await optionalMetric { try await model.tokenCount(for: [tool]) }
+            diagnostics.append("Registered tool: \(tool.name)\nDescription: \(tool.description)\nIncludes schema in instructions: \(tool.includesSchemaInInstructions)\nStandalone token estimate: \(count.map { "\($0) tokens" } ?? "not reported")")
+        }
         for (label, value) in [("Model context capacity", capacity), ("Application instructions", appTokens),
             ("Package instructions", packageTokens), ("Encoded schema", structureTokens),
             ("Base instructions", baseTokens), ("Complete structural instructions", fullTokens),
@@ -450,6 +469,7 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
         generation += 1
         let request = generation
         currentTurnID = UUID()
+        executionDiagnostics = []
         isResponding = true
         messages.append(.init(speaker: .user, text: question))
         activeRequest = Task { [weak self] in
@@ -466,7 +486,11 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                     let latest = latestSession.map { String(describing: $0.transcript) } ?? self.completedTranscript.map { String(describing: $0) }
                     let transcripts = [failedTranscript.map { "Before recovery:\n" + $0 }, latest.map { failedTranscript == nil ? $0 : "After recovery:\n" + $0 }].compactMap { $0 }
                     // A committed mutation must never leave a session backed by the old snapshot.
-                    if self.mutationCommittedVersion != nil { self.clearDocumentContext() }
+                    if self.mutationCommittedVersion != nil {
+                        let trace = self.executionDiagnostics
+                        self.clearDocumentContext()
+                        self.executionDiagnostics = trace
+                    }
                     self.mutationCommittedVersion = nil
                     self.frameworkTranscript = transcripts.isEmpty ? nil : transcripts.joined(separator: "\n\n")
                     self.tokenDiagnostics.removeAll { $0.hasPrefix("Latest request duration:") }
@@ -498,7 +522,7 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                     self.messages.append(.init(speaker: .error, text: "The document changed before the query. Ask again."))
                     return
                 }
-                self.tokenDiagnostics.removeAll { $0.hasPrefix("Latest request error:") || $0.hasPrefix("Latest turn tool diagnostics:") || $0.hasPrefix("Latest response tool markup:") }
+                self.tokenDiagnostics.removeAll { $0.hasPrefix("Latest request error:") || $0.hasPrefix("Latest turn tool diagnostics:") || $0.hasPrefix("Latest response tool markup:") || $0.hasPrefix("Native transcript may omit") }
                 self.tokenDiagnostics.removeAll { $0.hasPrefix("Latest inference attempt ") || $0.hasPrefix("Context recovery:") }
                 let response: LanguageModelSession.Response<String>
                 do {
@@ -545,12 +569,16 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                 }
                 self.completedTranscript = session.transcript
                 self.recordNativeToolDiagnostics(session.transcript, expected: self.registeredToolNames)
-                self.tokenDiagnostics.removeAll { $0.hasPrefix("Latest turn tool diagnostics:") || $0.hasPrefix("Latest response tool markup:") }
+                self.tokenDiagnostics.removeAll { $0.hasPrefix("Latest turn tool diagnostics:") || $0.hasPrefix("Latest response tool markup:") || $0.hasPrefix("Native transcript may omit") }
                 self.tokenDiagnostics += SBJAIProviderDiagnostics.turnDiagnostics(session.transcript, response: response.content)
                 self.messages.append(.init(speaker: .assistant, text: response.content))
             } catch {
                 guard self.generation == request, !Task.isCancelled else { return }
                 self.session = nil
+                if let latestSession {
+                    self.recordNativeToolDiagnostics(latestSession.transcript, expected: self.registeredToolNames)
+                    self.tokenDiagnostics.append("Native transcript may omit the failed turn; use the direct execution trace for actual invocations.")
+                }
                 self.tokenDiagnostics.removeAll { $0.hasPrefix("Latest request error:") }
                 self.tokenDiagnostics.append("Latest request error: \(String(reflecting: error))")
                 if self.snapshot().map(DocumentVersion.init) != (self.mutationCommittedVersion ?? version) {
@@ -572,8 +600,13 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
 
     private func respond(_ session: LanguageModelSession, prompt: String, attempt: Int, request: Int) async throws -> LanguageModelSession.Response<String> {
         let started = ContinuousClock.now
+        let trace = toolTrace
+        trace?.reset()
+        if let trace { activeTraceAttempt = (trace, 0, attempt) }
         defer {
             if generation == request {
+                if let trace { executionDiagnostics += trace.diagnostics(from: 0, attempt: attempt) }
+                activeTraceAttempt = nil
                 tokenDiagnostics.append("Latest inference attempt \(attempt) duration: \(started.duration(to: .now))")
             }
         }
@@ -621,6 +654,9 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
     private func clearDocumentContext() {
         session = nil
         sessionToolID = nil
+        toolTrace = nil
+        activeTraceAttempt = nil
+        executionDiagnostics = []
         sessionDocument = nil
         preparationTask?.cancel()
         preparationTask = nil
@@ -651,7 +687,13 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
 
     func stop() {
         guard isResponding || pendingProposal != nil else { return }
+        let trace = activeTraceAttempt
         invalidateRequest()
+        if let trace {
+            executionDiagnostics += trace.trace.diagnostics(from: trace.offset, attempt: trace.attempt)
+            executionDiagnostics.append("Tool trace captured at stop; outstanding calls may still unwind.")
+        }
+        activeTraceAttempt = nil
         emit("request.stopped")
         messages.append(.init(speaker: .assistant, text: "Request stopped."))
     }

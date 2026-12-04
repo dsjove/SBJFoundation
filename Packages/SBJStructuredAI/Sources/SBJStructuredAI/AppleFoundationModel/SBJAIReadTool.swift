@@ -18,7 +18,9 @@ struct SBJAIReadValueTool: Tool {
 
     @concurrent
     func call(arguments: Arguments) async throws -> String {
-        try await SBJAIReadExecutor(context: context).execute(.read, keyPath: arguments.keyPath)
+        try await context.trace.record(name: name, arguments: String(reflecting: arguments.keyPath)) {
+            try await SBJAIReadExecutor(context: context).execute(.read, keyPath: arguments.keyPath)
+        }
     }
 }
 
@@ -37,7 +39,9 @@ struct SBJAIReadKeysTool: Tool {
 
     @concurrent
     func call(arguments: Arguments) async throws -> String {
-        try await SBJAIReadExecutor(context: context).execute(.keys, keyPath: arguments.keyPath)
+        try await context.trace.record(name: name, arguments: String(reflecting: arguments.keyPath)) {
+            try await SBJAIReadExecutor(context: context).execute(.keys, keyPath: arguments.keyPath)
+        }
     }
 }
 
@@ -56,7 +60,9 @@ struct SBJAIReadDescriptionTool: Tool {
 
     @concurrent
     func call(arguments: Arguments) async throws -> String {
-        try await SBJAIReadExecutor(context: context).execute(.describe, keyPath: arguments.keyPath)
+        try await context.trace.record(name: name, arguments: String(reflecting: arguments.keyPath)) {
+            try await SBJAIReadExecutor(context: context).execute(.describe, keyPath: arguments.keyPath)
+        }
     }
 }
 
@@ -75,7 +81,9 @@ struct SBJAIReadCollectionStateTool: Tool {
 
     @concurrent
     func call(arguments: Arguments) async throws -> String {
-        try await SBJAIReadExecutor(context: context).execute(.count, keyPath: arguments.keyPath)
+        try await context.trace.record(name: name, arguments: String(reflecting: arguments.keyPath)) {
+            try await SBJAIReadExecutor(context: context).execute(.count, keyPath: arguments.keyPath)
+        }
     }
 }
 

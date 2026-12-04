@@ -10,9 +10,9 @@ public struct SBJYAMLStructuralEncoding: SBJStructuralEncoding {
     public var name: String { useAnchors ? "YAML with anchors" : "YAML" }
     public let structureHeading = "─── yaml ───"
     public var schemaInstructions: String {
-        "The YAML document mapping is the declared schema, not instance data. Indentation defines children. Compound tags preceding keys describe containers outermost first: a array, d dictionary, s set, o optional. Comments after # list alternative names, including abbreviations; they are semantic hints, not keys. Fields without children are leaves, not instance values. " + (useAnchors ? "The anchors mapping defines reusable field bodies; tags and comments at references apply to the referencing field. Recursively expand aliases through their anchored definitions before selecting paths. The anchors mapping, anchor names and document mapping key are not path components. " : "The document mapping key is not a path component. ") + "Insert * after each array or dictionary container when describing an unspecified member."
+        "The YAML document mapping defines the schema. Indentation defines children. Tags before keys describe containers: a array, d dictionary, s set, o optional. Compound tags are outermost first. Comments list alternative field names and abbreviations. Fields without children are leaves." + (useAnchors ? " The anchors mapping labels reusable field bodies by representative Swift type; labels are not paths. Resolve nested anchor references at each reference location; tags and comments there belong to that field." : "")
     }
-    public let keyPathInstructions = "Use exact declared field names in order; never invent, omit or rename fields. Match all relevant field names and aliases, including abbreviations. For key-path requests return matching root-relative comma-separated paths in document order, one per line, without annotations or explanations. Return all matches unless the first is requested. Quote keys with delimiters in path output; decode quoted keys when passing them to tools. Return No match if none."
+    public let keyPathInstructions = "A key path runs from the document root to a field. Use exact declared names separated by commas. Omit the document root, tags, aliases and anchor names. Use * for each unspecified array or dictionary member. Quote keys containing delimiters; decode quotes for tool arguments. Only when key paths are requested, return matching paths in document order, one per line, without annotations. Match names and aliases. Return all matches unless the first is requested; return No match only if none exist."
     public let documentInstructions = "Read tool values and descriptions use YAML; quoted strings are data."
     public func encodeKeyPaths(_ snapshot: SBJSemanticReadSnapshot) -> String {
         guard let root = snapshot.schemaRoot else { return "{}" }
@@ -49,12 +49,14 @@ public struct SBJYAMLStructuralEncoding: SBJStructuralEncoding {
         }
         var counts: [Node: Int] = [:]
         var order: [Node] = []
+        var representativeNames: [Node: String] = [:]
         func count(_ node: Node) {
             // Postorder ensures nested anchors are defined before their users.
             node.children.forEach(count)
             guard !node.children.isEmpty else { return }
             let sig = signature(node)
             if counts[sig] == nil { order.append(sig) }
+            if representativeNames[sig] == nil, let name = node.bodyTypeName, !name.isEmpty { representativeNames[sig] = name }
             counts[sig, default: 0] += 1
         }
         if useAnchors { root.children.forEach(count) }
@@ -84,8 +86,17 @@ public struct SBJYAMLStructuralEncoding: SBJStructuralEncoding {
         }
         if !reusable.isEmpty {
             lines.append("anchors:")
+            var usedNames: Set<String> = []
             for node in reusable {
-                if let anchor = anchors[node] { emit(node, key: anchor, depth: 1, define: anchor) }
+                guard let anchor = anchors[node] else { continue }
+                let base = representativeNames[node] ?? anchor
+                var label = base
+                var suffix = 2
+                while !usedNames.insert(label).inserted {
+                    label = "\(base)_\(suffix)"
+                    suffix += 1
+                }
+                emit(node, key: SBJYAMLValueEncoder.key(label), depth: 1, define: anchor)
             }
         }
         // Root is not an addressable field and its name is never emitted.

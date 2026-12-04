@@ -37,6 +37,14 @@ struct SBJAIAssistantCoordinatorTests {
         #expect(coordinator.sessionTools(context, document: readOnly, id: UUID()).map(\.name) == readers)
         let noPersistence = SBJAIAssistantCoordinator(snapshot: { editable }, domainInstructions: "Test document.")
         #expect(noPersistence.sessionTools(context, document: editable, id: UUID()).map(\.name) == readers)
+        #expect(coordinator.instructions.contains("Propose edits"))
+        #expect(!noPersistence.instructions.contains("Propose edits"))
+        let readOnlyCoordinator = SBJAIAssistantCoordinator(snapshot: { readOnly }, persist: { _, _, _, _ in }, domainInstructions: "Test document.")
+        #expect(!readOnlyCoordinator.instructions.contains("Propose edits"))
+        readOnlyCoordinator.printInstructions()
+        #expect(readOnlyCoordinator.messages.last?.text == SBJYAMLStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: context))
+        coordinator.printInstructions()
+        #expect(coordinator.messages.last?.text == SBJYAMLStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: context, allowsMutation: true))
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)

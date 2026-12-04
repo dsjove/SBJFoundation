@@ -18,12 +18,12 @@ struct SBJAIContext<Root> {
     let diagnostic: (@MainActor (SBJAssistantDiagnostic, UUID, Int) -> Void)?
     let displayError: @MainActor (String) -> String
 
-    var instructions: SBJSessionInstructions {
-        .init(domain: domainInstructions, encoding: structuralEncoding)
+    func instructions(allowsMutation: Bool) -> SBJSessionInstructions {
+        .init(domain: domainInstructions, encoding: structuralEncoding, allowsMutation: allowsMutation)
     }
 
-    func toolContext(snapshot: SBJSemanticReadSnapshot, isCurrent: @escaping @MainActor @Sendable () -> Bool) -> SBJAIToolContext {
-        .init(snapshot: snapshot, isCurrent: isCurrent, model: model, structuralEncoding: structuralEncoding)
+    func toolContext(snapshot: SBJSemanticReadSnapshot, isCurrent: @escaping @MainActor @Sendable () -> Bool, trace: SBJAIToolTrace) -> SBJAIToolContext {
+        .init(snapshot: snapshot, isCurrent: isCurrent, model: model, structuralEncoding: structuralEncoding, trace: trace)
     }
 }
 
@@ -34,5 +34,6 @@ struct SBJAIToolContext: Sendable {
     let isCurrent: @MainActor @Sendable () -> Bool
     let model: any LanguageModel
     let structuralEncoding: any SBJStructuralEncoding
+    let trace: SBJAIToolTrace
 }
 #endif

@@ -40,7 +40,7 @@ Public factories resolve default arguments and build an immutable `SBJAIContext<
 
 ## 3. Structural encoding and deterministic addressing
 
-`SBJStructuralEncoding` is a model-independent, Sendable protocol. Select it independently of `SBJAIModel` through either assistant factory. Its responsibilities are piecemeal schema, key-path, optional read and document guidance; schema and document encoding; value and typed read-result rendering. Full-instruction assembly is owned by the context and common session policy, not a strategy requirement. The public `instructions`, `baseInstructions(domain:)` and `completeInstructions(domain:snapshot:)` helpers remain available as convenience methods for inspection. The common snapshot exposes `schemaRoot` and `documentValue`; strategy implementations do not need Foundation Models. The default read-result renderer is reusable with a strategy's own value encoder.
+`SBJStructuralEncoding` is a model-independent, Sendable protocol. Select it independently of `SBJAIModel` through either assistant factory. Its responsibilities are piecemeal schema, key-path, optional read and document guidance; schema and document encoding; value and typed read-result rendering. Full-instruction assembly is owned by the context and common session policy, not a strategy requirement. The public `instructions`, `baseInstructions(domain:allowsMutation:)` and `completeInstructions(domain:snapshot:allowsMutation:)` helpers remain available as convenience methods for inspection. The common snapshot exposes `schemaRoot` and `documentValue`; strategy implementations do not need Foundation Models. The default read-result renderer is reusable with a strategy's own value encoder.
 
 | Strategy | Configuration | Representation |
 | --- | --- | --- |
@@ -106,3 +106,12 @@ Favor concise instructions, compact schemas and narrowly scoped tool results. Me
 Test exact key resolution, invalid paths, ambiguous and stale keys, collection negotiation, expanded path grammar, YAML representations and emitted tool results independently of model inference. Native tests should verify registered tools and live model behavior on supported Apple platforms. Swift Testing availability belongs on individual tests or runtime guards, not `@Suite` declarations. Live inference tests are opt-in.
 
 See [Public interfaces](PublicInterfaces.md) for usage, [API reference](APIReference.md) for declarations, and [README](../README.md) for validation commands.
+
+
+Session instructions permit ordinary domain conversation and apply key-path output rules only to explicit key-path requests. Built-in instructions contain no illustrative schema examples. Mutation guidance is included only when the document is editable, its root supports mutation, and a persistence callback is supplied (the same policy as mutation tool registration). Public instruction inspection conveniences default to read-only guidance; pass `allowsMutation: true` to inspect editable-session instructions.
+
+### Anchor labels and tool execution diagnostics
+
+The static schema tree carries the unwrapped body type name as descriptive metadata. YAML anchor definition keys use the first available representative Swift type name, with deterministic suffixes for collisions; references retain short `sN` identifiers. Normalized structural signatures explicitly omit type names (including descendant type names). Optional and collection wrappers propagate the body's type name. Atomic bodies stop at the existing static traversal boundary and never produce reusable child mappings solely because of their Swift type. Declared key-path queries use the schema without native tools; live values require tools.
+
+Registered tool diagnostics include actual tool descriptions, schema-in-instructions flags, standalone token estimates (not additive), and the provider's native tool definitions when a session is installed. A session-scoped execution journal records entry into each native `call(arguments:)`, arguments, returned text or thrown error, and elapsed time; the coordinator reports it separately for each inference attempt, including failures. A manual stop captures the journal as it stands, since outstanding calls may still unwind. Diagnostics are not model instructions; exported diagnostics may include document values and mutation arguments. No CoreAI dependency is introduced.

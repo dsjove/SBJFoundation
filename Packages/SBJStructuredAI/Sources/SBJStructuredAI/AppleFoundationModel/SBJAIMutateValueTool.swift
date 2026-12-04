@@ -20,11 +20,13 @@ struct SBJAIMutateValueTool: Tool {
 
     @concurrent
     func call(arguments: Arguments) async throws -> String {
-        try Task.checkCancellation()
-        do { return try await propose(arguments.keyPath, arguments.value) }
-        catch SBJLeafMutationError.resolution(let result) { return context.structuralEncoding.encodeReadResult(result) }
-        catch is CancellationError { throw CancellationError() }
-        catch { return context.structuralEncoding.encodeReadResult(.error(error.localizedDescription)) }
+        try await context.trace.record(name: name, arguments: String(reflecting: arguments)) {
+            try Task.checkCancellation()
+            do { return try await propose(arguments.keyPath, arguments.value) }
+            catch SBJLeafMutationError.resolution(let result) { return context.structuralEncoding.encodeReadResult(result) }
+            catch is CancellationError { throw CancellationError() }
+            catch { return context.structuralEncoding.encodeReadResult(.error(error.localizedDescription)) }
+        }
     }
 }
 #endif

@@ -1,4 +1,5 @@
 import Testing
+import SBJStructure
 @testable import SBJStructuredAI
 
 @Suite("Structural encoding strategies")
@@ -24,6 +25,34 @@ struct SBJStructuralEncodingTests {
         #expect(anchored.contains("!a third: *s1 # alternate"))
         #expect(anchored.utf8.count < plain.utf8.count)
         #expect(plain.contains("!o hit points: # hp"))
+    }
+
+    @Test func representativeTypeNamesDoNotAffectAnchorIdentity() {
+        let body = [Node(title: "Value", children: [], bodyTypeName: "Int")]
+        let other = [Node(title: "Value", children: [], bodyTypeName: "Double")]
+        let different = [Node(title: "Other", children: [])]
+        let root = Node(title: "root", children: [
+            .init(title: "First", children: body, bodyTypeName: "FirstRule"),
+            .init(title: "Second", tags: "o", children: other, bodyTypeName: "SecondRule"),
+            .init(title: "Third", children: different, bodyTypeName: "FirstRule"),
+            .init(title: "Fourth", children: different, bodyTypeName: "ThirdRule")
+        ])
+        let encoded = SBJYAMLStructuralEncoding().encodeSchema(root)
+        #expect(encoded.contains("FirstRule: &s1"))
+        #expect(encoded.contains("FirstRule_2: &s2"))
+        #expect(encoded.contains("first: *s1"))
+        #expect(encoded.contains("!o second: *s1"))
+        #expect(encoded.contains("third: *s2"))
+        #expect(!encoded.contains("SecondRule:"))
+    }
+
+    @Test func declaredBodyTypeSurvivesContainerUnwrapping() throws {
+        let snapshot = try SBJSemanticReadSnapshot(instance: SBJNestedSchemaFixture())
+        let root = try #require(snapshot.schemaRoot)
+        let equipment = try #require(root.children.first { $0.title.lowercased() == "equipment" })
+        #expect(equipment.bodyTypeName == "SBJSemanticReadFixtureItem")
+        let yaml = SBJYAMLStructuralEncoding().encodeKeyPaths(snapshot)
+        #expect(yaml.contains("SBJSemanticReadFixtureItem: &s"))
     }
 
     @Test func yamlAnchorIdentityPreservesChildMetadata() {
@@ -71,14 +100,19 @@ struct SBJStructuralEncodingTests {
     @Test func sessionPolicyIsIndependentOfStrategy() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJNestedSchemaFixture())
         let encoding = InstructionProbeEncoding()
-        let instructions = SBJSessionInstructions(domain: "Domain first", encoding: encoding)
+        let instructions = SBJSessionInstructions(domain: "Domain first", encoding: encoding, allowsMutation: false)
         let full = instructions.complete(snapshot: snapshot)
         #expect(full.hasPrefix("Domain first\n\n"))
         #expect(full.contains("probe schema guidance"))
         #expect(full.contains("probe path guidance"))
         #expect(full.contains("probe read guidance"))
-        #expect(full.contains("Require user approval"))
+        #expect(!full.contains("Propose edits"))
+        #expect(full.contains("Respond naturally to general conversation"))
+        let editable = SBJSessionInstructions(domain: "Domain first", encoding: encoding, allowsMutation: true)
+        #expect(editable.package.contains("after approval and successful persistence"))
+        #expect(editable.complete(snapshot: snapshot) == encoding.completeInstructions(domain: "Domain first", snapshot: snapshot, allowsMutation: true))
         #expect(full.contains("Use readValue for actual values"))
+        #expect(full.contains("Answer declared key-path questions from the schema without calling tools."))
         #expect(full.contains("─── probe schema ───\nprobe schema data"))
         #expect(full.hasSuffix("probe document data"))
         #expect(!full.contains("The key listing is the complete declared schema"))

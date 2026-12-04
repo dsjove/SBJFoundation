@@ -328,6 +328,18 @@ struct SBJSemanticReadSnapshotTests {
         #expect(try snapshot.modelQuery(.read, keyPath: [.field(weight)]).readValue == .text(fixture.weight.presentedValue))
     }
 
+    @Test func atomicMeasurementRemainsLeafInBothEncodings() throws {
+        let snapshot = try SBJSemanticReadSnapshot(instance: SBJSemanticReadFixture())
+        let name = try #require(snapshot.declaredName(for: [.field("weight")])).lowercased()
+        let root = try #require(snapshot.schemaRoot)
+        let field = try #require(root.children.first { $0.title.lowercased() == name })
+        #expect(field.children.isEmpty)
+        #expect(!snapshot.schemaEntries().contains { $0.keys.first == name && $0.keys.count > 1 })
+        let yaml = SBJYAMLStructuralEncoding().encodeKeyPaths(snapshot)
+        #expect(yaml.split(separator: "\n").contains { $0 == "  \(name):" })
+        #expect(!snapshot.paths.contains { $0.hasPrefix("$/weight/") })
+    }
+
     #if DEBUG
     @Test func canonicalSampleModel() throws {
         let sample = SBJStructureSampleModel()

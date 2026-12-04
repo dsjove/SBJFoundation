@@ -96,7 +96,7 @@ struct SBJAIReadToolTests {
         let encoding = ResultProbeEncoding()
         let expected = encoding.encodeReadResult(.error(SBJAINativeToolGuidance.staleToolResult))
         let current: @MainActor @Sendable () -> Bool = { false }
-        let toolContext = SBJAIToolContext(snapshot: snapshot, isCurrent: current, model: SystemLanguageModel.default, structuralEncoding: encoding)
+        let toolContext = SBJAIToolContext(snapshot: snapshot, isCurrent: current, model: SystemLanguageModel.default, structuralEncoding: encoding, trace: SBJAIToolTrace())
         let value = SBJAIReadValueTool(context: toolContext)
         let keys = SBJAIReadKeysTool(context: toolContext)
         let description = SBJAIReadDescriptionTool(context: toolContext)
@@ -106,6 +106,12 @@ struct SBJAIReadToolTests {
         #expect(try await description.call(arguments: .init(keyPath: [])) == expected)
         #expect(try await count.call(arguments: .init(keyPath: [])) == expected)
 
+        let trace = toolContext.trace.diagnostics(from: 0, attempt: 1).joined(separator: "\n")
+        #expect(trace.contains("4 invocations"))
+        for name in ["readValue", "readKeys", "readDescription", "readCollectionState"] {
+            #expect(trace.contains(name))
+        }
+        #expect(trace.contains("returned: " + expected))
         let failure = SBJSemanticReadResult.status(.unset)
         let mutationContext = testToolContext(snapshot, encoding: encoding)
         let leaf = SBJAIMutateValueTool(context: mutationContext) { _, _ in
@@ -116,6 +122,25 @@ struct SBJAIReadToolTests {
         }
         #expect(try await leaf.call(arguments: .init(keyPath: [], value: "1")) == encoding.encodeReadResult(failure))
         #expect(try await collection.call(arguments: .init(keyPath: [], operation: "add", member: nil, position: nil, value: nil)) == encoding.encodeReadResult(failure))
+        let mutations = mutationContext.trace.diagnostics(from: 0, attempt: 2).joined(separator: "\n")
+        #expect(mutations.contains("2 invocations"))
+        #expect(mutations.contains("mutateValue"))
+        #expect(mutations.contains("mutateCollection"))
+    }
+
+    @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+    @Test func traceRecordsZeroCallsAndThrownErrors() async throws {
+        let trace = SBJAIToolTrace()
+        #expect(trace.diagnostics(from: 0, attempt: 1) == ["Tool execution attempt 1: 0 invocations"])
+        do {
+            _ = try await trace.record(name: "probe", arguments: "[]") { throw CancellationError() }
+            Issue.record("Expected cancellation")
+        } catch is CancellationError { }
+        let lines = trace.diagnostics(from: 0, attempt: 1).joined(separator: "\n")
+        #expect(lines.contains("1 invocations"))
+        #expect(lines.contains("cancelled"))
+        trace.reset()
+        #expect(trace.count == 0)
     }
 
 }
