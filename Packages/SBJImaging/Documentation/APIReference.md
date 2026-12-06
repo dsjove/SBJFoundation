@@ -438,11 +438,11 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 ## [SBJImaging/Movies/MovieViewer.swift](../Sources/SBJImaging/Movies/MovieViewer.swift)
 
 - `public struct MovieViewerOptions: Sendable, Equatable` ([source](../Sources/SBJImaging/Movies/MovieViewer.swift#L233))
-- `public var allowsFrameSelection: Bool` ([source](../Sources/SBJImaging/Movies/MovieViewer.swift#L234))
-- `public var allowsEmbeddedPosterEditing: Bool` ([source](../Sources/SBJImaging/Movies/MovieViewer.swift#L235))
+- `public enum MoviePosterMode: Sendable, Equatable` (`none`, `frameSelection`, `embeddedArtwork`)
+- `public var posterMode: MoviePosterMode`
 - `public var allowsColorAdjustments: Bool` ([source](../Sources/SBJImaging/Movies/MovieViewer.swift#L236))
 - `public var allowsImageTools: Bool` ([source](../Sources/SBJImaging/Movies/MovieViewer.swift#L237))
-- `public init(allowsFrameSelection: Bool = true,` ([source](../Sources/SBJImaging/Movies/MovieViewer.swift#L239))
+- `public init(posterMode: MoviePosterMode = .embeddedArtwork,` ([source](../Sources/SBJImaging/Movies/MovieViewer.swift#L239))
 - `public enum MoviePosterAction` ([source](../Sources/SBJImaging/Movies/MovieViewer.swift#L252))
 - `public typealias MoviePosterHandler = @MainActor (MoviePosterAction) async throws -> Bool` ([source](../Sources/SBJImaging/Movies/MovieViewer.swift#L261))
 

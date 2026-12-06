@@ -5,7 +5,7 @@ import SBJStructure
 
 
 @SBJStructure
-public struct PhotoCropState: Codable, Equatable, Sendable {
+public struct PhotoCropState: Codable, Hashable, Sendable {
     public var option: PhotoCropOption
     @SBJNumber(range: 0.25...4)
     public var freeAspectRatio: Double

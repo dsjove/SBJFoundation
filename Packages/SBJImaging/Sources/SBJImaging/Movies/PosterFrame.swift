@@ -74,6 +74,11 @@ public func getPosterFrame(
     fitting size: CGSize? = nil,
     ifMissingPoster missingPoster: MissingPosterBehavior = .none
 ) async throws -> CGImage? {
+    try await readPosterFrame(from: url, at: time, fitting: size, ifMissingPoster: missingPoster)
+}
+
+private func readPosterFrame(from url: URL, at time: TimeInterval?, fitting size: CGSize?,
+                             ifMissingPoster missingPoster: MissingPosterBehavior) async throws -> CGImage? {
 
     // Videos must go through AVFoundation. ImageIO can return a container's
     // tiny preview image rather than a frame at the requested timestamp.
@@ -87,7 +92,7 @@ public func getPosterFrame(
                 from: asset,
                 at: CMTime(seconds: bounded, preferredTimescale: 600)
             )
-            return fit(frame, within: size)
+            return fitPhotoImage(frame, within: size)
         }
 
         // Casting thumbnails do not inherit a movie's embedded poster when the
@@ -96,12 +101,12 @@ public func getPosterFrame(
 
         // Poster artwork is embedded in the movie. No timestamp or Finder icon is used.
         if let image = try await extractNativeEmbeddedPoster(from: url) {
-            return fit(image, within: size)
+            return fitPhotoImage(image, within: size)
         }
 
         if missingPoster == .firstFrame {
             let frame = try await generateFrameAtTime(from: asset, at: .zero)
-            return fit(frame, within: size)
+            return fitPhotoImage(frame, within: size)
         }
         return nil
     }
@@ -171,31 +176,7 @@ func getPosterFrameAsSwiftUIImage(from url: URL, at time: TimeInterval? = nil, f
 
 /// Returns pixels sized to fit inside `size` without distortion or upscaling.
 /// Nil or invalid bounds leave the decoded frame unchanged.
-private func fit(_ image: CGImage?, within size: CGSize?) -> CGImage? {
-    guard let image else { return nil }
-    guard let size,
-          size.width.isFinite, size.height.isFinite,
-          size.width >= 1, size.height >= 1 else { return image }
 
-    let factor = min(1, size.width / CGFloat(image.width), size.height / CGFloat(image.height))
-    guard factor < 1 else { return image }
-
-    let width = max(1, Int((CGFloat(image.width) * factor).rounded()))
-    let height = max(1, Int((CGFloat(image.height) * factor).rounded()))
-    guard let context = CGContext(
-        data: nil,
-        width: width,
-        height: height,
-        bitsPerComponent: 8,
-        bytesPerRow: 0,
-        space: CGColorSpaceCreateDeviceRGB(),
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    ) else { return image }
-
-    context.interpolationQuality = .high
-    context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-    return context.makeImage() ?? image
-}
 
 // MARK: - Images
 
@@ -247,11 +228,11 @@ private func loadLocalImage(from url: URL, fitting size: CGSize? = nil) -> CGIma
     #if os(macOS)
     if let image = NSImage(contentsOf: url),
        let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
-        return fit(cgImage, within: size)
+        return fitPhotoImage(cgImage, within: size)
     }
     #elseif os(iOS) || os(tvOS) || os(visionOS)
     if let image = UIImage(contentsOfFile: url.path), let cgImage = image.cgImage {
-        return fit(cgImage, within: size)
+        return fitPhotoImage(cgImage, within: size)
     }
     #endif
     return nil

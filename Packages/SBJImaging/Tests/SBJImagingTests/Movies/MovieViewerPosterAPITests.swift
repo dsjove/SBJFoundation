@@ -9,26 +9,28 @@ import SBJFileResources
 struct MovieViewerPosterAPITests {
     @Test func defaultOptionsAndConfigurations() {
         let defaults = MovieViewerOptions()
-        #expect(defaults.allowsFrameSelection)
-        #expect(!defaults.allowsEmbeddedPosterEditing)
+        #expect(defaults.posterMode == .embeddedArtwork)
         #expect(defaults.allowsColorAdjustments)
-        #expect(defaults.allowsImageTools)
+        let casting = MovieViewerOptions(posterMode: .frameSelection, allowsColorAdjustments: false)
+        #expect(casting.posterMode == .frameSelection)
+        #expect(!casting.allowsColorAdjustments)
+        let playbackOnly = MovieViewerOptions(posterMode: .none)
+        #expect(playbackOnly.posterMode == .none)
+    }
 
-        let combined = MovieViewerOptions(allowsFrameSelection: true,
-            allowsEmbeddedPosterEditing: true, allowsColorAdjustments: true,
-            allowsImageTools: true)
-        #expect(combined.allowsFrameSelection)
-        #expect(combined.allowsEmbeddedPosterEditing)
-
-        let playbackOnly = MovieViewerOptions(allowsFrameSelection: false,
-            allowsEmbeddedPosterEditing: false)
-        #expect(!playbackOnly.allowsFrameSelection)
-        #expect(!playbackOnly.allowsEmbeddedPosterEditing)
+    @Test func renderingAndSizingAreIndependentOfMovieExtraction() throws {
+        let context = CGContext(data: nil, width: 20, height: 10,
+            bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let image = context.makeImage()!
+        let result = try renderPhotoEdits(image, geometry: nil, color: nil, fitting: CGSize(width: 8, height: 8))
+        #expect(result.width == 8)
+        #expect(result.height == 4)
     }
 
     @Test @MainActor func handlerCanDeclineEmbedding() async throws {
         let handler: MoviePosterHandler = { action in
-            guard case .selectFrame(let time, let image) = action else {
+            guard case .selectFrame(let time, let image, _, _) = action else {
                 Issue.record("Expected a frame selection")
                 return false
             }

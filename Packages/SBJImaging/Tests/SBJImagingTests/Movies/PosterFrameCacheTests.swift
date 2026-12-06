@@ -5,6 +5,22 @@ import Testing
 @MainActor
 struct PosterFrameCacheTests {
 
+    @Test func sameFrameWithDifferentEditsHasIndependentCacheIdentity() async {
+        var fetches = 0
+        let cache = PosterFrameCache { _ in fetches += 1; return nil }
+        let url = URL(fileURLWithPath: "/tmp/recipe.mov")
+        var color = PhotoColorAdjustments()
+        color.exposure = 0.5
+        let geometry = PhotoEditGeometry(crop: .init(option: .square, freeAspectRatio: 1))
+        let original = cache.key(for: url, at: 2)
+        let adjusted = cache.key(for: url, at: 2, color: color)
+        let cropped = cache.key(for: url, at: 2, geometry: geometry, color: color)
+        #expect(original != adjusted)
+        #expect(adjusted != cropped)
+        for key in [original, adjusted, cropped, adjusted] { _ = await cache.thumbnail(for: key) }
+        #expect(fetches == 3)
+    }
+
     @Test func negativeTimeIsCachedAsMissingWithoutExtraction() async {
         var fetches = 0
         let cache = PosterFrameCache { _ in fetches += 1; return nil }

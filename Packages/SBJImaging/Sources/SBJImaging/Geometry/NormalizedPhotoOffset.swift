@@ -5,7 +5,7 @@ import SBJStructure
 
 
 @SBJStructure
-public struct NormalizedPhotoOffset: Codable, Equatable, Sendable {
+public struct NormalizedPhotoOffset: Codable, Hashable, Sendable {
     public var x: Double = 0
     public var y: Double = 0
 

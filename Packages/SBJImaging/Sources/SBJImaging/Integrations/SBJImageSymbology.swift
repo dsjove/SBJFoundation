@@ -173,7 +173,7 @@ public enum SBJImageNomenclature: SBJNomenclatureSet {
         "image.enhancement.dark": .init(title: "Dark", details: "Apply the dark enhancement preset."),
         "image.enhancement.faded": .init(title: "Faded", details: "Apply the faded enhancement preset."),
         "image.enhancement.grainy": .init(title: "Grainy", details: "Apply the grainy enhancement preset."),
-        "image.enhancement.reset": .init(title: "Reset Enhancements", details: "Clear the enhancement adjustments."),
+        "image.enhancement.reset": .init(title: "Reset", details: "Clear the enhancement adjustments."),
         // Movie playback and poster actions share this vocabulary across UI and accessibility.
         "movie.previousFrame": .init(
             title: "Previous Frame",

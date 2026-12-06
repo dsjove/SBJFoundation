@@ -14,7 +14,7 @@ import AppKit
 /// Non-destructive tonal adjustments. All zero values preserve the source.
 /// Compatible with old image documents whose color recipe was `{}`.
 @SBJStructure
-public struct PhotoColorAdjustments: Codable, Equatable, Sendable {
+public struct PhotoColorAdjustments: Codable, Hashable, Sendable {
     @SBJNumber(range: -2.0...2.0)
     public var exposure: Double = 0       // EV, -2...2
     @SBJNumber(range: -1.0...1.0)

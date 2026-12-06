@@ -11,15 +11,19 @@ public final class PosterFrameCache {
         public let time: TimeInterval?
         /// Explicit content replacement for the same URL and poster time.
         public let revision: UInt64
+        public let geometry: PhotoEditGeometry?
+        public let color: PhotoColorAdjustments?
 
         public init(_ url: URL, _ time: TimeInterval?,
-                    revision: UInt64 = 0) {
+                    revision: UInt64 = 0, geometry: PhotoEditGeometry? = nil, color: PhotoColorAdjustments? = nil) {
             self.url = url.standardizedFileURL
             // Nonfinite timestamps cannot identify a frame and NaN cannot be
             // used reliably in equality-based cache keys. Normalize them to the
             // existing negative-time sentinel.
             self.time = time.map { $0.isFinite ? $0 : -1 }
             self.revision = revision
+            self.geometry = geometry
+            self.color = color
         }
 
         public override var hash: Int {
@@ -27,12 +31,14 @@ public final class PosterFrameCache {
             hasher.combine(url)
             hasher.combine(time)
             hasher.combine(revision)
+            hasher.combine(geometry)
+            hasher.combine(color)
             return hasher.finalize()
         }
 
         public override func isEqual(_ object: Any?) -> Bool {
             guard let other = object as? Key else { return false }
-            return url == other.url && time == other.time && revision == other.revision
+            return url == other.url && time == other.time && revision == other.revision && geometry == other.geometry && color == other.color
         }
     }
 
@@ -52,10 +58,10 @@ public final class PosterFrameCache {
 
     /// Identity used by a thumbnail. Explicit-time frames are independent of
     /// embedded poster replacement and therefore always use revision zero.
-    public func key(for url: URL, at time: TimeInterval?) -> Key {
+    public func key(for url: URL, at time: TimeInterval?, geometry: PhotoEditGeometry? = nil, color: PhotoColorAdjustments? = nil) -> Key {
         let normalized = url.standardizedFileURL
         return Key(normalized, time,
-                   revision: time == nil ? embeddedRevisions[normalized, default: 0] : 0)
+                   revision: time == nil ? embeddedRevisions[normalized, default: 0] : 0, geometry: geometry, color: color)
     }
 
     /// Call only after an embedded poster is successfully written or cleared.

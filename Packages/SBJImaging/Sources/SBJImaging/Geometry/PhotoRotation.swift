@@ -5,7 +5,7 @@ import SBJStructure
 
 
 @SBJStructure(atomic: true)
-public struct PhotoRotation: Codable, Equatable, Sendable {
+public struct PhotoRotation: Codable, Hashable, Sendable {
     public var quarterTurns: Int = 0
     @SBJNumber(range: -15...15)
     public var fineDegrees: Double = 0

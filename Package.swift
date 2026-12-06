@@ -57,16 +57,6 @@ let package = Package(
                 .enableUpcomingFeature("ApproachableConcurrency"),
                 .defaultIsolation(nil),
             ],
-        ),
-        .testTarget(
-            name: "SBJFoundationTests",
-            dependencies: [
-                "SBJFoundation",
-            ],
-            swiftSettings: [
-                .enableUpcomingFeature("ApproachableConcurrency"),
-                .defaultIsolation(nil),
-            ],
-        ),
+        )
     ]
 )

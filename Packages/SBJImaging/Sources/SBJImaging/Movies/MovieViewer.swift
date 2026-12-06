@@ -228,29 +228,34 @@ private struct NativeVideoSurface: UIViewControllerRepresentable {
 }
 #endif
 
-/// Independent controls for selecting a sidecar frame and managing embedded artwork.
-/// Both workflows can coexist in one MovieViewer session.
+public enum MoviePosterMode: Sendable, Equatable {
+    case none
+    case frameSelection
+    case embeddedArtwork
+}
+
 public struct MovieViewerOptions: Sendable, Equatable {
-    public var allowsFrameSelection: Bool
-    public var allowsEmbeddedPosterEditing: Bool
+    public var posterMode: MoviePosterMode
     public var allowsColorAdjustments: Bool
     public var allowsImageTools: Bool
+    public var initialGeometry: PhotoEditGeometry?
+    public var initialColor: PhotoColorAdjustments?
 
-    public init(allowsFrameSelection: Bool = true,
-                allowsEmbeddedPosterEditing: Bool = false,
-                allowsColorAdjustments: Bool = true,
-                allowsImageTools: Bool = true) {
-        self.allowsFrameSelection = allowsFrameSelection
-        self.allowsEmbeddedPosterEditing = allowsEmbeddedPosterEditing
+    public init(posterMode: MoviePosterMode = .embeddedArtwork,
+                allowsColorAdjustments: Bool = true, allowsImageTools: Bool = true,
+                initialGeometry: PhotoEditGeometry? = nil, initialColor: PhotoColorAdjustments? = nil) {
+        self.posterMode = posterMode
         self.allowsColorAdjustments = allowsColorAdjustments
         self.allowsImageTools = allowsImageTools
+        self.initialGeometry = initialGeometry
+        self.initialColor = initialColor
     }
 }
 
 /// Explicitly distinguishes sidecar timestamp operations from embedded-artwork edits.
 /// In particular, clearing a timestamp must never clear embedded artwork.
 public enum MoviePosterAction {
-    case selectFrame(time: TimeInterval, image: CGImage)
+    case selectFrame(time: TimeInterval, image: CGImage, geometry: PhotoEditGeometry? = nil, color: PhotoColorAdjustments? = nil)
     case clearFrame
     case embedArtwork(CGImage)
     case clearArtwork
@@ -271,10 +276,16 @@ struct MovieViewer: View {
     @State private var posterHasContent: Bool? = nil
     @State private var posterSaveTask: Task<Void, Error>?
 
-    @State private var posterEditInput: PosterEditInput?
+    @State private var savedTime: TimeInterval?
+    @State private var savedGeometry: PhotoEditGeometry?
+    @State private var savedColor: PhotoColorAdjustments?
     @FocusState private var playbackKeyboardFocused: Bool
     @State private var inspectedFrame: CGImage?
-    @State private var posterEditOptions = PhotoEditorOptions.default
+    private var posterEditOptions: PhotoEditorOptions {
+        var result = PhotoEditorOptions.default
+        result.allowsMarkup = false
+        return result
+    }
     @State private var enhancements = PhotoColorAdjustments()
     @State private var enhancementsEnabled = true
     @State private var showingEnhancements = false
@@ -305,6 +316,9 @@ struct MovieViewer: View {
         self.onClose = onClose
         self.onFullScreen = onFullScreen
         _playback = State(initialValue: MoviePlayback(url: url))
+        _savedTime = State(initialValue: options.posterMode == .frameSelection ? initialTime : nil)
+        _savedGeometry = State(initialValue: options.initialGeometry)
+        _savedColor = State(initialValue: options.initialColor)
     }
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -500,35 +514,6 @@ struct MovieViewer: View {
         ), range: 0...max(playback.duration, 0.001))
     }
 
-    private var externalPosterControls: some View {
-        Group {
-            if options.allowsFrameSelection {
-                HStack {
-					Button {
-						// When embedded-photo controls coexist, editing belongs to PhotoMenu,
-                        // not the sidecar timestamp-selection action.
-                        Task { await savePoster(edit: options.allowsImageTools && !options.allowsEmbeddedPosterEditing) }
-					} label: {
-						Image(symbol: SBJImageNomenclature.movieSetPoster.symbol!)
-					}
-					.labelStyle(.iconOnly)
-					.accessibility(SBJImageNomenclature.movieSetPoster)
-                    .help(SBJImageNomenclature.movieSetPoster.title)
-					.disabled(working)
-					Button {
-                        Task { await clearExternalPoster() }
-					} label: {
-						Image(symbol: SBJImageNomenclature.movieClearPoster.symbol!)
-					}
-					.labelStyle(.iconOnly)
-					.accessibility(SBJImageNomenclature.movieClearPoster)
-                    .help(SBJImageNomenclature.movieClearPoster.title)
-					.disabled(working)
-				}
-            }
-        }
-    }
-
     private var remainingControls: some View {
         HStack(spacing: 7) {
             Image(systemName: "speaker.wave.2")
@@ -569,7 +554,7 @@ struct MovieViewer: View {
                 }
                 .help(SBJImageNomenclature.movieEnhancements.title)
             }
-            if !options.allowsFrameSelection && !options.allowsEmbeddedPosterEditing && options.allowsImageTools {
+            if options.posterMode == .none && options.allowsImageTools {
                 Button {
                     Task { await inspectCurrentFrame() }
                 } label: {
@@ -580,7 +565,32 @@ struct MovieViewer: View {
                 .help(SBJImageNomenclature.movieInspectFrame.title)
                 .disabled(working)
             }
-            if options.allowsEmbeddedPosterEditing {
+            if options.posterMode == .frameSelection {
+                PhotoMenu(
+                    source: .deferred(hasContent: savedTime != nil, load: {
+                        guard let time = savedTime,
+                              let frame = try await getPosterFrame(from: url, at: time) else { return nil }
+                        return Self.posterResource(from: try renderPhotoEdits(frame, geometry: savedGeometry, color: savedColor))
+                    }, save: { resource in
+                        guard resource == nil else { throw castingPosterError("Unexpected flattened casting image.") }
+                        try await clearCastingPoster()
+                    }),
+                    options: [.edits, .reading], viewerTitle: title,
+                    editorOptions: posterEditOptions,
+                    editableImage: {
+                        guard let time = savedTime else { return nil }
+                        playback.pause()
+                        return try await castingEditSession(at: time)
+                    },
+                    editableSources: [PhotoMenuEditableSource(id: "casting-current-frame", title: "Current Frame", systemImage: "film", load: {
+                        let time = playback.seconds
+                        playback.pause()
+                        return try await castingEditSession(at: time)
+                    })]
+                )
+                .disabled(working)
+            }
+            if options.posterMode == .embeddedArtwork {
                 PhotoMenu(
                     source: .deferred(
                         hasContent: posterHasContent,
@@ -676,7 +686,6 @@ struct MovieViewer: View {
                         timeline
                         Text(currentTimeText)
                             .monospacedDigit().frame(minWidth: 65, alignment: .leading)
-                        externalPosterControls
                     }
                     remainingControls
                 }
@@ -686,7 +695,6 @@ struct MovieViewer: View {
                     timeline
                     Text(currentTimeText)
                         .monospacedDigit().frame(minWidth: 74, alignment: .leading)
-                    externalPosterControls
                     remainingControls
                 }
             }
@@ -717,7 +725,7 @@ struct MovieViewer: View {
     // so opening it must not leave a busy indicator obscuring its content.
     @ViewBuilder
     private var savingOverlay: some View {
-        if working && posterEditInput == nil {
+        if working {
             // The native macOS progress indicator does not reliably honor .tint.
             // Force light appearance on an opaque light surface so it remains
             // legible over black, white, or high-contrast movie frames.
@@ -730,40 +738,6 @@ struct MovieViewer: View {
                 .shadow(color: .black.opacity(0.35), radius: 10, y: 3)
                 .accessibility(SBJImageNomenclature.movieSavingPoster)
                 .allowsHitTesting(false)
-        }
-    }
-
-    private var editorIsModal: Bool {
-        #if os(macOS) || targetEnvironment(macCatalyst)
-        // The editor lives inside the movie window, not in a modal presentation.
-        // PhotoEditor must not call dismiss(), which would close the movie viewer.
-        return false
-        #else
-        return true
-        #endif
-    }
-
-    // The editor and its completion behavior are shared across platforms.
-    // Only the container presenting it is conditional.
-    @ViewBuilder
-    private func posterEditor(for input: PosterEditInput) -> some View {
-        if let editor = PhotoEditor(
-            resource: input.resource,
-            edits: input.edits,
-            title: "Edit Poster Frame",
-            options: posterEditOptions,
-            allowsUnchangedCompletion: true,
-            dismissOnCompletion: editorIsModal,
-            onComplete: { result in
-                posterEditInput = nil
-                guard let result else { working = false; return }
-                Task { await finishPoster(at: input.time, resource: input.resource, edits: result) }
-            }
-        ) {
-            editor
-        } else {
-            ContentUnavailableView("Poster unavailable", systemImage: "photo")
-                .onAppear { working = false }
         }
     }
 
@@ -792,7 +766,7 @@ struct MovieViewer: View {
         .focusable()
         .focused($playbackKeyboardFocused)
         .onKeyPress(.space) {
-            guard posterEditInput == nil, inspectedFrame == nil, !working else {
+            guard inspectedFrame == nil, !working else {
                 return .ignored
             }
             playback.toggle()
@@ -818,24 +792,6 @@ struct MovieViewer: View {
                 .zIndex(2)
             }
         }
-        #if os(macOS) || targetEnvironment(macCatalyst)
-        // Replace the contents of this movie viewer window without entering
-        // system fullscreen or presenting another scene/controller.
-        // The overlay is constrained to the MovieViewer bounds.
-        .overlay {
-            if let input = posterEditInput {
-                posterEditor(for: input)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.black)
-                    .zIndex(1)
-            }
-        }
-        #else
-        .sheet(item: $posterEditInput) { input in
-            posterEditor(for: input)
-                .interactiveDismissDisabled()
-        }
-        #endif
         #if os(macOS)
         .background(MovieViewerWindowReader(window: $hostingWindow))
         #elseif targetEnvironment(macCatalyst)
@@ -856,7 +812,9 @@ struct MovieViewer: View {
             refreshPausedFrame()
         }
         .task(id: url) {
-            posterHasContent = (try? await hasPosterFrame(from: url)) ?? false
+            if options.posterMode == .embeddedArtwork {
+                posterHasContent = (try? await hasPosterFrame(from: url)) ?? false
+            }
         }
         #if os(iOS) || os(visionOS)
         .fullScreenCover(isPresented: $fullscreen) {
@@ -890,75 +848,51 @@ struct MovieViewer: View {
         }
     }
 
-    private struct PosterEditInput: Identifiable {
-        let id = UUID()
-        let time: TimeInterval
+    private struct CastingImageSession: PhotoMenuEditableImage {
         let resource: SBJResourceContent
         let edits: PhotoEditResult
+        let commit: @MainActor (PhotoEditResult) async throws -> Void
+        func save(_ edits: PhotoEditResult) async throws { try await commit(edits) }
     }
 
-    /// Read the original full-resolution image once, before launching the editor
-    /// or invoking the application callback.
+    private func castingPosterError(_ message: String) -> NSError {
+        NSError(domain: "SBJImaging.MovieViewer", code: 7,
+                userInfo: [NSLocalizedDescriptionKey: message])
+    }
+
     @MainActor
-    private func savePoster(edit: Bool) async {
-        guard !working else { return }
-        playback.pause()
+    private func castingEditSession(at time: TimeInterval) async throws -> CastingImageSession {
+        guard let frame = try await getPosterFrame(from: url, at: time),
+              let resource = Self.posterResource(from: frame) else {
+            throw castingPosterError("Could not extract the selected movie frame.")
+        }
+        let edits = PhotoEditResult(geometry: savedGeometry ?? PhotoEditGeometry(crop: .init(
+            option: posterEditOptions.effectiveInitialCrop,
+            sourceSize: CGSize(width: frame.width, height: frame.height))), color: savedColor ?? .init())
+        return CastingImageSession(resource: resource, edits: edits, commit: { result in
+            guard let setPosterHandler else { throw castingPosterError("Casting poster has no persistence handler.") }
+            let color = result.color.isNeutral ? nil : result.color
+            let image = try renderPhotoEdits(frame, geometry: result.geometry, color: color)
+            working = true
+            defer { working = false }
+            guard try await setPosterHandler(.selectFrame(time: time, image: image, geometry: result.geometry, color: color)) == false else {
+                throw castingPosterError("Casting poster must be saved without embedding artwork.")
+            }
+            savedTime = time
+            savedGeometry = result.geometry
+            savedColor = color
+        })
+    }
+
+    @MainActor
+    private func clearCastingPoster() async throws {
+        guard let setPosterHandler else { throw castingPosterError("Casting poster has no persistence handler.") }
         working = true
-        errorMessage = nil
-        let time = playback.seconds
-        guard let frame = try? await getPosterFrame(from: url, at: time) else {
-            errorMessage = "Could not extract the selected movie frame."
-            working = false
-            return
+        defer { working = false }
+        guard try await setPosterHandler(.clearFrame) == false else {
+            throw castingPosterError("Casting poster must be cleared without changing artwork.")
         }
-
-        let initial = PhotoEditResult(
-            geometry: PhotoEditGeometry(crop: .init(
-                option: posterEditOptions.effectiveInitialCrop,
-                sourceSize: CGSize(width: frame.width, height: frame.height)
-            )),
-            color: options.allowsColorAdjustments && enhancementsEnabled ? enhancements : .init()
-        )
-        if edit && options.allowsImageTools {
-            guard let resource = Self.posterResource(from: frame) else {
-                errorMessage = "Could not prepare the selected movie frame for editing."
-                working = false
-                return
-            }
-            posterEditInput = PosterEditInput(time: time, resource: resource, edits: initial)
-        } else {
-            // No editor requested: avoid PNG encoding followed by a second
-            // image decode and render when color adjustments are unchanged.
-            if initial.color == .init() {
-                await commitPoster(at: time, image: frame)
-            } else {
-                guard let resource = Self.posterResource(from: frame) else {
-                    errorMessage = "Could not prepare the selected movie frame."
-                    working = false
-                    return
-                }
-                await finishPoster(at: time, resource: resource, edits: initial)
-            }
-        }
-    }
-
-    @MainActor
-    private func finishPoster(at time: TimeInterval, resource: SBJResourceContent,
-                              edits: PhotoEditResult) async {
-        do {
-            // Preserve full resolution: no preview-sized image is used for saving.
-            guard let rendered = PhotoEditRenderer.render(
-                resource: resource, geometry: edits.geometry, color: edits.color,
-                options: posterEditOptions
-            ), let image = rendered.sbjImage?.sbjCGImage else {
-                throw NSError(domain: "SBJImaging.MovieViewer", code: 2,
-                    userInfo: [NSLocalizedDescriptionKey: "Could not render the poster image."])
-            }
-            await commitPoster(at: time, image: image)
-        } catch {
-            errorMessage = "Could not save poster frame: \(error.localizedDescription)"
-            working = false
-        }
+        savedTime = nil; savedGeometry = nil; savedColor = nil
     }
 
     /// Async PhotoMenu's persistence boundary. Never silently discard a second
@@ -980,23 +914,6 @@ struct MovieViewer: View {
         posterSaveTask = task
         defer { posterSaveTask = nil }
         try await task.value
-    }
-
-    @MainActor
-    private func clearExternalPoster() async {
-        guard !working else { return }
-        working = true
-        defer { working = false }
-        do {
-            // The application's callback chooses whether clearing should also
-            // remove embedded artwork. An absent callback defaults to embedding.
-            let shouldClearEmbedded = try await setPosterHandler?(.clearFrame) ?? false
-            if shouldClearEmbedded { try await clearPosterFrame(from: url) }
-            posterHasContent = (try? await hasPosterFrame(from: url)) ?? false
-            errorMessage = nil
-        } catch {
-            errorMessage = "Could not clear poster frame: \(error.localizedDescription)"
-        }
     }
 
     @MainActor
@@ -1025,31 +942,6 @@ struct MovieViewer: View {
         posterSaveTask = task
         defer { posterSaveTask = nil }
         try await task.value
-    }
-
-    /// PhotoMenu commits imported, chosen, or edited content via its binding.
-    @MainActor
-    private func commitPosterResource(_ resource: SBJResourceContent, at time: TimeInterval) async {
-        guard !working else { return }
-        guard let image = resource.sbjImage?.sbjCGImage else {
-            errorMessage = "Could not decode the selected poster image."
-            return
-        }
-        working = true
-        await commitPoster(at: time, image: image)
-    }
-
-    @MainActor
-    private func commitPoster(at time: TimeInterval, image: CGImage) async {
-        defer { working = false }
-        do {
-            // The handler is optional. Without it, the viewer embeds artwork.
-            let shouldEmbed = try await setPosterHandler?(.selectFrame(time: time, image: image)) ?? true
-            if shouldEmbed { try await setPosterFrame(from: url, image: image) }
-            errorMessage = nil
-        } catch {
-            errorMessage = "Could not save poster frame: \(error.localizedDescription)"
-        }
     }
 
     private static func posterResource(from image: CGImage) -> SBJResourceContent? {

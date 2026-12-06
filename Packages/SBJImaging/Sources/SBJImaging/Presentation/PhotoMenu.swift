@@ -42,6 +42,8 @@ private final class PhotoMenuState {
     var viewingResource: SBJResourceContent?
     var resourceLoadError: String?
     var editingResource: SBJResourceContent?
+    var editableImage: (any PhotoMenuEditableImage)?
+    var isCommitting = false
     var resourceBeforeImportedEdit: SBJResourceContent?
     var restoresResourceOnEditCancel = false
     var allowsUnchangedEditCompletion = false
@@ -82,6 +84,27 @@ public struct PhotoMenuImportSource: Identifiable {
     }
 }
 
+/// An editable image owns its original pixels and recipe, and defines its own persistence.
+/// A session is captured when a menu action is selected; saving never depends on later selection.
+@MainActor
+public protocol PhotoMenuEditableImage {
+    var resource: SBJResourceContent { get }
+    var edits: PhotoEditResult { get }
+    func save(_ edits: PhotoEditResult) async throws
+}
+
+public struct PhotoMenuEditableSource: Identifiable {
+    public let id: String
+    public let title: String
+    public let systemImage: String
+    public let load: @MainActor () async throws -> (any PhotoMenuEditableImage)?
+
+    public init(id: String, title: String, systemImage: String,
+                load: @escaping @MainActor () async throws -> (any PhotoMenuEditableImage)?) {
+        self.id = id; self.title = title; self.systemImage = systemImage; self.load = load
+    }
+}
+
 public struct PhotoMenu<Content: View>: View {
     @Binding private var resource: SBJResourceContent?
     @Environment(\.presentationChromeSuppression) private var presentationChromeSuppression
@@ -91,6 +114,8 @@ public struct PhotoMenu<Content: View>: View {
     private let options: PhotoMenuOptions
     private let source: SBJResourceSource?
     private let additionalSources: [PhotoMenuImportSource]
+    private let editableImage: (@MainActor () async throws -> (any PhotoMenuEditableImage)?)?
+    private let editableSources: [PhotoMenuEditableSource]
 
     /// Known absence suppresses read actions; unknown permits an attempt.
     private var canAcquireResource: Bool {
@@ -133,8 +158,12 @@ public struct PhotoMenu<Content: View>: View {
     @MainActor
     private func editAcquiredResource() {
         Task { @MainActor in
-            guard let acquired = await acquireResource(), !Task.isCancelled else { return }
-            beginEditing(acquired, restoringOnCancel: false)
+            if let editableImage {
+                await beginEditableImage(load: editableImage)
+            } else {
+                guard let acquired = await acquireResource(), !Task.isCancelled else { return }
+                beginEditing(acquired, restoringOnCancel: false)
+            }
         }
     }
 
@@ -152,7 +181,9 @@ public struct PhotoMenu<Content: View>: View {
         viewerTitle: String? = nil,
         editImports: Bool = true,
         editorOptions: PhotoEditorOptions = .default,
-        additionalSources: [PhotoMenuImportSource] = []
+        additionalSources: [PhotoMenuImportSource] = [],
+        editableImage: (@MainActor () async throws -> (any PhotoMenuEditableImage)?)? = nil,
+        editableSources: [PhotoMenuEditableSource] = []
     ) where Content == _DefaultPhotoMenuLabel {
         self._resource = resource
         self.source = nil
@@ -161,6 +192,8 @@ public struct PhotoMenu<Content: View>: View {
         self.editImports = editImports
         self.editorOptions = editorOptions
         self.additionalSources = additionalSources
+        self.editableImage = editableImage
+        self.editableSources = editableSources
         self.label = { _DefaultPhotoMenuLabel(isFilled: resource.wrappedValue != nil) }
     }
 
@@ -171,6 +204,8 @@ public struct PhotoMenu<Content: View>: View {
         editImports: Bool = true,
         editorOptions: PhotoEditorOptions = .default,
         additionalSources: [PhotoMenuImportSource] = [],
+        editableImage: (@MainActor () async throws -> (any PhotoMenuEditableImage)?)? = nil,
+        editableSources: [PhotoMenuEditableSource] = [],
         @ViewBuilder label: @escaping () -> Content
     ) {
         self._resource = resource
@@ -180,6 +215,8 @@ public struct PhotoMenu<Content: View>: View {
         self.editImports = editImports
         self.editorOptions = editorOptions
         self.additionalSources = additionalSources
+        self.editableImage = editableImage
+        self.editableSources = editableSources
         self.label = label
     }
 
@@ -190,7 +227,9 @@ public struct PhotoMenu<Content: View>: View {
         viewerTitle: String? = nil,
         editImports: Bool = true,
         editorOptions: PhotoEditorOptions = .default,
-        additionalSources: [PhotoMenuImportSource] = []
+        additionalSources: [PhotoMenuImportSource] = [],
+        editableImage: (@MainActor () async throws -> (any PhotoMenuEditableImage)?)? = nil,
+        editableSources: [PhotoMenuEditableSource] = []
     ) where Content == _DefaultPhotoMenuLabel {
         self._resource = .constant(nil)
         self.source = source
@@ -199,6 +238,8 @@ public struct PhotoMenu<Content: View>: View {
         self.editImports = editImports
         self.editorOptions = editorOptions
         self.additionalSources = additionalSources
+        self.editableImage = editableImage
+        self.editableSources = editableSources
         self.label = { _DefaultPhotoMenuLabel(isFilled: source.hasContent == true) }
     }
 
@@ -209,6 +250,8 @@ public struct PhotoMenu<Content: View>: View {
         editImports: Bool = true,
         editorOptions: PhotoEditorOptions = .default,
         additionalSources: [PhotoMenuImportSource] = [],
+        editableImage: (@MainActor () async throws -> (any PhotoMenuEditableImage)?)? = nil,
+        editableSources: [PhotoMenuEditableSource] = [],
         @ViewBuilder label: @escaping () -> Content
     ) {
         self._resource = .constant(nil)
@@ -218,6 +261,8 @@ public struct PhotoMenu<Content: View>: View {
         self.editImports = editImports
         self.editorOptions = editorOptions
         self.additionalSources = additionalSources
+        self.editableImage = editableImage
+        self.editableSources = editableSources
         self.label = label
     }
 
@@ -237,6 +282,14 @@ public struct PhotoMenu<Content: View>: View {
                           let image = acquired.sbjImage, !Task.isCancelled else { return }
                     sharePresenter.present(SBJSharePayload(image))
                 }
+            }
+        }
+
+        ForEach(editableSources) { editable in
+            Button {
+                Task { await beginEditableImage(load: editable.load) }
+            } label: {
+                Label(editable.title, systemImage: editable.systemImage)
             }
         }
 
@@ -321,6 +374,7 @@ public struct PhotoMenu<Content: View>: View {
             // Intentional polling: pasteboard availability can remain stale on
             // some supported systems when queried only at presentation time.
             .task {
+                guard options.contains(.paste) else { return }
                 while !Task.isCancelled {
                     refreshPasteAvailability()
                     do {
@@ -358,7 +412,19 @@ public struct PhotoMenu<Content: View>: View {
                 )
             ) {
                 if let editingResource = state.editingResource {
-                    if let document = imageDocument(from: editingResource),
+                    if let editable = state.editableImage {
+                        if let editor = PhotoEditor(resource: editable.resource, edits: editable.edits,
+                            title: viewerTitle, options: editorOptions,
+                            allowsUnchangedCompletion: true,
+                            dismissOnCompletion: false,
+                            onComplete: { result in finishEditableImage(with: result) }) {
+                            editor
+                                .interactiveDismissDisabled()
+                        } else {
+                            ContentUnavailableView("Photo unavailable", systemImage: "photo")
+                                .onAppear { finishEditableImage(with: nil) }
+                        }
+                    } else if let document = imageDocument(from: editingResource),
                        let editor = PhotoEditor(
                         document: document,
                         title: viewerTitle,
@@ -506,6 +572,32 @@ public struct PhotoMenu<Content: View>: View {
     }
 
     @MainActor
+    private func beginEditableImage(load: @MainActor () async throws -> (any PhotoMenuEditableImage)?) async {
+        guard !state.isCommitting else { return }
+        state.isCommitting = true
+        defer { state.isCommitting = false }
+        do {
+            guard let editable = try await load(), !Task.isCancelled else { return }
+            state.editableImage = editable
+            state.editingResource = editable.resource
+        } catch { state.resourceLoadError = error.localizedDescription }
+    }
+
+    @MainActor
+    private func finishEditableImage(with result: PhotoEditResult?) {
+        let editable = state.editableImage
+        state.editableImage = nil
+        state.editingResource = nil
+        guard let editable, let result else { return }
+        state.isCommitting = true
+        Task { @MainActor in
+            defer { state.isCommitting = false }
+            do { try await editable.save(result) }
+            catch { state.resourceLoadError = error.localizedDescription }
+        }
+    }
+
+    @MainActor
     private func beginEditing(
         _ value: SBJResourceContent,
         restoringOnCancel: Bool,
@@ -521,6 +613,7 @@ public struct PhotoMenu<Content: View>: View {
 
     @MainActor
     private func finishEditing(with result: SBJResourceContent?) {
+        if state.editableImage != nil { finishEditableImage(with: nil); return }
         if let result {
             if source != nil {
                 Task { await saveResource(result) }
@@ -570,6 +663,7 @@ public struct PhotoMenu<Content: View>: View {
         || state.isPhotoClearPresented
         || state.viewingResource != nil
         || state.editingResource != nil
+        || state.isCommitting
     }
 
     @MainActor
@@ -632,6 +726,7 @@ public struct PhotoMenu<Content: View>: View {
                     }
                 }
                 .menuStyle(.button)
+                .disabled(state.isCommitting)
             )
             .onChange(of: suppressesPresentationChrome, initial: true) { _, shouldSuppress in
                 updatePresentationChromeSuppression(shouldSuppress)

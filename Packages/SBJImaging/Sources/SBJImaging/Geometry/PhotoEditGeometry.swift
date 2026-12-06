@@ -4,7 +4,7 @@ import SBJLocalization
 import SBJStructure
 
 @SBJStructure
-public struct PhotoEditGeometry: Codable, Equatable, Sendable {
+public struct PhotoEditGeometry: Codable, Hashable, Sendable {
     public var crop: PhotoCropState
     public var placement: NormalizedPhotoOffset = .zero
     @SBJNumber(min: 1)

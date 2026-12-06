@@ -11,6 +11,8 @@ public struct CachedPosterThumbnail: View {
     public let cache: PosterFrameCache
     public let onPreview: (PosterFrameCache.Key) -> Void
 
+    private let geometry: PhotoEditGeometry?
+    private let color: PhotoColorAdjustments?
     private let missingPosterBehavior: MissingPosterBehavior
     private let size: CGSize
     private let placeholderSymbol: String
@@ -23,6 +25,7 @@ public struct CachedPosterThumbnail: View {
                 size: CGSize = CGSize(width: 76, height: 54),
                 placeholderSymbol: String = "film",
                 missingPosterBehavior: MissingPosterBehavior = .none,
+                geometry: PhotoEditGeometry? = nil, color: PhotoColorAdjustments? = nil,
                 onPreview: @escaping (PosterFrameCache.Key) -> Void) {
         self.url = url
         self.time = time
@@ -30,6 +33,8 @@ public struct CachedPosterThumbnail: View {
         self.size = size
         self.placeholderSymbol = placeholderSymbol
         self.missingPosterBehavior = missingPosterBehavior
+        self.geometry = geometry
+        self.color = color
         self.editableTime = nil
         self.noPosterTime = -1
         self.onPreview = onPreview
@@ -43,6 +48,7 @@ public struct CachedPosterThumbnail: View {
                 size: CGSize = CGSize(width: 76, height: 54),
                 placeholderSymbol: String = "film",
                 missingPosterBehavior: MissingPosterBehavior = .none,
+                geometry: PhotoEditGeometry? = nil, color: PhotoColorAdjustments? = nil,
                 noPosterTime: TimeInterval = -1,
                 onPreview: @escaping (PosterFrameCache.Key) -> Void) {
         self.url = url
@@ -51,6 +57,8 @@ public struct CachedPosterThumbnail: View {
         self.size = size
         self.placeholderSymbol = placeholderSymbol
         self.missingPosterBehavior = missingPosterBehavior
+        self.geometry = geometry
+        self.color = color
         self.editableTime = time
         self.noPosterTime = noPosterTime
         self.onPreview = onPreview
@@ -66,7 +74,7 @@ public struct CachedPosterThumbnail: View {
         return time
     }
     private var key: PosterFrameCache.Key {
-        cache.key(for: url, at: displayedTime)
+        cache.key(for: url, at: displayedTime, geometry: geometry, color: color)
     }
     private var isInvalidTime: Bool {
         editableTime != nil && displayedTime.map { $0 < 0 } == true
@@ -121,7 +129,9 @@ public struct CachedPosterThumbnail: View {
             // The first-frame fallback is a distinct extraction policy. Keep
             // it uncached rather than aliasing the nil-time embedded-poster key.
             if displayedTime == nil && missingPosterBehavior == .firstFrame {
-                current = try? await getPosterFrame(from: url, ifMissingPoster: .firstFrame)
+                if let frame = try? await getPosterFrame(from: url, ifMissingPoster: .firstFrame) {
+                    current = try? renderPhotoEdits(frame, geometry: geometry, color: color)
+                } else { current = nil }
                 return
             }
             current = cache.cached(requested)?.image

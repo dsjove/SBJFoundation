@@ -47,6 +47,27 @@ enum PhotoEditRenderer {
         guard let input = CIImage(data: resource.data, options: [
             .applyOrientationProperty: true
         ]) else { return nil }
+        guard let output = raster(input: input, geometry: geometry, color: color,
+                                  options: options, markup: markup,
+                                  markupCanvasSize: markupCanvasSize,
+                                  maximumPixelDimension: maximumPixelDimension) else { return nil }
+        return encode(output, preferred: resource.contentType, encoding: encoding)
+    }
+
+    static func render(image: CGImage, geometry: PhotoEditGeometry,
+                       color: PhotoColorAdjustments, options: PhotoEditorOptions) -> CGImage? {
+        raster(input: CIImage(cgImage: image), geometry: geometry, color: color,
+               options: options, markup: nil, markupCanvasSize: .zero,
+               maximumPixelDimension: nil)
+    }
+
+    private static func raster(input: CIImage, geometry: PhotoEditGeometry,
+                               color: PhotoColorAdjustments, options: PhotoEditorOptions,
+                               markup: Any?, markupCanvasSize: CGSize,
+                               maximumPixelDimension: CGFloat?) -> CGImage? {
+        #if canImport(UIKit) && canImport(PencilKit)
+        let drawing = (markup as? PKDrawing) ?? (markup as? PhotoMarkup)?.pencilKitDrawing
+        #endif
         let ciContext = CIContext()
         let oriented = color.applying(to: input)
         let extent = oriented.extent.integral
@@ -112,8 +133,7 @@ enum PhotoEditRenderer {
             }
         }
         #endif
-        guard let output = context.makeImage() else { return nil }
-        return encode(output, preferred: resource.contentType, encoding: encoding)
+        return context.makeImage()
     }
 
     private static func bounded(
