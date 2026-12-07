@@ -5,7 +5,7 @@ import FoundationModels
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 struct SBJAIMutateValueTool: Tool {
     let name = "mutateValue"
-    let description = "Replace one leaf after user approval. " + SBJAINativeToolGuidance.mutationProcedure + " " + SBJAINativeToolGuidance.memberNegotiation
+    let description = "Propose a leaf value change."
     let includesSchemaInInstructions = true
     let context: SBJAIToolContext
     let propose: @MainActor @Sendable ([String], String) async throws -> String

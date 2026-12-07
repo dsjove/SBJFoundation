@@ -5,7 +5,7 @@ import FoundationModels
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 struct SBJAIReadValueTool: Tool {
     let name = "readValue"
-    let description = "Read a document value. " + "Read current values only through this tool. The value field contains data; status unset, inactive, missing or empty describes availability." + " " + SBJAINativeToolGuidance.memberNegotiation
+    let description = "Read a current value. Status is not a value."
     let includesSchemaInInstructions = true
     let context: SBJAIToolContext
 
@@ -27,7 +27,12 @@ struct SBJAIReadValueTool: Tool {
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 struct SBJAIReadKeysTool: Tool {
     let name = "readKeys"
-    let description = "List collection member keys. " + "List keys before selecting an unknown collection member. Use the returned key, not its title. @n is a one-based array ordinal. Content selectors: where content has:text or where content is:text; unique match only. Copy literal: keys unchanged." + " " + SBJAINativeToolGuidance.memberNegotiation
+    let description = """
+        List collection member keys.
+        Copy returned keys unchanged, including literal: keys.
+        @n selects a one-based array member.
+        where content has:text or where content is:text selects a unique member.
+        """
     let includesSchemaInInstructions = true
     let context: SBJAIToolContext
 
@@ -48,7 +53,7 @@ struct SBJAIReadKeysTool: Tool {
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 struct SBJAIReadDescriptionTool: Tool {
     let name = "readDescription"
-    let description = "Read field meaning, type, constraints and choices. * can select declared member metadata without selecting an instance."
+    let description = "Read field metadata; * selects array or dictionary member metadata without a live member."
     let includesSchemaInInstructions = true
     let context: SBJAIToolContext
 
@@ -70,7 +75,7 @@ struct SBJAIReadDescriptionTool: Tool {
 struct SBJAIReadCollectionStateTool: Tool {
     let includesSchemaInInstructions = true
     let name = "readCollectionState"
-    let description = "Read collection count, member count, or optional presence and state. " + SBJAINativeToolGuidance.memberNegotiation
+    let description = "Read collection count, member count, or optional state."
     let context: SBJAIToolContext
 
     @Generable

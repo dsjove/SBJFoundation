@@ -10,10 +10,31 @@ public struct SBJYAMLStructuralEncoding: SBJStructuralEncoding {
     public var name: String { useAnchors ? "YAML with anchors" : "YAML" }
     public let structureHeading = "─── yaml ───"
     public var schemaInstructions: String {
-        "The YAML document mapping defines the schema. Indentation defines children. Tags before keys describe containers: a array, d dictionary, s set, o optional. Compound tags are outermost first. Comments list alternative field names and abbreviations. Fields without children are leaves." + (useAnchors ? " The anchors mapping labels reusable field bodies by representative Swift type; labels are not paths. Resolve nested anchor references at each reference location; tags and comments there belong to that field." : "")
+        let grammar = """
+        document contains field names, not values.
+        Indentation defines child fields.
+        Tags: a array, d dictionary, s set, o optional; outermost first.
+        Comments (#) list field aliases.
+        """
+        return useAnchors ? grammar + "\n" + """
+        YAML aliases begin with * followed by an anchor identifier.
+        Anchors begin with & followed by the same identifier and are defined under anchors.
+        Treat the fields of the matching anchor as child fields of the field containing the YAML alias.
+        Resolve nested YAML aliases the same way.
+        Exclude YAML aliases, anchor identifiers and anchor type names from key paths.
+        """ : grammar
     }
-    public let keyPathInstructions = "A key path runs from the document root to a field. Use exact declared names separated by commas. Omit the document root, tags, aliases and anchor names. Use * for each unspecified array or dictionary member. Quote keys containing delimiters; decode quotes for tool arguments. Only when key paths are requested, return matching paths in document order, one per line, without annotations. Match names and aliases. Return all matches unless the first is requested; return No match only if none exist."
-    public let documentInstructions = "Read tool values and descriptions use YAML; quoted strings are data."
+
+    public let keyPathInstructions = """
+        Match field names and field aliases; return all matching schema key paths, one per line in document order.
+        Separate field names with periods, starting below document.
+        Use * for each array or dictionary member before a child field; omit set and optional components.
+        Use field names, not field aliases or tags.
+        Quote components containing periods or other delimiters.
+        Return No match only if none exist.
+        """
+
+    public let documentInstructions = ""
     public func encodeKeyPaths(_ snapshot: SBJSemanticReadSnapshot) -> String {
         guard let root = snapshot.schemaRoot else { return "{}" }
         return encodeSchema(root)
@@ -84,6 +105,7 @@ public struct SBJYAMLStructuralEncoding: SBJStructuralEncoding {
                 emit(child, key: SBJYAMLValueEncoder.key(child.title.lowercased()), depth: depth + 1)
             }
         }
+        emit(Node(title: "", tags: root.tags, children: root.children), key: "document", depth: 0, isRoot: true)
         if !reusable.isEmpty {
             lines.append("anchors:")
             var usedNames: Set<String> = []
@@ -99,8 +121,6 @@ public struct SBJYAMLStructuralEncoding: SBJStructuralEncoding {
                 emit(node, key: SBJYAMLValueEncoder.key(label), depth: 1, define: anchor)
             }
         }
-        // Root is not an addressable field and its name is never emitted.
-        emit(Node(title: "", tags: root.tags, children: root.children), key: "document", depth: 0, isRoot: true)
         return lines.joined(separator: "\n")
     }
 }

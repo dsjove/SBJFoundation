@@ -30,3 +30,5 @@ Build and run tests in Xcode using a supported SDK and the sibling SBJLocalizati
 
 
 Session instructions permit ordinary domain conversation and apply key-path output rules only to explicit key-path requests. Built-in instructions contain no illustrative schema examples. Mutation guidance is included only when the document is editable, its root supports mutation, and a persistence callback is supplied (the same policy as mutation tool registration). Public instruction inspection conveniences default to read-only guidance; pass `allowsMutation: true` to inspect editable-session instructions.
+
+The assistant factory accepts `documentName` (for example, `"Character"`) independently of domain instructions. The default is `"document"`. Anchored schema prompts emit `document` before `anchors`; these are model-facing YAML-like prompts with forward references, not standard YAML parser input. YAML key path answers use periods; native tool arguments remain arrays of components.

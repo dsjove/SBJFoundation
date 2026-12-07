@@ -21,13 +21,13 @@ public extension SBJStructuralEncoding {
     var readInstructions: String { "" }
     /// Convenience for inspecting package instructions; session policy is not a strategy requirement.
     var instructions: [String] {
-        SBJSessionInstructions(domain: "", encoding: self, allowsMutation: false).sections
+        SBJSessionInstructions(domain: "", documentName: "document", encoding: self, allowsMutation: false).sections
     }
-    func baseInstructions(domain: String, allowsMutation: Bool = false) -> String {
-        SBJSessionInstructions(domain: domain, encoding: self, allowsMutation: allowsMutation).base
+    func baseInstructions(domain: String, documentName: String = "document", allowsMutation: Bool = false) -> String {
+        SBJSessionInstructions(domain: domain, documentName: documentName, encoding: self, allowsMutation: allowsMutation).base
     }
-    func completeInstructions(domain: String, snapshot: SBJSemanticReadSnapshot, allowsMutation: Bool = false) -> String {
-        SBJSessionInstructions(domain: domain, encoding: self, allowsMutation: allowsMutation).complete(snapshot: snapshot)
+    func completeInstructions(domain: String, documentName: String = "document", snapshot: SBJSemanticReadSnapshot, allowsMutation: Bool = false) -> String {
+        SBJSessionInstructions(domain: domain, documentName: documentName, encoding: self, allowsMutation: allowsMutation).complete(snapshot: snapshot)
     }
     func encodeDocument(_ snapshot: SBJSemanticReadSnapshot) -> String { encodeValue(snapshot.documentValue) }
     func encodeReadResult(_ result: SBJSemanticReadResult) -> String {

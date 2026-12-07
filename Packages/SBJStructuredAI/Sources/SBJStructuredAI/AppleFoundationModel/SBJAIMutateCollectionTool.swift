@@ -5,7 +5,10 @@ import FoundationModels
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 struct SBJAIMutateCollectionTool: Tool {
     let name = "mutateCollection"
-    let description = "Count or propose a collection edit. Omit value to create a default member. " + SBJAINativeToolGuidance.mutationProcedure + " " + SBJAINativeToolGuidance.memberNegotiation
+    let description = """
+        Count or propose a collection edit.
+        Omit value to create a default member.
+        """
     let includesSchemaInInstructions = true
     let context: SBJAIToolContext
     let propose: @MainActor @Sendable (SBJCollectionMutationRequest) async throws -> String

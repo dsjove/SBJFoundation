@@ -10,6 +10,7 @@ struct SBJAIContext<Root> {
     let snapshot: @MainActor () -> SBJAssistantDocument<Root>?
     let persist: SBJAssistantTransaction<Root>.Persist?
     let domainInstructions: String
+    let documentName: String
     let model: any LanguageModel
     let modelIsPrepared: Bool
     let modelAvailability: @MainActor () -> SBJAssistantState
@@ -19,7 +20,7 @@ struct SBJAIContext<Root> {
     let displayError: @MainActor (String) -> String
 
     func instructions(allowsMutation: Bool) -> SBJSessionInstructions {
-        .init(domain: domainInstructions, encoding: structuralEncoding, allowsMutation: allowsMutation)
+        .init(domain: domainInstructions, documentName: documentName, encoding: structuralEncoding, allowsMutation: allowsMutation)
     }
 
     func toolContext(snapshot: SBJSemanticReadSnapshot, isCurrent: @escaping @MainActor @Sendable () -> Bool, trace: SBJAIToolTrace) -> SBJAIToolContext {

@@ -73,6 +73,7 @@ public enum SBJAIAvailability {
 		snapshot: @escaping @MainActor () -> SBJAssistantDocument<Root>?,
 		persist: (@MainActor (Root, String, Int, @escaping @MainActor (Result<Void, Error>) -> Void) -> Void)? = nil,
 		domainInstructions: String,
+        documentName: String = "document",
         traversalOptions: SBJTraversalOptions = .all,
         structuralEncoding: any SBJStructuralEncoding = SBJYAMLStructuralEncoding(),
 		diagnostic: (@MainActor (SBJAssistantDiagnostic, UUID, Int) -> Void)? = nil,
@@ -81,7 +82,7 @@ public enum SBJAIAvailability {
 		#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
 		if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
 			return SBJAIAssistantCoordinator(context: .init(
-				snapshot: snapshot, persist: persist, domainInstructions: domainInstructions, model: SystemLanguageModel.default, modelIsPrepared: false, modelAvailability: { .ready }, traversalOptions: traversalOptions, structuralEncoding: structuralEncoding,
+				snapshot: snapshot, persist: persist, domainInstructions: domainInstructions, documentName: documentName, model: SystemLanguageModel.default, modelIsPrepared: false, modelAvailability: { .ready }, traversalOptions: traversalOptions, structuralEncoding: structuralEncoding,
 				diagnostic: diagnostic, displayError: displayError
 			))
 		}
@@ -93,6 +94,7 @@ public enum SBJAIAvailability {
 		snapshot: @escaping @MainActor () -> SBJAssistantDocument<Root>?,
 		persist: (@MainActor (Root, String, Int, @escaping @MainActor (Result<Void, Error>) -> Void) -> Void)? = nil,
 		domainInstructions: String,
+        documentName: String = "document",
         model: SBJAIModel,
         traversalOptions: SBJTraversalOptions = .all,
         structuralEncoding: any SBJStructuralEncoding = SBJYAMLStructuralEncoding(),
@@ -104,7 +106,7 @@ public enum SBJAIAvailability {
             guard let (instance, availability) = try await model.resolve() else { return nil }
             try Task.checkCancellation()
             return SBJAIAssistantCoordinator(context: .init(
-                snapshot: snapshot, persist: persist, domainInstructions: domainInstructions,
+                snapshot: snapshot, persist: persist, domainInstructions: domainInstructions, documentName: documentName,
                 model: instance, modelIsPrepared: true, modelAvailability: availability, traversalOptions: traversalOptions, structuralEncoding: structuralEncoding,
                 diagnostic: diagnostic, displayError: displayError
             ))

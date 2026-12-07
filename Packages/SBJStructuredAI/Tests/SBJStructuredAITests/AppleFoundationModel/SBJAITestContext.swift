@@ -18,7 +18,7 @@ extension SBJAIAssistantCoordinator {
         domainInstructions: String,
         structuralEncoding: any SBJStructuralEncoding = SBJYAMLStructuralEncoding()
     ) {
-        self.init(context: .init(snapshot: snapshot, persist: persist, domainInstructions: domainInstructions,
+        self.init(context: .init(snapshot: snapshot, persist: persist, domainInstructions: domainInstructions, documentName: "document",
                                  model: SystemLanguageModel.default, modelIsPrepared: false, modelAvailability: { .ready }, traversalOptions: .all,
                                  structuralEncoding: structuralEncoding, diagnostic: nil, displayError: { $0 }))
     }
