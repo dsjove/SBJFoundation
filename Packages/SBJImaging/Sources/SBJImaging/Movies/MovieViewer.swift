@@ -274,6 +274,8 @@ struct MovieViewer: View {
     @State private var playback: MoviePlayback
     @State private var working = false
     @State private var posterHasContent: Bool? = nil
+    @State private var posterThumbnail: CGImage?
+    private let posterThumbnailSize = CGSize(width: 144, height: 96)
     @State private var posterSaveTask: Task<Void, Error>?
 
     @State private var savedTime: TimeInterval?
@@ -546,11 +548,6 @@ struct MovieViewer: View {
                         adjustments: $enhancements,
                         isEnabled: $enhancementsEnabled
                     )
-                    // Explicit opaque surface: macOS popover vibrancy otherwise
-                    // makes the text nearly white over a pale translucent view.
-                    .environment(\.colorScheme, .light)
-                    .foregroundStyle(.black)
-                    .background(Color.white)
                 }
                 .help(SBJImageNomenclature.movieEnhancements.title)
             }
@@ -582,12 +579,14 @@ struct MovieViewer: View {
                         playback.pause()
                         return try await castingEditSession(at: time)
                     },
-                    editableSources: [PhotoMenuEditableSource(id: "casting-current-frame", title: "Current Frame", systemImage: "film", load: {
+                    editableSources: [PhotoMenuEditableSource(id: "casting-current-frame", nomenclature: SBJImageNomenclature.movieCurrentFrame, systemImage: "film", load: {
                         let time = playback.seconds
                         playback.pause()
                         return try await castingEditSession(at: time)
                     })]
-                )
+                ) {
+                    posterMenuLabel
+                }
                 .disabled(working)
             }
             if options.posterMode == .embeddedArtwork {
@@ -613,7 +612,7 @@ struct MovieViewer: View {
                     additionalSources: [
                         PhotoMenuImportSource(
                             id: "movie-current-frame",
-                            title: "Current Frame",
+                            nomenclature: SBJImageNomenclature.movieCurrentFrame,
                             systemImage: "film",
                             load: {
                                 // Capture the position when the menu action is chosen,
@@ -634,13 +633,56 @@ struct MovieViewer: View {
                         )
                     ]
                 ) {
-                    Image(symbol: SBJImageNomenclature.movieEmbeddedPhotoOptions.symbol!)
-                        .accessibility(SBJImageNomenclature.movieEmbeddedPhotoOptions)
+                    posterMenuLabel
                 }
                 .help(SBJImageNomenclature.movieEmbeddedPhotoOptions.title)
                 .disabled(working)
             }
         }
+    }
+
+    @ViewBuilder
+    private var posterMenuLabel: some View {
+        Group {
+            if let posterThumbnail {
+                Image(decorative: posterThumbnail, scale: 1)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 48, height: 32)
+                    .clipShape(RoundedRectangle(cornerRadius: 3))
+            } else if options.posterMode == .frameSelection {
+                _DefaultPhotoMenuLabel(isFilled: savedTime != nil)
+            } else {
+                Image(symbol: SBJImageNomenclature.movieEmbeddedPhotoOptions.symbol!)
+            }
+        }
+        .accessibility(SBJImageNomenclature.movieEmbeddedPhotoOptions)
+    }
+
+    @MainActor
+    private func loadPosterThumbnail() async {
+        let image: CGImage?
+        switch options.posterMode {
+        case .none:
+            image = nil
+        case .embeddedArtwork:
+            posterHasContent = (try? await hasPosterFrame(from: url)) ?? false
+            if posterHasContent == true {
+                image = try? await getPosterFrame(from: url, fitting: posterThumbnailSize)
+            } else {
+                image = nil
+            }
+        case .frameSelection:
+            if let time = savedTime, time >= 0,
+               let frame = try? await getPosterFrame(from: url, at: time) {
+                image = try? renderPhotoEdits(frame, geometry: savedGeometry,
+                                              color: savedColor, fitting: posterThumbnailSize)
+            } else {
+                image = nil
+            }
+        }
+        guard !Task.isCancelled else { return }
+        posterThumbnail = image
     }
 
     /// A read-only photo inspection path; no poster callback or file modification.
@@ -812,9 +854,7 @@ struct MovieViewer: View {
             refreshPausedFrame()
         }
         .task(id: url) {
-            if options.posterMode == .embeddedArtwork {
-                posterHasContent = (try? await hasPosterFrame(from: url)) ?? false
-            }
+            await loadPosterThumbnail()
         }
         #if os(iOS) || os(visionOS)
         .fullScreenCover(isPresented: $fullscreen) {
@@ -881,6 +921,7 @@ struct MovieViewer: View {
             savedTime = time
             savedGeometry = result.geometry
             savedColor = color
+            posterThumbnail = fitPhotoImage(image, within: posterThumbnailSize)
         })
     }
 
@@ -893,6 +934,7 @@ struct MovieViewer: View {
             throw castingPosterError("Casting poster must be cleared without changing artwork.")
         }
         savedTime = nil; savedGeometry = nil; savedColor = nil
+        posterThumbnail = nil
     }
 
     /// Async PhotoMenu's persistence boundary. Never silently discard a second
@@ -909,7 +951,7 @@ struct MovieViewer: View {
             defer { working = false }
             let shouldEmbed = try await setPosterHandler?(.embedArtwork(image)) ?? true
             if shouldEmbed { try await setPosterFrame(from: url, image: image) }
-            posterHasContent = (try? await hasPosterFrame(from: url)) ?? false
+            await loadPosterThumbnail()
         }
         posterSaveTask = task
         defer { posterSaveTask = nil }
@@ -938,6 +980,7 @@ struct MovieViewer: View {
                 throw NSError(domain: "SBJImaging.MovieViewer", code: 6,
                     userInfo: [NSLocalizedDescriptionKey: "Movie still contains poster artwork after Clear."])
             }
+            await loadPosterThumbnail()
         }
         posterSaveTask = task
         defer { posterSaveTask = nil }

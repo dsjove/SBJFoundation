@@ -44,6 +44,11 @@ public struct ImageEnhancementControls: View {
         }
         .padding(12)
         .frame(minWidth: 300, idealWidth: 340)
+        // The movie toolbar uses white foreground on black. Do not inherit
+        // that foreground or vibrancy in this independently presented panel.
+        .environment(\.colorScheme, .light)
+        .foregroundStyle(Color.black)
+        .background(Color.white)
     }
 
     private func adjustment(_ nomenclature: SBJNomenclature, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
@@ -54,7 +59,7 @@ public struct ImageEnhancementControls: View {
                 Text(value.wrappedValue.formatted(.number.precision(.fractionLength(2))))
                     .monospacedDigit()
             }
-            .font(.caption)
+            .font(.subheadline)
             #if os(tvOS)
             HStack(spacing: 16) {
                 Button {

@@ -43,6 +43,12 @@ import SBJHelp
 /// in a different editor.
 public enum SBJImageNomenclature: SBJNomenclatureSet {
     public static let all: [String: SBJNomenclature] = [
+        "image.loadError": .init(title: "Unable to Load Photo", details: "The photo could not be loaded or saved."),
+        "image.unknownError": .init(title: "Unknown error", details: "No additional error information is available."),
+        "image.acknowledge": .init(title: "OK", details: "Dismiss the message."),
+        "image.cancel": .init(title: "Cancel", details: "Dismiss without changing the photo."),
+        "image.confirmClear": .init(title: "Clear Photo", details: "Confirm removal of the selected photo."),
+        "movie.currentFrame": .init(title: "Current Frame", details: "Use the frame at the current playback position.", symbol: .system("film")),
         "image.view": .init(
             title: "View",
             details: "Open the image viewer.",

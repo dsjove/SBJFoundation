@@ -69,6 +69,7 @@ public struct PhotoMenuImportSource: Identifiable {
     public let id: String
     public let title: String
     public let systemImage: String
+    public let nomenclature: SBJNomenclature
     public let load: @MainActor () async throws -> SBJResourceContent?
 
     public init(
@@ -77,9 +78,16 @@ public struct PhotoMenuImportSource: Identifiable {
         systemImage: String,
         load: @escaping @MainActor () async throws -> SBJResourceContent?
     ) {
+        self.init(id: id, nomenclature: .init(title: title, symbol: .system(systemImage)),
+                  systemImage: systemImage, load: load)
+    }
+
+    public init(id: String, nomenclature: SBJNomenclature, systemImage: String,
+                load: @escaping @MainActor () async throws -> SBJResourceContent?) {
         self.id = id
-        self.title = title
+        self.title = nomenclature.title
         self.systemImage = systemImage
+        self.nomenclature = nomenclature
         self.load = load
     }
 }
@@ -97,11 +105,22 @@ public struct PhotoMenuEditableSource: Identifiable {
     public let id: String
     public let title: String
     public let systemImage: String
+    public let nomenclature: SBJNomenclature
     public let load: @MainActor () async throws -> (any PhotoMenuEditableImage)?
 
     public init(id: String, title: String, systemImage: String,
                 load: @escaping @MainActor () async throws -> (any PhotoMenuEditableImage)?) {
-        self.id = id; self.title = title; self.systemImage = systemImage; self.load = load
+        self.init(id: id, nomenclature: .init(title: title, symbol: .system(systemImage)),
+                  systemImage: systemImage, load: load)
+    }
+
+    public init(id: String, nomenclature: SBJNomenclature, systemImage: String,
+                load: @escaping @MainActor () async throws -> (any PhotoMenuEditableImage)?) {
+        self.id = id
+        self.title = nomenclature.title
+        self.systemImage = systemImage
+        self.nomenclature = nomenclature
+        self.load = load
     }
 }
 
@@ -286,27 +305,15 @@ public struct PhotoMenu<Content: View>: View {
         }
 
         ForEach(editableSources) { editable in
-            Button {
+            menuButton(editable.nomenclature, labeled: !labelIsHidden) {
                 Task { await beginEditableImage(load: editable.load) }
-            } label: {
-                Label(editable.title, systemImage: editable.systemImage)
             }
         }
 
         ForEach(additionalSources) { importSource in
-            Button {
-                Task { @MainActor in
-                    await importFromAdditionalSource(importSource)
-                }
-            } label: {
-                if labelIsHidden {
-                    Image(systemName: importSource.systemImage)
-                        .accessibilityLabel(Text(importSource.title))
-                } else {
-                    Label(importSource.title, systemImage: importSource.systemImage)
-                }
+            menuButton(importSource.nomenclature, labeled: !labelIsHidden) {
+                Task { @MainActor in await importFromAdditionalSource(importSource) }
             }
-            .labelStyle(.titleAndIcon)
         }
 
         if options.contains(.photos), PhotoMenuOptions.canShowPhotos {
@@ -341,12 +348,9 @@ public struct PhotoMenu<Content: View>: View {
         }
 
         if options.contains(.clear), canAcquireResource {
-            Button(role: .destructive) {
+            menuButton(SBJImageNomenclature.imageClear, labeled: !labelIsHidden, role: .destructive) {
                 state.isPhotoClearPresented = true
-            } label: {
-                Label(SBJImageNomenclature.imageClear)
             }
-            .labelStyle(.titleAndIcon)
         }
     }
 
@@ -354,13 +358,16 @@ public struct PhotoMenu<Content: View>: View {
     private func menuButton(
         _ nomenclature: SBJNomenclature,
         labeled: Bool,
+        role: ButtonRole? = nil,
         action: @escaping @MainActor () -> Void
     ) -> some View {
-        Button(action: action) {
+        Button(role: role, action: action) {
             if labeled {
                 Label(nomenclature)
+            } else if let symbol = nomenclature.symbol {
+                Image(symbol: symbol)
             } else {
-                Image(symbol: nomenclature.symbol!)
+                Text(nomenclature.title)
             }
         }
         .labelStyle(.titleAndIcon)
@@ -464,19 +471,19 @@ public struct PhotoMenu<Content: View>: View {
                 guard case .success(let urls) = result, let url = urls.first else { return }
                 Task { await importFile(url) }
             }
-            .alert("Unable to Load Photo", isPresented: Binding(
+            .alert(SBJImageNomenclature.imageLoadError.title, isPresented: Binding(
                 get: { state.resourceLoadError != nil },
                 set: { if !$0 { state.resourceLoadError = nil } }
             )) {
-                Button("OK") { state.resourceLoadError = nil }
+                Button(SBJImageNomenclature.imageAcknowledge.title) { state.resourceLoadError = nil }
             } message: {
-                Text(state.resourceLoadError ?? "Unknown error")
+                Text(state.resourceLoadError ?? SBJImageNomenclature.imageUnknownError.title)
             }
-            .alert("Clear Photo", isPresented: $state.isPhotoClearPresented) {
-                Button("Clear", role: .destructive) {
+            .alert(SBJImageNomenclature.imageConfirmClear.title, isPresented: $state.isPhotoClearPresented) {
+                Button(SBJImageNomenclature.imageClear.title, role: .destructive) {
                     Task { await saveResource(nil) }
                 }
-                Button("Cancel", role: .cancel) { }
+                Button(SBJImageNomenclature.imageCancel.title, role: .cancel) { }
             }
     }
 
@@ -693,14 +700,14 @@ public struct PhotoMenu<Content: View>: View {
             label()
         }
         .disabled(!canAcquireResource || !options.contains(.clear))
-        .alert("Clear Photo", isPresented: Binding(
+        .alert(SBJImageNomenclature.imageConfirmClear.title, isPresented: Binding(
             get: { state.isPhotoClearPresented },
             set: { state.isPhotoClearPresented = $0 }
         )) {
-            Button("Clear", role: .destructive) {
+            Button(SBJImageNomenclature.imageClear.title, role: .destructive) {
                 Task { await saveResource(nil) }
             }
-            Button("Cancel", role: .cancel) { }
+            Button(SBJImageNomenclature.imageCancel.title, role: .cancel) { }
         }
 #else
         SBJSharePresentationHost { sharePresenter in
