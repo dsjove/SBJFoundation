@@ -62,7 +62,6 @@ public struct PhotoViewer: View {
                 GeometryReader { geometry in
                     ZStack {
                         Color.black
-                            .ignoresSafeArea()
 
                         image.sbjSwiftUIImage
                             .resizable()
@@ -89,10 +88,7 @@ public struct PhotoViewer: View {
                         transform.containerSize = newSize
                     }
                 }
-                .navigationTitle(title ?? "")
-                #if os(iOS) || os(visionOS)
-                .navigationBarTitleDisplayMode(.inline)
-                #endif
+                .sbjTitle(title)
                 .toolbar {
                     ToolbarItemGroup(placement: leadingToolbarPlacement) {
                         SBJDismissButton(accessibilityLabel: "Close") {

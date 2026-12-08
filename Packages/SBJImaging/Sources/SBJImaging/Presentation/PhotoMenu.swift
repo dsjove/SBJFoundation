@@ -124,6 +124,20 @@ public struct PhotoMenuEditableSource: Identifiable {
     }
 }
 
+/// A client-supplied menu command independent of image loading and editing.
+public struct PhotoMenuAction: Identifiable {
+    public let id: String
+    public let nomenclature: SBJNomenclature
+    public let action: @MainActor () -> Void
+
+    public init(id: String, nomenclature: SBJNomenclature,
+                action: @escaping @MainActor () -> Void) {
+        self.id = id
+        self.nomenclature = nomenclature
+        self.action = action
+    }
+}
+
 public struct PhotoMenu<Content: View>: View {
     @Binding private var resource: SBJResourceContent?
     @Environment(\.presentationChromeSuppression) private var presentationChromeSuppression
@@ -132,6 +146,7 @@ public struct PhotoMenu<Content: View>: View {
 
     private let options: PhotoMenuOptions
     private let source: SBJResourceSource?
+    private let customActions: [PhotoMenuAction]
     private let additionalSources: [PhotoMenuImportSource]
     private let editableImage: (@MainActor () async throws -> (any PhotoMenuEditableImage)?)?
     private let editableSources: [PhotoMenuEditableSource]
@@ -200,6 +215,7 @@ public struct PhotoMenu<Content: View>: View {
         viewerTitle: String? = nil,
         editImports: Bool = true,
         editorOptions: PhotoEditorOptions = .default,
+        customActions: [PhotoMenuAction] = [],
         additionalSources: [PhotoMenuImportSource] = [],
         editableImage: (@MainActor () async throws -> (any PhotoMenuEditableImage)?)? = nil,
         editableSources: [PhotoMenuEditableSource] = []
@@ -210,6 +226,7 @@ public struct PhotoMenu<Content: View>: View {
         self.viewerTitle = viewerTitle
         self.editImports = editImports
         self.editorOptions = editorOptions
+        self.customActions = customActions
         self.additionalSources = additionalSources
         self.editableImage = editableImage
         self.editableSources = editableSources
@@ -222,6 +239,7 @@ public struct PhotoMenu<Content: View>: View {
         viewerTitle: String? = nil,
         editImports: Bool = true,
         editorOptions: PhotoEditorOptions = .default,
+        customActions: [PhotoMenuAction] = [],
         additionalSources: [PhotoMenuImportSource] = [],
         editableImage: (@MainActor () async throws -> (any PhotoMenuEditableImage)?)? = nil,
         editableSources: [PhotoMenuEditableSource] = [],
@@ -233,6 +251,7 @@ public struct PhotoMenu<Content: View>: View {
         self.viewerTitle = viewerTitle
         self.editImports = editImports
         self.editorOptions = editorOptions
+        self.customActions = customActions
         self.additionalSources = additionalSources
         self.editableImage = editableImage
         self.editableSources = editableSources
@@ -246,6 +265,7 @@ public struct PhotoMenu<Content: View>: View {
         viewerTitle: String? = nil,
         editImports: Bool = true,
         editorOptions: PhotoEditorOptions = .default,
+        customActions: [PhotoMenuAction] = [],
         additionalSources: [PhotoMenuImportSource] = [],
         editableImage: (@MainActor () async throws -> (any PhotoMenuEditableImage)?)? = nil,
         editableSources: [PhotoMenuEditableSource] = []
@@ -256,6 +276,7 @@ public struct PhotoMenu<Content: View>: View {
         self.viewerTitle = viewerTitle
         self.editImports = editImports
         self.editorOptions = editorOptions
+        self.customActions = customActions
         self.additionalSources = additionalSources
         self.editableImage = editableImage
         self.editableSources = editableSources
@@ -268,6 +289,7 @@ public struct PhotoMenu<Content: View>: View {
         viewerTitle: String? = nil,
         editImports: Bool = true,
         editorOptions: PhotoEditorOptions = .default,
+        customActions: [PhotoMenuAction] = [],
         additionalSources: [PhotoMenuImportSource] = [],
         editableImage: (@MainActor () async throws -> (any PhotoMenuEditableImage)?)? = nil,
         editableSources: [PhotoMenuEditableSource] = [],
@@ -279,6 +301,7 @@ public struct PhotoMenu<Content: View>: View {
         self.viewerTitle = viewerTitle
         self.editImports = editImports
         self.editorOptions = editorOptions
+        self.customActions = customActions
         self.additionalSources = additionalSources
         self.editableImage = editableImage
         self.editableSources = editableSources
@@ -302,6 +325,10 @@ public struct PhotoMenu<Content: View>: View {
                     sharePresenter.present(SBJSharePayload(image))
                 }
             }
+        }
+
+        ForEach(customActions) { custom in
+            menuButton(custom.nomenclature, labeled: !labelIsHidden, action: custom.action)
         }
 
         ForEach(editableSources) { editable in

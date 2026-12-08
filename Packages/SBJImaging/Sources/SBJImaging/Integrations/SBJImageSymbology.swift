@@ -167,7 +167,7 @@ public enum SBJImageNomenclature: SBJNomenclatureSet {
             symbol: .system("arrow.up.left.and.arrow.down.right")),
         "image.slideshow.title": .init(title: "Slide Title", details: "Title of the currently displayed slide."),
         // Shared non-destructive image enhancement controls.
-        "image.enhancement.heading": .init(title: "Image Enhancements", details: "Adjust exposure, contrast, color, and detail without changing the original image."),
+        "image.enhancement.heading": .init(title: "Color Adjust", details: "Adjust exposure, contrast, color, and detail without changing the original image."),
         "image.enhancement.compare": .init(title: "Before/After", details: "Disable enhancements to compare the result with the original image."),
         "image.enhancement.exposure": .init(title: "Exposure", details: "Adjust the overall image exposure."),
         "image.enhancement.shadows": .init(title: "Shadows", details: "Adjust the shadow areas of the image."),

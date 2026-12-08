@@ -2,6 +2,7 @@
 import SwiftUI
 import Observation
 import SBJFileResources
+import SBJUIVocabulary
 import CoreGraphics
 
 /// A movie request is independent of Casting or of the owning SwiftUI view.
@@ -106,24 +107,28 @@ public final class MovieViewerSessions {
 public struct MovieViewerSessionContent: View {
     let id: UUID
     let sessions: MovieViewerSessions
+    let windowHosted: Bool
     @Environment(\.dismiss) private var dismiss
 
-    public init(id: UUID, sessions: MovieViewerSessions) {
+    public init(id: UUID, sessions: MovieViewerSessions, windowHosted: Bool = true) {
         self.id = id
         self.sessions = sessions
+        self.windowHosted = windowHosted
     }
 
     public var body: some View {
         Group {
             if let session = sessions.sessions[id] {
-                MovieViewer(
-                    title: session.title,
-                    url: session.url,
-                    initialTime: session.initialTime,
-                    options: session.options,
-                    onClose: { dismiss() },
-                    setPoster: session.setPoster
-                )
+                #if os(macOS) || targetEnvironment(macCatalyst)
+                if windowHosted {
+                    player(for: session)
+                        .sbjWindowTitleHost()
+                } else {
+                    NavigationStack { player(for: session) }
+                }
+                #else
+                NavigationStack { player(for: session) }
+                #endif
             } else {
                 // An old/restored window has no matching live session.
                 ContentUnavailableView("Movie unavailable", systemImage: "film")
@@ -132,6 +137,17 @@ public struct MovieViewerSessionContent: View {
         }
         .frame(minWidth: 320, minHeight: 220)
         .onDisappear { sessions.close(id) }
+    }
+
+    private func player(for session: MovieViewerSession) -> some View {
+        MovieViewer(
+            title: session.title,
+            url: session.url,
+            initialTime: session.initialTime,
+            options: session.options,
+            onClose: { dismiss() },
+            setPoster: session.setPoster
+        )
     }
 }
 /// Presents movies with the same URL-binding interface as quickLookPreview.
@@ -152,7 +168,7 @@ private struct MovieViewerModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: $sheetSelection) { selection in
-                MovieViewerSessionContent(id: selection.id, sessions: sessions)
+                MovieViewerSessionContent(id: selection.id, sessions: sessions, windowHosted: false)
             }
             .onChange(of: url, initial: true) { _, next in
                 updatePresentation(for: next)
@@ -213,7 +229,7 @@ private struct MediaOpenRequestModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: $sheetSelection) { selection in
-                MovieViewerSessionContent(id: selection.id, sessions: sessions)
+                MovieViewerSessionContent(id: selection.id, sessions: sessions, windowHosted: false)
             }
             .onChange(of: request?.id, initial: true) { _, _ in
                 updatePresentation()

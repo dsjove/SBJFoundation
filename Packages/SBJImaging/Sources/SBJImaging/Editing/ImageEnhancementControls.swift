@@ -16,11 +16,19 @@ public struct ImageEnhancementControls: View {
             HStack {
                 Text(SBJImageNomenclature.imageEnhancementHeading.title).font(.headline)
                 Spacer()
-                Toggle(SBJImageNomenclature.imageEnhancementCompare.title, isOn: $isEnabled)
+                Toggle(isOn: $isEnabled) {
+					Label(
+						SBJImageNomenclature.imageEnhancementCompare.title,
+						systemImage: isEnabled
+							? "circle.lefthalf.filled"
+							: "circle"
+					)
+				}
                     #if !os(tvOS)
-                    .toggleStyle(.switch)
+				.toggleStyle(.button)
                     #endif
-                    .help(SBJImageNomenclature.imageEnhancementCompare.details!)
+				.labelStyle(.iconOnly)
+				.help(SBJImageNomenclature.imageEnhancementCompare.details!)
             }
             adjustment(SBJImageNomenclature.imageEnhancementExposure, value: $adjustments.exposure, range: -2...2)
             adjustment(SBJImageNomenclature.imageEnhancementShadows, value: $adjustments.shadows, range: -1...1)

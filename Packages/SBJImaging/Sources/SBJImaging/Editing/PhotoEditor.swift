@@ -171,11 +171,8 @@ public struct PhotoEditor: View {
                             model.updateContainerSize(size)
                         }
                 }
-                .background(Color.black.ignoresSafeArea())
-                .navigationTitle(title ?? "")
-                #if os(iOS) || os(visionOS)
-                .navigationBarTitleDisplayMode(.inline)
-                #endif
+                .background { Color.black }
+                .sbjTitle(title)
                 .toolbar { toolbar(sharePresenter: sharePresenter) }
                 .overlay(alignment: .bottom) {
                     straightenOverlay
@@ -337,9 +334,13 @@ public struct PhotoEditor: View {
     @ToolbarContentBuilder
     private func toolbar(sharePresenter: SBJSharePresenter) -> some ToolbarContent {
         ToolbarItemGroup(placement: editorLeadingPlacement) {
-            Button("Cancel", role: .cancel) {
+            Button(role: .cancel) {
                 cancel()
+            } label: {
+                Text("Cancel")
+                    .foregroundStyle(Color.primary)
             }
+            .tint(Color.primary)
 
             if options.allowsShare {
                 Button {
@@ -460,12 +461,15 @@ public struct PhotoEditor: View {
 
     @ViewBuilder
     private var doneButton: some View {
-        Button("Done") {
+        Button {
             complete()
+        } label: {
+            Text("Done")
+                .fontWeight(.semibold)
+                .foregroundStyle(Color.primary)
         }
-        .fontWeight(.semibold)
+        .tint(Color.primary)
         .disabled(!canComplete)
-        .opacity(canComplete ? 1 : 0.35)
     }
 
 #if canImport(UIKit) && canImport(PencilKit)

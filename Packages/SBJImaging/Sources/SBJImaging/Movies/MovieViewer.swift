@@ -329,6 +329,7 @@ struct MovieViewer: View {
     @State private var hostingWindow: NSWindow?
     #endif
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.sbjWindowTitleHost) private var windowTitleHost
 
     private var compact: Bool {
         #if os(macOS)
@@ -516,6 +517,14 @@ struct MovieViewer: View {
         ), range: 0...max(playback.duration, 0.001))
     }
 
+    private var posterMenuActions: [PhotoMenuAction] {
+        guard URL.hasFinder, url.isFileURL else { return [] }
+        return [PhotoMenuAction(id: "show-in-finder",
+                                nomenclature: SBJFileNavigationNomenclature.showInFinder) {
+            url.showInFinder(directory: nil)
+        }]
+    }
+
     private var remainingControls: some View {
         HStack(spacing: 7) {
             Image(systemName: "speaker.wave.2")
@@ -524,17 +533,9 @@ struct MovieViewer: View {
                 .onChange(of: playback.volume) { _, next in
                     playback.player.volume = Float(next)
                 }
-            Button {
-                #if os(macOS)
-                if let onFullScreen { onFullScreen() }
-                else { hostingWindow?.toggleFullScreen(nil) }
-                #else
-                fullscreen = true
-                #endif
-            } label: { Image(symbol: SBJImageNomenclature.movieFullscreen.symbol!) }
-            .accessibility(SBJImageNomenclature.movieFullscreen)
-            .help(SBJImageNomenclature.movieFullscreen.title)
-            ShowInFinder(url: url)
+            if options.posterMode == .none {
+                ShowInFinder(url: url)
+            }
             if options.allowsColorAdjustments {
             Button {
                 showingEnhancements.toggle()
@@ -574,6 +575,7 @@ struct MovieViewer: View {
                     }),
                     options: [.edits, .reading], viewerTitle: title,
                     editorOptions: posterEditOptions,
+                    customActions: posterMenuActions,
                     editableImage: {
                         guard let time = savedTime else { return nil }
                         playback.pause()
@@ -609,6 +611,7 @@ struct MovieViewer: View {
                     ),
                     options: .all,
                     viewerTitle: title,
+                    customActions: posterMenuActions,
                     additionalSources: [
                         PhotoMenuImportSource(
                             id: "movie-current-frame",
@@ -714,32 +717,78 @@ struct MovieViewer: View {
         )
     }
 
-    private var controls: some View {
+    private var durationText: String {
+        playback.duration.timestampString(
+            units: .milliseconds ... timeDisplayUnit,
+            minimumWholeFields: timeDisplayUnit.timestampWholeFields,
+            fractionalDigits: 3
+        )
+    }
+
+    private var hasNativeTitleBar: Bool {
+        #if os(macOS) || targetEnvironment(macCatalyst)
+        windowTitleHost && !fullscreen
+        #else
+        false
+        #endif
+    }
+
+    private var transportControls: some View {
         HStack(spacing: 9) {
-            Button { if let onClose { onClose() } else { dismiss() } } label: {
-                Image(symbol: SBJImageNomenclature.movieClose.symbol!)
+            if !hasNativeTitleBar {
+                Button {
+                    if fullscreen { fullscreen = false }
+                    else if let onClose { onClose() }
+                    else { dismiss() }
+                } label: {
+                    Image(symbol: SBJImageNomenclature.movieClose.symbol!)
+                }
+                .accessibility(SBJImageNomenclature.movieClose)
+                if !fullscreen {
+            Button {
+                #if os(macOS)
+                if let onFullScreen { onFullScreen() }
+                else { hostingWindow?.toggleFullScreen(nil) }
+                #else
+                fullscreen = true
+                #endif
+            } label: { Image(symbol: SBJImageNomenclature.movieFullscreen.symbol!) }
+            .accessibility(SBJImageNomenclature.movieFullscreen)
+            .help(SBJImageNomenclature.movieFullscreen.title)
+                }
             }
-            .accessibility(SBJImageNomenclature.movieClose)
-            Group {
+            playbackButtons
+        }
+    }
+
+    private var cursorControl: some View {
+        HStack(spacing: 7) {
+            Text(currentTimeText)
+                .monospacedDigit()
+                .accessibilityLabel("Current time: \(currentTimeText)")
+            timeline
+            Text(durationText)
+                .monospacedDigit()
+                .accessibilityLabel("Duration: \(durationText)")
+        }
+    }
+
+    private var controls: some View {
+        Group {
             if compact {
                 VStack(spacing: 4) {
-                    HStack(spacing: 7) {
-                        playbackButtons
-                        timeline
-                        Text(currentTimeText)
-                            .monospacedDigit().frame(minWidth: 65, alignment: .leading)
+                    HStack(spacing: 16) {
+                        transportControls
+                        cursorControl
                     }
                     remainingControls
                 }
             } else {
-                HStack(spacing: 7) {
-                    playbackButtons
-                    timeline
-                    Text(currentTimeText)
-                        .monospacedDigit().frame(minWidth: 74, alignment: .leading)
+                HStack(spacing: 16) {
+                    transportControls
+                    cursorControl
                     remainingControls
                 }
-            }
             }
         }
         .buttonStyle(.plain)
@@ -748,19 +797,6 @@ struct MovieViewer: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(.black)
-    }
-
-    private var movieTitle: some View {
-        // Single shared caption for regular and fullscreen presentation.
-        Text(title)
-            .font(.headline)
-            .foregroundStyle(.white)
-            .lineLimit(2)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 14)
-            .padding(.bottom, 10)
-            .background(.black)
     }
 
     // Overlay only while performing work. The editor is a separate interaction,
@@ -789,8 +825,6 @@ struct MovieViewer: View {
                 .allowsHitTesting(!working)
                 .overlay { savingOverlay }
             controls
-            // Keep the movie name below the controls, never over the video.
-            movieTitle
             if let errorMessage {
                 Text(errorMessage)
                     .font(.caption)
@@ -801,7 +835,8 @@ struct MovieViewer: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.ignoresSafeArea())
+        .background { Color.black }
+        .sbjTitle(title)
         #if os(macOS) || targetEnvironment(macCatalyst)
         // The viewer itself receives Space when no control has keyboard focus.
         // Never capture typing while the poster editor or image inspector is open.
@@ -858,20 +893,23 @@ struct MovieViewer: View {
         }
         #if os(iOS) || os(visionOS)
         .fullScreenCover(isPresented: $fullscreen) {
-            VStack(spacing: 0) {
-                videoSurface
-                    .allowsHitTesting(!working)
-                    .overlay { savingOverlay }
-                controls
-                movieTitle
-            }
-            .background(.black)
-            .overlay(alignment: .topTrailing) {
-                Button("Close Fullscreen", systemImage: "arrow.down.right.and.arrow.up.left") {
-                    fullscreen = false
+            NavigationStack {
+                VStack(spacing: 0) {
+                    videoSurface
+                        .allowsHitTesting(!working)
+                        .overlay { savingOverlay }
+                    controls
                 }
-                .labelStyle(.iconOnly)
-                .padding(12)
+                .background { Color.black }
+                .sbjTitle(title)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Close Fullscreen", systemImage: "arrow.down.right.and.arrow.up.left") {
+                            fullscreen = false
+                        }
+                        .labelStyle(.iconOnly)
+                    }
+                }
             }
         }
         #endif
