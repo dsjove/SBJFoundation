@@ -513,6 +513,7 @@ public enum SBJStructureGeneration {
         public let fieldNameExpression: String
         public let constructorLabel: String?
         public let variableName: String
+        public let defaultExpression: String?
     }
 
     public struct EnumCaseInfo {
@@ -609,6 +610,7 @@ public enum SBJStructureGeneration {
                 return """
                 SBJAssociatedValue<Self>(
                     name: \(parameter.fieldNameExpression),
+                    constructorLabel: \(parameter.constructorLabel.map(swiftStringLiteral) ?? "nil"),
                     get: { root in
                         guard case let \(getPattern) = root else {
                             preconditionFailure("Associated value accessed for the wrong enum case")
@@ -717,7 +719,8 @@ public enum SBJStructureGeneration {
                         type: parameter.type.trimmedDescription,
                         fieldNameExpression: fieldNameExpression,
                         constructorLabel: constructorLabel,
-                        variableName: "_sbjValue\(offset)"
+                        variableName: "_sbjValue\(offset)",
+                        defaultExpression: parameter.defaultValue?.value.trimmedDescription
                     )
                 }
                 result.append(
@@ -735,7 +738,10 @@ public enum SBJStructureGeneration {
     public static func enumOptionalCreatorBody(for info: EnumCaseInfo) -> String {
         guard !info.parameters.isEmpty else { return "return Self.\(info.caseName)" }
         let guards = info.parameters.map { parameter in
-            "guard let \(parameter.variableName) = SBJDefaultValue.value(for: \(parameter.type).self) else { return nil }"
+            if let expression = parameter.defaultExpression {
+                return "let \(parameter.variableName): \(parameter.type) = \(expression)"
+            }
+            return "guard let \(parameter.variableName) = SBJDefaultValue.value(for: \(parameter.type).self) else { return nil }"
         }.joined(separator: "\n                ")
         return """
         \(guards)

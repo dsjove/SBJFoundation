@@ -60,7 +60,7 @@ final class SBJAssistantTransaction<Root> {
             throw Failure.notWritable
         }
         guard current.model is any SBJMutableStructure,
-              Mirror(reflecting: current.model).displayStyle != .class else { throw Failure.unsupportedRoot }
+              !(Swift.type(of: current.model) is AnyClass) else { throw Failure.unsupportedRoot }
         guard matches(current, document) else { throw Failure.staleProposal }
         guard !location.isEmpty, !changes.isEmpty else { throw Failure.invalidProposal }
         let candidate = try SBJStructuralMutation.replacing(current.model, at: location[...], with: replacement)

@@ -101,3 +101,40 @@ extension Set: SBJStructuralMutationNode {
         return copy
     }
 }
+
+public extension SBJStructuredEnum {
+    func sbjReplacingStructuralValue(at location: ArraySlice<String>, with replacement: Any) throws -> Any {
+        guard let active = Self.sbjAssociatedCases.first(where: { $0.matches(self) }),
+              location.first == "case:\(active.sourceName)",
+              let component = location.dropFirst().first, component.hasPrefix("associated:"),
+              let ordinal = Int(component.dropFirst("associated:".count)),
+              active.associatedValues.indices.contains(ordinal) else {
+            throw SBJStructuralMutationError.invalidLocation
+        }
+        let visitor = SBJAssociatedMutationVisitor(root: self, location: location.dropFirst(2), replacement: replacement)
+        active.associatedValues[ordinal].visit(visitor)
+        return try visitor.result.get()
+    }
+}
+
+private final class SBJAssociatedMutationVisitor<Root>: SBJTypedAssociatedValueVisitor {
+    let root: Root
+    let location: ArraySlice<String>
+    let replacement: Any
+    var result: Result<Root, Error> = .failure(SBJStructuralMutationError.invalidLocation)
+
+    init(root: Root, location: ArraySlice<String>, replacement: Any) {
+        self.root = root
+        self.location = location
+        self.replacement = replacement
+    }
+
+    func visit<Value>(name: String, get: @escaping (Root) -> Value, set: @escaping (inout Root, Value) -> Void) {
+        result = Result {
+            let next = try SBJStructuralMutation.replacing(get(root), at: location, with: replacement)
+            var copy = root
+            set(&copy, next)
+            return copy
+        }
+    }
+}

@@ -51,6 +51,24 @@ public enum SBJReferencedContentTraversal {
             return structured.sbjReferencedContentOccurrences(path: path)
         }
 
+        if let associated = value as? any SBJStructuredEnum {
+            return collectAssociated(associated, path: path)
+        }
+        if value is any SBJEnumCaseIdentifiable { return [] }
+        if let container = value as? any SBJStructuralValueContainer {
+            let children = container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil)
+            if case .optional? = SBJStructuralType.container(of: type(of: value)) {
+                return children.flatMap { collect($0.value, path: path) }
+            }
+            return children.enumerated().flatMap { index, child in
+                if let key = child.dictionaryKey {
+                    return collect(key, path: appending("[\(index)].key", to: path))
+                        + collect(child.value, path: appending("[\(index)].value", to: path))
+                }
+                return collect(child.value, path: appending("[\(index)]", to: path, separator: ""))
+            }
+        }
+        // Compatibility for unannotated tuple and enum payloads.
         let mirror = Mirror(reflecting: value)
         switch mirror.displayStyle {
         case .optional:
@@ -73,12 +91,21 @@ public enum SBJReferencedContentTraversal {
                 return collect(child.value, path: appending(component, to: path, separator: component.hasPrefix("[") ? "" : "."))
             }
         case .enum:
-            // Structured enums expose their stored associated payload only through reflection.
+            // Unannotated enums have no generated payload accessors.
             return mirror.children.flatMap { child in
                 collect(child.value, path: appending(child.label ?? "value", to: path))
             }
         default:
             return []
+        }
+    }
+
+    private static func collectAssociated<Root: SBJStructuredEnum>(_ value: Root, path: String) -> [SBJReferencedContentOccurrence] {
+        guard let active = Root.sbjAssociatedCases.first(where: { $0.matches(value) }) else { return [] }
+        let base = appending(active.sourceName, to: path)
+        return zip(active.associatedValues, value.sbjActiveAssociatedChildren()).enumerated().flatMap { index, pair in
+            let component = pair.0.constructorLabel ?? (active.associatedValues.count == 1 ? nil : ".\(index)")
+            return collect(pair.1.value, path: component.map { appending($0, to: base) } ?? base)
         }
     }
 

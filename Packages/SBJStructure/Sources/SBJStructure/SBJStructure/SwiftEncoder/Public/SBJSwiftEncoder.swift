@@ -158,6 +158,14 @@ public struct SBJSwiftEncoder {
         // Empty collection defaults are commonly written as `.init()` even though
         // the clearer exported spelling is `[]` / `[:]`.
         if declared == ".init()" {
+            if let kind = SBJStructuralType.container(of: type(of: value)),
+               let container = value as? any SBJStructuralValueContainer {
+                switch kind {
+                case .array, .set, .dictionary:
+                    return container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil).isEmpty
+                case .optional: return false
+                }
+            }
             let mirror = Mirror(reflecting: value)
             switch mirror.displayStyle {
             case .collection, .set, .dictionary:
@@ -199,6 +207,10 @@ public struct SBJSwiftEncoder {
     }
 
     private func expression(forAny value: Any, nested: Bool) -> String {
+        if let kind = SBJStructuralType.container(of: type(of: value)),
+           let container = value as? any SBJStructuralValueContainer {
+            return containerExpression(container, kind: kind)
+        }
         if let representable = value as? any SBJSwiftExpressionRepresentable {
             return representable.sbjSwiftExpression(using: self, nested: nested)
         }
@@ -226,6 +238,13 @@ public struct SBJSwiftEncoder {
         if let value = value as? Date { return "Date(timeIntervalSinceReferenceDate: \(floatingPointExpression(value.timeIntervalSinceReferenceDate)))" }
         if let value = value as? Data { return dataExpression(value) }
 
+        if let associated = value as? any SBJStructuredEnum {
+            return associatedExpression(associated)
+        }
+        if let identifiable = value as? any SBJEnumCaseIdentifiable {
+            return ".\(identifiable.sbjCaseName)"
+        }
+        // Fallback source export for unannotated types.
         let mirror = Mirror(reflecting: value)
         switch mirror.displayStyle {
         case .optional:
@@ -272,6 +291,30 @@ public struct SBJSwiftEncoder {
         return String(describing: value)
     }
 
+    private func containerExpression(_ container: any SBJStructuralValueContainer, kind: SBJStructuralType.Container) -> String {
+        let children = container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil)
+        let expressions: [String]
+        switch kind {
+        case .optional:
+            return children.first.map { expression(forAny: $0.value, nested: true) } ?? "nil"
+        case .array:
+            expressions = children.map { child in
+                let result = expression(forAny: child.value, nested: true)
+                return result == ".init()" ? expression(forAny: child.value, nested: false) : result
+            }
+        case .set:
+            expressions = children.map { expression(forAny: $0.value, nested: true) }.sorted()
+        case .dictionary:
+            expressions = children.compactMap { child in
+                guard let key = child.dictionaryKey else { return nil }
+                return "\(expression(forAny: key, nested: true)): \(expression(forAny: child.value, nested: true))"
+            }.sorted()
+            if expressions.isEmpty { return "[:]" }
+        }
+        guard !expressions.isEmpty else { return "[]" }
+        return "[\n\(indent(expressions.joined(separator: ",\n")))\n]"
+    }
+
     private func collectionExpression(_ mirror: Mirror) -> String {
         let values = mirror.children.map { child -> String in
             let elementExpression = expression(forAny: child.value, nested: true)
@@ -305,6 +348,15 @@ public struct SBJSwiftEncoder {
         guard !entries.isEmpty else { return "[:]" }
         let sortedEntries = entries.sorted()
         return "[\n\(indent(sortedEntries.joined(separator: ",\n")))\n]"
+    }
+
+    private func associatedExpression<Root: SBJStructuredEnum>(_ value: Root) -> String {
+        guard let active = Root.sbjAssociatedCases.first(where: { $0.matches(value) }) else { return ".\(value.sbjCaseName)" }
+        let arguments = zip(active.associatedValues, value.sbjActiveAssociatedChildren()).map { property, part in
+            let expression = expression(forAny: part.value, nested: true)
+            return property.constructorLabel.map { "\($0): \(expression)" } ?? expression
+        }
+        return enumCase(active.sourceName, arguments: arguments)
     }
 
     private func enumExpression(_ value: Any, mirror: Mirror) -> String {

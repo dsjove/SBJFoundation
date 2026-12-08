@@ -3,6 +3,8 @@ import SBJLocalization
 
 @SBJStructureExtension
 extension SBJStructureSampleModel {
+    public static let cookingMethodNomenclature = #SBJAutoNomenclature(summary: "Choose automatic cooking or configure a complete cooking stage.", details: "The active case determines which parameters are available. Timed cooking includes a stage and a duration.")
+
 	public static let courseNomenclature = #SBJAutoNomenclature(summary: "The course where this recipe is normally served."
     )
 

@@ -639,7 +639,7 @@ public struct SBJSemanticReadSnapshot: Sendable {
 		let tag = Node(path: path(parent, "caseName"), name: "caseName", title: "Active case", swiftType: "String", kind: .scalar,
 					   description: SBJSemanticDescription.join([SBJSemanticMessages.enumCaseDescription, SBJSemanticDescription.nomenclature(info)]), value: .text(caseName), children: [], nomenclature: info)
 		guard let active = Root.sbjAssociatedCases.first(where: { $0.matches(root) }) else { return [tag] }
-		let parts = root.sbjStructuralAssociatedChildren().dropFirst()
+		let parts = root.sbjActiveAssociatedChildren()
 		guard parts.count == active.associatedValues.count,
 			  zip(active.associatedValues, parts).allSatisfy({ $0.0.name == $0.1.title }) else {
 			throw SBJSemanticReadError.inconsistentPayload(parent)

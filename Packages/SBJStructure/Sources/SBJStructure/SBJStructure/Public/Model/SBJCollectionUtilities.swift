@@ -99,6 +99,10 @@ public enum SBJCollectionItemIdentification {
     }
 
     private static func propertyValue(named key: String, in value: Any) -> Any? {
+        if let structured = value as? any SBJStructured {
+            return structuredProperty(named: key, in: structured)
+        }
+        // Compatibility with uniqueBy key paths on unannotated third-party items.
         var mirror: Mirror? = Mirror(reflecting: value)
         while let current = mirror {
             for child in current.children where child.label == key {
@@ -109,10 +113,14 @@ public enum SBJCollectionItemIdentification {
         return nil
     }
 
+    private static func structuredProperty<Root: SBJStructured>(named key: String, in value: Root) -> Any? {
+        Root.sbjProperties.first { $0.sourceName == key }?.value(in: value)
+    }
+
     private static func displayTitle(_ value: Any) -> String? {
-        let mirror = Mirror(reflecting: value)
-        if mirror.displayStyle == .optional {
-            guard let child = mirror.children.first else { return nil }
+        if case .optional? = SBJStructuralType.container(of: type(of: value)),
+           let container = value as? any SBJStructuralValueContainer {
+            guard let child = container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil).first else { return nil }
             return displayTitle(child.value)
         }
         if let string = value as? String { return string }

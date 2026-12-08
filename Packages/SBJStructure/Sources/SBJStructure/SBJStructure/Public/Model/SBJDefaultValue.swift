@@ -22,7 +22,17 @@ public protocol SBJDefaultValueCreatable {
 /// ``SBJEditorRegistry`` first checks its registered creators and only then
 /// falls back to this context-free factory.
 public enum SBJDefaultValue {
+    @TaskLocal private static var constructing: Set<ObjectIdentifier> = []
+
     public static func value<T>(for type: T.Type) -> T? {
+        let identity = ObjectIdentifier(type)
+        guard !constructing.contains(identity) else { return nil }
+        return $constructing.withValue(constructing.union([identity])) {
+            create(for: type)
+        }
+    }
+
+    private static func create<T>(for type: T.Type) -> T? {
         // Intentional built-in defaults for Swift/Foundation primitives. Custom
         // SBJ/application types provide construction through
         // `SBJDefaultValueCreatable` or `SBJStructured.sbjDefaultValue()`.
@@ -62,4 +72,19 @@ public enum SBJDefaultValue {
         }
         return nil
     }
+}
+
+// Standard containers have context-free empty values. A nil Optional is a
+// successful construction, represented by the outer .some.
+extension Optional: SBJDefaultValueCreatable {
+    public static func sbjCreateDefaultValueIfPossible() -> Self? { .some(.none) }
+}
+extension Array: SBJDefaultValueCreatable {
+    public static func sbjCreateDefaultValueIfPossible() -> Self? { [] }
+}
+extension Set: SBJDefaultValueCreatable {
+    public static func sbjCreateDefaultValueIfPossible() -> Self? { [] }
+}
+extension Dictionary: SBJDefaultValueCreatable {
+    public static func sbjCreateDefaultValueIfPossible() -> Self? { [:] }
 }

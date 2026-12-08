@@ -157,6 +157,7 @@ public struct SBJEditorAssociatedValue<Root> {
 public struct SBJEditorEnumCase<Root> {
     public let name: String
     public let associatedValues: [SBJEditorAssociatedValue<Root>]
+    public let sourceName: String
     private let matchesValue: (Root) -> Bool
     private let createValue: () -> Root?
 
@@ -167,6 +168,7 @@ public struct SBJEditorEnumCase<Root> {
         associatedValues: [SBJEditorAssociatedValue<Root>] = []
     ) {
         self.name = name
+        self.sourceName = name
         self.matchesValue = matches
         self.createValue = makeDefault
         self.associatedValues = associatedValues
@@ -189,6 +191,7 @@ public struct SBJEditorEnumCase<Root> {
     /// consolidated around SBJStructuredEnum directly.
     public init(structuralCase: SBJAssociatedCase<Root>) {
         let sourceName = structuralCase.sourceName
+        self.sourceName = sourceName
         let caseInfo = (Root.self as? any SBJEnumCaseIdentifiable.Type)?
             .sbjCaseNomenclature(for: sourceName)
         self.name = caseInfo?.nonEmptyTitle ?? sourceName.uncamelCased
@@ -244,11 +247,11 @@ extension SBJStructuredEnum {
             let childContext = SBJEditTraversalContext(
                 treeLevel: context.treeLevel + 1,
                 itemIdentifier: context.itemIdentifier
-                    .appending("case:\(selected.name)")
-                    .appending("property:\(field.name)"),
-                indexPath: context.indexPath.appending("field:\(offset)"),
+                    .appending("case:\(selected.sourceName)")
+                    .appending("associated:\(offset)"),
+                indexPath: context.indexPath.appending("case:\(selected.sourceName)").appending("associated:\(offset)"),
                 navigationPath: context.navigationPath + [field.name],
-                branch: context.branch.child
+                branch: context.branch.child.withDisclosureMode(.autoOpen)
             )
             return field.traversalNode(root: value, context: childContext)
         }
@@ -263,18 +266,26 @@ extension SBJStructuredEnum {
         guard let selected = sbjStructuralEditorCases.first(where: { $0.matches(root.wrappedValue) }) else {
             return []
         }
+        let snapshot = root.wrappedValue
+        let guardedRoot = Binding<Self>(
+            get: { selected.matches(root.wrappedValue) ? root.wrappedValue : snapshot },
+            set: { replacement in
+                guard selected.matches(root.wrappedValue), selected.matches(replacement) else { return }
+                root.wrappedValue = replacement
+            }
+        )
         let originalRoot = (originalValue as? Self).flatMap { selected.matches($0) ? $0 : nil }
         return selected.associatedValues.enumerated().map { offset, field in
             let childContext = SBJEditTraversalContext(
                 treeLevel: context.treeLevel + 1,
                 itemIdentifier: context.itemIdentifier
-                    .appending("case:\(selected.name)")
-                    .appending("property:\(field.name)"),
-                indexPath: context.indexPath.appending("field:\(offset)"),
+                    .appending("case:\(selected.sourceName)")
+                    .appending("associated:\(offset)"),
+                indexPath: context.indexPath.appending("case:\(selected.sourceName)").appending("associated:\(offset)"),
                 navigationPath: context.navigationPath + [field.name],
-                branch: context.branch.child
+                branch: context.branch.child.withDisclosureMode(.autoOpen)
             )
-            return field.boundTraversalNode(root: root, originalRoot: originalRoot, registry: registry, context: childContext)
+            return field.boundTraversalNode(root: guardedRoot, originalRoot: originalRoot, registry: registry, context: childContext)
         }
     }
 

@@ -19,7 +19,7 @@ public extension SBJEnumCaseIdentifiable {
 /// Marker for an annotated enum with one or more associated-value payloads.
 /// Payload-aware consumers should use this rather than treating all enums with
 /// case-name metadata as recursive structures.
-public protocol SBJStructuredEnum: SBJEnumCaseIdentifiable, SBJDefaultValueCreatable, SBJStructuralComparable {
+public protocol SBJStructuredEnum: SBJEnumCaseIdentifiable, SBJDefaultValueCreatable, SBJStructuralComparable, SBJStructuralMutationNode, HasContentCheckable {
     static var sbjAssociatedCases: [SBJAssociatedCase<Self>] { get }
 }
 
@@ -38,14 +38,17 @@ public protocol SBJTypedAssociatedValueVisitor<Root>: AnyObject {
 public struct SBJAssociatedValue<Root> {
     public let name: String
     public let valueType: Any.Type
+    public let constructorLabel: String?
     private let dispatch: (any SBJTypedAssociatedValueVisitor<Root>) -> Void
 
     public init<Value>(
         name: String,
+        constructorLabel: String? = nil,
         get: @escaping (Root) -> Value,
         set: @escaping (inout Root, Value) -> Void
     ) {
         self.name = name
+        self.constructorLabel = constructorLabel
         self.valueType = Value.self
         self.dispatch = { $0.visit(name: name, get: get, set: set) }
     }
@@ -78,3 +81,16 @@ public struct SBJAssociatedCase<Root> {
     public func makeDefaultValue() -> Root? { createValue() }
 }
 
+
+public extension SBJStructuredEnum {
+    var hasContent: Bool {
+        let children = sbjActiveAssociatedChildren()
+        return children.isEmpty || children.contains { SBJContentCheck.hasContent($0.value) }
+    }
+
+    func invariant(at keyPath: SBJValidationKeyPath) throws {
+        for (ordinal, child) in sbjActiveAssociatedChildren().enumerated() {
+            try SBJInvariantCheck.validate(child.value, at: keyPath.appending(associatedCase: sbjCaseName, ordinal: ordinal, title: child.title))
+        }
+    }
+}

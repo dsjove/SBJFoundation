@@ -10,11 +10,11 @@ public extension SBJBundledContentReference {
     }
 }
 
-/// The reflected editor content without search controls or a scrolling container.
+/// The metadata-driven editor content without search controls or a scrolling container.
 ///
 /// The host owns layout and scrolling. Pair this with ``SBJEditorSearchView``
 /// when the stock search/filter UI is desired.
-public struct SBJEditorView<Value: SBJMutableStructure>: View {
+public struct SBJEditorView<Value: SBJStructuralMutationNode>: View {
     @Binding private var value: Value
     private let presentationModel: SBJEditorPresentationModel
     private let registry: SBJEditorRegistry
@@ -54,10 +54,8 @@ public struct SBJEditorView<Value: SBJMutableStructure>: View {
     private var editorRows: [SBJEditorTraversalNode] {
         SBJEditorPerformanceDiagnostics.measure("Editor Row Projection") {
             sbjEditorRows(
-                roots: Value._sbjStructuralBoundNodes(
-                    binding: SBJAnyBinding($value),
-                    originalValue: originalValue,
-                    registry: registry,
+                roots: SBJEditorValueTraversal.rootNodes(
+                    binding: $value, originalValue: originalValue, registry: registry,
                     context: .root.withBranch(.init(traversalOptions: traversalOptions))
                 ),
                 presentationModel: presentationModel

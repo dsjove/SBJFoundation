@@ -125,18 +125,20 @@ public struct SBJIssueCollection<Issue> {
 /// Shared, presentation-independent value description used by diagnostics and search.
 public enum SBJValueDescription {
     public static func describe(_ value: Any) -> String? {
-        let mirror = Mirror(reflecting: value)
-        if mirror.displayStyle == .optional {
-            guard let child = mirror.children.first else { return nil }
-            return describe(child.value)
+        if case .optional? = SBJStructuralType.container(of: type(of: value)),
+           let container = value as? any SBJStructuralValueContainer {
+            return container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil).first.flatMap { describe($0.value) }
         }
+        if let associated = value as? any SBJEnumCaseIdentifiable { return associated.sbjCaseName }
 
         if let described = value as? any CustomStringConvertible {
             let text = described.description.trimmingCharacters(in: .whitespacesAndNewlines)
             return text.isEmpty ? nil : text
         }
 
-        if mirror.displayStyle == .enum {
+        if value is any SBJStructured { return nil }
+        // Third-party enums do not expose source case metadata.
+        if Mirror(reflecting: value).displayStyle == .enum {
             let text = String(describing: value).trimmingCharacters(in: .whitespacesAndNewlines)
             return text.isEmpty ? nil : text
         }

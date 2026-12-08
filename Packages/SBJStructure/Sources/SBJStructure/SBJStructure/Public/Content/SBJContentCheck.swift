@@ -16,6 +16,11 @@ public enum SBJContentCheck {
             return checkable.hasContent
         }
 
+        if value is any SBJEnumCaseIdentifiable { return true }
+        if let container = value as? any SBJStructuralValueContainer {
+            return container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil).contains { hasContent($0.value) }
+        }
+        // Compatibility for unannotated aggregates and third-party enums.
         let mirror = Mirror(reflecting: value)
         switch mirror.displayStyle {
         case .optional:
@@ -72,46 +77,18 @@ public enum SBJContentCheck {
             return structured.sbjContainsEmptyContent(treatingAsLeaf: treatingAsLeaf)
         }
 
-        let mirror = Mirror(reflecting: value)
-        switch mirror.displayStyle {
-        case .optional:
-            guard let wrapped = mirror.children.first?.value else { return true }
-            return containsEmptyContent(wrapped, treatingAsLeaf: treatingAsLeaf)
-
-        case .collection, .set:
-            return mirror.children.contains {
-                containsEmptyContent($0.value, treatingAsLeaf: treatingAsLeaf)
-            }
-
-        case .dictionary:
-            return mirror.children.contains { entry in
-                let pair = Mirror(reflecting: entry.value)
-                guard let dictionaryValue = Array(pair.children).dropFirst().first?.value else {
-                    return false
-                }
-                return containsEmptyContent(dictionaryValue, treatingAsLeaf: treatingAsLeaf)
-            }
-
-        case .enum where value is any SBJStructuredEnum:
-            return mirror.children.contains { child in
-                containsEmptyEnumPayload(child.value, treatingAsLeaf: treatingAsLeaf)
-            }
-
-        default:
-            return false
-        }
-    }
-
-    private static func containsEmptyEnumPayload(
-        _ value: Any,
-        treatingAsLeaf: (Any.Type) -> Bool
-    ) -> Bool {
-        let mirror = Mirror(reflecting: value)
-        if mirror.displayStyle == .tuple {
-            return mirror.children.contains {
+        if let associated = value as? any SBJStructuredEnum {
+            return associated.sbjActiveAssociatedChildren().contains {
                 containsEmptyContent($0.value, treatingAsLeaf: treatingAsLeaf)
             }
         }
-        return containsEmptyContent(value, treatingAsLeaf: treatingAsLeaf)
+        if let container = value as? any SBJStructuralValueContainer {
+            if SBJStructuralType.optionalPresence(of: value) == .notSet { return true }
+            return container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil).contains {
+                containsEmptyContent($0.value, treatingAsLeaf: treatingAsLeaf)
+            }
+        }
+        // Opaque values are leaves. No reflected properties become editor fields.
+        return false
     }
 }

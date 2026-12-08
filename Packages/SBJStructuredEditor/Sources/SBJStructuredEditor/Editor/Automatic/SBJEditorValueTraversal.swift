@@ -35,6 +35,19 @@ protocol SBJEditorBoundTraversableValue {
 
 @MainActor
 enum SBJEditorValueTraversal {
+    static func rootNodes<Value: SBJStructuralMutationNode>(
+        binding: Binding<Value>, originalValue: Value?, registry: SBJEditorRegistry,
+        context: SBJEditTraversalContext
+    ) -> [SBJEditorTraversalNode] {
+        if let structural = Value.self as? any SBJMutableStructure.Type {
+            return structural._sbjStructuralBoundNodes(binding: SBJAnyBinding(binding), originalValue: originalValue,
+                                                        registry: registry, context: context)
+        }
+        // An enum root needs its own selector, including when its active case has no payload.
+        return [boundNode(named: String(describing: Value.self), binding: binding, originalValue: originalValue,
+                          context: context.withBranch(context.branch.withDisclosureMode(.alwaysOpen)), registry: registry)]
+    }
+
     static func isLeaf(_ type: Any.Type) -> Bool {
         if SBJStructuralType.isAtomic(type) || type is any SBJTypedEditorValue.Type { return true }
         if case .optional(let wrapped)? = SBJStructuralType.container(of: type) {

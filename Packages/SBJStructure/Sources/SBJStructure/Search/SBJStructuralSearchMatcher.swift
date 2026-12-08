@@ -45,9 +45,12 @@ private struct SBJStructuralSearchMatcher {
         }
         if let associated = value as? any SBJStructuredEnum {
             if matchesText(associated.sbjCaseName) { return true }
-            return associated.sbjStructuralAssociatedChildren().dropFirst().contains {
+            return associated.sbjActiveAssociatedChildren().contains {
                 matchesText($0.title) || matches($0.value, depth: depth + 1)
             }
+        }
+        if let identifiable = value as? any SBJEnumCaseIdentifiable {
+            return matchesText(identifiable.sbjCaseName) || matchesText(String(describing: value))
         }
         if let predicated = value as? any Predicated {
             return predicated.predicated(search: originalQuery)
@@ -58,12 +61,12 @@ private struct SBJStructuralSearchMatcher {
             return true
         }
 
-        let mirror = Mirror(reflecting: value)
-        if mirror.displayStyle == .optional {
-            guard let child = mirror.children.first else { return false }
-            return matches(child.value, depth: depth + 1)
+        if let container = value as? any SBJStructuralValueContainer {
+            return container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil).contains { child in
+                (child.dictionaryKey.map { matches($0, depth: depth + 1) } ?? false)
+                    || matches(child.value, depth: depth + 1)
+            }
         }
-
         // Search-leaf types own this boundary. The matcher depends on the
         // capability rather than maintaining knowledge of concrete value types.
         if value is any SBJStructuralSearchAtomic {
@@ -73,6 +76,12 @@ private struct SBJStructuralSearchMatcher {
             return matchesText(String(describing: value))
         }
 
+        // Compatibility search for unannotated / third-party values.
+        let mirror = Mirror(reflecting: value)
+        if mirror.displayStyle == .optional {
+            guard let child = mirror.children.first else { return false }
+            return matches(child.value, depth: depth + 1)
+        }
         if (mirror.displayStyle == .struct || mirror.displayStyle == .class),
            let described = value as? any CustomStringConvertible {
             let text = described.description.trimmingCharacters(in: .whitespacesAndNewlines)

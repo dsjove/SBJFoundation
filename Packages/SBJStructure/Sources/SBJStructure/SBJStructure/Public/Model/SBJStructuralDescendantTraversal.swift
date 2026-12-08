@@ -77,6 +77,19 @@ public extension SBJStructuralTraversal {
         )
     }
 
+    /// Associated enums can also be traversed directly, without a wrapper model.
+    static func descendants<Root: SBJStructuredEnum>(in root: Root, options: SBJTraversalOptions = .all) -> [SBJStructuralValueOccurrence] {
+        SBJStructuralValueWalker.children(of: root, identityPath: [], locationPath: [], displayPath: [],
+                                          isPositional: false, ancestorsWritable: true, options: options)
+    }
+
+    static func visitDescendants<Root: SBJStructuredEnum>(
+        in root: Root, options: SBJTraversalOptions = .all,
+        _ visit: (SBJStructuralValueOccurrence) throws -> Void
+    ) rethrows {
+        for occurrence in descendants(in: root, options: options) { try visit(occurrence) }
+    }
+
     static func visitDescendants<Root: SBJStructured>(
         in root: Root, options: SBJTraversalOptions = .all,
         _ visit: (SBJStructuralValueOccurrence) throws -> Void
@@ -178,18 +191,26 @@ private final class SBJAssociatedPayloadCollector<Root: SBJStructuredEnum>: SBJT
         get: @escaping (Root) -> Value,
         set: @escaping (inout Root, Value) -> Void
     ) {
-        children.append(.init(identity: "associated:\(name)", location: "associated:\(name)",
+        children.append(.init(identity: "associated:\(children.count)", location: "associated:\(children.count)",
                               title: name, value: get(value)))
     }
 }
 
 public extension SBJStructuredEnum {
-    func sbjStructuralAssociatedChildren() -> [SBJStructuralChild] {
+    /// The active case's actual payloads, in source declaration order.
+    /// An empty case has no children. No synthetic self-referential tag is needed.
+    func sbjActiveAssociatedChildren() -> [SBJStructuralChild] {
         guard let active = Self.sbjAssociatedCases.first(where: { $0.matches(self) }) else { return [] }
         let collector = SBJAssociatedPayloadCollector(value: self)
         for property in active.associatedValues { property.visit(collector) }
+        return collector.children
+    }
+
+    /// Compatibility projection including the case tag before its payloads.
+    func sbjStructuralAssociatedChildren() -> [SBJStructuralChild] {
+        guard let active = Self.sbjAssociatedCases.first(where: { $0.matches(self) }) else { return [] }
         return [.init(identity: "case:\(active.sourceName)", location: "case:\(active.sourceName)",
-                      title: active.sourceName, value: self)] + collector.children
+                      title: active.sourceName, value: self)] + sbjActiveAssociatedChildren()
     }
 }
 
@@ -234,11 +255,10 @@ public enum SBJStructuralValueWalker {
         }
         if let associated = value as? any SBJStructuredEnum {
             // Payloads are generated, typed accessors, not Mirror guesses.
-            let parts = associated.sbjStructuralAssociatedChildren()
-            guard let casePart = parts.first else { return [] }
-            let caseIDs = identityPath + [casePart.identity]
-            let caseLocations = locationPath + [casePart.location]
-            return parts.dropFirst().flatMap { part in
+            let caseComponent = "case:\(associated.sbjCaseName)"
+            let caseIDs = identityPath + [caseComponent]
+            let caseLocations = locationPath + [caseComponent]
+            return associated.sbjActiveAssociatedChildren().flatMap { part in
                 let ids = caseIDs + [part.identity]
                 let locations = caseLocations + [part.location]
                 let displays = displayPath + [part.title]

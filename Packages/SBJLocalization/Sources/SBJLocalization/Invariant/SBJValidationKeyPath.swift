@@ -12,6 +12,7 @@ public struct SBJValidationKeyPath: @unchecked Sendable, CustomStringConvertible
         case index(Int, title: String?)
         case key(String)
         case element(String, title: String?)
+        case associated(caseName: String, ordinal: Int, title: String)
     }
 
     fileprivate var components: [Component]
@@ -47,6 +48,11 @@ public struct SBJValidationKeyPath: @unchecked Sendable, CustomStringConvertible
         .init(components: components + [.element(String(describing: element), title: title)])
     }
 
+    /// A typed enum payload has a declaration position, not a Swift key path.
+    public func appending(associatedCase caseName: String, ordinal: Int, title: String) -> Self {
+        .init(components: components + [.associated(caseName: caseName, ordinal: ordinal, title: title)])
+    }
+
     public func contains(property keyPath: AnyKeyPath) -> Bool {
         components.contains { component in
             if case .property(let candidate) = component { return candidate == keyPath }
@@ -69,6 +75,8 @@ public struct SBJValidationKeyPath: @unchecked Sendable, CustomStringConvertible
                 return key
             case .element(let element, let title):
                 return title ?? element
+            case .associated(_, _, let title):
+                return title
             }
         }
         .filter { !$0.isEmpty }
@@ -89,6 +97,8 @@ public struct SBJValidationKeyPath: @unchecked Sendable, CustomStringConvertible
                 result += "[\(String(reflecting: key))]"
             case .element(let element, _):
                 result += "{\(element)}"
+            case .associated(let caseName, let ordinal, _):
+                result += ".\(caseName)[\(ordinal)]"
             }
         }
         return result

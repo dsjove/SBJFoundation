@@ -78,6 +78,13 @@ public struct SBJStructureSampleCookingStage: Codable {
     temperature: 220, convection: true, explanation: "Use the middle rack")
 }
 
+@SBJStructure
+public enum SBJStructureSampleCookingMethod: Codable {
+  case automatic
+  case configured(SBJStructureSampleCookingStage)
+  case timed(stage: SBJStructureSampleCookingStage, minutes: Int = 20)
+}
+
 public struct SBJStructureSampleRating: Codable, Equatable, SBJStructuralComparable {
   public func sbjStructuralEquals(_ other: Self) -> Bool { value.sbjStructuralEquals(other.value) }
   public init(value: Int) { self.value = value }
@@ -220,6 +227,8 @@ public struct SBJStructureSampleModel: Codable {
   public var cookingPlan: SBJStructureSampleCookingPlan = .alternatives(
     primary: .adjustTemperature(8), backup: nil)
   public var cookingStage: SBJStructureSampleCookingStage = .init()
+  @SBJFieldPresentation(autoExpand: true)
+  public var cookingMethod: SBJStructureSampleCookingMethod = .configured(.init())
   @SBJFieldPresentation(autoExpand: true)
   public var cookingStages: [SBJStructureSampleCookingStage] = [.init(), .init()]
   public var optionalCourse: SBJStructureSampleCourse? = nil
