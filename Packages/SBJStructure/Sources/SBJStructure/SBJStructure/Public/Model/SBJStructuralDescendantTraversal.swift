@@ -129,7 +129,9 @@ public extension SBJStructured {
                 displayPath: display, isPositional: isPositional,
                 ancestorsWritable: ancestorsWritable && writableNames.contains(property.sourceName),
                 itemTitleKey: SBJStructuralCollectionKeys.title(in: property.hints),
-                itemIdentifierKey: SBJStructuralCollectionKeys.identifier(in: property.constraints), options: options
+                itemIdentifierKey: SBJStructuralCollectionKeys.identifier(in: property.constraints),
+                identityKeyPath: SBJStructuralCollectionKeys.identityKeyPath(in: property.hints),
+                optionalTitleKey: SBJStructuralCollectionKeys.optionalTitle(in: property.hints), options: options
             )
         }
 
@@ -145,19 +147,29 @@ public extension SBJMutableStructure {
 /// Standard containers supply semantic children without requiring reflection.
 public protocol SBJStructuralValueContainer {
     func sbjStructuralChildren(itemTitleKey: AnyKeyPath?, itemIdentifierKey: String?) -> [SBJStructuralChild]
+    func sbjStructuralChildren(itemTitleKey: AnyKeyPath?, itemIdentifierKey: String?, identityKeyPath: AnyKeyPath?) -> [SBJStructuralChild]
+}
+
+public extension SBJStructuralValueContainer {
+    func sbjStructuralChildren(itemTitleKey: AnyKeyPath?, itemIdentifierKey: String?, identityKeyPath: AnyKeyPath?) -> [SBJStructuralChild] {
+        sbjStructuralChildren(itemTitleKey: itemTitleKey, itemIdentifierKey: itemIdentifierKey)
+    }
 }
 
 extension Optional: SBJStructuralValueContainer {
     public func sbjStructuralChildren(itemTitleKey: AnyKeyPath?, itemIdentifierKey: String?) -> [SBJStructuralChild] {
         guard let wrapped = self else { return [] }
         // Optional contents do not introduce an extra identity/location component.
-        return [.init(identity: "", location: "", title: "", value: wrapped)]
+        return [.init(identity: "", location: "", title: SBJCollectionItemIdentification.configuredTitle(for: wrapped, itemTitleKey: itemTitleKey) ?? "", value: wrapped)]
     }
 }
 
 extension Array: SBJStructuralValueContainer {
     public func sbjStructuralChildren(itemTitleKey: AnyKeyPath?, itemIdentifierKey: String?) -> [SBJStructuralChild] {
-        SBJCollectionTraversal.array(self, itemTitleKey: itemTitleKey, itemIdentifierKey: itemIdentifierKey).map {
+        sbjStructuralChildren(itemTitleKey: itemTitleKey, itemIdentifierKey: itemIdentifierKey, identityKeyPath: nil)
+    }
+    public func sbjStructuralChildren(itemTitleKey: AnyKeyPath?, itemIdentifierKey: String?, identityKeyPath: AnyKeyPath?) -> [SBJStructuralChild] {
+        SBJCollectionTraversal.array(self, itemTitleKey: itemTitleKey, itemIdentifierKey: itemIdentifierKey, identityKeyPath: identityKeyPath).map {
             .init(identity: $0.identifier, location: $0.location, title: $0.title,
                   value: $0.value, isPositional: SBJCollectionTraversal.isPositional($0))
         }
@@ -222,9 +234,21 @@ public enum SBJStructuralValueWalker {
         of value: Any,
         identityPath: [String], locationPath: [String], displayPath: [String],
         isPositional: Bool, ancestorsWritable: Bool,
-        itemTitleKey: AnyKeyPath? = nil, itemIdentifierKey: String? = nil, options: SBJTraversalOptions = .all
+        itemTitleKey: AnyKeyPath? = nil, itemIdentifierKey: String? = nil,
+        identityKeyPath: AnyKeyPath? = nil, optionalTitleKey: AnyKeyPath? = nil, options: SBJTraversalOptions = .all
     ) -> [SBJStructuralValueOccurrence] {
-        if value is any SBJAtomicStructuralValue { return [] }
+        let runtimeType = type(of: value)
+        if SBJStructuralType.isAtomic(runtimeType) { return [] }
+        if case .optional? = SBJStructuralType.container(of: runtimeType) {
+            guard let container = value as? any SBJStructuralValueContainer else { return [] }
+            return container.sbjStructuralChildren(itemTitleKey: optionalTitleKey, itemIdentifierKey: nil).flatMap { child in
+                children(of: child.value, identityPath: identityPath, locationPath: locationPath,
+                         displayPath: child.title.isEmpty ? displayPath : displayPath + [child.title],
+                         isPositional: isPositional, ancestorsWritable: ancestorsWritable,
+                         itemTitleKey: itemTitleKey, itemIdentifierKey: itemIdentifierKey,
+                         identityKeyPath: identityKeyPath, optionalTitleKey: nil, options: options)
+            }
+        }
         if let structured = value as? any SBJStructured {
             return structured.sbjStructuralDescendants(
                 identityPath: identityPath, locationPath: locationPath,
@@ -234,7 +258,7 @@ public enum SBJStructuralValueWalker {
         }
         if let container = value as? any SBJStructuralValueContainer {
             return container.sbjStructuralChildren(
-                itemTitleKey: itemTitleKey, itemIdentifierKey: itemIdentifierKey
+                itemTitleKey: itemTitleKey, itemIdentifierKey: itemIdentifierKey, identityKeyPath: identityKeyPath
             ).flatMap { child in
                 let ids = child.identity.isEmpty ? identityPath : identityPath + [child.identity]
                 let locations = child.location.isEmpty ? locationPath : locationPath + [child.location]
@@ -250,7 +274,8 @@ public enum SBJStructuralValueWalker {
                                         locationPath: locations, displayPath: displays,
                                         isPositional: positional, ancestorsWritable: ancestorsWritable,
                                         itemTitleKey: child.identity.isEmpty ? itemTitleKey : nil,
-                                        itemIdentifierKey: child.identity.isEmpty ? itemIdentifierKey : nil, options: options)
+                                        itemIdentifierKey: child.identity.isEmpty ? itemIdentifierKey : nil,
+                                        identityKeyPath: child.identity.isEmpty ? identityKeyPath : nil, options: options)
             }
         }
         if let associated = value as? any SBJStructuredEnum {
@@ -284,6 +309,16 @@ public enum SBJStructuralCollectionKeys {
         for hint in hints {
             if case .elementName(let value) = hint { return value }
         }
+        return nil
+    }
+
+    public static func optionalTitle(in hints: [SBJPropertyHint]) -> AnyKeyPath? {
+        for hint in hints { if case .optionalElementName(let value) = hint { return value } }
+        return nil
+    }
+
+    public static func identityKeyPath(in hints: [SBJPropertyHint]) -> AnyKeyPath? {
+        for hint in hints { if case .elementIdentity(let value) = hint { return value } }
         return nil
     }
 

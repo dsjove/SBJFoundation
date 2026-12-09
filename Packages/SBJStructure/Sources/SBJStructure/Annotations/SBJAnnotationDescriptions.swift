@@ -181,6 +181,8 @@ extension SBJPropertyHint: CustomStringConvertible {
         case .stringPresentation(let v): return "Text · \(v)"
         case .colorPresentation(let v): return "Color · \(v)"
         case .elementName(let v): return "Element name · \(v)"
+        case .optionalElementName(let v): return "Optional element name · \(v)"
+        case .elementIdentity(let v): return "Element identity · \(v)"
         }
     }
 }

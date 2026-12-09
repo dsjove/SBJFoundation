@@ -17,6 +17,11 @@ public enum SBJCollectionItemIdentification {
             ?? String(describing: element)
     }
 
+    /// Semantic key of a dictionary member. No implicit Name-property lookup.
+    public static func dictionarySemanticKey<Value, Key>(for value: Value, key: Key, elementName: AnyKeyPath?) -> String {
+        configuredTitle(for: value, itemTitleKey: elementName) ?? String(describing: key)
+    }
+
     /// Returns a title derived specifically from the configured `.elementName`
     /// property, or `nil` when no key is configured or that property has no
     /// usable value.
@@ -78,6 +83,12 @@ public enum SBJCollectionItemIdentification {
     ) -> String? {
         guard let itemIdentifierKey,
               let raw = propertyValue(named: itemIdentifierKey, in: element) else { return nil }
+        return "\(String(reflecting: type(of: raw))):\(String(reflecting: raw))"
+    }
+
+    /// Typed identity uses the complete compiler-checked accessor.
+    public static func stableIdentifier<Element>(for element: Element, identityKeyPath: AnyKeyPath) -> String? {
+        guard let raw = element[keyPath: identityKeyPath] else { return nil }
         return "\(String(reflecting: type(of: raw))):\(String(reflecting: raw))"
     }
 

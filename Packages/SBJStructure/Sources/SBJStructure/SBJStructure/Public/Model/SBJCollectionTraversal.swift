@@ -23,19 +23,19 @@ public struct SBJCollectionTraversalElement<Element> {
 /// Consumers project these entries into editor rows, diagnostics, or visitors.
 public enum SBJCollectionTraversal {
     public static func array<Element>(
-        _ values: [Element], itemTitleKey: AnyKeyPath? = nil, itemIdentifierKey: String? = nil
+        _ values: [Element], itemTitleKey: AnyKeyPath? = nil, itemIdentifierKey: String? = nil,
+        identityKeyPath: AnyKeyPath? = nil
     ) -> [SBJCollectionTraversalElement<Element>] {
-        values.enumerated().map { index, element in
-            let configured = SBJCollectionItemIdentification.stableIdentifier(
-                for: element, itemIdentifierKey: itemIdentifierKey
-            )
-            let unique: String? = {
-                guard let configured, let itemIdentifierKey,
-                      SBJCollectionItemIdentification.uniqueIndex(
-                          in: values, identifier: configured, itemIdentifierKey: itemIdentifierKey
-                      ) != nil else { return nil }
-                return configured
-            }()
+        let identifiers = values.map { element in
+            if let identityKeyPath {
+                return SBJCollectionItemIdentification.stableIdentifier(for: element, identityKeyPath: identityKeyPath)
+            }
+            return SBJCollectionItemIdentification.stableIdentifier(for: element, itemIdentifierKey: itemIdentifierKey)
+        }
+        var counts: [String: Int] = [:]
+        for identifier in identifiers.compactMap({ $0 }) { counts[identifier, default: 0] += 1 }
+        return values.enumerated().map { index, element in
+            let unique = identifiers[index].flatMap { counts[$0] == 1 ? $0 : nil }
             return .init(
                 value: element,
                 title: SBJCollectionItemIdentification.arrayTitle(for: element, index: index, itemTitleKey: itemTitleKey),
@@ -55,9 +55,16 @@ public enum SBJCollectionTraversal {
     public static func currentIndex<Element>(
         of item: SBJCollectionTraversalElement<Element>,
         in values: [Element],
-        itemIdentifierKey: String? = nil
+        itemIdentifierKey: String? = nil, identityKeyPath: AnyKeyPath? = nil
     ) -> Int? {
         guard let originalIndex = item.index else { return nil }
+        if let identityKeyPath, item.identifier != "item:slot:\(originalIndex)" {
+            let matches = values.indices.filter { index in
+                guard let token = SBJCollectionItemIdentification.stableIdentifier(for: values[index], identityKeyPath: identityKeyPath) else { return false }
+                return item.identifier == "item:\(token)"
+            }
+            return matches.count == 1 ? matches.first : nil
+        }
         if item.identifier != "item:slot:\(originalIndex)",
            let itemIdentifierKey,
            let identifier = SBJCollectionItemIdentification.stableIdentifier(
@@ -94,9 +101,7 @@ public enum SBJCollectionTraversal {
     ) -> [SBJCollectionTraversalElement<(key: Key, value: Value)>] {
         SBJCollectionOrdering.sortedEntries(values).map { key, value in
             let token = "key:\(String(reflecting: key))"
-            return .init(value: (key: key, value: value), title: SBJCollectionItemIdentification.configuredTitle(for: value, itemTitleKey: itemTitleKey)
-                             ?? SBJCollectionItemIdentification.declaredName(for: value)
-                             ?? String(describing: key),
+            return .init(value: (key: key, value: value), title: SBJCollectionItemIdentification.dictionarySemanticKey(for: value, key: key, elementName: itemTitleKey),
                          identifier: token, location: token)
         }
     }

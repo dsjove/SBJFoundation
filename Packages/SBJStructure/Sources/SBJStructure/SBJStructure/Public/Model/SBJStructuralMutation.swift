@@ -61,7 +61,8 @@ public extension SBJMutableStructure {
 extension Optional: SBJStructuralMutationNode {
     public func sbjReplacingStructuralValue(at location: ArraySlice<String>, with replacement: Any) throws -> Any {
         guard let wrapped = self else { throw SBJStructuralMutationError.invalidLocation }
-        let next: Wrapped = try SBJStructuralMutation.replacing(wrapped, at: location, with: replacement)
+        let remaining = location.first == "optional:member" ? location.dropFirst() : location
+        let next: Wrapped = try SBJStructuralMutation.replacing(wrapped, at: remaining, with: replacement)
         return Optional.some(next) as Any
     }
 }

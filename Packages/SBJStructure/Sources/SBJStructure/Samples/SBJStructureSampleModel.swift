@@ -267,6 +267,34 @@ public struct SBJStructureSampleModel: Codable {
 	),
   ]
 
+  // Semantic collection scenarios: names are independent of storage keys and IDs.
+  @SBJOptional(required: false, elementName: \SBJStructureSampleIngredient.name)
+  public var garnish: SBJStructureSampleIngredient? = .init(name: "Parsley")
+
+  @SBJOptional(required: false, elementName: \SBJStructureSampleIngredient.name)
+  public var optionalGarnish: SBJStructureSampleIngredient? = nil
+
+  @SBJDictionary(elementName: \SBJStructureSampleIngredient.name)
+  public var pantryByID: [String: SBJStructureSampleIngredient] = [
+    "stock-001": .init(name: "Olive oil"),
+    "stock-002": .init(name: "Olive oil", quantity: 2),
+  ]
+
+  public var pantryByKey: [String: SBJStructureSampleIngredient] = [
+    "reserve": .init(name: "Flour"),
+  ]
+
+  @SBJSet(elementName: \SBJStructureSampleIngredient.name)
+  public var garnishChoices: Set<SBJStructureSampleIngredient> = [
+    .init(name: "Parsley"), .init(name: "Basil"), .init(name: "Parsley", quantity: 2),
+  ]
+
+  public var ingredientBatches: [[SBJStructureSampleIngredient]] = [
+    [.init(name: "Carrot"), .init(name: "Onion")], [],
+  ]
+  public var optionalIngredientBatch: [SBJStructureSampleIngredient]? = []
+  public var absentIngredientBatch: [SBJStructureSampleIngredient]? = nil
+
   @SBJSet(minCount: 1, maxCount: 12)
   @SBJSetPresentation()
   public var tags: Set<String> = ["Weeknight", "Vegetarian", "Roasted"]

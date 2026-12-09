@@ -20,3 +20,5 @@ struct Note {
 - [Public interfaces](Documentation/PublicInterfaces.md)
 - [Architecture](Documentation/Architecture.md)
 - [API reference](Documentation/APIReference.md)
+
+- [Semantic structural discovery](Documentation/SemanticStructure.md)

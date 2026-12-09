@@ -100,4 +100,21 @@ struct SBJRecipeCompileTimeContractTests {
     #expect(resting?.constraints.contains(.durationRules(.init(units: .second ... .hour))) == true)
 }
 
+extension SBJStructureSampleModelTests {
+  @Test func semanticCollectionSample() {
+    let recipe = SBJStructureSampleModel()
+    let catalog = SBJStructuralSemanticCatalog(type: SBJStructureSampleModel.self)
+    let garnish: [SBJStructuralSemanticStep] = [.property("garnish")]
+    #expect(catalog.declaration(at: garnish)?.primaryName == "Finishing ingredient")
+    #expect(catalog.declaration(at: garnish)?.aliases.contains("Topping") == true)
+    #expect(catalog.resolve(in: recipe, path: garnish + [.optionalMember]) { $0.semanticKey == "Parsley" }.occurrences.count == 1)
+    #expect(catalog.resolve(in: recipe, path: [.property("pantryByID"), .member, .dictionaryValue]) { $0.semanticKey == "Olive oil" }.occurrences.count == 2)
+    #expect(catalog.resolve(in: recipe, path: [.property("pantryByKey"), .member, .dictionaryValue]).occurrences.first?.members.last?.semanticKey == "reserve")
+    #expect(catalog.resolve(in: recipe, path: [.property("garnishChoices"), .member]) { $0.semanticKey == "Parsley" }.occurrences.count == 2)
+    #expect(catalog.resolve(in: recipe, path: [.property("ingredientBatches"), .member]).occurrences.compactMap(\.collectionCount) == [2, 0])
+    #expect(catalog.resolve(in: recipe, path: [.property("optionalIngredientBatch"), .optionalMember]).occurrences.first?.collectionCount == 0)
+    #expect(catalog.resolve(in: recipe, path: [.property("absentIngredientBatch")]).occurrences.first?.collectionCount == 0)
+  }
+}
+
 #endif

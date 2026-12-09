@@ -1767,6 +1767,7 @@ public enum SBJStructureGeneration {
         if let uniqueBy = arrayOptions.uniqueBy {
             invariantStatements.append("try SBJInvariantCheck.requireUnique(\(name), by: \(uniqueBy), at: keyPath.appending(\\Self.\(name)))")
             constraintMetadata.append(".uniqueBy(\(swiftStringLiteral(uniqueBy)))")
+            hintMetadata.append(".elementIdentity(\(uniqueBy))")
         }
 
         if setOptions.minCount != nil || setOptions.maxCount != nil {
@@ -1848,6 +1849,9 @@ public enum SBJStructureGeneration {
         }
         if let elementName {
             hintMetadata.append(".elementName(\(elementName))")
+        }
+        if let optionalName = Self.elementName(on: variable, annotation: "SBJOptional") {
+            hintMetadata.append(".optionalElementName(\(optionalName))")
         }
 
         let dictionaryKeyGenerator: String

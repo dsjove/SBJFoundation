@@ -63,8 +63,24 @@ extension Optional: SBJOptionalPresenceProviding {
     }
 }
 
+private protocol SBJStructuralCountProviding { var sbjCollectionCount: Int { get } }
+extension Optional: SBJStructuralCountProviding {
+    fileprivate var sbjCollectionCount: Int { sbjOptionalPresence.count ?? 0 }
+}
+extension Array: SBJStructuralCountProviding { fileprivate var sbjCollectionCount: Int { count } }
+extension Set: SBJStructuralCountProviding { fileprivate var sbjCollectionCount: Int { count } }
+extension Dictionary: SBJStructuralCountProviding { fileprivate var sbjCollectionCount: Int { count } }
+
 public extension SBJStructuralType {
+    static func collectionCount(of value: Any) -> Int? {
+        let type = Swift.type(of: value)
+        guard !isAtomic(type), container(of: type) != nil,
+              let collection = value as? any SBJStructuralCountProviding else { return nil }
+        return collection.sbjCollectionCount
+    }
+
     static func optionalPresence(of value: Any) -> SBJOptionalPresence {
-        (value as? any SBJOptionalPresenceProviding)?.sbjOptionalPresence ?? .notOptional
+        guard case .optional? = container(of: Swift.type(of: value)) else { return .notOptional }
+        return (value as? any SBJOptionalPresenceProviding)?.sbjOptionalPresence ?? .notOptional
     }
 }

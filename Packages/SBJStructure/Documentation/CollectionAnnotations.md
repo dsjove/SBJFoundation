@@ -31,3 +31,8 @@ For Dictionary use the explicit `key:` and `value:` fields of `@SBJDictionaryPre
 ## Design principles
 
 Where suitable, reusable collection operations live on constrained Swift collection extensions. Key paths remain typed in code; serialization is not a reason to replace them with string identifiers. No collection presentation setting enforces a domain rule.
+
+
+## Semantic naming and identity
+
+`elementName` declares a semantic member name, including on `@SBJOptional`. Presentation may use it as its default. Dictionary keys are programmatic; absent an element name, the dictionary key supplies the semantic name. Semantic names need not be unique. `uniqueBy` is a programmatic array identity and validation constraint, not a semantic alias. Generated metadata preserves its typed key path alongside the legacy textual constraint. Optional collections contain zero or one member and nested collection layers retain independent counts.
