@@ -75,7 +75,7 @@ public enum SBJAIAvailability {
 		domainInstructions: String,
         documentName: String = "document",
         traversalOptions: SBJTraversalOptions = .all,
-        structuralEncoding: any SBJStructuralEncoding = SBJYAMLStructuralEncoding(),
+        structuralEncoding: any SBJStructuralEncoding = SBJJSONSchemaStructuralEncoding(),
 		diagnostic: (@MainActor (SBJAssistantDiagnostic, UUID, Int) -> Void)? = nil,
 		displayError: @escaping @MainActor (String) -> String = { $0 }
 	) -> (any SBJAssistantCoordinating & SBJAssistantPresenting)? {
@@ -97,7 +97,7 @@ public enum SBJAIAvailability {
         documentName: String = "document",
         model: SBJAIModel,
         traversalOptions: SBJTraversalOptions = .all,
-        structuralEncoding: any SBJStructuralEncoding = SBJYAMLStructuralEncoding(),
+        structuralEncoding: any SBJStructuralEncoding = SBJJSONSchemaStructuralEncoding(),
 		diagnostic: (@MainActor (SBJAssistantDiagnostic, UUID, Int) -> Void)? = nil,
 		displayError: @escaping @MainActor (String) -> String = { $0 }
 	) async throws -> (any SBJAssistantCoordinating & SBJAssistantPresenting)? {

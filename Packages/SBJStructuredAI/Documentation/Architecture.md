@@ -46,11 +46,16 @@ Public factories resolve default arguments and build an immutable `SBJAIContext<
 | --- | --- | --- |
 | Expanded key paths | `SBJExpandedKeyPathEncoding()` | Full root-relative path listing |
 | YAML without anchors | `SBJYAMLStructuralEncoding(useAnchors: false)` | Nested declared field mapping |
-| Anchored YAML (default) | `SBJYAMLStructuralEncoding(useAnchors: true)` | Mapping with reusable identical non-leaf bodies |
+| Compact JSON Schema (default) | `SBJJSONSchemaStructuralEncoding()` | Declared schema with size-saving named references |
+| Anchored YAML | `SBJYAMLStructuralEncoding(useAnchors: true)` | Mapping with reusable identical non-leaf bodies |
 
 Each strategy lives in its own directory under `Core/StructuralEncoding`. The shared tree preserves declared structure independently of live contents; the expanded path listing is a projection, not the canonical schema. `structuralDescription()` remains a compatibility convenience for the expanded projection. YAML schema leaves omit explicit null values; live document and tool values retain their existing encoding. YAML uses compound tags before keys and alias comments. Anchors are defined in dependency order and reuse identical emitted child bodies regardless of Swift type identity or the referencing field name, tags or aliases. Child names, order, tags, aliases and descendants must match. Repetition alone currently determines anchor eligibility, not measured token savings. The YAML document is a semantic projection, not a persistence format.
 
-Both strategies default to `includeDocumentInInstructions: false`. Opt in to append the current document snapshot as a separate data section; the declared schema still defines paths and tools remain authoritative. Do not confuse a live snapshot with declared schema or instructions.
+All strategies default to `includeDocumentInInstructions: false`. Opt in to append the current document snapshot as a separate data section; the declared schema still defines paths and tools remain authoritative. Do not confuse a live snapshot with declared schema or instructions.
+
+### JSON Schema grammar
+
+The root is the document schema itself. `properties` preserves declared canonical names and order, `description` lists aliases, and `required` lists nonoptional properties. Leaves are unconstrained (`{}`). Arrays use `items`; dictionaries and searchable sets use `additionalProperties`, with `x-set: true` distinguishing set layers for existing path rules. Inner optional wrappers use `anyOf` with null. Named `$defs`/`$ref` reuse identical non-leaf bodies when they reduce compact UTF-8 size; `useReferences: false` disables reuse. This is a discovery projection, not a persistence or validation contract. The existing semantic resolver and tool envelopes are unchanged.
 
 ### Expanded key-path grammar
 

@@ -8,10 +8,10 @@ import Testing
 @MainActor
 struct SBJAIAssistantCoordinatorTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-    @Test func publicFactoriesDefaultToYAML() async throws {
+    @Test func publicFactoriesDefaultToJSONSchema() async throws {
         let document = SBJAssistantDocument(id: "test", revision: 1, model: 42, allowsEditing: false)
         let snapshot = try SBJSemanticReadSnapshot(instance: document.model)
-        let expected = SBJYAMLStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: snapshot)
+        let expected = SBJJSONSchemaStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: snapshot)
         let firstResult = SBJAIAvailability.makeAssistant(snapshot: { document }, domainInstructions: "Test document.")
         let first = try #require(firstResult)
         first.printInstructions()
@@ -42,9 +42,9 @@ struct SBJAIAssistantCoordinatorTests {
         let readOnlyCoordinator = SBJAIAssistantCoordinator(snapshot: { readOnly }, persist: { _, _, _, _ in }, domainInstructions: "Test document.")
         #expect(!readOnlyCoordinator.instructions.contains("Propose edits"))
         readOnlyCoordinator.printInstructions()
-        #expect(readOnlyCoordinator.messages.last?.text == SBJYAMLStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: context))
+        #expect(readOnlyCoordinator.messages.last?.text == SBJJSONSchemaStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: context))
         coordinator.printInstructions()
-        #expect(coordinator.messages.last?.text == SBJYAMLStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: context, allowsMutation: true))
+        #expect(coordinator.messages.last?.text == SBJJSONSchemaStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: context, allowsMutation: true))
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
@@ -58,7 +58,7 @@ struct SBJAIAssistantCoordinatorTests {
         coordinator.printInstructions()
         #expect(coordinator.messages.count == 1)
         #expect(coordinator.messages.last?.speaker == .diagnostic)
-        let expected = SBJYAMLStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: context)
+        let expected = SBJJSONSchemaStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: context)
         #expect(coordinator.messages.last?.text == expected)
         #expect(coordinator.exportText.contains(expected))
         #expect(coordinator.sessionInstructions == nil)
@@ -70,7 +70,7 @@ struct SBJAIAssistantCoordinatorTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func instructionsStartWithDomain() {
         let coordinator = SBJAIAssistantCoordinator<Int>(snapshot: { nil }, domainInstructions: "The business domain is Inventory Record.")
-        #expect(coordinator.instructions == SBJYAMLStructuralEncoding().baseInstructions(domain: "The business domain is Inventory Record."))
+        #expect(coordinator.instructions == SBJJSONSchemaStructuralEncoding().baseInstructions(domain: "The business domain is Inventory Record."))
         #expect(coordinator.instructions.contains("readKeys"))
         #expect(!coordinator.instructions.contains("nextOffset"))
     }

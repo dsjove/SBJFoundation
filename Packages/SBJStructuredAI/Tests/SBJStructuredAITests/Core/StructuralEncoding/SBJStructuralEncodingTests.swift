@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import SBJStructure
 @testable import SBJStructuredAI
@@ -5,6 +6,94 @@ import SBJStructure
 @Suite("Structural encoding strategies")
 struct SBJStructuralEncodingTests {
     typealias Node = SBJKeyPathSchema.Node
+
+    @Test func jsonSchemaPreservesWrappersAndAliases() throws {
+        let root = Node(title: "root", children: [
+            .init(title: "Name", aliases: ["Title"], children: []),
+            .init(title: "Optional Name", tags: "o", children: []),
+            .init(title: "Items", tags: "aodds", children: [.init(title: "Label", children: [])]),
+            .init(title: "Hit Dice", tags: "oa", children: []),
+            .init(title: "a.\"b", aliases: ["a,b"], children: [])
+        ])
+        let encoding = SBJJSONSchemaStructuralEncoding()
+        let text = encoding.encodeSchema(root)
+        let schema = try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        let properties = try #require(schema["properties"] as? [String: [String: Any]])
+        #expect(schema["required"] as? [String] == ["name", "items", "a.\"b"])
+        #expect(schema["additionalProperties"] as? Bool == false)
+        #expect(properties["name"]?["description"] as? String == "title")
+        #expect(properties["optional name"]?.isEmpty == true)
+        #expect(properties["hit dice"]?["type"] as? String == "array")
+        #expect(properties["a.\"b"]?["description"] as? String == "\"a,b\"")
+        let items = try #require(properties["items"]?["items"] as? [String: Any])
+        let alternatives = try #require(items["anyOf"] as? [[String: Any]])
+        #expect(alternatives[1]["type"] as? String == "null")
+        let dictionary = try #require(alternatives[0]["additionalProperties"] as? [String: Any])
+        let set = try #require(dictionary["additionalProperties"] as? [String: Any])
+        #expect(set["x-set"] as? Bool == true)
+        let member = try #require(set["additionalProperties"] as? [String: Any])
+        #expect(member["required"] as? [String] == ["label"])
+        #expect(encoding.encodeSchema(root) == text)
+    }
+
+    @Test func jsonSchemaReferencesOnlySaveSpaceAndPreserveSiteMetadata() throws {
+        let children = (1...12).map { Node(title: "Field \($0)", aliases: ["alias \($0)"], children: []) }
+        let root = Node(title: "root", children: [
+            .init(title: "First", children: children, bodyTypeName: "Shared"),
+            .init(title: "Second", aliases: ["Other"], tags: "a", children: children, bodyTypeName: "DifferentType"),
+            .init(title: "Third", tags: "o", children: children, bodyTypeName: "Shared")
+        ])
+        let encoder = SBJJSONSchemaStructuralEncoding()
+        let text = encoder.encodeSchema(root)
+        let expanded = SBJJSONSchemaStructuralEncoding(useReferences: false).encodeSchema(root)
+        #expect(text.utf8.count < expanded.utf8.count)
+        #expect(!expanded.contains("$defs"))
+        let schema = try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        let definitions = try #require(schema["$defs"] as? [String: Any])
+        #expect(definitions.count == 1)
+        #expect(definitions["Shared"] != nil)
+        let properties = try #require(schema["properties"] as? [String: [String: Any]])
+        #expect(properties["first"]?["$ref"] as? String == "#/$defs/Shared")
+        #expect(properties["third"]?["$ref"] as? String == "#/$defs/Shared")
+        #expect(properties["second"]?["description"] as? String == "other")
+        let items = try #require(properties["second"]?["items"] as? [String: Any])
+        #expect(items["$ref"] as? String == "#/$defs/Shared")
+        #expect(schema["required"] as? [String] == ["first", "second"])
+    }
+
+    @Test func jsonSchemaNestedReferencesResolveAndShortBodiesStayInline() throws {
+        let inner = (1...12).map { Node(title: "Field \($0)", children: []) }
+        let outer = [Node(title: "Child", children: inner, bodyTypeName: "Inner/Rule"),
+                     Node(title: "Other", children: inner, bodyTypeName: "Inner/Rule")]
+        let root = Node(title: "root", children: [
+            .init(title: "First", children: outer, bodyTypeName: "Outer"),
+            .init(title: "Second", children: outer, bodyTypeName: "Outer")
+        ])
+        let encoding = SBJJSONSchemaStructuralEncoding()
+        let text = encoding.encodeSchema(root)
+        let schema = try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        let definitions = try #require(schema["$defs"] as? [String: [String: Any]])
+        #expect(definitions["Inner_Rule"] != nil)
+        let outerProperties = try #require(definitions["Outer"]?["properties"] as? [String: [String: Any]])
+        #expect(outerProperties["child"]?["$ref"] as? String == "#/$defs/Inner_Rule")
+        let tiny = Node(title: "root", children: [
+            .init(title: "First", children: [.init(title: "X", children: [])], bodyTypeName: "AnUnnecessarilyLongDefinitionName"),
+            .init(title: "Second", children: [.init(title: "X", children: [])], bodyTypeName: "AnUnnecessarilyLongDefinitionName")
+        ])
+        #expect(encoding.encodeSchema(tiny) == SBJJSONSchemaStructuralEncoding(useReferences: false).encodeSchema(tiny))
+    }
+
+    @Test func jsonSchemaSnapshotAndInstructions() throws {
+        let snapshot = try SBJSemanticReadSnapshot(instance: SBJNestedSchemaFixture())
+        let encoder = SBJJSONSchemaStructuralEncoding()
+        let schema = encoder.encodeKeyPaths(snapshot)
+        #expect(schema.contains("\"equipment\":"))
+        #expect(schema.contains("\"x-set\":true"))
+        #expect(encoder.completeInstructions(domain: "Test", snapshot: snapshot).hasSuffix(schema))
+        #expect(!encoder.completeInstructions(domain: "Test", snapshot: snapshot).contains("─── document snapshot ───"))
+        let withDocument = SBJJSONSchemaStructuralEncoding(includeDocumentInInstructions: true)
+        #expect(withDocument.completeInstructions(domain: "Test", snapshot: snapshot).hasSuffix(withDocument.encodeDocument(snapshot)))
+    }
 
     @Test func yamlAnchorsOnlyReuseIdenticalSubtrees() {
         let leaf = Node(title: "Hit Points", aliases: ["HP"], tags: "o", children: [])

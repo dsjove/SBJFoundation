@@ -16,7 +16,7 @@ extension SBJAIAssistantCoordinator {
         snapshot: @escaping @MainActor () -> SBJAssistantDocument<Root>?,
         persist: SBJAssistantTransaction<Root>.Persist? = nil,
         domainInstructions: String,
-        structuralEncoding: any SBJStructuralEncoding = SBJYAMLStructuralEncoding()
+        structuralEncoding: any SBJStructuralEncoding = SBJJSONSchemaStructuralEncoding()
     ) {
         self.init(context: .init(snapshot: snapshot, persist: persist, domainInstructions: domainInstructions, documentName: "document",
                                  model: SystemLanguageModel.default, modelIsPrepared: false, modelAvailability: { .ready }, traversalOptions: .all,

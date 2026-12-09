@@ -259,9 +259,13 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 
 Choose the communication format independently of `SBJAIModel` using the
 `structuralEncoding:` argument to either assistant factory. The default is
-`SBJYAMLStructuralEncoding()` with anchors enabled. The expanded complete listing remains available explicitly.
+`SBJJSONSchemaStructuralEncoding()` with size-saving references enabled. The expanded complete listing remains available explicitly.
 
 ```swift
+structuralEncoding: SBJJSONSchemaStructuralEncoding()
+// or, without references:
+structuralEncoding: SBJJSONSchemaStructuralEncoding(useReferences: false)
+// or:
 structuralEncoding: SBJExpandedKeyPathEncoding()
 // or:
 structuralEncoding: SBJYAMLStructuralEncoding(useAnchors: false)
@@ -276,11 +280,13 @@ encoding. The common session policy is assembled using the selected strategy.
 remain public inspection conveniences, not overridable protocol requirements. The public snapshot exposes `schemaRoot` and `documentValue` so
 external implementations can work without FoundationModels. `SBJSemanticReadResult.renderPrompt(valueEncoder:)` is public for reusing the default result envelope. Read failures and mutation resolution failures are rendered by the selected strategy. Native applied/rejected/count outcomes retain their fixed contract. Tool argument
 schemas, canonical path resolution, and edit approval are unchanged.
+The JSON Schema strategy emits compact draft 2020-12 schema syntax, without fundamental value types. It uses `description` for aliases, `required` for optional field presence, `anyOf` with null for inner optional wrappers, and `additionalProperties` for dictionary and set discovery. The `x-set` annotation retains the existing set path convention. `$defs` and `$ref` reuse identical emitted bodies when this saves UTF-8 bytes; reference names are derived from body type names. Pass `useReferences: false` to fully expand. The live value renderer and native tool contracts are unchanged.
+
 The YAML strategy uses a document mapping with compound tags and alias comments;
 its optional anchors mapping reuses identical non-leaf field bodies independently of Swift type and reference-site names, tags and aliases. Container tags precede keys. The YAML document encoding is a
 semantic projection, not a persistence format. By default only the declared
 schema is sent initially, and document data is read through tools. Set
-`includeDocumentInInstructions: true` on either strategy to also provide the
+`includeDocumentInInstructions: true` on any strategy to also provide the
 current semantic snapshot (increases context usage). Tools remain authoritative.
 The diagnostics identify the strategy and encoded sizes and report elapsed
 request duration and the reflected error on failed requests.
@@ -288,4 +294,4 @@ request duration and the reflected error on failed requests.
 
 Session instructions permit ordinary domain conversation and apply key-path output rules only to explicit key-path requests. Built-in instructions contain no illustrative schema examples. Mutation guidance is included only when the document is editable, its root supports mutation, and a persistence callback is supplied (the same policy as mutation tool registration). Public instruction inspection conveniences default to read-only guidance; pass `allowsMutation: true` to inspect editable-session instructions.
 
-`SBJKeyPathSchema.Node.bodyTypeName` is optional descriptive metadata, defaulting to nil for manually constructed nodes. It identifies the unwrapped body type for anchor definition labels; it is not part of YAML anchor equivalence or key paths. Framework diagnostics include actual native tool definitions and direct execution summaries for each inference attempt, including zero-call attempts. Standalone tool token estimates need not sum to the combined estimate.
+`SBJKeyPathSchema.Node.bodyTypeName` is optional descriptive metadata, defaulting to nil for manually constructed nodes. It identifies the unwrapped body type for reusable definition labels; it is not part of YAML anchor equivalence or key paths. Framework diagnostics include actual native tool definitions and direct execution summaries for each inference attempt, including zero-call attempts. Standalone tool token estimates need not sum to the combined estimate.

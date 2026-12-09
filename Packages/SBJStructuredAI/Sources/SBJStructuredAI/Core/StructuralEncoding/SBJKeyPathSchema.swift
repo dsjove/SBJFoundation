@@ -7,7 +7,7 @@ public enum SBJKeyPathSchema {
         public var aliases: [String] = []
         public var tags: String = ""
         public let children: [Node]
-        /// Unwrapped body type, for descriptive anchor labels only.
+        /// Unwrapped body type, for descriptive reusable definition labels only.
         public let bodyTypeName: String?
         public init(title: String, aliases: [String] = [], tags: String = "", children: [Node], bodyTypeName: String? = nil) {
             self.title = title; self.aliases = aliases; self.tags = tags; self.children = children; self.bodyTypeName = bodyTypeName
