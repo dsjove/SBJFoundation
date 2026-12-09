@@ -39,6 +39,17 @@ enum SBJSemanticDescription {
 		])
 	}
 
+    static func property(_ declaration: SBJStructuralSemanticDeclaration) -> String {
+        let info = declaration.nomenclature
+        return join([
+            info?.nonEmptyTitle == nil ? declaration.primaryName : "",
+            SBJSemanticMessages.propertyTypeDescription(declaration.declaredType, category: declaration.propertyKind.map { String(describing: $0) } ?? ""),
+            SBJSemanticMessages.propertyAccessDescription(stored: declaration.storage == .stored, writable: declaration.access == .readWrite),
+            nomenclature(info),
+            rules(declaration.constraints, declaration.hints),
+        ])
+    }
+
 	static func enumCases(_ type: any SBJEnumCaseIdentifiable.Type, includeUndocumented: Bool = true) -> String {
 		type.sbjCaseNames.compactMap { name -> String? in
 			let description = nomenclature(type.sbjCaseNomenclature(for: name))

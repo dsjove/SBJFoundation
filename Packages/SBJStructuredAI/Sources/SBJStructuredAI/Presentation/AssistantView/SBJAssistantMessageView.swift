@@ -5,6 +5,7 @@ import SBJLocalization
 @MainActor
 struct SBJAssistantMessageView: View {
     let message: SBJAssistantMessage
+    let showsDiagnostics: Bool
     let displayError: (String) -> String
 
     private var messageText: Text {
@@ -38,6 +39,13 @@ struct SBJAssistantMessageView: View {
 #if !os(watchOS) && !os(tvOS)
                     .textSelection(.enabled)
 #endif
+                if showsDiagnostics, let evidence = message.evidence {
+                    Text("Document evidence: " + evidence)
+                        .font(.caption).italic().foregroundStyle(.secondary)
+#if !os(watchOS) && !os(tvOS)
+                        .textSelection(.enabled)
+#endif
+                }
             }
             .padding(12)
             .background(bubbleColor, in: RoundedRectangle(cornerRadius: 12))

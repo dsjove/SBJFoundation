@@ -64,6 +64,7 @@ public struct SBJSemanticReadSnapshot: Sendable {
         var mutationComponent: String? = nil
 		var caseMetadata: SBJSemanticValue? = nil
 		var optionalCount: Int? = nil
+        var optionalMemberName: String? = nil
 		var hasContent: Bool? = nil
 
 		enum Kind: String, Sendable {
@@ -98,6 +99,10 @@ public struct SBJSemanticReadSnapshot: Sendable {
 	private let root: Node
 	private let staticStructure: SBJStaticReadStructure
 	public var declarationCount: Int { staticStructure.declarations.count }
+    /// Searchable declarations in the model-facing path representation.
+    public let semanticIndex: SBJAISemanticIndex
+    /// Authoritative semantic declarations, including explicit collection layers.
+    public var semanticCatalog: SBJStructuralSemanticCatalog { staticStructure.catalog }
 	public var maximumDepth: Int { entries.map(\.depth).max() ?? 0 }
 
 	public init<Root>(instance: Root, traversalOptions: SBJTraversalOptions = .all) throws {
@@ -124,7 +129,9 @@ public struct SBJSemanticReadSnapshot: Sendable {
 		try collect(root, depth: 0)
 		self.entries = entries
 		self.root = root
-		self.staticStructure = try SBJStaticReadStructure(type: rootType, traversalOptions: traversalOptions)
+		let staticStructure = try SBJStaticReadStructure(type: rootType, traversalOptions: traversalOptions)
+        self.staticStructure = staticStructure
+        self.semanticIndex = SBJAISemanticIndex(structure: staticStructure)
 	}
 
     public var documentValue: SBJSemanticValue { root.readValue }
@@ -306,6 +313,26 @@ public struct SBJSemanticReadSnapshot: Sendable {
                                   available: memberKeys(collection), reason: reason))
         }
         for (index, component) in keys.enumerated() {
+            // A named optional is transparent by default; a caller may also
+            // explicitly select its sole member. A real field wins over an
+            // implicit text selector to avoid shadowing a declared property.
+            if let current = node, let member = current.optionalMemberName, current.optionalCount == 1 {
+                let explicit: Bool
+                switch component {
+                case .typed(.name(let name)): explicit = Self.sameName(name, member)
+                case .text(let text):
+                    let literal = text.hasPrefix(Self.literalPrefix)
+                    let name = literal ? String(text.dropFirst(Self.literalPrefix.count)) : text
+                    explicit = Self.sameName(name, member) && (literal || (!current.kind.isCollection && matchingFields(name, in: immediate(path)).isEmpty))
+                default: explicit = false
+                }
+                if explicit {
+                    // Do not allow a second selector for this same wrapper.
+                    node?.optionalMemberName = nil
+                    node?.optionalCount = nil
+                    continue
+                }
+            }
             if node?.kind == .absent { node = nil; status = .unset }
             // Structural metadata paths omit set selectors. Walk those
             // layers statically without choosing an arbitrary live member.
@@ -438,6 +465,9 @@ public struct SBJSemanticReadSnapshot: Sendable {
             return .count(.init(title: node.title, count: count, memberCount: memberCount, state: state))
         case .keys:
             if node.kind == .absent { return .status(.unset) }
+            if !node.kind.isCollection, let name = node.optionalMemberName {
+                return .keys(.init(members: [.init(key: Self.escapedMemberKey(name), title: nil)], unaddressableCount: 0))
+            }
             guard node.kind.isCollection else { return failure(SBJSemanticMessages.notCollection) }
             return .keys(memberKeys(node))
         case .children:
@@ -515,14 +545,18 @@ public struct SBJSemanticReadSnapshot: Sendable {
 		var value = value
 		let declaredType = typeName(type)
 		let optionalCount = SBJStructuralType.optionalPresence(of: value).count
+        var optionalMemberName: String?
+        var isOuterOptional = true
 		// Optional wrappers have no address of their own. Nil is a real value,
 		// not an empty collection, a zero, or an unavailable field.
 		while case .optional(let wrapped)? = SBJStructuralType.container(of: type) {
 			guard let container = value as? any SBJStructuralValueContainer,
-				  let child = container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil).first else {
+				  let child = container.sbjStructuralChildren(itemTitleKey: isOuterOptional ? SBJStructuralCollectionKeys.optionalTitle(in: hints) : nil, itemIdentifierKey: nil).first else {
 				return .init(path: path, name: name, title: title, swiftType: declaredType, kind: .absent,
 							 description: description, value: .null, children: [], nomenclature: typeNomenclature(type), optionalCount: optionalCount, hasContent: false)
 			}
+            if isOuterOptional { optionalMemberName = child.title.isEmpty ? nil : child.title }
+            isOuterOptional = false
 			value = child.value
 			type = wrapped
 		}
@@ -530,7 +564,7 @@ public struct SBJSemanticReadSnapshot: Sendable {
 		func node(_ kind: Node.Kind, value: SBJSemanticValue? = nil, children: [Node] = []) -> Node {
 			var result = Node(path: path, name: name, title: title, swiftType: declaredType, kind: kind,
 							  description: description, value: value, children: children, nomenclature: typeNomenclature(type),
-							  optionalCount: optionalCount, hasContent: contentPresence)
+							  optionalCount: optionalCount, optionalMemberName: optionalMemberName, hasContent: contentPresence)
 			if let enumeration = type as? any SBJEnumCaseIdentifiable.Type {
 				result.caseMetadata = .array(enumeration.sbjCaseNames.map { name in
 					let info = enumeration.sbjCaseNomenclature(for: name)
@@ -551,7 +585,9 @@ public struct SBJSemanticReadSnapshot: Sendable {
 		}
 		if let container = value as? any SBJStructuralValueContainer,
 		   let containerType = SBJStructuralType.container(of: type) {
-			let parts = container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil)
+			let parts = container.sbjStructuralChildren(itemTitleKey: SBJStructuralCollectionKeys.title(in: hints),
+                itemIdentifierKey: SBJStructuralCollectionKeys.identifier(in: constraints),
+                identityKeyPath: SBJStructuralCollectionKeys.identityKeyPath(in: hints))
 			let projection = SBJConstraintProjection(constraints)
 			switch containerType {
 			case .array(let elementType), .set(let elementType):
@@ -597,15 +633,15 @@ public struct SBJSemanticReadSnapshot: Sendable {
 					var valueNode = try build(child.value, type: valueType, path: Self.path(entryPath, "value"), name: "value", title: "Value",
 											  description: SBJSemanticDescription.join([SBJSemanticDescription.type(valueType), SBJSemanticDescription.rules(projection.dictionaryValue.constraints)]),
 											  constraints: projection.dictionaryValue.constraints, hints: [], depth: depth + 1, traversalOptions: traversalOptions)
-					let memberName = memberTitle(child.value, type: valueType, hints: hints)
-                    let title = memberName ?? label ?? "Entry \(index + 1)"
+					let memberName = SBJCollectionItemIdentification.configuredTitle(for: child.value, itemTitleKey: SBJStructuralCollectionKeys.title(in: hints))
+                    let title = child.title
 					valueNode.mutationComponent = ""
                     if SBJStructuralCollectionKeys.title(in: hints) != nil {
                         addMemberName(to: &valueNode, title: memberName, type: valueType)
                     }
 					return Node(path: entryPath, name: component, title: title, swiftType: "Entry<\(typeName(keyType)),\(typeName(valueType))>",
 								kind: .entry, description: SBJSemanticMessages.dictionaryEntryDescription, value: nil,
-								children: [keyNode, valueNode], nomenclature: typeNomenclature(valueType), dictionaryKey: label, hasMemberTitle: memberName != nil, mutationComponent: child.location)
+								children: [keyNode, valueNode], nomenclature: typeNomenclature(valueType), dictionaryKey: label, hasMemberTitle: memberName != nil || (label != nil && label != title), mutationComponent: child.location)
 				}
 				return node(.dictionary, children: children)
 			case .optional: break // Already unwrapped above.

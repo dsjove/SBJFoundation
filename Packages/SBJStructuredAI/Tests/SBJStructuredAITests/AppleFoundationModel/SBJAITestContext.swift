@@ -18,9 +18,11 @@ extension SBJAIAssistantCoordinator {
         domainInstructions: String,
         structuralEncoding: any SBJStructuralEncoding = SBJJSONSchemaStructuralEncoding()
     ) {
-        self.init(context: .init(snapshot: snapshot, persist: persist, domainInstructions: domainInstructions, documentName: "document",
-                                 model: SystemLanguageModel.default, modelIsPrepared: false, modelAvailability: { .ready }, traversalOptions: .all,
-                                 structuralEncoding: structuralEncoding, diagnostic: nil, displayError: { $0 }))
+        self.init(context: .init(snapshot: snapshot, persist: persist, configuration: .init(domainInstructions: domainInstructions, documentName: "document",
+                structure: .init(traversalOptions: .all, encoding: structuralEncoding),
+                reasoning: .init(strategy: .autonomousTools, semanticMatching: SBJAILexicalSemanticMatching())),
+            backend: SBJAppleAIBackend(model: SystemLanguageModel.default, availability: { .ready }), modelIsPrepared: false,
+            callbacks: .init(diagnostic: nil, displayError: { $0 })))
     }
 }
 #endif

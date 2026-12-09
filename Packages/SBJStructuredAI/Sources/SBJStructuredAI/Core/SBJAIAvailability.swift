@@ -65,55 +65,67 @@ public enum SBJAIAvailability {
         return false
     }
 
-	/// Create an assistant for a supported SDK/runtime without exposing its concrete type.
-	/// Disabled or preparing Apple Intelligence is still a valid presentation state.
-	/// Returns nil when the native backend cannot run on this OS/architecture.
-	/// Construction does not load a model, read the snapshot, or start a conversation.
-	public static func makeAssistant<Root>(
-		snapshot: @escaping @MainActor () -> SBJAssistantDocument<Root>?,
-		persist: (@MainActor (Root, String, Int, @escaping @MainActor (Result<Void, Error>) -> Void) -> Void)? = nil,
-		domainInstructions: String,
-        documentName: String = "document",
-        traversalOptions: SBJTraversalOptions = .all,
-        structuralEncoding: any SBJStructuralEncoding = SBJJSONSchemaStructuralEncoding(),
-		diagnostic: (@MainActor (SBJAssistantDiagnostic, UUID, Int) -> Void)? = nil,
-		displayError: @escaping @MainActor (String) -> String = { $0 }
-	) -> (any SBJAssistantCoordinating & SBJAssistantPresenting)? {
-		#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
-		if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
-			return SBJAIAssistantCoordinator(context: .init(
-				snapshot: snapshot, persist: persist, domainInstructions: domainInstructions, documentName: documentName, model: SystemLanguageModel.default, modelIsPrepared: false, modelAvailability: { .ready }, traversalOptions: traversalOptions, structuralEncoding: structuralEncoding,
-				diagnostic: diagnostic, displayError: displayError
-			))
-		}
-		#endif
-		return nil
-	}
+    /// Create a lazy system-model assistant on a supported SDK/runtime.
+    /// Construction does not load a model, read the snapshot, or start a conversation.
+    public static func makeAssistant<Root>(
+        snapshot: @escaping @MainActor () -> SBJAssistantDocument<Root>?,
+        persist: SBJAIPersistence<Root>? = nil,
+        configuration: SBJAIConfiguration,
+        callbacks: SBJAICallbacks = .init()
+    ) -> (any SBJAssistantCoordinating & SBJAssistantPresenting)? {
+        #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
+        if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
+            return SBJAIAssistantCoordinator(context: .init(
+                snapshot: snapshot, persist: persist, configuration: configuration,
+                backend: SBJAppleAIBackend(model: SystemLanguageModel.default, availability: { .ready }),
+                modelIsPrepared: false, callbacks: callbacks
+            ))
+        }
+        #endif
+        return nil
+    }
 
-	public static func makeAssistant<Root>(
-		snapshot: @escaping @MainActor () -> SBJAssistantDocument<Root>?,
-		persist: (@MainActor (Root, String, Int, @escaping @MainActor (Result<Void, Error>) -> Void) -> Void)? = nil,
-		domainInstructions: String,
-        documentName: String = "document",
+    /// Resolve and prepare the explicit model before constructing the assistant.
+    /// Disabled selections and unsupported runtimes return nil without reading the document.
+    public static func makeAssistant<Root>(
+        snapshot: @escaping @MainActor () -> SBJAssistantDocument<Root>?,
+        persist: SBJAIPersistence<Root>? = nil,
+        configuration: SBJAIConfiguration,
         model: SBJAIModel,
-        traversalOptions: SBJTraversalOptions = .all,
-        structuralEncoding: any SBJStructuralEncoding = SBJJSONSchemaStructuralEncoding(),
-		diagnostic: (@MainActor (SBJAssistantDiagnostic, UUID, Int) -> Void)? = nil,
-		displayError: @escaping @MainActor (String) -> String = { $0 }
-	) async throws -> (any SBJAssistantCoordinating & SBJAssistantPresenting)? {
+        callbacks: SBJAICallbacks = .init()
+    ) async throws -> (any SBJAssistantCoordinating & SBJAssistantPresenting)? {
         #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
         if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
             guard let (instance, availability) = try await model.resolve() else { return nil }
             try Task.checkCancellation()
             return SBJAIAssistantCoordinator(context: .init(
-                snapshot: snapshot, persist: persist, domainInstructions: domainInstructions, documentName: documentName,
-                model: instance, modelIsPrepared: true, modelAvailability: availability, traversalOptions: traversalOptions, structuralEncoding: structuralEncoding,
-                diagnostic: diagnostic, displayError: displayError
+                snapshot: snapshot, persist: persist, configuration: configuration,
+                backend: SBJAppleAIBackend(model: instance, availability: availability),
+                modelIsPrepared: true, callbacks: callbacks
             ))
         }
-		#endif
+        #endif
         return nil
-	}
+    }
+
+    /// External providers use the same configuration and coordinator.
+    /// Intel distributions retain their existing disabled behavior.
+    public static func makeAssistant<Root>(
+        snapshot: @escaping @MainActor () -> SBJAssistantDocument<Root>?,
+        persist: SBJAIPersistence<Root>? = nil,
+        configuration: SBJAIConfiguration,
+        backend: any SBJAIBackend,
+        callbacks: SBJAICallbacks = .init()
+    ) -> (any SBJAssistantCoordinating & SBJAssistantPresenting)? {
+        #if arch(x86_64)
+        return nil
+        #else
+        return SBJAIAssistantCoordinator(context: .init(
+            snapshot: snapshot, persist: persist, configuration: configuration,
+            backend: backend, modelIsPrepared: false, callbacks: callbacks
+        ))
+        #endif
+    }
 
 	public static var state: SBJAssistantState {
         #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)

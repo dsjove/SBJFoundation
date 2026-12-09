@@ -10,13 +10,13 @@ struct SBJAIReadToolTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test @MainActor func registersAllReadTools() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJSemanticReadFixture())
-        let tools = [SBJAIReadValueTool(context: testToolContext(snapshot)), SBJAIReadKeysTool(context: testToolContext(snapshot)), SBJAIReadDescriptionTool(context: testToolContext(snapshot)), SBJAIReadCollectionStateTool(context: testToolContext(snapshot))] as [any Tool]
-        let expected = ["readValue", "readKeys", "readDescription", "readCollectionState"]
+        let tools = [SBJAIReadValueTool(context: testToolContext(snapshot)), SBJAIReadKeysTool(context: testToolContext(snapshot)), SBJAIReadDescriptionTool(context: testToolContext(snapshot)), SBJAIReadCollectionStateTool(context: testToolContext(snapshot)), SBJAIFindPathsTool(context: testToolContext(snapshot)), SBJAIDiscoverStructureTool(context: testToolContext(snapshot)), SBJAIFindMembersTool(context: testToolContext(snapshot))] as [any Tool]
+        let expected = ["readValue", "readKeys", "readDescription", "readCollectionState", "findPaths", "discoverStructure", "findMembers"]
         #expect(tools.map(\.name) == expected)
         #expect(tools.allSatisfy { $0.includesSchemaInInstructions })
         guard SystemLanguageModel.default.isAvailable else { return }
         let session = LanguageModelSession(tools: tools, instructions: "Test document.")
-        #expect(Set(SBJAIAssistantCoordinator<Int>.nativeToolNames(in: session.transcript)) == Set(expected))
+        #expect(Set(SBJAppleAIHistory.nativeToolNames(in: session.transcript)) == Set(expected))
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
@@ -25,10 +25,10 @@ struct SBJAIReadToolTests {
         let level = try #require(snapshot.declaredName(for: [.field("level")]))
         let tool = SBJAIReadValueTool(context: testToolContext(snapshot))
         #expect(tool.name == "readValue")
-        #expect(tool.description.contains("Read current values"))
+        #expect(tool.description.contains("Read a current value"))
         #expect(SBJAIReadKeysTool(context: testToolContext(snapshot)).name == "readKeys")
-        #expect(SBJAIReadKeysTool(context: testToolContext(snapshot)).description.contains("List keys before selecting"))
-        #expect(SBJAIReadDescriptionTool(context: testToolContext(snapshot)).description.contains("Read field meaning"))
+        #expect(SBJAIReadKeysTool(context: testToolContext(snapshot)).description.contains("List collection member keys"))
+        #expect(SBJAIReadDescriptionTool(context: testToolContext(snapshot)).description.contains("Read field metadata"))
         let result = try await tool.call(arguments: .init(keyPath: [String(level)]))
         #expect(result == "value: 9")
         let metadata = try await SBJAIReadDescriptionTool(context: testToolContext(snapshot)).call(arguments: .init(keyPath: [String(level)]))
@@ -107,6 +107,11 @@ struct SBJAIReadToolTests {
         #expect(try await count.call(arguments: .init(keyPath: [])) == expected)
 
         let trace = toolContext.trace.diagnostics(from: 0, attempt: 1).joined(separator: "\n")
+        let search = SBJAIFindPathsTool(context: toolContext)
+        #expect(try await search.call(arguments: .init(query: "level")) == expected)
+        let searchTrace = toolContext.trace.diagnostics(from: 0, attempt: 1).joined(separator: "\n")
+        #expect(searchTrace.contains("5 invocations"))
+        #expect(searchTrace.contains("findPaths"))
         #expect(trace.contains("4 invocations"))
         for name in ["readValue", "readKeys", "readDescription", "readCollectionState"] {
             #expect(trace.contains(name))

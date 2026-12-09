@@ -60,7 +60,9 @@ public extension SBJAssistantPresenting {
 		var lines: [String] = ["Assistant Conversation", ""]
 		for message in messages {
 			let speaker = message.speaker.nomenclature.title
-			lines.append("\(speaker):\n\(message.text)\n")
+			lines.append("\(speaker):\n\(message.text)")
+			if let evidence = message.evidence { lines.append("\nDocument evidence: " + evidence) }
+			lines.append("")
 		}
 		if !frameworkDiagnostics.isEmpty {
 			lines.append("\n--- Tool diagnostics ---\n")

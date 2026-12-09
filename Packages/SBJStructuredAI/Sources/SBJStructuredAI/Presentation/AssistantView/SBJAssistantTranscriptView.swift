@@ -30,7 +30,7 @@ struct SBJAssistantTranscriptView: View {
                             .frame(maxWidth: .infinity, minHeight: max(0, viewport.size.height - 32))
                         }
                         ForEach(messages) { message in
-                            SBJAssistantMessageView(message: message, displayError: displayError).id(message.id)
+                            SBJAssistantMessageView(message: message, showsDiagnostics: showsDiagnostics, displayError: displayError).id(message.id)
                         }
                         if showsDiagnostics && (!diagnostics.isEmpty || canPrintInstructions) {
                             SBJAssistantDiagnosticsView(lines: diagnostics,

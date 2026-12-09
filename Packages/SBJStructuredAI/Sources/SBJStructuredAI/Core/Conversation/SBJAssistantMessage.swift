@@ -14,11 +14,14 @@ public struct SBJAssistantMessage: Identifiable, Equatable, Sendable {
 	public let id: UUID
 	public let speaker: Speaker
 	public let text: String
+	/// Host-retrieved evidence, independent of the conversational answer.
+	public let evidence: String?
 
-	public init(id: UUID = UUID(), speaker: Speaker, text: String) {
+	public init(id: UUID = UUID(), speaker: Speaker, text: String, evidence: String? = nil) {
 		self.id = id
 		self.speaker = speaker
 		self.text = text
+		self.evidence = evidence
 	}
 }
 

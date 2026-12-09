@@ -9,7 +9,7 @@ import SBJStructure
 @MainActor
 @Observable
 final class SBJAssistantTransaction<Root> {
-    typealias Persist = @MainActor (Root, String, Int, @escaping @MainActor (Result<Void, Error>) -> Void) -> Void
+    typealias Persist = SBJAIPersistence<Root>
     enum Failure: LocalizedError {
         case notWritable, busy, staleProposal, noChange, unsupportedRoot, invalidProposal
         var errorDescription: String? {

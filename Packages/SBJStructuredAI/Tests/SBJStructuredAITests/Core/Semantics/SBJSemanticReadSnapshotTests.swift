@@ -154,9 +154,9 @@ struct SBJSemanticReadSnapshotTests {
         let entryValue = try #require(snapshot.declaredName(for: [.field("typedKeys"), .member, .field("value")]))
         let name = try #require(snapshot.declaredName(for: [.field("typedKeys"), .member, .field("value"), .field("name")]))
         #expect(try snapshot.modelQuery(.read, keyPath: [dictionary, .name("second"), .field(entryValue), .field(name)]).readValue == .text("Quartz"))
-        #expect(try snapshot.modelQuery(.read, keyPath: [dictionary, .name("Quartz"), .field(entryValue), .field(name)]).readValue == .text("Quartz"))
+        #expect(try snapshot.modelQuery(.read, keyPath: [dictionary, .name("Quartz"), .field(entryValue), .field(name)]).memberRequest != nil)
         let member = try snapshot.modelQuery(.children, keyPath: [dictionary]).childrenPage?.members.first
-        #expect(member == .member(key: "second", title: "Quartz", ordinal: nil, ambiguous: false))
+        #expect(member == .member(key: "second", title: nil, ordinal: nil, ambiguous: false))
     }
 
     @Test func absenceEmptyAndAssociatedPayloads() throws {
@@ -223,7 +223,7 @@ struct SBJSemanticReadSnapshotTests {
         let dictionary = String(try #require(snapshot.declaredName(for: [.field("typedKeys")])))
         let dictionaryKeys = try snapshot.modelQuery(.keys, stringKeyPath: [dictionary])
         #expect(dictionaryKeys.available?.members.map(\.key) == ["second"])
-        #expect(dictionaryKeys.available?.members.first?.title == "Quartz")
+        #expect(dictionaryKeys.available?.members.first?.title == nil)
         let level = String(try #require(snapshot.declaredName(for: [.field("level")])))
         #expect(try snapshot.modelQuery(.keys, stringKeyPath: [level]).failure != nil)
     }
@@ -352,6 +352,22 @@ struct SBJSemanticReadSnapshotTests {
         let name = try #require(snapshot.declaredName(for: [.field("ingredients"), .member, .field("name")]))
         #expect(try snapshot.modelQuery(.read, keyPath: [ingredients, .ordinal(1), .field(name)]).readValue == .text("Red bell pepper"))
         #expect(!snapshot.paths.contains("$/importSource"))
+        // The canonical declaration catalog is retained, rather than reconstructing it from the wire schema.
+        let garnish = try #require(snapshot.semanticCatalog.declaration(at: [.property("garnish")]))
+        #expect(garnish.kind == .optional)
+        #expect(garnish.primaryName == "Finishing ingredient")
+        #expect(garnish.aliases.contains("Topping"))
+        #expect(snapshot.semanticCatalog.declaration(at: [.property("ingredientBatches"), .member])?.kind == .array)
+        #expect(try snapshot.modelQuery(.read, stringKeyPath: ["Topping", "Name"]).readValue == .text("Parsley"))
+        #expect(try snapshot.modelQuery(.read, stringKeyPath: ["Topping", "Parsley", "Name"]).readValue == .text("Parsley"))
+        #expect(try snapshot.modelQuery(.keys, stringKeyPath: ["Topping"]).available?.members.map(\.key) == ["Parsley"])
+        #expect(try snapshot.modelQuery(.read, stringKeyPath: ["pantryByKey", "reserve", "Name"]).readValue == .text("Flour"))
+        #expect(try snapshot.modelQuery(.read, stringKeyPath: ["pantryByKey", "Flour", "Name"]).memberRequest != nil)
+        #expect(try snapshot.modelQuery(.read, stringKeyPath: ["pantryByID", "Olive oil", "Name"]).memberRequest != nil)
+        #expect(try snapshot.modelQuery(.read, stringKeyPath: ["pantryByID", "stock-002", "Name"]).readValue == .text("Olive oil"))
+        #expect(try snapshot.modelQuery(.count, stringKeyPath: ["optionalIngredientBatch"]).countValue == 1)
+        #expect(try snapshot.modelQuery(.count, stringKeyPath: ["optionalIngredientBatch"]).memberCount == 0)
+        #expect(try snapshot.modelQuery(.count, stringKeyPath: ["absentIngredientBatch"]).countValue == 0)
     }
     #endif
 }

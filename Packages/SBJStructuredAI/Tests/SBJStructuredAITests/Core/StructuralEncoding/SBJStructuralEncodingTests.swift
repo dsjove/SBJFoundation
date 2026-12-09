@@ -203,7 +203,7 @@ struct SBJStructuralEncodingTests {
         #expect(editable.package.contains("after approval and successful persistence"))
         #expect(editable.complete(snapshot: snapshot) == encoding.completeInstructions(domain: "Domain first", snapshot: snapshot, allowsMutation: true))
         #expect(full.contains("Use readValue for current values"))
-        #expect(full.contains("Answer schema key path questions without tools."))
+        #expect(full.contains("Answer schema key path questions without tools when the path is known."))
         #expect(full.contains("─── probe schema ───\nprobe schema data"))
         #expect(full.hasSuffix("probe document data"))
         #expect(!full.contains("The key listing is the complete declared schema"))

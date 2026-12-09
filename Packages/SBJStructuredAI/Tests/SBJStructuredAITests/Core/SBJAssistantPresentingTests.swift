@@ -77,7 +77,7 @@ struct SBJAssistantPresentingTests {
         let assistant = TestAssistant()
         assistant.messages = [
             .init(speaker: .user, text: "Question"),
-            .init(speaker: .assistant, text: "Answer"),
+            .init(speaker: .assistant, text: "Answer", evidence: "Servings: value: 4"),
             .init(speaker: .error, text: "Failure"),
             .init(speaker: .diagnostic, text: "Event"),
         ]
@@ -88,6 +88,8 @@ struct SBJAssistantPresentingTests {
             #expect(transcript.contains("\(message.speaker.nomenclature.title):\n\(message.text)"))
         }
         #expect(transcript.contains("Tool detail"))
+        #expect(transcript.contains("Answer\n\nDocument evidence: Servings: value: 4"))
+        #expect(assistant.messages[1].text == "Answer")
         #expect(transcript.contains("Native log"))
     }
 }

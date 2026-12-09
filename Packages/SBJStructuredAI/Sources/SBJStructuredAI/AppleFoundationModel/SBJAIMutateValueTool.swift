@@ -4,9 +4,9 @@ import FoundationModels
 
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 struct SBJAIMutateValueTool: Tool {
-    let name = "mutateValue"
-    let description = "Propose a leaf value change."
-    let includesSchemaInInstructions = true
+    let name = SBJAIToolID.mutateValue.rawValue
+    let description = SBJAIToolID.mutateValue.description
+    let includesSchemaInInstructions = SBJAIToolID.mutateValue.includesSchemaInInstructions
     let context: SBJAIToolContext
     let propose: @MainActor @Sendable ([String], String) async throws -> String
 
@@ -14,19 +14,14 @@ struct SBJAIMutateValueTool: Tool {
     struct Arguments: Sendable {
         @Guide(description: SBJAINativeToolGuidance.nativePathGuide)
         let keyPath: [String]
-        @Guide(description: "New value as text; enum case name; measurement amount in its current unit.")
+        @Guide(description: SBJAIToolArgumentGuide.leafValue)
         let value: String
     }
 
     @concurrent
     func call(arguments: Arguments) async throws -> String {
-        try await context.trace.record(name: name, arguments: String(reflecting: arguments)) {
-            try Task.checkCancellation()
-            do { return try await propose(arguments.keyPath, arguments.value) }
-            catch SBJLeafMutationError.resolution(let result) { return context.structuralEncoding.encodeReadResult(result) }
-            catch is CancellationError { throw CancellationError() }
-            catch { return context.structuralEncoding.encodeReadResult(.error(error.localizedDescription)) }
-        }
+        try await SBJAIToolExecutor(context: context, leafMutation: propose, collectionMutation: nil)
+            .execute(.mutateValue(arguments.keyPath, arguments.value), diagnosticArguments: String(reflecting: arguments))
     }
 }
 #endif

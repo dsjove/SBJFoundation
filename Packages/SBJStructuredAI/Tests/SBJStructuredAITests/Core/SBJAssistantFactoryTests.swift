@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import SBJStructuredAI
+import SBJStructure
 #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
 import FoundationModels
 #endif
@@ -8,12 +9,41 @@ import FoundationModels
 @Suite("Public assistant factory")
 @MainActor
 struct SBJAssistantFactoryTests {
+    @Test func configurationDefaultsAndIndependentOverrides() {
+        let defaults = SBJAIConfiguration(domainInstructions: "Host policy.")
+        #expect(defaults.domainInstructions == "Host policy.")
+        #expect(defaults.documentName == "document")
+        #expect(defaults.structure.traversalOptions == .all)
+        #expect(defaults.structure.encoding is SBJJSONSchemaStructuralEncoding)
+        #expect(defaults.reasoning.semanticMatching.name == SBJAIHybridSemanticMatching.standard.name)
+        if case .autonomousTools = defaults.reasoning.strategy {} else {
+            Issue.record("Default reasoning must remain autonomous")
+        }
+        var custom = defaults
+        custom.documentName = "Character"
+        custom.structure.traversalOptions = .editor
+        custom.structure.encoding = SBJExpandedKeyPathEncoding()
+        custom.reasoning.strategy = .guided
+        custom.reasoning.semanticMatching = SBJAILexicalSemanticMatching()
+        #expect(custom.documentName == "Character")
+        #expect(custom.structure.traversalOptions == .editor)
+        #expect(custom.structure.encoding is SBJExpandedKeyPathEncoding)
+        #expect(custom.reasoning.semanticMatching is SBJAILexicalSemanticMatching)
+        if case .guided = custom.reasoning.strategy {} else { Issue.record("Expected guided") }
+        #expect(defaults.documentName == "document")
+        #expect(defaults.structure.traversalOptions == .all)
+        #expect(defaults.structure.encoding is SBJJSONSchemaStructuralEncoding)
+        let callbacks = SBJAICallbacks()
+        #expect(callbacks.diagnostic == nil)
+        #expect(callbacks.displayError("unchanged") == "unchanged")
+    }
+
     @Test func factoryRespectsRuntimeAvailability() throws {
         var reads = 0
         let assistant = SBJAIAvailability.makeAssistant(snapshot: {
             reads += 1
             return nil as SBJAssistantDocument<Int>?
-        }, domainInstructions: "Test document.")
+        }, configuration: .init(domainInstructions: "Test document."))
         #expect(reads == 0)
         #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
         if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
@@ -35,7 +65,7 @@ struct SBJAssistantFactoryTests {
         let assistant = try await SBJAIAvailability.makeAssistant(snapshot: {
             reads += 1
             return nil as SBJAssistantDocument<Int>?
-        }, domainInstructions: "Test document.", model: .noAI)
+        }, configuration: .init(domainInstructions: "Test document."), model: .noAI)
         #expect(assistant == nil)
         #expect(reads == 0)
     }
@@ -54,7 +84,7 @@ struct SBJAssistantFactoryTests {
             let assistant = try await SBJAIAvailability.makeAssistant(snapshot: {
                 reads += 1
                 return nil as SBJAssistantDocument<Int>?
-            }, domainInstructions: "Test document.", model: model)
+            }, configuration: .init(domainInstructions: "Test document."), model: model)
             #expect(assistant == nil)
             #expect(reads == 0)
         }
@@ -66,7 +96,7 @@ struct SBJAssistantFactoryTests {
         let model = SBJAIModel.model(SystemLanguageModel.default, availability: { .unknown })
         #expect(SBJAIAvailability.state(for: model) == SBJAIAvailability.state)
         #expect(SBJAIAvailability.isVisible(for: model) == SBJAIAvailability.isVisible)
-        let result = try await SBJAIAvailability.makeAssistant(snapshot: { nil as SBJAssistantDocument<Int>? }, domainInstructions: "Test document.", model: model)
+        let result = try await SBJAIAvailability.makeAssistant(snapshot: { nil as SBJAssistantDocument<Int>? }, configuration: .init(domainInstructions: "Test document."), model: model)
         let assistant = try #require(result)
         #expect(assistant.availabilityState == SBJAIAvailability.state)
     }
@@ -76,7 +106,7 @@ struct SBJAssistantFactoryTests {
         let url = FileManager.default.temporaryDirectory
         #expect(SBJAIAvailability.state(for: .url(url)) == .unknown)
         do {
-            _ = try await SBJAIAvailability.makeAssistant(snapshot: { nil as SBJAssistantDocument<Int>? }, domainInstructions: "Test document.", model: .url(url))
+            _ = try await SBJAIAvailability.makeAssistant(snapshot: { nil as SBJAssistantDocument<Int>? }, configuration: .init(domainInstructions: "Test document."), model: .url(url))
             Issue.record("URL loading should throw until CoreAI is linked")
         } catch SBJAIModelLoadError.coreAILoaderUnavailable(let actual) {
             #expect(actual == url)
@@ -86,7 +116,7 @@ struct SBJAssistantFactoryTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func hostLifecycleAndFeedbackUseOnlyPublicProtocols() throws {
         var document: SBJAssistantDocument<Int>? = .init(id: "test", revision: 3, model: 42, allowsEditing: false)
-        let result = SBJAIAvailability.makeAssistant(snapshot: { document }, domainInstructions: "Test document.", displayError: { "Host: " + $0 })
+        let result = SBJAIAvailability.makeAssistant(snapshot: { document }, configuration: .init(domainInstructions: "Test document."), callbacks: .init(displayError: { "Host: " + $0 }))
         let assistant = try #require(result)
         #expect(assistant.hasDocument)
         #expect(assistant.feedbackRevision == 3)

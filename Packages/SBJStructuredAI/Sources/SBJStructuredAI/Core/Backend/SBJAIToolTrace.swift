@@ -1,14 +1,13 @@
-#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
 import Foundation
 
 /// Local, session-scoped execution journal. The lock protects all mutable state;
 /// tool calls may run concurrently and may outlive an invalidated session.
-@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 final class SBJAIToolTrace: @unchecked Sendable {
     struct Entry: Sendable {
         let id: UUID
         let name: String
         let arguments: String
+        let keyPath: [String]?
         let started: ContinuousClock.Instant
         var outcome: String?
         var duration: Duration?
@@ -21,10 +20,10 @@ final class SBJAIToolTrace: @unchecked Sendable {
 
     func reset() { lock.withLock { entries.removeAll() } }
 
-    func begin(name: String, arguments: String) -> UUID {
+    func begin(name: String, arguments: String, keyPath: [String]?) -> UUID {
         let id = UUID()
         lock.withLock {
-            entries.append(.init(id: id, name: name, arguments: arguments, started: .now, outcome: nil, duration: nil))
+            entries.append(.init(id: id, name: name, arguments: arguments, keyPath: keyPath, started: .now, outcome: nil, duration: nil))
         }
         return id
     }
@@ -44,9 +43,19 @@ final class SBJAIToolTrace: @unchecked Sendable {
         }
     }
 
+    func observations(attempt: Int) -> [SBJAIEvaluationToolCall] {
+        lock.withLock {
+            entries.map { entry in
+                .init(attempt: attempt, name: entry.name, keyPath: entry.keyPath,
+                      arguments: entry.arguments, outcome: entry.outcome,
+                      seconds: entry.duration.map(SBJAIEvaluation.seconds))
+            }
+        }
+    }
+
     @concurrent
-    func record(name: String, arguments: String, operation: @Sendable () async throws -> String) async throws -> String {
-        let id = begin(name: name, arguments: arguments)
+    func record(name: String, arguments: String, keyPath: [String]? = nil, operation: @Sendable () async throws -> String) async throws -> String {
+        let id = begin(name: name, arguments: arguments, keyPath: keyPath)
         do {
             let result = try await operation()
             finish(id, outcome: "returned: " + result)
@@ -57,4 +66,3 @@ final class SBJAIToolTrace: @unchecked Sendable {
         }
     }
 }
-#endif

@@ -1,0 +1,65 @@
+{
+  "configurations": [
+    {
+      "id": "C42D13F9-AEC2-4CF4-93E6-1078840DE586",
+      "name": "Test Scheme Action",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "environmentVariableEntries": [
+      {
+        "key": "SBJ_RUN_LIVE_EVALUATION",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_RUN_GUIDED_EVALUATION",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_GUIDED_REPORT",
+        "value": "/tmp/sbj-guided.json"
+      },
+      {
+        "key": "SBJ_RUN_GUIDED_EXECUTION",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_GUIDED_EXECUTION_REPORT",
+        "value": "/tmp/sbj-guided-execution.json"
+      },
+      {
+        "key": "SBJ_RUN_COMPARATIVE_EVALUATION",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_MATRIX_REPORT",
+        "value": "/tmp/sbj-comparative.json"
+      },
+      {
+        "key": "SBJ_MATRIX_MATCHING",
+        "value": "both"
+      },
+      {
+        "key": "SBJ_MATRIX_REPETITIONS",
+        "value": "1"
+      },
+      {
+        "key": "SBJ_MATRIX_ALLOW_PCC",
+        "value": "0"
+      }
+    ],
+    "performanceAntipatternCheckerEnabled": true,
+    "testInteropMode": "complete"
+  },
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:",
+        "identifier": "SBJStructuredAITests",
+        "name": "SBJStructuredAITests"
+      }
+    }
+  ],
+  "version": 1
+}
