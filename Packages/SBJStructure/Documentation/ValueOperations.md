@@ -16,3 +16,7 @@
 
 
 These operations compute replacements for typed values. They do not authorize a document write or enforce a host application’s persistence policy. A caller must resolve the correct field, check mutability, and validate the resulting model before committing it. Unsupported operations must be rejected rather than approximated.
+
+## Structural methods
+
+Methods with explicit nomenclature are discovered separately from property values. Their typed signatures and nomenclature support parameterized calculations and domain operations without changing the property schema. See [Structural methods](StructuralMethods.md) for participation, invocation, nested receiver resolution and side-effect boundaries.

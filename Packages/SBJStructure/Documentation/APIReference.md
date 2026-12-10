@@ -1224,3 +1224,9 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 - `public static func isDiscoverable(_ variable: VariableDeclSyntax, binding: PatternBindingSyntax) -> Bool` ([source](../Sources/SBJStructureMacroSupport/SBJStructureGeneration.swift#L1895))
 - `public static func isWritable(_ variable: VariableDeclSyntax, binding: PatternBindingSyntax) -> Bool` ([source](../Sources/SBJStructureMacroSupport/SBJStructureGeneration.swift#L1909))
 
+
+## Structural methods
+
+- [`SBJMethodProviding`, `SBJMethodMetadata`, `SBJMethodDefinition`, `SBJMethodParameter`, `SBJMethodIdentifier`, `SBJMethodArguments`, `SBJMethodInvocationResult`, `SBJMethodInvocation`, `SBJMethodInvocationError`](../Sources/SBJStructure/SBJStructure/Public/Model/SBJMethodMetadata.swift)
+- [`SBJStructuralSemanticMethod` and catalog method discovery/invocation](../Sources/SBJStructure/Semantics/SBJStructuralSemanticMethod.swift)
+- [Usage and limitations](StructuralMethods.md)

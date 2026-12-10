@@ -23,4 +23,7 @@ public extension SBJNomenclature {
     static let accessibilityHintNomenclature = SBJNomenclature(
         title: "Accessibility Hint", summary: "An explicit accessible usage hint."
     )
+    static let childrenNomenclature = SBJNomenclature(
+        title: "Children", summary: "Subordinate semantic definitions keyed by stable identifiers."
+    )
 }

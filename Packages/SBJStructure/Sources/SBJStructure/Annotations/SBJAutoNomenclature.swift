@@ -12,7 +12,8 @@ public macro SBJAutoNomenclature(
     aliases: [String] = [],
     symbol: SBJSymbol? = nil,
     accessibilityLabel: String? = nil,
-    accessibilityHint: String? = nil
+    accessibilityHint: String? = nil,
+    children: [String: SBJNomenclature] = [:]
 ) -> SBJNomenclature = #externalMacro(
     module: "SBJStructureMacros", type: "SBJAutoNomenclatureMacro"
 )

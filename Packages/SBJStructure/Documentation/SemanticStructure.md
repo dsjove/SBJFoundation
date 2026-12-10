@@ -39,4 +39,8 @@ Resolved identity and location paths are compatible with existing structural mut
 
 ## Migration boundary
 
-Phase 1 adds the generic catalog/resolver, updates common collection traversal and annotation metadata, and extends the existing recipe sample and tests only within SBJStructure. Consumers are unchanged. During the AI migration, replace private static discovery with an adapter over this catalog, retaining model-specific encoding, synthetic display-name projections, schema compression and tool semantics in the AI package. Other consumers migrate last. Existing traversal, validation, construction and mutation APIs remain authoritative. Optional-member replacement uses an explicit internal location component `optional:member` when the endpoint is a wrapped value; ordinary descendant locations remain transparent. The old string-based identity APIs are retained for consumer migration; typed identity is used by the updated structural walkers. No consumer package is modified.
+The catalog and resolver share collection traversal and annotation metadata with the structural walkers. Consumers can build presentation or inference-specific projections without duplicating traversal. Optional-member replacement uses an explicit internal location component `optional:member` when the endpoint is a wrapped value; ordinary descendant locations remain transparent. Typed identities are used by structural walkers; string-based identity APIs remain available.
+
+## Structural methods
+
+Methods with explicit nomenclature are discovered separately from property values. Their typed signatures and nomenclature support parameterized calculations and domain operations without changing the property schema. See [Structural methods](StructuralMethods.md) for participation, invocation, nested receiver resolution and side-effect boundaries.

@@ -12,6 +12,7 @@ extension Optional: SBJNomenclatureProviding where Wrapped: SBJNomenclatureProvi
 
 public extension SBJNomenclature {
     /// Fills absent attributes from the defaults without mutating either value.
+    /// Children are merged by exact stable key, recursively for shared keys.
     func mergingDefaults(from defaults: SBJNomenclature) -> SBJNomenclature {
         SBJNomenclature(
             title: nonEmptyTitle ?? defaults.title,
@@ -20,7 +21,10 @@ public extension SBJNomenclature {
             aliases: aliases.isEmpty ? defaults.aliases : aliases,
             symbol: symbol ?? defaults.symbol,
             accessibilityLabel: accessibilityLabel ?? defaults.accessibilityLabel,
-            accessibilityHint: accessibilityHint ?? defaults.accessibilityHint
+            accessibilityHint: accessibilityHint ?? defaults.accessibilityHint,
+            children: children.merging(defaults.children) { specific, fallback in
+                specific.mergingDefaults(from: fallback)
+            }
         )
     }
 }

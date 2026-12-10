@@ -37,20 +37,29 @@ public struct SBJStructureExtensionMacro: MemberMacro {
             }
         }
 
-        // An extension of a class cannot use covariant Self in a KeyPath parameter.
+        // Nomenclature declarations can name either properties or methods. Resolve
+        // real key paths to their source names without initializing property metadata.
+        // This avoids attempting to form a Swift key path to a method.
         let typeName = extensionDecl.extendedType.trimmedDescription
-        let checks = names.enumerated().map { index, name in
-            "if keyPath == \\\(typeName).\(name) {\n\(index == 0 ? "        " : "    ")return Self.\(name)Nomenclature\n}"
+        let extensionProperties = extensionDecl.memberBlock.members.flatMap { member -> [String] in
+            guard let variable = member.decl.as(VariableDeclSyntax.self) else { return [] }
+            return variable.bindings.compactMap { binding in
+                guard SBJStructureGeneration.isDiscoverable(variable, binding: binding),
+                      SBJStructureGeneration.isComputed(binding) else { return nil }
+                return binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
+            }
+        }
+        let checks = extensionProperties.filter { names.contains($0) }.map { name in
+            "if keyPath == \\\(typeName).\(name) { return Self.\(name)Nomenclature }"
         }.joined(separator: "\n")
-
-        let fallback = "return Self._nomenclature(for: keyPath)"
-
-        // Use direct key-path equality rather than switching on AnyKeyPath.
-        // The latter can crash SILGen for class extensions in Swift 6.4.
+        let cases = SBJMethodGeneration.nomenclatureCases(names)
         var members: [DeclSyntax] = [DeclSyntax(stringLiteral: """
         public static func _extensionNomenclature<Value>(for keyPath: KeyPath<\(typeName), Value>) -> SBJNomenclature? {
             \(checks)
-            \(fallback)
+            switch Self._sbjDeclaredPropertyName(for: keyPath) {
+            \(cases)
+            default: return Self._nomenclature(for: keyPath)
+            }
         }
         """)]
         if !hasCustomPublicLookup {
@@ -85,6 +94,7 @@ public struct SBJStructureExtensionMacro: MemberMacro {
             }
             """))
         }
+        members.append(contentsOf: SBJMethodGeneration.extensionMembers(of: extensionDecl, names: names))
         return members
     }
 

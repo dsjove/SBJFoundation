@@ -10,6 +10,8 @@ Adopt `SBJNomenclatureProviding` to provide a default `SBJNomenclature` for a ty
 Use `SBJNomenclatureResolver.resolve(_:for:)` to overlay property-specific nomenclature
 onto those defaults. Property metadata takes precedence independently per attribute.
 
+Child nomenclature is merged recursively by stable key, so a specific definition can override one argument description while retaining other defaults. See [Hierarchical nomenclature](NomenclatureIntegration.md#hierarchical-nomenclature).
+
 ## Meaningful content and invariants
 
 Adopt `HasContentCheckable` when `isEmpty` or equality with zero does not describe

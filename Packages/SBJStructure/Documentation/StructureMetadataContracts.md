@@ -48,3 +48,7 @@ or reconstruction. `@SBJExclude` still affects discovery, not comparison.
 The existing conservative behavior for uninspectable lazy, conditional and
 destructured declarations remains when they have not been explicitly excluded
 from comparison. A custom comparison witness may define those cases.
+
+## Structural methods
+
+Methods with explicit nomenclature are discovered separately from property values. Their typed signatures and nomenclature support parameterized calculations and domain operations without changing the property schema. See [Structural methods](StructuralMethods.md) for participation, invocation, nested receiver resolution and side-effect boundaries.

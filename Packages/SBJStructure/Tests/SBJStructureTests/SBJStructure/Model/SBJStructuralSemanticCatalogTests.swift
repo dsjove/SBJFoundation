@@ -109,53 +109,18 @@ extension SBJStructuralSemanticCatalogTests {
     }
 
     func testEnumCasesAndRecursiveTermination() throws {
-    let catalog = SBJStructuralSemanticCatalog(
-        type: SemanticCatalogChoice.self
-    )
-
-    let root = try XCTUnwrap(catalog.declaration(at: []))
-    XCTAssertEqual(
-        root.cases.map(\.sourceName),
-        ["none", "jacket", "nested"]
-    )
-
-    let nested: [SBJStructuralSemanticStep] = [
-        .enumPayload(caseName: "nested", name: "Value")
-    ]
-
-    let recursive = try XCTUnwrap(
-        catalog.declaration(at: nested)
-    )
-
-    XCTAssertTrue(
-        recursive.declaredType == SemanticCatalogChoice.self
-    )
-    XCTAssertTrue(recursive.truncated)
-
-    let path: [SBJStructuralSemanticStep] = [
-        .enumPayload(caseName: "jacket", name: "Value"),
-        .property("size")
-    ]
-
-    XCTAssertNotNil(catalog.declaration(at: path))
-
-    XCTAssertTrue(
-        catalog.resolve(
-            in: SemanticCatalogChoice.none,
-            path: path
-        ).occurrences.isEmpty
-    )
-
-    XCTAssertEqual(
-        catalog.resolve(
-            in: SemanticCatalogChoice.jacket(
-                value: .init(size: "L")
-            ),
-            path: path
-        ).occurrences.first?.value as? String,
-        "L"
-    )
-}
+        let catalog = SBJStructuralSemanticCatalog(type: SemanticCatalogChoice.self)
+        let root = try XCTUnwrap(catalog.declaration(at: []))
+        XCTAssertEqual(root.cases.map(\.sourceName), ["none", "jacket", "nested"])
+        let nested: [SBJStructuralSemanticStep] = [.enumPayload(caseName: "nested", name: "Value")]
+        let recursive = try XCTUnwrap(catalog.declaration(at: nested))
+        XCTAssertTrue(recursive.declaredType == SemanticCatalogChoice.self)
+        XCTAssertTrue(recursive.truncated)
+        let path: [SBJStructuralSemanticStep] = [.enumPayload(caseName: "jacket", name: "Value"), .property("size")]
+        XCTAssertNotNil(catalog.declaration(at: path))
+        XCTAssertTrue(catalog.resolve(in: SemanticCatalogChoice.none, path: path).occurrences.isEmpty)
+        XCTAssertEqual(catalog.resolve(in: SemanticCatalogChoice.jacket(value: .init(size: "L")), path: path).occurrences.first?.value as? String, "L")
+    }
 }
 
 

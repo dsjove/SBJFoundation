@@ -1,3 +1,4 @@
+import SBJStructureMacroSupport
 import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
@@ -45,12 +46,13 @@ public struct SBJNomenclatureMacro: MemberMacro {
             }.joined(separator: "\n            ")
             return [DeclSyntax(stringLiteral: """
             public static func sbjCaseNomenclature(for caseName: String) -> SBJNomenclature? {
+                guard Self.sbjCaseNames.contains(caseName) else { return nil }
                 switch caseName {
                 \(checks)
                 default: return nil
                 }
             }
-            """)]
+            """)] + SBJMethodGeneration.extensionMembers(of: extensionDecl, names: names)
         }
 
         // An extension of a class cannot use covariant Self in a KeyPath parameter.

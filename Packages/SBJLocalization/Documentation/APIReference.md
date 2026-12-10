@@ -213,6 +213,8 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 - `static let symbolNomenclature = SBJNomenclature(` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclature+Nomenclature.swift#L17))
 - `static let accessibilityLabelNomenclature = SBJNomenclature(` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclature+Nomenclature.swift#L20))
 - `static let accessibilityHintNomenclature = SBJNomenclature(` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclature+Nomenclature.swift#L23))
+- `static let childrenNomenclature = SBJNomenclature(` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclature+Nomenclature.swift#L26))
+
 
 ## [SBJLocalization/Nomenclature/SBJNomenclature.swift](../Sources/SBJLocalization/Nomenclature/SBJNomenclature.swift)
 
@@ -224,18 +226,20 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 - `public let symbol: SBJSymbol?` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclature.swift#L13))
 - `public let accessibilityLabel: String?` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclature.swift#L14))
 - `public let accessibilityHint: String?` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclature.swift#L15))
-- `public init(` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclature.swift#L17))
-- `public var nonEmptyTitle: String?` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclature.swift#L36))
-- `public var accessibility: AccessibleItem` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclature.swift#L40))
+- `public init(` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclature.swift#L19))
+- `public var nonEmptyTitle: String?` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclature.swift#L40))
+- `public var accessibility: AccessibleItem` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclature.swift#L44))
+- `public let children: [String: SBJNomenclature]` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclature.swift#L17))
+
 
 ## [SBJLocalization/Nomenclature/SBJNomenclatureProviding.swift](../Sources/SBJLocalization/Nomenclature/SBJNomenclatureProviding.swift)
 
 - `public protocol SBJNomenclatureProviding` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclatureProviding.swift#L5))
 - `public static var nomenclature: SBJNomenclature` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclatureProviding.swift#L10))
 - `public extension SBJNomenclature` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclatureProviding.swift#L13))
-- `func mergingDefaults(from defaults: SBJNomenclature) -> SBJNomenclature` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclatureProviding.swift#L15))
-- `public enum SBJNomenclatureResolver` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclatureProviding.swift#L30))
-- `public static func resolve<Value>(` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclatureProviding.swift#L31))
+- `func mergingDefaults(from defaults: SBJNomenclature) -> SBJNomenclature` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclatureProviding.swift#L16))
+- `public enum SBJNomenclatureResolver` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclatureProviding.swift#L34))
+- `public static func resolve<Value>(` ([source](../Sources/SBJLocalization/Nomenclature/SBJNomenclatureProviding.swift#L35))
 
 ## [SBJLocalization/Nomenclature/SBJNomenclatureSet.swift](../Sources/SBJLocalization/Nomenclature/SBJNomenclatureSet.swift)
 

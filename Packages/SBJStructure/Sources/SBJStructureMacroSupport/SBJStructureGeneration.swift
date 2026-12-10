@@ -237,6 +237,16 @@ public enum SBJStructureGeneration {
             }
             """),
         ]
+        let sourceNameCases = semanticNames.map { name in
+            "if keyPath == \\Self.\(name) { return \(swiftStringLiteral(name)) }"
+        }.joined(separator: "\n")
+        result.append(DeclSyntax(stringLiteral: """
+            \(access)static func _sbjDeclaredPropertyName(for keyPath: PartialKeyPath<Self>) -> String? {
+                \(sourceNameCases)
+                return nil
+            }
+            """))
+        result.append(contentsOf: SBJMethodGeneration.declaredMembers(of: structDecl, access: access))
         for layer in layers {
             result.append(contentsOf: layer.structMembers(access: access, fields: entries))
         }
@@ -583,6 +593,8 @@ public enum SBJStructureGeneration {
             }
             """))
         }
+
+        result.append(contentsOf: SBJMethodGeneration.declaredMembers(of: enumDecl, access: access))
 
         // Plain enums supply exact case names for source export but use the
         // generic CaseIterable & Hashable editor, without associated-value APIs.

@@ -1,8 +1,21 @@
 #if DEBUG
+import Foundation
 import SBJLocalization
 
 @SBJStructureExtension
 extension SBJStructureSampleModel {
+    public static let scaleRecipeNomenclature = SBJNomenclature(
+        title: "Scale recipe", summary: "Change the serving count and proportionally adjust ingredient quantities.",
+        details: "The recipe's existing ingredients and units are retained. Quantities and servings change together.", aliases: ["resize recipe"],
+        children: ["count": .init(title: "Target servings", summary: "The desired number of servings, from 1 through 24.")])
+    public static let projectedPreparationMinutesNomenclature = SBJNomenclature(title: "Projected preparation time", aliases: ["batch preparation"])
+    public static let projectedCookingTimeNomenclature = SBJNomenclature(title: "Projected cooking time", summary: "Total cooking time for sequential batches.")
+
+    public func projectedCookingTime(batches: Int) -> Int? {
+        guard batches > 0 else { return nil }
+        let result = cookingMinutes.multipliedReportingOverflow(by: batches)
+        return result.overflow ? nil : result.partialValue
+    }
     public static let garnishNomenclature = SBJNomenclature(title: "Finishing ingredient", aliases: ["Garnish", "Topping"])
 
     public static let cookingMethodNomenclature = #SBJAutoNomenclature(summary: "Choose automatic cooking or configure a complete cooking stage.", details: "The active case determines which parameters are available. Timed cooking includes a stage and a duration.")

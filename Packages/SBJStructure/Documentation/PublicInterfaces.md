@@ -74,3 +74,7 @@ The generator is metadata, not a validation rule, and never regenerates keys whe
 - [StructureMetadataContracts](StructureMetadataContracts.md)
 - [SwiftSourceEncoding](SwiftSourceEncoding.md)
 - [Units](Units.md)
+
+## Structural methods
+
+Methods with explicit nomenclature are discovered separately from property values. Their typed signatures and nomenclature support parameterized calculations and domain operations without changing the property schema. See [Structural methods](StructuralMethods.md) for participation, invocation, nested receiver resolution and side-effect boundaries.

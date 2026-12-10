@@ -13,6 +13,8 @@ public struct SBJNomenclature: Sendable, Equatable {
     public let symbol: SBJSymbol?
     public let accessibilityLabel: String?
     public let accessibilityHint: String?
+    /// Subordinate meanings keyed by stable, nonlocalized identifiers.
+    public let children: [String: SBJNomenclature]
 
     public init(
         title: String = "",
@@ -21,7 +23,8 @@ public struct SBJNomenclature: Sendable, Equatable {
         aliases: [String] = [],
         symbol: SBJSymbol? = nil,
         accessibilityLabel: String? = nil,
-        accessibilityHint: String? = nil
+        accessibilityHint: String? = nil,
+        children: [String: SBJNomenclature] = [:]
     ) {
         self.title = title
         self.summary = summary
@@ -30,6 +33,7 @@ public struct SBJNomenclature: Sendable, Equatable {
         self.symbol = symbol
         self.accessibilityLabel = accessibilityLabel
         self.accessibilityHint = accessibilityHint
+        self.children = children
     }
 
     /// Returns nil when no title was supplied. Empty titles are valid for standalone metadata.

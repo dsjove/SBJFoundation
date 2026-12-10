@@ -20,5 +20,7 @@ let accessibility = info.accessibility
 `accessibilityLabel` and `accessibilityHint` override those defaults when supplied. Longer `details` text is not automatically spoken as the accessibility hint. Adopt `SBJTextPresentable` for model-specific readable text; use `SBJSymbology` and `SBJSymbol` for semantic icons rather than hard-wiring glyph names throughout UI code.
 
 
+Use `children` to group subordinate nomenclature under stable identifiers. Default resolution recursively merges children without changing either input. See [hierarchical nomenclature](NomenclatureIntegration.md#hierarchical-nomenclature).
+
 See [Domain meaning](DomainMeaning.md), [Nomenclature integration](NomenclatureIntegration.md), [General utilities](Utilities.md), and [Future Architecture](FutureArchitecture.md).
 

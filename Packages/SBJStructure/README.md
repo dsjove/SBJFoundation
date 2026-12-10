@@ -1,6 +1,6 @@
 # SBJStructure
 
-Annotate normal Swift types at compile time, without wrapping property storage or intercepting access. Generated metadata enables automatic discovery of accessible stored and computed properties and allows tools to apply SBJLocalization semantics. Codable is not required. The Codables area supplies the reusable value types Apple should have supplied, including units, colors and fonts.
+Annotate normal Swift types at compile time, without wrapping property storage or intercepting access. Generated metadata enables automatic discovery of accessible stored and computed properties and supported instance methods with explicit nomenclature, and allows tools to apply SBJLocalization semantics. Codable is not required. The Codables area supplies the reusable value types Apple should have supplied, including units, colors and fonts.
 
 ## Example
 
@@ -22,3 +22,5 @@ struct Note {
 - [API reference](Documentation/APIReference.md)
 
 - [Semantic structural discovery](Documentation/SemanticStructure.md)
+
+- [Structural methods: discovery and invocation](Documentation/StructuralMethods.md)

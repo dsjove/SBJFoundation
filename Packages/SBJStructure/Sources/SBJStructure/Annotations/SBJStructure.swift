@@ -1,4 +1,4 @@
-/// Generates structural metadata for accessible stored and computed properties.
+/// Generates structural metadata for accessible stored and computed properties and supported instance methods.
 /// Codable is independent. Stored-state comparison includes private and excluded state.
 /// No storage, property wrappers or accessors are generated.
 /// Atomic types retain their full structural definition but are presented as one business value.
@@ -12,6 +12,7 @@
             named(sbjSwiftWritablePropertyNames),
             named(sbjCreateDefaultValueIfPossible),
             named(_sbjDeclaredProperties), named(_nomenclature),
+            named(_sbjDeclaredPropertyName), named(_sbjDeclaredMethods), named(_sbjDeclaredMethodNomenclature),
             named(sbjHasCompleteStoredDefinition), named(sbjReferencedContentOccurrences),
         // Swift Code Encoder Enum
             named(sbjCaseName),

@@ -6,11 +6,14 @@ import SBJLocalization
 /// SBJStructure declarations describe the model; they do not intercept property
 /// access or automatically enforce invariants. Consumers explicitly choose when
 /// to inspect metadata, content state, or validation rules.
-public protocol SBJStructured: HasContentCheckable, SBJStructuralComparable, SBJSwiftExpressionRepresentable {
+public protocol SBJStructured: SBJMethodProviding, HasContentCheckable, SBJStructuralComparable, SBJSwiftExpressionRepresentable {
     /// Canonical discoverable stored and computed properties, in declaration order.
     static var sbjProperties: [SBJPropertyMetadata<Self>] { get }
     /// Primary declaration's contribution; structural extensions append to it.
     static var _sbjDeclaredProperties: [SBJPropertyMetadata<Self>] { get }
+    /// Source-name lookup for nomenclature without constructing property metadata.
+    /// Generated separately to prevent recursive metadata initialization.
+    static func _sbjDeclaredPropertyName(for keyPath: PartialKeyPath<Self>) -> String?
     /// Whether the public definition accounts for all stored state for source export.
     static var sbjHasCompleteStoredDefinition: Bool { get }
 
@@ -47,6 +50,7 @@ public protocol SBJStructured: HasContentCheckable, SBJStructuralComparable, SBJ
 public extension SBJStructured {
     static var _sbjDeclaredProperties: [SBJPropertyMetadata<Self>] { [] }
     static var sbjProperties: [SBJPropertyMetadata<Self>] { _sbjDeclaredProperties }
+    static func _sbjDeclaredPropertyName(for keyPath: PartialKeyPath<Self>) -> String? { nil }
     static var sbjHasCompleteStoredDefinition: Bool { false }
     /// Assembles declaration-site metadata with the property's runtime accessibility.
     /// Returns nil when neither source contributes accessibility semantics.

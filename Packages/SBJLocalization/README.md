@@ -15,6 +15,10 @@ let accessibility = info.accessibility
 // label: "Attunement"; hint: "Current attunement state"
 ```
 
+`SBJNomenclature.children` groups related semantic definitions under stable keys,
+for example the argument descriptions of a domain operation. Children can nest
+recursively and participate in default resolution. See [Hierarchical nomenclature](Documentation/NomenclatureIntegration.md#hierarchical-nomenclature).
+
 ## Documentation
 
 - [Public interfaces](Documentation/PublicInterfaces.md)

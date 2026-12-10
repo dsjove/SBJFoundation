@@ -2,7 +2,7 @@ import SBJLocalization
 
 /// Source-level case identity of an enum, independently of its raw values or
 /// localized display text. Generated for every enum annotated @SBJStructure.
-public protocol SBJEnumCaseIdentifiable {
+public protocol SBJEnumCaseIdentifiable: SBJMethodProviding {
     static var sbjCaseNames: [String] { get }
     var sbjCaseName: String { get }
     static func sbjCaseNomenclature(for caseName: String) -> SBJNomenclature?

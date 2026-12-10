@@ -49,6 +49,11 @@ public enum SBJStructureSampleHeatSetting: Codable {
 /// optional values, and collection payloads.
 @SBJStructure
 public enum SBJStructureSampleCookingInstruction: Codable {
+  public func isOvenInstruction() -> Bool {
+    if case .oven = self { return true }
+    return false
+  }
+
   case adjustTemperature(Int)
   case oven(temperature: Int, convection: Bool, explanation: String)
   case rest(start: Date, finish: Date, notes: String?)
@@ -57,6 +62,7 @@ public enum SBJStructureSampleCookingInstruction: Codable {
 
 @SBJNomenclatureEnum
 extension SBJStructureSampleCookingInstruction {
+  public static let isOvenInstructionNomenclature = SBJNomenclature(title: "Uses an oven", summary: "Whether the instruction is for oven cooking.")
   public static let adjustTemperatureNomenclature = SBJNomenclature(title: "Temperature adjustment")
   public static let ovenNomenclature = SBJNomenclature(title: "Oven settings")
   public static let restNomenclature = SBJNomenclature(title: "Resting interval")
@@ -106,6 +112,10 @@ public struct SBJStructureSampleNutrition: Codable {
   }
 }
 
+public enum SBJStructureSampleOperationError: Error, Equatable {
+  case invalidScale, invalidServings
+}
+
 @SBJStructure
 public struct SBJStructureSampleIngredient: Codable, Hashable {
   public init(name: String = "New ingredient", quantity: Decimal = 1, unit: SBJStructureSampleIngredientUnit = .item, preparation: String? = nil) {
@@ -126,6 +136,18 @@ public struct SBJStructureSampleIngredient: Codable, Hashable {
 
   @SBJString(maxLength: 80)
   public var preparation: String? = nil
+
+  public static let scaleQuantityNomenclature = SBJNomenclature(
+    title: "Scale ingredient quantity", summary: "Multiply this ingredient's quantity by a positive factor.", aliases: ["adjust quantity"],
+    children: ["factor": .init(title: "Scale factor", summary: "A positive multiplier.")])
+  public static let scaledQuantityNomenclature = SBJNomenclature(title: "Projected ingredient quantity", children: ["factor": .init(title: "Scale factor")])
+
+  public func scaledQuantity(by factor: Decimal) -> Decimal { quantity * factor }
+
+  public mutating func scaleQuantity(by factor: Decimal) throws {
+    guard factor > 0 else { throw SBJStructureSampleOperationError.invalidScale }
+    quantity = scaledQuantity(by: factor)
+  }
 }
 
 @SBJStructure
@@ -147,6 +169,28 @@ public struct SBJStructureSampleStep: Codable, Hashable {
 @SBJStructure
 public struct SBJStructureSampleModel: Codable {
   public init() {}
+
+  /// Preserve ingredient proportions when changing a recipe's serving count.
+  public mutating func scaleRecipe(toServings count: Int) throws -> Int {
+    guard (1...24).contains(count), servings > 0 else {
+      throw SBJStructureSampleOperationError.invalidServings
+    }
+    let factor = Decimal(count) / Decimal(servings)
+    var scaled = ingredients
+    for index in scaled.indices { try scaled[index].scaleQuantity(by: factor) }
+    ingredients = scaled
+    servings = count
+    return servings
+  }
+
+  /// A parameterized, non-mutating calculation, not another stored property.
+  public func projectedPreparationMinutes(forBatches batches: Int, overlap: Bool = false) -> Int? {
+    guard batches > 0 else { return nil }
+    if overlap { return preparationMinutes }
+    let result = preparationMinutes.multipliedReportingOverflow(by: batches)
+    return result.overflow ? nil : result.partialValue
+  }
+
   @SBJString(minLength: 1, maxLength: 80)
   public var name = "Roasted Vegetable Pasta"
 

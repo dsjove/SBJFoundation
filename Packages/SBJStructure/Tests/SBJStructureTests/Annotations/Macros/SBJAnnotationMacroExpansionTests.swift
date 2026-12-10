@@ -70,19 +70,36 @@ final class SBJAnnotationMacroExpansionTests: XCTestCase {
                 static var ageNomenclature: SBJNomenclature {
                     get { SBJNomenclature(summary: "Age") }
                 }
-
+            
                 public static func _extensionNomenclature<Value>(for keyPath: KeyPath<Example, Value>) -> SBJNomenclature? {
-                    if keyPath == \\Example.name {
+            
+                    switch Self._sbjDeclaredPropertyName(for: keyPath) {
+                    case "name":
                         return Self.nameNomenclature
-                    }
-                    if keyPath == \\Example.age {
+                    case "age":
                         return Self.ageNomenclature
+                    default:
+                        return Self._nomenclature(for: keyPath)
                     }
-                    return Self._nomenclature(for: keyPath)
                 }
-
+            
                 public static func propertyNomenclature<Value>(for keyPath: KeyPath<Example, Value>) -> SBJNomenclature? {
                     SBJNomenclatureResolver.resolve(_extensionNomenclature(for: keyPath), for: Value.self)
+                }
+            
+                public static func _extensionMethodNomenclature(named name: String) -> SBJNomenclature? {
+                    switch name {
+                    case "name":
+                        return Self.nameNomenclature
+                    case "age":
+                        return Self.ageNomenclature
+                    default:
+                        return Self._sbjDeclaredMethodNomenclature(named: name)
+                    }
+                }
+            
+                public static func methodNomenclature(for method: SBJMethodIdentifier) -> SBJNomenclature? {
+                    Self._extensionMethodNomenclature(named: method.sourceName)
                 }
             }
             """,
@@ -111,12 +128,28 @@ final class SBJAnnotationMacroExpansionTests: XCTestCase {
                 static func propertyNomenclature<Value>(for keyPath: KeyPath<Example, Value>) -> SBJNomenclature? {
                     _extensionNomenclature(for: keyPath)
                 }
-
+            
                 public static func _extensionNomenclature<Value>(for keyPath: KeyPath<Example, Value>) -> SBJNomenclature? {
-                    if keyPath == \\Example.name {
+            
+                    switch Self._sbjDeclaredPropertyName(for: keyPath) {
+                    case "name":
                         return Self.nameNomenclature
+                    default:
+                        return Self._nomenclature(for: keyPath)
                     }
-                    return Self._nomenclature(for: keyPath)
+                }
+            
+                public static func _extensionMethodNomenclature(named name: String) -> SBJNomenclature? {
+                    switch name {
+                    case "name":
+                        return Self.nameNomenclature
+                    default:
+                        return Self._sbjDeclaredMethodNomenclature(named: name)
+                    }
+                }
+            
+                public static func methodNomenclature(for method: SBJMethodIdentifier) -> SBJNomenclature? {
+                    Self._extensionMethodNomenclature(named: method.sourceName)
                 }
             }
             """,

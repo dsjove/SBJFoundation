@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-This documents the implemented APIs in the iteration 26 source snapshot. `SBJNomenclature` is declaration-site user-facing vocabulary, not a model mutability policy and not a runtime accessibility value. `SBJSymbology`/`SBJSymbol` provide semantic imagery. Consumers (SwiftUI, the structured editor, reports, and HTML help) decide how the shared declarations are presented.
+`SBJNomenclature` is declaration-site user-facing vocabulary, not a model mutability policy and not a runtime accessibility value. `SBJSymbology`/`SBJSymbol` provide semantic imagery. Consumers (SwiftUI, the structured editor, reports, and HTML help) decide how the shared declarations are presented.
 
 The refactor is designed to have **one authoritative definition for each concept**, not one universal label for unrelated actions that happen to share a verb. For example, removing an attachment and removing a section may warrant separate nomenclature entries. Static user-facing names and explanations belong in their owning module; selected values, filenames, validation failures, and state-dependent details remain at runtime.
 
@@ -12,15 +12,16 @@ The refactor is designed to have **one authoritative definition for each concept
 
 | Field | Role |
 | --- | --- |
-| `title: String?` | Display name of the concept/action |
+| `title: String` | Display name of the concept/action |
 | `summary: String?` | Brief explanation; fallback accessibility hint |
 | `details: String?` | Canonical longer explanation, including usage instructions |
 | `aliases: [String]` | Alternate searchable names for semantic discovery |
 | `symbol: SBJSymbol?` | Semantic symbol associated with the definition |
 | `accessibilityLabel: String?` | Optional spoken-label override |
 | `accessibilityHint: String?` | Optional spoken-hint override |
+| `children: [String: SBJNomenclature]` | Subordinate semantic definitions |
 
-There is **no `help` field**: `details` is the single source of longer-form help. There is **no** `.labeledSymbol` conversion property in this snapshot. The computed `.accessibility` returns `AccessibleItem(label: accessibilityLabel ?? title, hint: accessibilityHint ?? summary)`. It deliberately does not speak `details` as a default hint.
+There is **no `help` field**: `details` is the single source of longer-form help. There is **no** `.labeledSymbol` conversion property . The computed `.accessibility` returns `AccessibleItem(label: accessibilityLabel ?? title, hint: accessibilityHint ?? summary)`. It deliberately does not speak `details` as a default hint.
 
 A representative declaration:
 
@@ -36,6 +37,38 @@ let example = SBJNomenclature(
 ```
 
 The example does not prescribe a new symbol name. Reuse the owning package's `SBJSymbol` instead of introducing raw SF Symbol strings at individual call sites.
+
+## Hierarchical nomenclature
+
+Use `children` when one concept owns subordinate semantic definitions. For example,
+a domain operation can describe its arguments without putting presentation strings
+in a method signature:
+
+```swift
+let resolveAttack = SBJNomenclature(
+    title: "Resolve Attack",
+    summary: "Resolve an attack against the target.",
+    children: [
+        "attackRoll": .init(title: "Attack Roll", summary: "The total attack roll."),
+        "damage": .init(title: "Damage", summary: "Damage on a successful attack.")
+    ]
+)
+let damageMeaning = resolveAttack.children["damage"]
+```
+
+Children are recursive values keyed by exact, stable, nonlocalized identifiers.
+The consumer decides what a child means; a structural method consumer can use
+local Swift parameter names as keys. The dictionary defaults to empty, has no
+presentation order, and does not imply invocation, validation, or mutability.
+Child accessibility is resolved independently of the parent.
+
+`mergingDefaults(from:)` combines both child dictionaries by key. Shared children
+merge recursively using the same attribute-by-attribute rules as their parents;
+unique children survive unchanged. An empty dictionary inherits default children,
+not an instruction to remove them. `SBJNomenclatureResolver` applies this behavior
+when a type supplies defaults. No automatic translation or locale lookup is
+introduced: localized wording can be supplied by the owning application while
+keys remain stable across locales.
 
 ## Stable keys and ownership
 
@@ -80,7 +113,7 @@ Current nomenclature fields contain `String` values. Stable IDs allow callers an
 
 ## Checks and integration limitations
 
-The portable integration checker in this snapshot validates HTML nomenclature references, registration patterns, and stylesheet usage. Syntax parsing does not establish type correctness, Swift macro expansion, app target linkage, runtime HTML rendering, or VoiceOver behavior. The full Xcode build and applicable runtime tests must still be performed on a compatible macOS toolchain.
+The portable integration checker  validates HTML nomenclature references, registration patterns, and stylesheet usage. Syntax parsing does not establish type correctness, Swift macro expansion, app target linkage, runtime HTML rendering, or VoiceOver behavior. The full Xcode build and applicable runtime tests must still be performed on a compatible macOS toolchain.
 
 ## Authoring checklist
 

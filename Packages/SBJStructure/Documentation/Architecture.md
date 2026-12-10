@@ -11,3 +11,7 @@ See [Public interfaces](PublicInterfaces.md) for usage and [API reference](APIRe
 ## Collection ownership
 
 Generic ordering and collision-safe replacement are supplied by SBJLocalization. Structural collection operations add typed member resolution, default construction, replacement calculation and structural error reporting; they do not own independent generic collection mutation algorithms.
+
+## Structural methods
+
+Methods with explicit nomenclature are discovered separately from property values. Their typed signatures and nomenclature support parameterized calculations and domain operations without changing the property schema. See [Structural methods](StructuralMethods.md) for participation, invocation, nested receiver resolution and side-effect boundaries.

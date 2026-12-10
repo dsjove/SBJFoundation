@@ -48,3 +48,7 @@ When no complete initializer is selected, a default-constructible structure whos
 
 Presentation annotations express formatting and disclosure preferences as data. They do not create SwiftUI controls. The StructuredEditor consumer implements controls, bindings, navigation, disclosure, and mutation policies.
 
+
+## Structural methods
+
+Methods with explicit nomenclature are discovered separately from property values. Their typed signatures and nomenclature support parameterized calculations and domain operations without changing the property schema. See [Structural methods](StructuralMethods.md) for participation, invocation, nested receiver resolution and side-effect boundaries.

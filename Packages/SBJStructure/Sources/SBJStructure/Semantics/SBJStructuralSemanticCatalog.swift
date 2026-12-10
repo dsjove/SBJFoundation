@@ -53,6 +53,8 @@ public struct SBJStructuralSemanticDeclaration: Sendable {
 /// Does not load a model, construct values, or enumerate runtime collection members.
 public struct SBJStructuralSemanticCatalog: Sendable {
     public let declarations: [SBJStructuralSemanticDeclaration]
+    /// Methods attached to declaration owners, not additional value paths.
+    public let methods: [SBJStructuralSemanticMethod]
     public let rootType: Any.Type
     public let options: SBJTraversalOptions
     public let branch: [SBJStructuralSemanticStep]
@@ -68,6 +70,7 @@ public struct SBJStructuralSemanticCatalog: Sendable {
         builder.visit(type, path: [], title: info?.nonEmptyTitle ?? String(describing: type),
                       info: info, inherited: [], ancestors: [], attributes: .root)
         declarations = builder.declarations
+        methods = SBJStructuralSemanticMethod.collect(from: builder.declarations, options: options)
         branchTruncated = builder.branchTruncated
     }
 

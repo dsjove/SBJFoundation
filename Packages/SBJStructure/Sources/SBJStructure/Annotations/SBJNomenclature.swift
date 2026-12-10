@@ -1,7 +1,7 @@
 import SBJLocalization
 
-/// Contributes nomenclature and discoverable computed properties from one structural extension.
-@attached(member, names: named(_extensionNomenclature), named(propertyNomenclature), named(sbjProperties))
+/// Contributes nomenclature, discoverable computed properties and supported instance methods from one structural extension.
+@attached(member, names: named(_extensionNomenclature), named(propertyNomenclature), named(sbjProperties), named(_extensionMethodNomenclature), named(methodNomenclature), named(sbjMethods))
 public macro SBJStructureExtension() = #externalMacro(
     module: "SBJStructureMacros", type: "SBJStructureExtensionMacro"
 )
@@ -11,7 +11,7 @@ public macro SBJStructureExtension() = #externalMacro(
 ///
 /// A distinct extension marker is needed because an extension macro cannot
 /// determine whether the extended type is an enum from extension syntax alone.
-@attached(member, names: named(sbjCaseNomenclature))
+@attached(member, names: named(sbjCaseNomenclature), named(_extensionMethodNomenclature), named(methodNomenclature), named(sbjMethods))
 public macro SBJNomenclatureEnum() = #externalMacro(
     module: "SBJStructureMacros", type: "SBJNomenclatureMacro"
 )
