@@ -250,14 +250,14 @@ values.sbjReplaceKey("one", with: "three")
 
 Both operations reject collisions and leave the collection unchanged on failure.
 
-## Codable copying and encoded fallback comparison
+## Codable copying and encoded comparison
 
 ```swift
-let snapshot = edited.sbjCodableCopy()
-let encodedDifference = edited.sbjEncodedIsDifferent(from: original)
+let snapshot = try edited.sbjCodableCopy()
+let encodedDifference = try edited.sbjEncodedIsDifferent(from: original)
 ```
 
-`sbjCodableCopy()` (in SBJStructure Codables) is useful for independent snapshots. Encoded comparison is an independent utility, not a structural-comparison fallback. The copying helper returns the original value if encoding or decoding fails.
+Both operations propagate coding errors. A Codable copy reconstructs the encoded representation; callers must establish isolation for mutable references.
 
 ---
 

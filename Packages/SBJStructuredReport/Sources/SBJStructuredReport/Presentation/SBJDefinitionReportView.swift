@@ -148,8 +148,6 @@ public struct SBJDefinitionReportView: View {
     }
 }
 
-public typealias SBJDefinitionPDFReportView = SBJDefinitionReportView
-
 #if DEBUG
 #Preview("Recipe Structure PDF") {
     NavigationStack {

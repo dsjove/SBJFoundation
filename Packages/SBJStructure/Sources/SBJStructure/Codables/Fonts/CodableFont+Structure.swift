@@ -30,3 +30,15 @@ extension CodableFont: SBJMutableStructure {
 
 extension CodableFont.Weight: SBJStructuralScalar {}
 extension CodableFont.Width: SBJStructuralScalar {}
+
+extension CodableFont.Weight: SBJSwiftExpressionRepresentable {
+    public func sbjSwiftExpression(using encoder: SBJSwiftEncoder, nested: Bool) -> String {
+        "CodableFont.Weight.\(rawValue)"
+    }
+}
+
+extension CodableFont.Width: SBJSwiftExpressionRepresentable {
+    public func sbjSwiftExpression(using encoder: SBJSwiftEncoder, nested: Bool) -> String {
+        "CodableFont.Width.\(rawValue)"
+    }
+}

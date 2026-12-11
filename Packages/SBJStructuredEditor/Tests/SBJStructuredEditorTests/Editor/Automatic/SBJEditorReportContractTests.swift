@@ -69,5 +69,21 @@ struct SBJEditorReportContractTests {
         #expect(!SBJEditorReadOnlyValue.text(EditorReportFixture()).contains("report only"))
         #expect(!SBJEditorReadOnlyValue.text(EditorReportFixture()).contains("private"))
     }
+    #if DEBUG
+    @Test func recipeEditorAndReportShareComputedAndCollectionMetadata() throws {
+        let fields = SBJStructuralFieldProjection.fields(of: SBJStructureSampleModel.self, traversalOptions: .all)
+        let catalog = SBJDefinitionCatalog(SBJStructureSampleModel.self, traversalOptions: .all)
+        let root = try #require(catalog.types.first { $0.swiftType == SBJStructureSampleModel.self })
+        guard case .structure(let properties) = root.content else { Issue.record("Expected recipe structure"); return }
+        #expect(fields.map { $0.metadata.sourceName } == properties.map(\.swiftIdentifier))
+        for field in fields {
+            let property = try #require(properties.first { $0.swiftIdentifier == field.metadata.sourceName })
+            #expect(property.storage == field.metadata.storage)
+            #expect(property.access == field.metadata.access)
+            #expect(property.visibility == field.metadata.visibility)
+            #expect(ObjectIdentifier(property.declaredType) == ObjectIdentifier(field.metadata.valueType))
+        }
+    }
+    #endif
 }
 #endif

@@ -6,7 +6,7 @@ SBJStructuredAI connects an AI language model to an annotated [SBJStructure](../
 
 ## Architectural contract
 
-The normative [Design principles](Documentation/DesignPrinciples.md) define the separation of language interpretation, deterministic orchestration and domain behavior. The [Architectural conformance audit](Documentation/ArchitecturalConformance.md) documents the implementation boundaries and remaining verification requirements.
+The normative [Design principles](Documentation/DesignPrinciples.md) define the separation of language interpretation, deterministic orchestration and domain behavior.
 
 ## How it works
 
@@ -36,7 +36,7 @@ The application owns the domain, personality, conversational policy, document li
 
 Add the package alongside its sibling `SBJStructure` and `SBJLocalization` packages. The manifest requires Swift 6.4. Native inference requires Foundation Models and supported OS 27 hardware/runtime; the package can also be built for older deployment targets, including Intel distributions where the assistant is disabled. See [Integration](Documentation/PublicInterfaces.md) for availability and external providers.
 
-From a main-actor host, supply a **live snapshot closure** returning an optional `SBJAssistantDocument<Root>`. Here `currentDocument` represents the application's current snapshot, not a constant captured when opening the assistant.
+From a main-actor host, supply a **live snapshot closure** returning an optional `SBJAssistantDocument<Root>`. Here `currentDocument` represents the application's current snapshot, not a constant captured when opening the assistant. Each document supplies an explicit `SBJStructuralIsolation` contract; use `.valueSemantic` only for audited value-semantic models.
 
 ```swift
 import SBJStructuredAI
@@ -93,7 +93,6 @@ This is an example, not a claim that any strategy is universally most accurate. 
 - [Evaluation](Documentation/Evaluation.md): deterministic tests, live comparisons and interpreting measurements.
 - [API reference](Documentation/APIReference.md): source-linked public interfaces.
 
-- [Production readiness and migration](Documentation/ProductionReadiness.md): API boundaries, integration migration and remaining release risks.
 
 ## Validation
 

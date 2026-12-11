@@ -12,9 +12,6 @@ public struct SBJStructuralPropertyLocation<Root: SBJMutableStructure> {
     /// Human-readable label for presentation and generated documentation.
     public var displayName: String { property.structuralMetadata.displayName }
 
-    /// Compatibility label used by existing consumers of this descriptor.
-    public var name: String { displayName }
-
     /// Structural metadata for documentation, validation, and type inspection.
     public var metadata: SBJPropertyMetadata<Root> { property.structuralMetadata }
 

@@ -37,6 +37,9 @@ public protocol SBJMethodProviding {
     /// An explicit override can distinguish overloads.
     static func methodNomenclature(for method: SBJMethodIdentifier) -> SBJNomenclature?
     static func _sbjDeclaredMethodNomenclature(named name: String) -> SBJNomenclature?
+
+    /// Declares execution effects independently of the Swift receiver convention.
+    static func methodEffect(for method: SBJMethodIdentifier) -> SBJStructuralMethodEffect
 }
 
 public extension SBJMethodProviding {
@@ -44,6 +47,8 @@ public extension SBJMethodProviding {
     static var _sbjDeclaredMethods: [SBJMethodMetadata<Self>] { [] }
 
     static func _sbjDeclaredMethodNomenclature(named name: String) -> SBJNomenclature? { nil }
+
+    static func methodEffect(for method: SBJMethodIdentifier) -> SBJStructuralMethodEffect { .unspecified }
 
     static func methodNomenclature(for method: SBJMethodIdentifier) -> SBJNomenclature? {
         _sbjDeclaredMethodNomenclature(named: method.sourceName)
@@ -92,6 +97,7 @@ public struct SBJMethodDefinition: Sendable {
     public let parameters: [SBJMethodParameter]
     public let returnType: Any.Type
     public let isMutating: Bool
+    public let effect: SBJStructuralMethodEffect
     public let isThrowing: Bool
     public let visibility: SBJPropertyVisibility
     public let nomenclature: SBJNomenclature
@@ -174,7 +180,7 @@ public struct SBJMethodMetadata<Root: SBJMethodProviding> {
         guard let nomenclature = Root.methodNomenclature(for: identifier) else { return nil }
         self.definition = .init(identifier: identifier,
             parameters: parameters.map { $0.resolving(nomenclature.children[$0.name]) },
-            returnType: returnType, isMutating: isMutating, isThrowing: isThrowing, visibility: visibility,
+            returnType: returnType, isMutating: isMutating, effect: Root.methodEffect(for: identifier), isThrowing: isThrowing, visibility: visibility,
             nomenclature: nomenclature)
         self.invokeMethod = invoke
     }
@@ -203,11 +209,23 @@ public enum SBJMethodInvocation {
         guard let owner = receiver as? any SBJMethodProviding else {
             throw SBJMethodInvocationError.unsupportedReceiver
         }
-        return try invoke(identifier, on: owner, arguments: arguments)
+        return try invoke(identifier, on: owner, arguments: arguments, requiredEffect: nil)
     }
 
-    private static func invoke<Root: SBJMethodProviding>(_ identifier: SBJMethodIdentifier, on receiver: Root, arguments: [Any]) throws -> SBJMethodInvocationResult<Any> {
+    // Used by an already isolated root operation. Recheck the actual receiver
+    // metadata rather than relying solely on an earlier catalog definition.
+    static func invokingLocal(_ identifier: SBJMethodIdentifier, on receiver: Any, arguments: [Any],
+                              requiredEffect: SBJStructuralMethodEffect) throws -> SBJMethodInvocationResult<Any> {
+        guard let owner = receiver as? any SBJMethodProviding else { throw SBJMethodInvocationError.unsupportedReceiver }
+        return try invoke(identifier, on: owner, arguments: arguments, requiredEffect: requiredEffect)
+    }
+
+    private static func invoke<Root: SBJMethodProviding>(_ identifier: SBJMethodIdentifier, on receiver: Root, arguments: [Any],
+                                                        requiredEffect: SBJStructuralMethodEffect?) throws -> SBJMethodInvocationResult<Any> {
         guard let method = Root.methodMetadata(for: identifier) else { throw SBJMethodInvocationError.unknownMethod }
+        if let requiredEffect, !requiredEffect.isStageable || method.definition.effect != requiredEffect {
+            throw SBJStructuralExecutionError.methodNotStageable
+        }
         let result = try method.invoking(on: receiver, arguments: arguments)
         return .init(receiver: result.receiver, value: result.value)
     }

@@ -66,7 +66,7 @@ struct SBJAIGuidedExecutionTests {
         #expect(script.requests[1].declarations.prefix(5).contains { $0.path == ["Finishing ingredient", "Name"] })
     }
     @Test func mutationStagesExistingTransactionWithoutPersistence() async throws {
-        let document = SBJAssistantDocument(id: "recipe", revision: 1, content: SBJStructureSampleModel(), allowsEditing: true)
+        let document = SBJAssistantDocument(id: "recipe", revision: 1, content: SBJStructureSampleModel(), isolation: .valueSemantic, allowsEditing: true)
         let snapshot = try SBJSemanticReadSnapshot(instance: document.content)
         let transaction = SBJAssistantTransaction(snapshot: { document }, persist: { _, _, _, completion in
             Issue.record("Unexpected persistence")
@@ -75,11 +75,11 @@ struct SBJAIGuidedExecutionTests {
         let script = Script([.init(action: .mutateValue, path: ["Servings"], selectors: [], value: "8", detail: "")])
         let outcome = try await workflow(snapshot, script, current: { true }, stage: { path, value in
             let proposal = try SBJLeafMutation.prepare(document.content, snapshot: snapshot, keyPath: path, value: value)
-            return try transaction.stage(document: document, location: proposal.location, replacement: proposal.replacement, changes: [proposal.change])
+            return try transaction.stage(document: document, location: proposal.location, replacement: proposal.replacement, options: .all, encoding: SBJJSONSchemaStructuralEncoding())
         }).run(expression: "Set servings to eight", domain: "Recipe", allowsMutation: true, candidates: [])
         #expect(outcome.status == .proposal)
         #expect(transaction.canApprove)
-        #expect(transaction.summary?.changes.first?.proposedValue == "8")
+        #expect(transaction.summary?.changes.contains { $0.field == "Servings" && $0.proposedValue == "8" } == true)
         #expect(document.content.servings != 8)
         transaction.discardPending()
     }
@@ -264,7 +264,10 @@ struct SBJAIGuidedExecutionTests {
         let servings = ["Servings"]
         let metadata = try #require(snapshot.semanticIndex.description(for: servings))
         let text = SBJJSONSchemaStructuralEncoding().encodeValue(metadata)
-        #expect(text.contains("The structural constraint is 1 through 24"))
+        let summary = "The number of portions the recipe is intended to make."
+        let details = "The recipe makes between 1 and 24 portions."
+        #expect(text.contains(summary))
+        #expect(text.contains(details))
         let path = ["Garnish Choices", "*", "Quantity"]
         let script = Script([.init(action: .readDescription, path: path, selectors: [], value: "", detail: "")])
         let result = try await workflow(snapshot, script, current: { true }, stage: nil)
@@ -275,7 +278,10 @@ struct SBJAIGuidedExecutionTests {
         #expect(result.path == path)
         let request = SBJAIInterpretationRequest(expression: "Explain portions", domain: "Recipe", allowsMutation: false,
             index: snapshot.semanticIndex, candidates: [try candidate(servings, in: snapshot)], declarationLimit: 1)
-        #expect(request.declarations.first?.descriptions.contains { $0.contains("The structural constraint is 1 through 24") } == true)
+        let declaration = try #require(request.declarations.first)
+        #expect(declaration.path == servings)
+        #expect(declaration.descriptions.contains(summary))
+        #expect(declaration.descriptions.contains(details))
         #expect(try request.prompt(declarations: request.declarations).contains("detailsExcerpt"))
     }
 

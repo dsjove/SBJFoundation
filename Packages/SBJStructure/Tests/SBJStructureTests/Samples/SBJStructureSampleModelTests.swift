@@ -62,6 +62,7 @@ struct SBJStructureSampleModelTests {
     #expect(source.contains("value.name ="))
     #expect(source.contains("return value"))
     #expect(!source.contains("JSONDecoder"))
+    #expect(!source.contains("Unsupported Swift source type"))
   }
 }
 
@@ -87,7 +88,6 @@ struct SBJRecipeCompileTimeContractTests {
     #expect(cases.count == 4)
     let recipe = SBJStructureSampleModel()
     #expect(recipe.cookingInstructionArray.count == 2)
-    #expect(recipe.absentCookingInstruction == nil)
     #expect(recipe.noCookingInstruction == nil)
     #expect(recipe.cookingStages.count == 2)
   }

@@ -52,6 +52,11 @@ struct SBJSwiftEncoderTests {
         #expect(source.contains("name: \"named\""))
     }
 
+    @Test func opaqueTypeRequiresSourceRepresentation() {
+        struct Opaque { let count = 1 }
+        #expect(SBJSwiftEncoder().expression(for: Opaque()).contains("Unsupported Swift source type"))
+    }
+
     @Test func exportsSpecialFoundationValues() {
         let encoder = SBJSwiftEncoder()
         #expect(encoder.expression(for: URL(fileURLWithPath: "/tmp/a")) == "URL(fileURLWithPath: \"/tmp/a\")")
@@ -199,7 +204,7 @@ struct CodableOnlyReconstructionFixture: Codable, Equatable {
     }
 }
 
-struct CodableReconstructionFallbackTests {
+struct CodableReconstructionTests {
     @Test func usesCodableForIncompleteInitializer() throws {
         let value = CodableOnlyReconstructionFixture(name: "test")
         let expression = SBJSwiftEncoder().expression(for: value, nested: false)

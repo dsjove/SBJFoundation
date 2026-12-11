@@ -23,14 +23,14 @@ public struct SBJCollectionTraversalElement<Element> {
 /// Consumers project these entries into editor rows, diagnostics, or visitors.
 public enum SBJCollectionTraversal {
     public static func array<Element>(
-        _ values: [Element], itemTitleKey: AnyKeyPath? = nil, itemIdentifierKey: String? = nil,
+        _ values: [Element], itemTitleKey: AnyKeyPath? = nil,
         identityKeyPath: AnyKeyPath? = nil
     ) -> [SBJCollectionTraversalElement<Element>] {
         let identifiers = values.map { element in
             if let identityKeyPath {
                 return SBJCollectionItemIdentification.stableIdentifier(for: element, identityKeyPath: identityKeyPath)
             }
-            return SBJCollectionItemIdentification.stableIdentifier(for: element, itemIdentifierKey: itemIdentifierKey)
+            return nil
         }
         var counts: [String: Int] = [:]
         for identifier in identifiers.compactMap({ $0 }) { counts[identifier, default: 0] += 1 }
@@ -55,24 +55,14 @@ public enum SBJCollectionTraversal {
     public static func currentIndex<Element>(
         of item: SBJCollectionTraversalElement<Element>,
         in values: [Element],
-        itemIdentifierKey: String? = nil, identityKeyPath: AnyKeyPath? = nil
+        identityKeyPath: AnyKeyPath? = nil
     ) -> Int? {
         guard let originalIndex = item.index else { return nil }
-        if let identityKeyPath, item.identifier != "item:slot:\(originalIndex)" {
-            let matches = values.indices.filter { index in
-                guard let token = SBJCollectionItemIdentification.stableIdentifier(for: values[index], identityKeyPath: identityKeyPath) else { return false }
-                return item.identifier == "item:\(token)"
-            }
-            return matches.count == 1 ? matches.first : nil
-        }
-        if item.identifier != "item:slot:\(originalIndex)",
-           let itemIdentifierKey,
-           let identifier = SBJCollectionItemIdentification.stableIdentifier(
-               for: item.value, itemIdentifierKey: itemIdentifierKey
-           ) {
-            return SBJCollectionItemIdentification.uniqueIndex(
-                in: values, identifier: identifier, itemIdentifierKey: itemIdentifierKey
-            )
+        if !isPositional(item) {
+            guard let identityKeyPath,
+                  let token = SBJCollectionItemIdentification.stableIdentifier(for: item.value, identityKeyPath: identityKeyPath),
+                  item.identifier == "item:\(token)" else { return nil }
+            return SBJCollectionItemIdentification.uniqueIndex(in: values, identifier: token, identityKeyPath: identityKeyPath)
         }
         return values.indices.contains(originalIndex) ? originalIndex : nil
     }

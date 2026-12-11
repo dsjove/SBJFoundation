@@ -1,7 +1,19 @@
 import SBJLocalization
+import SBJStructure
 import SBJUIVocabulary
 #if !os(tvOS) && !os(watchOS)
 import SwiftUI
+
+/// A document-scoped comparison snapshot, independent of SwiftUI rendering.
+struct SBJEditorBaseline<Value> {
+    let documentID: String?
+    let result: Result<Value, Error>
+
+    init(documentID: String?, value: Value, isolation: SBJStructuralIsolation<Value>) {
+        self.documentID = documentID
+        self.result = Result { try isolation.snapshot(of: value) }
+    }
+}
 
 struct SBJEditorOriginalValue {
     let valueType: Any.Type

@@ -22,8 +22,7 @@ struct SBJLeafMutationTests {
         let items = try fieldName(snapshot, [.field("items")])
         let rank = try fieldName(snapshot, [.field("items"), .member, .field("rank")])
         let proposal = try SBJLeafMutation.prepare(root, snapshot: snapshot, keyPath: [level], value: "12")
-        #expect(proposal.change.oldValue == "9")
-        #expect(proposal.change.proposedValue == "12")
+        #expect(proposal.replacement as? Int == 12)
         #expect(try candidate(root, snapshot, [level], "12").level == 12)
         let changed = try candidate(root, snapshot, [items, "@2", rank], "13")
         #expect(changed.items.map(\.rank) == [7, 13])
@@ -74,7 +73,7 @@ struct SBJLeafMutationTests {
     }
 
     @Test @MainActor func candidateUsesExistingTransactionAndInvariant() throws {
-        let document = SBJAssistantDocument(id: "doc", revision: 1, content: SBJTransactionFixture(), allowsEditing: true)
+        let document = SBJAssistantDocument(id: "doc", revision: 1, content: SBJTransactionFixture(), isolation: .valueSemantic, allowsEditing: true)
         let snapshot = try SBJSemanticReadSnapshot(instance: document.content)
         let path = [try fieldName(snapshot, [.field("level")])]
         var saved: SBJTransactionFixture?
@@ -84,11 +83,11 @@ struct SBJLeafMutationTests {
         })
         let invalid = try SBJLeafMutation.prepare(document.content, snapshot: snapshot, keyPath: path, value: "21")
         #expect(throws: (any Error).self) {
-            try transaction.stage(document: document, location: invalid.location, replacement: invalid.replacement, changes: [invalid.change])
+            try transaction.stage(document: document, location: invalid.location, replacement: invalid.replacement, options: .all, encoding: SBJJSONSchemaStructuralEncoding())
         }
         #expect(transaction.summary == nil)
         let valid = try SBJLeafMutation.prepare(document.content, snapshot: snapshot, keyPath: path, value: "14")
-        try transaction.stage(document: document, location: valid.location, replacement: valid.replacement, changes: [valid.change])
+        try transaction.stage(document: document, location: valid.location, replacement: valid.replacement, options: .all, encoding: SBJJSONSchemaStructuralEncoding())
         #expect(saved == nil)
         #expect(document.content.level == 9)
         transaction.approve { outcome in

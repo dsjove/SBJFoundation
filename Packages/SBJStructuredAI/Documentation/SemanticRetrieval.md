@@ -1,6 +1,6 @@
 # Semantic matching and retrieval
 
-The normative [Design principles](DesignPrinciples.md) govern this implementation. Where current behavior deviates, see the [Architectural conformance audit](ArchitecturalConformance.md). Descriptions of existing behavior do not supersede that contract.
+The normative [Design principles](DesignPrinciples.md) govern this implementation.
 
 ## Responsibilities
 

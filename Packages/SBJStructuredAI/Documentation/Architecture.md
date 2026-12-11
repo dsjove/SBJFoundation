@@ -1,6 +1,6 @@
 # Strategies and architecture
 
-The normative [Design principles](DesignPrinciples.md) govern this implementation. Where current behavior deviates, see the [Architectural conformance audit](ArchitecturalConformance.md). Descriptions of existing behavior do not supersede that contract.
+The normative [Design principles](DesignPrinciples.md) govern this implementation.
 
 SBJStructuredAI translates natural-language requests into operations on annotated Swift data. The central boundary is simple: **the model interprets meaning; Swift resolves, validates and executes**. Correct execution does not guarantee correct interpretation. A valid read of the wrong property is still a wrong answer.
 
@@ -107,7 +107,7 @@ Use typed semantic results internally and render them at the model-facing bounda
 
 ### Mutation transactions
 
-`SBJAssistantTransaction` in Core owns the checked-proposal lifecycle. The deterministic adapter supplies a resolved structural location, typed replacement and human-readable change summary. The transaction stages a value-semantic candidate through `SBJStructuralMutation`, validates the root invariant, rejects unchanged candidates and requires explicit approval. Approval checks editing permission, document identity, revision and structural equivalence again before invoking the host's persistence bridge. Report success only on successful completion. The host must atomically check the expected ID/revision and advance the revision when saving; snapshots must be value-semantic, including mutable descendants. Reset or cancellation discards unapproved proposals, not saves already handed to the host.
+`SBJAssistantTransaction` in Core owns the checked-proposal lifecycle. The deterministic adapter supplies a resolved structural location, typed replacement. The transaction stages an isolated candidate through `SBJStructuralMutation`, validates the root invariant, and presents actual changes from `SBJStructuralDifferences`, including computed consequences. Unchanged or unreviewable candidates are rejected; persistence requires explicit approval. Approval checks editing permission, document identity, revision and structural equivalence again before invoking the host's persistence bridge. Report success only on successful completion. The host must atomically check the expected ID/revision and advance the revision when saving; snapshots use the explicit `SBJStructuralIsolation` contract, including mutable descendants. Only explicitly classified local methods can run on detached candidates; external and unspecified effects are not executable through this path. Reset or cancellation discards unapproved proposals, not saves already handed to the host.
 
 `mutateValue` uses the read resolver to derive an actual structural location, rejects synthetic/compound/unset targets, converts text using the real Swift value type and stages through the common transaction. With autonomous tools, the native tool suspends until review and persistence finish; it returns the actual applied/rejected/error outcome. Once a proposal is staged, no further native tools may run in that turn. Cancellation releases the pending waiter; context recovery never replays a reviewed mutation. A successful edit invalidates the old snapshot/session after the response.
 

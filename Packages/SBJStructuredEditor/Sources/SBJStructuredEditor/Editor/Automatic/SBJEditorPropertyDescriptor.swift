@@ -78,7 +78,7 @@ import SBJUIVocabulary
           of: root[keyPath: keyPath],
           context: context,
           itemTitleKey: configuration.collectionItemTitleKey,
-          itemIdentifierKey: configuration.collectionItemIdentifierKey,
+          identityKeyPath: configuration.collectionIdentityKeyPath,
           elementPresentation: configuration.collectionElementPresentation
         )
       }
@@ -89,7 +89,7 @@ import SBJUIVocabulary
           context: context,
           registry: registry,
           itemTitleKey: configuration.collectionItemTitleKey,
-          itemIdentifierKey: configuration.collectionItemIdentifierKey,
+          identityKeyPath: configuration.collectionIdentityKeyPath,
           elementPresentation: configuration.collectionElementPresentation,
           dictionaryPresentation: configuration.dictionaryPresentation,
           constraints: configuration.constraintProjection,
@@ -182,8 +182,7 @@ import SBJUIVocabulary
     }
 
     private func hasChanged(in root: Root, from originalRoot: Root?) -> Bool {
-      // Derived values can change even when no stored state changes (for example, age).
-      guard metadata.storage == .stored else { return false }
+      // Compare the actual visible value, including computed consequences.
       guard let originalRoot else { return true }
       return !metadata.structurallyEquals(in: root, originalRoot)
     }

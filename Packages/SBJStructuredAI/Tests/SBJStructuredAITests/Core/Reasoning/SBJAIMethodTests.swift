@@ -2,7 +2,28 @@
 import Foundation
 import Testing
 import SBJStructure
+import SBJLocalization
 @testable import SBJStructuredAI
+
+@SBJStructure
+private struct MethodEffectFixture {
+    var count = 1
+    static let externalOperationNomenclature = SBJNomenclature(title: "External operation")
+    static let unclassifiedOperationNomenclature = SBJNomenclature(title: "Unclassified operation")
+    static let invalidCalculationNomenclature = SBJNomenclature(title: "Invalid calculation")
+
+    static func methodEffect(for method: SBJMethodIdentifier) -> SBJStructuralMethodEffect {
+        switch method.sourceName {
+        case "externalOperation": .externalCommand
+        case "invalidCalculation": .calculation
+        default: .unspecified
+        }
+    }
+
+    func externalOperation() -> Int { Issue.record("External operation invoked"); return count }
+    func unclassifiedOperation() -> Int { Issue.record("Unclassified operation invoked"); return count }
+    mutating func invalidCalculation() -> Int { count += 1; return count }
+}
 
 @MainActor
 struct SBJAIMethodTests {
@@ -48,7 +69,7 @@ struct SBJAIMethodTests {
         let result = try SBJAIMethodExecution.invoke(root: root, snapshot: snapshot,
             decision: decision(.invokeMethod, path: methodPath, value: "[3,false]", selectors: []),
             resolvedPath: methodPath, intent: .calculate, allowsMutation: false,
-            authorization: { _, intent in intent == .calculate }, encoding: encoding) { _, _ in
+            authorization: { _, intent in intent == .calculate }, encoding: encoding, isolation: .valueSemantic) { _, _ in
                 Issue.record("A calculation must not stage a change")
             }
         #expect(result.evidence == "method result: 60")
@@ -57,7 +78,7 @@ struct SBJAIMethodTests {
         let missing = try SBJAIMethodExecution.invoke(root: root, snapshot: snapshot,
             decision: decision(.invokeMethod, path: methodPath, value: "[0,true]", selectors: []),
             resolvedPath: methodPath, intent: .calculate, allowsMutation: false,
-            authorization: { _, intent in intent == .calculate }, encoding: encoding) { _, _ in
+            authorization: { _, intent in intent == .calculate }, encoding: encoding, isolation: .valueSemantic) { _, _ in
                 Issue.record("A calculation must not stage a change")
             }
         #expect(missing.evidence == "method result: null")
@@ -65,13 +86,13 @@ struct SBJAIMethodTests {
             try SBJAIMethodExecution.invoke(root: root, snapshot: snapshot,
                 decision: decision(.invokeMethod, path: methodPath, value: "[\"3\",false]", selectors: []),
                 resolvedPath: methodPath, intent: .calculate, allowsMutation: false,
-                authorization: { _, _ in true }, encoding: encoding) { _, _ in Issue.record("Unexpected stage") }
+                authorization: { _, _ in true }, encoding: encoding, isolation: .valueSemantic) { _, _ in Issue.record("Unexpected stage") }
         }
         #expect(throws: SBJAIMethodExecution.Failure.unauthorized) {
             try SBJAIMethodExecution.invoke(root: root, snapshot: snapshot,
                 decision: decision(.invokeMethod, path: methodPath, value: "[3,false]", selectors: []),
                 resolvedPath: methodPath, intent: .calculate, allowsMutation: false,
-                authorization: { _, _ in false }, encoding: encoding) { _, _ in Issue.record("Unexpected stage") }
+                authorization: { _, _ in false }, encoding: encoding, isolation: .valueSemantic) { _, _ in Issue.record("Unexpected stage") }
         }
     }
 
@@ -85,7 +106,7 @@ struct SBJAIMethodTests {
         let preview = try SBJAIMethodExecution.invoke(root: root, snapshot: snapshot,
             decision: decision(.previewMethod, path: methodPath, value: "[3]", selectors: [selector]),
             resolvedPath: resolved, intent: .preview, allowsMutation: false,
-            authorization: { _, intent in intent == .preview }, encoding: encoding) { _, _ in
+            authorization: { _, intent in intent == .preview }, encoding: encoding, isolation: .valueSemantic) { _, _ in
                 Issue.record("Preview must not stage a change")
             }
         #expect(preview.evidence.contains("Projected changes (not applied)"))
@@ -95,7 +116,7 @@ struct SBJAIMethodTests {
         let proposal = try SBJAIMethodExecution.invoke(root: root, snapshot: snapshot,
             decision: decision(.proposeMethod, path: methodPath, value: "[3]", selectors: [selector]),
             resolvedPath: resolved, intent: .propose, allowsMutation: true,
-            authorization: { _, intent in intent == .propose }, encoding: encoding) { candidate, changes in
+            authorization: { _, intent in intent == .propose }, encoding: encoding, isolation: .valueSemantic) { candidate, changes in
                 #expect(!changes.isEmpty)
                 staged = candidate
             }
@@ -107,8 +128,41 @@ struct SBJAIMethodTests {
             try SBJAIMethodExecution.invoke(root: root, snapshot: snapshot,
                 decision: decision(.proposeMethod, path: methodPath, value: "[3]", selectors: [selector]),
                 resolvedPath: resolved, intent: .propose, allowsMutation: false,
-                authorization: { _, _ in true }, encoding: encoding) { _, _ in Issue.record("Unexpected stage") }
+                authorization: { _, _ in true }, encoding: encoding, isolation: .valueSemantic) { _, _ in Issue.record("Unexpected stage") }
         }
     }
+
+    @Test func externalAndUnclassifiedEffectsAreDeniedBeforeAuthorization() throws {
+        let root = MethodEffectFixture()
+        let snapshot = try SBJSemanticReadSnapshot(instance: root)
+        for name in ["externalOperation", "unclassifiedOperation"] {
+            let methodPath = try path(name, owner: [], snapshot: snapshot)
+            let method = try #require(snapshot.guidedSemanticIndex.method(for: methodPath))
+            for intent in SBJAIMethodIntent.allCases {
+                #expect(!SBJAIMethodSemantics.compatible(method, intent: intent, allowsMutation: true))
+            }
+            #expect(throws: SBJAIMethodExecution.Failure.incompatible) {
+                try SBJAIMethodExecution.invoke(root: root, snapshot: snapshot,
+                    decision: decision(.invokeMethod, path: methodPath, value: "[]", selectors: []),
+                    resolvedPath: methodPath, intent: .calculate, allowsMutation: true,
+                    authorization: { _, _ in Issue.record("Incompatible effect reached authorization"); return true },
+                    encoding: encoding, isolation: .valueSemantic) { _, _ in Issue.record("Unexpected stage") }
+            }
+        }
+    }
+
+    @Test func declaredCalculationCannotChangeReceiver() throws {
+        let root = MethodEffectFixture()
+        let snapshot = try SBJSemanticReadSnapshot(instance: root)
+        let methodPath = try path("invalidCalculation", owner: [], snapshot: snapshot)
+        #expect(throws: SBJStructuralExecutionError.calculationChangedReceiver) {
+            try SBJAIMethodExecution.invoke(root: root, snapshot: snapshot,
+                decision: decision(.invokeMethod, path: methodPath, value: "[]", selectors: []),
+                resolvedPath: methodPath, intent: .calculate, allowsMutation: false,
+                authorization: { _, _ in true }, encoding: encoding, isolation: .valueSemantic) { _, _ in Issue.record("Unexpected stage") }
+        }
+        #expect(root.count == 1)
+    }
+
 }
 #endif

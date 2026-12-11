@@ -23,4 +23,6 @@ Initializer selection is a source-generation contract, not a proof that an initi
 
 ## Limitations
 
-The current export API returns `String`, not `throws`. Codable fallback expresses the encoded Codable representation, which may differ from all stored state for types with custom coding implementations. Generated expressions need the corresponding types in scope and Foundation for JSON decoding.
+The export API returns `String`. Unsupported types produce a diagnostic comment rather than an inferred constructor. Codable reconstruction expresses the encoded Codable representation, which may differ from all stored state for types with custom coding implementations. Generated expressions need the corresponding types in scope and Foundation for JSON decoding.
+
+Custom types participate in source export through `SBJSwiftExpressionRepresentable`. Structural export uses generated metadata and standard container capabilities. Opaque values are not inspected.

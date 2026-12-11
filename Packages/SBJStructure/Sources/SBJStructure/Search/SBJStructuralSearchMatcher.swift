@@ -31,7 +31,7 @@ private struct SBJStructuralSearchMatcher {
 
     func matches(_ value: Any, depth: Int = 0) -> Bool {
         // Codable values should not form cycles in normal SBJStructure use, but
-        // keep malformed/reflected object graphs from recursing without bound.
+        // keep cyclic structural graphs from recursing without bound.
         guard depth < 64 else { return false }
 
         if let atomic = value as? any SBJAtomicStructuralValue {
@@ -56,13 +56,12 @@ private struct SBJStructuralSearchMatcher {
             return predicated.predicated(search: originalQuery)
         }
 
-        if let searchable = value as? any SearchProtocol,
-           matchesText(searchable.text) {
-            return true
+        if let searchable = value as? any SearchProtocol {
+            return matchesText(searchable.text)
         }
 
         if let container = value as? any SBJStructuralValueContainer {
-            return container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil).contains { child in
+            return container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).contains { child in
                 (child.dictionaryKey.map { matches($0, depth: depth + 1) } ?? false)
                     || matches(child.value, depth: depth + 1)
             }
@@ -76,45 +75,8 @@ private struct SBJStructuralSearchMatcher {
             return matchesText(String(describing: value))
         }
 
-        // Compatibility search for unannotated / third-party values.
-        let mirror = Mirror(reflecting: value)
-        if mirror.displayStyle == .optional {
-            guard let child = mirror.children.first else { return false }
-            return matches(child.value, depth: depth + 1)
-        }
-        if (mirror.displayStyle == .struct || mirror.displayStyle == .class),
-           let described = value as? any CustomStringConvertible {
-            let text = described.description.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !text.isEmpty, matchesText(text) { return true }
-        }
-
-        switch mirror.displayStyle {
-        case .struct, .class, .collection, .set, .dictionary, .tuple:
-            for child in mirror.children {
-                if let label = child.label, matchesText(label) { return true }
-                if matches(child.value, depth: depth + 1) { return true }
-            }
-            return false
-
-        case .enum:
-            // Associated-value enums expose their payload through Mirror. Search
-            // the case/child label first and then each associated value instead
-            // of stringifying the complete payload recursively.
-            if mirror.children.isEmpty {
-                return matchesText(String(describing: value))
-            }
-            for child in mirror.children {
-                if let label = child.label, matchesText(label) { return true }
-                if matches(child.value, depth: depth + 1) { return true }
-            }
-            return false
-
-        default:
-            if let description = SBJValueDescription.describe(value) {
-                return matchesText(description)
-            }
-            return matchesText(String(describing: value))
-        }
+        // Opaque types participate only through an explicit description contract.
+        return SBJValueDescription.describe(value).map(matchesText) ?? false
     }
 
 

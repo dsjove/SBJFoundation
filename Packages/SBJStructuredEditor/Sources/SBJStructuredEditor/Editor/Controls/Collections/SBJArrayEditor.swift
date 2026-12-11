@@ -15,7 +15,7 @@ struct SBJArrayEditor<Element>: View {
     let insertable: Bool
     let reorderable: Bool
     let itemTitleKey: AnyKeyPath?
-    let itemIdentifierKey: String?
+    let identityKeyPath: AnyKeyPath?
     let itemActions: SBJEditorItemActions?
     let optionalControl: AnyView?
     let focusRequest: SBJEditorFocusRequest?

@@ -15,13 +15,15 @@ struct ModelEditor<Model: SBJMutableStructure>: View {
 
     var body: some View {
         SBJEditorScrollView(presentationModel: presentation) {
-            SBJEditorView(value: $model, presentationModel: presentation)
+            SBJEditorView(value: $model, presentationModel: presentation, isolation: .valueSemantic)
         }
     }
 }
 ```
 
 Create a `SBJEditorPresentationModel` for the editing session and retain it while the view is presented. `SBJEditorView` exposes editor rows without prescribing the host scroll container. `SBJEditorScrollView` adds issue navigation and scrolling; `SBJEditorSearchView` can be hosted separately to provide search and filters.
+
+Supply `isolation: .valueSemantic` for audited value-semantic models or an `SBJStructuralIsolation` that detaches all mutable reference state. Snapshot failure blocks editing; the baseline is captured once per document identity. Change markers compare actual visible values, including computed consequences.
 
 When the same SwiftUI view identity can edit different documents, supply a stable `documentID` to `SBJEditorView` so the changed-only comparison baseline resets when switching documents, not on every edit.
 

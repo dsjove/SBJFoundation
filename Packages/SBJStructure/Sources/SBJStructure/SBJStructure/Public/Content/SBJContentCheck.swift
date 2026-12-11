@@ -9,8 +9,7 @@ public enum SBJContentCheck {
 
     /// Resolve explicit content behavior first, then use the structural shape.
     /// Scalars, plain enum cases, and other atomic values always have content.
-    /// Annotated structs use their generated user-facing content contract; opaque
-    /// structs retain the existing aggregate fallback.
+    /// Structured values supply their own content contract; opaque values are present leaves.
     static func hasContent(_ value: Any) -> Bool {
         if let checkable = value as? any HasContentCheckable {
             return checkable.hasContent
@@ -18,32 +17,10 @@ public enum SBJContentCheck {
 
         if value is any SBJEnumCaseIdentifiable { return true }
         if let container = value as? any SBJStructuralValueContainer {
-            return container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil).contains { hasContent($0.value) }
+            return container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).contains { hasContent($0.value) }
         }
-        // Compatibility for unannotated aggregates and third-party enums.
-        let mirror = Mirror(reflecting: value)
-        switch mirror.displayStyle {
-        case .optional:
-            guard let wrapped = mirror.children.first?.value else { return false }
-            return hasContent(wrapped)
-        case .collection, .set:
-            return mirror.children.contains { hasContent($0.value) }
-        case .dictionary:
-            return mirror.children.contains { entry in
-                let pair = Mirror(reflecting: entry.value)
-                guard let member = Array(pair.children).dropFirst().first else { return false }
-                return hasContent(member.value)
-            }
-        case .struct, .tuple:
-            // Value structs behave as aggregates, including empty structs.
-            return mirror.children.contains { hasContent($0.value) }
-        case .enum:
-            // A case without associated values is an atomic selection.
-            guard let payload = mirror.children.first?.value else { return true }
-            return hasContent(payload)
-        default:
-            return true
-        }
+        // Opaque values have presence but no inspectable children.
+        return true
     }
 
     /// Returns `true` when `value` or one of its recursively inspectable children
@@ -84,7 +61,7 @@ public enum SBJContentCheck {
         }
         if let container = value as? any SBJStructuralValueContainer {
             if SBJStructuralType.optionalPresence(of: value) == .notSet { return true }
-            return container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil).contains {
+            return container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).contains {
                 containsEmptyContent($0.value, treatingAsLeaf: treatingAsLeaf)
             }
         }

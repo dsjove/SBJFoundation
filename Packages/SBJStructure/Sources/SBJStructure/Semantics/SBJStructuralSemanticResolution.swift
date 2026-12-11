@@ -73,7 +73,7 @@ public extension SBJStructuralSemanticCatalog {
             case .optionalMember:
                 guard case .optional? = SBJStructuralType.container(of: runtimeType),
                       let container = value as? any SBJStructuralValueContainer,
-                      let child = container.sbjStructuralChildren(itemTitleKey: SBJStructuralCollectionKeys.optionalTitle(in: hints), itemIdentifierKey: nil).first else { return }
+                      let child = container.sbjStructuralChildren(itemTitleKey: SBJStructuralCollectionKeys.optionalTitle(in: hints), identityKeyPath: nil).first else { return }
                 let member = SBJStructuralSemanticMember(declarationPath: Array(canonicalPath.prefix(canonicalPath.count - remaining.count + 1)), identity: child.identity, location: child.location, title: child.title, dictionaryKey: nil, isPositional: false)
                 guard !explicitSteps.contains(canonicalPath.count - remaining.count) || matchingMember(member) else { return }
                 let innerHints = hints.filter { if case .optionalElementName = $0 { return false }; return true }
@@ -89,7 +89,7 @@ public extension SBJStructuralSemanticCatalog {
             case .member:
                 guard let container = value as? any SBJStructuralValueContainer else { return }
                 let children = container.sbjStructuralChildren(itemTitleKey: SBJStructuralCollectionKeys.title(in: hints),
-                    itemIdentifierKey: SBJStructuralCollectionKeys.identifier(in: constraints),
+
                     identityKeyPath: SBJStructuralCollectionKeys.identityKeyPath(in: hints))
                 let projection = SBJConstraintProjection(constraints)
                 for child in children {

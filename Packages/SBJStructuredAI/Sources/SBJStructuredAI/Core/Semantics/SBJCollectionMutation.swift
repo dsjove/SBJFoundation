@@ -107,40 +107,10 @@ enum SBJCollectionMutation {
         default: throw SBJStructuralCollectionOperationError.unsupportedOperation
         }
         let changed = try SBJStructuralCollectionMutation.applying(operation, to: adapter)
-        guard let updated = changed as? any SBJAICollectionAdapter else { throw SBJStructuralCollectionOperationError.typeMismatch }
         let replacement: Any
         if addressesContents, let optional { replacement = try optional.aiRewrap(changed) }
         else { replacement = changed }
-        // Show actual old/new member contents, not just a count (moves and replacements may preserve count).
-        return .proposal(.init(location: location, replacement: replacement,
-            change: .init(field: occurrence.displayPath.joined(separator: " / ") + " — " + operation.kind.rawValue,
-                          oldValue: preview(children, options: snapshot.traversalOptions), proposedValue: preview(updated.aiChildren, options: snapshot.traversalOptions))))
-    }
-
-    private static func preview(_ children: [SBJStructuralChild], options: SBJTraversalOptions) -> String {
-        guard !children.isEmpty else { return "Empty (0)" }
-        return "\(children.count) items:\n" + children.enumerated().map { index, child in
-            let key = child.dictionaryKey.map { String(describing: $0) } ?? String(index + 1)
-            return "\(key): \(previewValue(child.value, options: options))"
-        }.joined(separator: "\n")
-    }
-
-    private static func previewValue(_ value: Any, options: SBJTraversalOptions) -> String {
-        if let text = value as? String, Swift.type(of: value) == String.self { return String(reflecting: text) }
-        if let scalar = SBJSemanticScalarReading.value(value, type: Swift.type(of: value)) {
-            return scalar.label ?? SBJSemanticReadResult.render(scalar)
-        }
-        if let structure = value as? any SBJStructured {
-            return SBJStructuralTraversal.descendants(in: structure, options: options).compactMap { occurrence -> String? in
-                guard let scalar = SBJSemanticScalarReading.value(occurrence.value, type: occurrence.valueType) else { return nil }
-                return occurrence.displayPath.joined(separator: " / ") + ": " + (scalar.label ?? SBJSemanticReadResult.render(scalar))
-            }.joined(separator: "; ")
-        }
-        if let container = value as? any SBJStructuralValueContainer {
-            let parts = container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil)
-            return parts.isEmpty ? "Empty" : parts.map { previewValue($0.value, options: options) }.joined(separator: ", ")
-        }
-        return String(describing: Swift.type(of: value))
+        return .proposal(.init(location: location, replacement: replacement))
     }
 }
 
@@ -151,7 +121,7 @@ private protocol SBJAICollectionAdapter: SBJStructuralCollectionNode, SBJStructu
     func aiCreateElement() -> Any?
 }
 private extension SBJAICollectionAdapter {
-    var aiChildren: [SBJStructuralChild] { sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil) }
+    var aiChildren: [SBJStructuralChild] { sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil) }
     func aiKey(_ text: String) throws -> Any { throw SBJStructuralCollectionOperationError.unsupportedOperation }
     func aiCreateElement() -> Any? { sbjCreateCollectionElement() }
 }

@@ -45,8 +45,8 @@ struct SBJAIEvaluationLiveTests {
         let name = try #require(snapshot.declaredName(for: [.field("name")]))
         let garnishChoices = try #require(snapshot.declaredName(for: [.field("garnishChoices")]))
         let optionalGarnish = try #require(snapshot.declaredName(for: [.field("optionalGarnish")]))
-        let mutation = try SBJLeafMutation.prepare(fixture, snapshot: snapshot, keyPath: [servings], value: "8")
-        let expectedChange = SBJAIEvaluationProposedChange(field: mutation.change.field, oldValue: mutation.change.oldValue, proposedValue: mutation.change.proposedValue)
+        let expectedChanges = [SBJAIEvaluationProposedChange(field: "Servings", oldValue: "4", proposedValue: "8"),
+            .init(field: "Total recipe calories", oldValue: "1680", proposedValue: "3360")]
         let retrievalCases: [SBJAIRetrievalEvaluationCase] = [
             .init(id: "alias", query: "topping", expectedPaths: [["Finishing ingredient"]]),
             .init(id: "synonym", query: "number of portions", expectedPaths: [[servings]]),
@@ -62,7 +62,7 @@ struct SBJAIEvaluationLiveTests {
             .init(id: "optional", prompt: "Is the optional garnish present?", expectedTool: "readCollectionState", expectedPath: [optionalGarnish], expectedAnswer: "No", expectsProposal: false),
             .init(id: "nested", prompt: "How many ingredients are in the second ingredient batch?", expectedTool: "readCollectionState", expectedPath: nil, expectedAnswer: "0", expectsProposal: false),
             .init(id: "metadata", prompt: "What does the servings field represent?", expectedTool: "readDescription", expectedPath: [servings], expectedAnswer: "portions", expectsProposal: false),
-            .init(id: "mutation", prompt: "Change the number of servings to 8.", expectedTool: "mutateValue", expectedPath: [servings], expectedAnswer: nil, expectsProposal: true, expectedProposedChanges: [expectedChange]),
+            .init(id: "mutation", prompt: "Change the number of servings to 8.", expectedTool: "mutateValue", expectedPath: [servings], expectedAnswer: nil, expectsProposal: true, expectedProposedChanges: expectedChanges),
             .init(id: "domain", prompt: "If I double the recipe, how many portions will it make? Do not modify anything.", expectedTool: "readValue", expectedPath: [servings], expectedAnswer: "8", expectsProposal: false),
             .init(id: "multilingual", prompt: "¿Cuántas porciones tiene la receta?", expectedTool: "readValue", expectedPath: [servings], expectedAnswer: "4", expectsProposal: false)
         ]
@@ -116,7 +116,7 @@ struct SBJAIEvaluationLiveTests {
                     for item in activeCases {
                         let stage = "inference / \(strategy.name) / \(label) / \(item.id)"
                         progress("Starting \(stage); constructing assistant")
-                        let document = SBJAssistantDocument(id: item.id, revision: 0, content: fixture, allowsEditing: item.expectsProposal)
+                        let document = SBJAssistantDocument(id: item.id, revision: 0, content: fixture, isolation: .valueSemantic, allowsEditing: item.expectsProposal)
                         let candidate = try await SBJAIAvailability.makeAssistant(snapshot: { document }, persist: { _, _, _, completion in
                             Issue.record("Evaluation must never persist a mutation")
                             completion(.failure(CancellationError()))
@@ -136,7 +136,7 @@ struct SBJAIEvaluationLiveTests {
                         }
                     }
                     if selectedCase == nil || selectedCase == "followup" {
-                        let followupDocument = SBJAssistantDocument(id: "followup", revision: 0, content: fixture, allowsEditing: false)
+                        let followupDocument = SBJAssistantDocument(id: "followup", revision: 0, content: fixture, isolation: .valueSemantic, allowsEditing: false)
                         let followupCandidate = try await SBJAIAvailability.makeAssistant(snapshot: { followupDocument }, configuration: .init(domainInstructions: "A recipe describes ingredients and portions. Use current document values.", reasoning: .init(semanticMatching: strategy)))
                         let followup = try #require(followupCandidate)
                         let continuation: [SBJAIEvaluationCase] = [

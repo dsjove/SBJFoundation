@@ -6,7 +6,7 @@
 
 ## Client-facing API
 
-- `SBJEditorView`, `SBJCodableEditorCore`, and `SBJCodableEditor` provide editor compositions.
+- `SBJEditorView` and `SBJEditorCore` provide editor compositions.
 - `SBJEditorRegistry` configures exact-type custom editors and creators, per-property line items, and binding overrides.
 - `SBJEditorPresentationModel`, editor options, navigation, and search UI expose host-controlled behavior.
 

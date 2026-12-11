@@ -12,7 +12,7 @@ protocol SBJEditorTraversableValue {
         of value: Any,
         context: SBJEditTraversalContext,
         itemTitleKey: AnyKeyPath?,
-        itemIdentifierKey: String?,
+        identityKeyPath: AnyKeyPath?,
         elementPresentation: SBJFieldPresentationValue?
     ) -> [SBJEditorTraversalNode]
 }
@@ -25,7 +25,7 @@ protocol SBJEditorBoundTraversableValue {
         context: SBJEditTraversalContext,
         registry: SBJEditorRegistry,
         itemTitleKey: AnyKeyPath?,
-        itemIdentifierKey: String?,
+        identityKeyPath: AnyKeyPath?,
         elementPresentation: SBJFieldPresentationValue?,
         dictionaryPresentation: SBJDictionaryPresentationValue?,
         constraints: SBJConstraintProjection,
@@ -60,7 +60,7 @@ enum SBJEditorValueTraversal {
         of value: Value,
         context: SBJEditTraversalContext,
         itemTitleKey: AnyKeyPath? = nil,
-        itemIdentifierKey: String? = nil,
+        identityKeyPath: AnyKeyPath? = nil,
         elementPresentation: SBJFieldPresentationValue? = nil
     ) -> [SBJEditorTraversalNode] {
         if isLeaf(Value.self) { return [] }
@@ -71,7 +71,7 @@ enum SBJEditorValueTraversal {
             return structural._sbjStructuralTraversalNodes(value: value, context: context)
         }
         if let compound = Value.self as? any SBJEditorTraversableValue.Type {
-            return compound.sbjTraversalChildren(of: value, context: context, itemTitleKey: itemTitleKey, itemIdentifierKey: itemIdentifierKey, elementPresentation: elementPresentation)
+            return compound.sbjTraversalChildren(of: value, context: context, itemTitleKey: itemTitleKey, identityKeyPath: identityKeyPath, elementPresentation: elementPresentation)
         }
         return []
     }
@@ -82,7 +82,7 @@ enum SBJEditorValueTraversal {
         context: SBJEditTraversalContext,
         registry: SBJEditorRegistry,
         itemTitleKey: AnyKeyPath? = nil,
-        itemIdentifierKey: String? = nil,
+        identityKeyPath: AnyKeyPath? = nil,
         elementPresentation: SBJFieldPresentationValue? = nil,
         dictionaryPresentation: SBJDictionaryPresentationValue? = nil,
         constraints: SBJConstraintProjection = .init(),
@@ -101,7 +101,7 @@ enum SBJEditorValueTraversal {
             return compound.sbjBoundTraversalChildren(
                 binding: SBJAnyBinding(binding), originalValue: originalValue, context: context,
                 registry: registry, itemTitleKey: itemTitleKey,
-                itemIdentifierKey: itemIdentifierKey, elementPresentation: elementPresentation, dictionaryPresentation: dictionaryPresentation, constraints: constraints, reorderable: reorderable, removable: removable, insertable: insertable
+                identityKeyPath: identityKeyPath, elementPresentation: elementPresentation, dictionaryPresentation: dictionaryPresentation, constraints: constraints, reorderable: reorderable, removable: removable, insertable: insertable
             )
         }
         return []
@@ -179,13 +179,13 @@ extension Optional: SBJEditorTraversableValue {
         of value: Any,
         context: SBJEditTraversalContext,
         itemTitleKey: AnyKeyPath?,
-        itemIdentifierKey: String?,
+        identityKeyPath: AnyKeyPath?,
         elementPresentation: SBJFieldPresentationValue?
     ) -> [SBJEditorTraversalNode] {
         guard let optional = value as? Wrapped?, let wrapped = optional else { return [] }
         // An optional's wrapped value is rendered at the optional's own depth
         // in the recursive editor. Its descendants retain their normal paths.
-        return SBJEditorValueTraversal.children(of: wrapped, context: context, itemTitleKey: itemTitleKey, itemIdentifierKey: itemIdentifierKey, elementPresentation: elementPresentation)
+        return SBJEditorValueTraversal.children(of: wrapped, context: context, itemTitleKey: itemTitleKey, identityKeyPath: identityKeyPath, elementPresentation: elementPresentation)
     }
 }
 
@@ -194,12 +194,12 @@ extension Array: SBJEditorTraversableValue {
         of value: Any,
         context: SBJEditTraversalContext,
         itemTitleKey: AnyKeyPath?,
-        itemIdentifierKey: String?,
+        identityKeyPath: AnyKeyPath?,
         elementPresentation: SBJFieldPresentationValue?
     ) -> [SBJEditorTraversalNode] {
         guard let elements = value as? [Element] else { return [] }
         return SBJCollectionTraversal.array(
-            elements, itemTitleKey: itemTitleKey, itemIdentifierKey: itemIdentifierKey
+            elements, itemTitleKey: itemTitleKey, identityKeyPath: identityKeyPath
         ).compactMap { item in
             guard elementPresentation?.exclude != true else { return nil }
             let rowTitle = item.title
@@ -216,7 +216,7 @@ extension Set: SBJEditorTraversableValue {
         of value: Any,
         context: SBJEditTraversalContext,
         itemTitleKey: AnyKeyPath?,
-        itemIdentifierKey: String?,
+        identityKeyPath: AnyKeyPath?,
         elementPresentation: SBJFieldPresentationValue?
     ) -> [SBJEditorTraversalNode] {
         guard let values = value as? Set<Element> else { return [] }
@@ -237,7 +237,7 @@ extension Dictionary: SBJEditorTraversableValue {
         of value: Any,
         context: SBJEditTraversalContext,
         itemTitleKey: AnyKeyPath?,
-        itemIdentifierKey: String?,
+        identityKeyPath: AnyKeyPath?,
         elementPresentation: SBJFieldPresentationValue?
     ) -> [SBJEditorTraversalNode] {
         guard let values = value as? [Key: Value] else { return [] }
@@ -257,7 +257,7 @@ extension Dictionary: SBJEditorTraversableValue {
 extension Optional: SBJEditorBoundTraversableValue {
     static func sbjBoundTraversalChildren(
         binding: SBJAnyBinding, originalValue: Any?, context: SBJEditTraversalContext,
-        registry: SBJEditorRegistry, itemTitleKey: AnyKeyPath?, itemIdentifierKey: String?, elementPresentation: SBJFieldPresentationValue?, dictionaryPresentation: SBJDictionaryPresentationValue?, constraints: SBJConstraintProjection, reorderable: Bool, removable: Bool, insertable: Bool
+        registry: SBJEditorRegistry, itemTitleKey: AnyKeyPath?, identityKeyPath: AnyKeyPath?, elementPresentation: SBJFieldPresentationValue?, dictionaryPresentation: SBJDictionaryPresentationValue?, constraints: SBJConstraintProjection, reorderable: Bool, removable: Bool, insertable: Bool
     ) -> [SBJEditorTraversalNode] {
         let parent = binding.binding(as: Optional<Wrapped>.self)
         guard let capturedWrappedValue = parent.wrappedValue else { return [] }
@@ -269,7 +269,7 @@ extension Optional: SBJEditorBoundTraversableValue {
         )
         return SBJEditorValueTraversal.boundChildren(
             of: child, originalValue: (originalValue as? Wrapped?) ?? nil, context: context, registry: registry,
-            itemTitleKey: itemTitleKey, itemIdentifierKey: itemIdentifierKey, elementPresentation: elementPresentation, dictionaryPresentation: dictionaryPresentation, constraints: constraints, reorderable: reorderable, removable: removable, insertable: insertable
+            itemTitleKey: itemTitleKey, identityKeyPath: identityKeyPath, elementPresentation: elementPresentation, dictionaryPresentation: dictionaryPresentation, constraints: constraints, reorderable: reorderable, removable: removable, insertable: insertable
         )
     }
 }
@@ -277,12 +277,12 @@ extension Optional: SBJEditorBoundTraversableValue {
 extension Array: SBJEditorBoundTraversableValue {
     static func sbjBoundTraversalChildren(
         binding: SBJAnyBinding, originalValue: Any?, context: SBJEditTraversalContext,
-        registry: SBJEditorRegistry, itemTitleKey: AnyKeyPath?, itemIdentifierKey: String?, elementPresentation: SBJFieldPresentationValue?, dictionaryPresentation: SBJDictionaryPresentationValue?, constraints: SBJConstraintProjection, reorderable: Bool, removable: Bool, insertable: Bool
+        registry: SBJEditorRegistry, itemTitleKey: AnyKeyPath?, identityKeyPath: AnyKeyPath?, elementPresentation: SBJFieldPresentationValue?, dictionaryPresentation: SBJDictionaryPresentationValue?, constraints: SBJConstraintProjection, reorderable: Bool, removable: Bool, insertable: Bool
     ) -> [SBJEditorTraversalNode] {
         let parent = binding.binding(as: [Element].self)
         let snapshot = parent.wrappedValue
         return SBJCollectionTraversal.array(
-            snapshot, itemTitleKey: itemTitleKey, itemIdentifierKey: itemIdentifierKey
+            snapshot, itemTitleKey: itemTitleKey, identityKeyPath: identityKeyPath
         ).compactMap { item in
             guard elementPresentation?.exclude != true else { return nil }
             let element = item.value
@@ -298,7 +298,7 @@ extension Array: SBJEditorBoundTraversableValue {
             let resolvedIndex: () -> Int? = {
                 SBJCollectionTraversal.currentIndex(
                     of: item, in: parent.wrappedValue,
-                    itemIdentifierKey: itemIdentifierKey
+                    identityKeyPath: identityKeyPath
                 )
             }
             let elementBinding = Binding<Element>(
@@ -317,12 +317,14 @@ extension Array: SBJEditorBoundTraversableValue {
             let originalElements = originalValue as? [Element]
             let originalElement: Element? = {
                 guard let originalElements else { return nil }
-                if let itemIdentifierKey,
-                   let identifier = SBJCollectionItemIdentification.stableIdentifier(
-                       for: element, itemIdentifierKey: itemIdentifierKey
-                   ) {
+                if let identityKeyPath {
+                    guard let identifier = SBJCollectionItemIdentification.stableIdentifier(
+                        for: element, identityKeyPath: identityKeyPath
+                    ), SBJCollectionItemIdentification.uniqueIndex(
+                        in: snapshot, identifier: identifier, identityKeyPath: identityKeyPath
+                    ) != nil else { return nil }
                     guard let originalIndex = SBJCollectionItemIdentification.uniqueIndex(
-                        in: originalElements, identifier: identifier, itemIdentifierKey: itemIdentifierKey
+                        in: originalElements, identifier: identifier, identityKeyPath: identityKeyPath
                     ) else { return nil }
                     return originalElements[originalIndex]
                 }
@@ -353,7 +355,7 @@ extension Array: SBJEditorBoundTraversableValue {
 extension Set: SBJEditorBoundTraversableValue {
     static func sbjBoundTraversalChildren(
         binding: SBJAnyBinding, originalValue: Any?, context: SBJEditTraversalContext,
-        registry: SBJEditorRegistry, itemTitleKey: AnyKeyPath?, itemIdentifierKey: String?, elementPresentation: SBJFieldPresentationValue?, dictionaryPresentation: SBJDictionaryPresentationValue?, constraints: SBJConstraintProjection, reorderable: Bool, removable: Bool, insertable: Bool
+        registry: SBJEditorRegistry, itemTitleKey: AnyKeyPath?, identityKeyPath: AnyKeyPath?, elementPresentation: SBJFieldPresentationValue?, dictionaryPresentation: SBJDictionaryPresentationValue?, constraints: SBJConstraintProjection, reorderable: Bool, removable: Bool, insertable: Bool
     ) -> [SBJEditorTraversalNode] {
         let parent = binding.binding(as: Set<Element>.self)
         return SBJCollectionTraversal.set(parent.wrappedValue, itemTitleKey: itemTitleKey).compactMap { item in
@@ -409,7 +411,7 @@ extension Set: SBJEditorBoundTraversableValue {
 extension Dictionary: SBJEditorBoundTraversableValue {
     static func sbjBoundTraversalChildren(
         binding: SBJAnyBinding, originalValue: Any?, context: SBJEditTraversalContext,
-        registry: SBJEditorRegistry, itemTitleKey: AnyKeyPath?, itemIdentifierKey: String?, elementPresentation: SBJFieldPresentationValue?, dictionaryPresentation: SBJDictionaryPresentationValue?, constraints: SBJConstraintProjection, reorderable: Bool, removable: Bool, insertable: Bool
+        registry: SBJEditorRegistry, itemTitleKey: AnyKeyPath?, identityKeyPath: AnyKeyPath?, elementPresentation: SBJFieldPresentationValue?, dictionaryPresentation: SBJDictionaryPresentationValue?, constraints: SBJConstraintProjection, reorderable: Bool, removable: Bool, insertable: Bool
     ) -> [SBJEditorTraversalNode] {
         let parent = binding.binding(as: [Key: Value].self)
         return SBJCollectionTraversal.dictionary(parent.wrappedValue, itemTitleKey: itemTitleKey).flatMap { item -> [SBJEditorTraversalNode] in

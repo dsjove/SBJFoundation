@@ -40,11 +40,8 @@ extension SBJKeyPathSchema {
 
 }
 
-// Compatibility and diagnostics for the expanded representation only.
+// Declaration entries for expanded key-path encoding.
 extension SBJSemanticReadSnapshot {
-    /// The complete expanded type-derived definition, independent of instance contents.
-    public func structuralDescription() -> String { SBJExpandedKeyPathEncoding().encodeKeyPaths(self) }
-
     func schemaEntries() -> [SBJKeyPathSchema.Entry] {
         guard let root = schemaRoot else { return [] }
         return SBJKeyPathSchema.entries(root)

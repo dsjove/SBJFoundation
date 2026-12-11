@@ -1,7 +1,8 @@
 import Testing
 @testable import SBJStructure
 
-private struct SearchAggregate {
+@SBJStructure
+private struct SearchAggregate: Codable {
     var firstName: String
     var count: Int
 }
@@ -106,11 +107,11 @@ struct SBJStructuralSearchCriteriaTests {
         #expect(unmatched == criteria)
     }
 
-    @Test func editorFallbackUsesValueDescription() {
+    @Test func explicitDescriptionParticipatesInSearch() {
         #expect(sbjPredicated(SearchDescribedValue(), search: "displayvalue"))
     }
 
-    @Test func editorFallbackUsesSwiftDescriptionForAggregateValues() {
+    @Test func searchUsesDeclaredAggregateMembers() {
         let value = SearchAggregate(firstName: "Lauren", count: 17)
         #expect(sbjPredicated(value, search: "lauren"))
         #expect(sbjPredicated(value, search: "17"))
@@ -121,6 +122,11 @@ struct SBJStructuralSearchCriteriaTests {
         #expect(sbjPredicated(label: "Person", value: value, search: "person"))
         #expect(sbjPredicated(label: "Person", value: value, search: "lauren"))
         #expect(!sbjPredicated(label: "Person", value: value, search: "missing"))
+    }
+
+    @Test func opaqueValuesDoNotExposeStoredMembers() {
+        struct Opaque { let secret = "unpublished token" }
+        #expect(!sbjPredicated(Opaque(), search: "unpublished token"))
     }
 
     @Test func searchProtocolContributesNonObviousText() {

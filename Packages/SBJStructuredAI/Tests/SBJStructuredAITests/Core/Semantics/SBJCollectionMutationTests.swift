@@ -79,7 +79,7 @@ struct SBJCollectionMutationTests {
     }
 
     @Test @MainActor func collectionProposalUsesTransactionAndInvariant() throws {
-        let document = SBJAssistantDocument(id: "doc", revision: 1, content: SBJSemanticReadFixture(), allowsEditing: true)
+        let document = SBJAssistantDocument(id: "doc", revision: 1, content: SBJSemanticReadFixture(), isolation: .valueSemantic, allowsEditing: true)
         var saved: SBJSemanticReadFixture?
         let transaction = SBJAssistantTransaction(snapshot: { document }, persist: { model, _, _, completion in
             saved = model
@@ -87,11 +87,11 @@ struct SBJCollectionMutationTests {
         })
         let invalid = try proposal(request(document.content, "items", "clear"))
         #expect(throws: (any Error).self) {
-            try transaction.stage(document: document, location: invalid.location, replacement: invalid.replacement, changes: [invalid.change])
+            try transaction.stage(document: document, location: invalid.location, replacement: invalid.replacement, options: .all, encoding: SBJJSONSchemaStructuralEncoding())
         }
         let valid = try proposal(request(document.content, "items", "move", member: "@1", position: 2))
-        #expect(valid.change.oldValue != valid.change.proposedValue)
-        try transaction.stage(document: document, location: valid.location, replacement: valid.replacement, changes: [valid.change])
+        let summary = try transaction.stage(document: document, location: valid.location, replacement: valid.replacement, options: .all, encoding: SBJJSONSchemaStructuralEncoding())
+        #expect(summary.changes.contains { $0.oldValue != $0.proposedValue })
         #expect(saved == nil)
         transaction.approve { outcome in
             if case .applied = outcome {} else { Issue.record("Expected applied outcome") }

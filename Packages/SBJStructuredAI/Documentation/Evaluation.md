@@ -1,6 +1,6 @@
 # Testing and evaluation
 
-The normative [Design principles](DesignPrinciples.md) govern this implementation. Where current behavior deviates, see the [Architectural conformance audit](ArchitecturalConformance.md). Descriptions of existing behavior do not supersede that contract.
+The normative [Design principles](DesignPrinciples.md) govern this implementation.
 
 The reusable `SBJAIEvaluation` harness accepts application-defined retrieval cases and conversation cases. It does not run automatically, send evaluation data elsewhere, or change the production context policy. No new package dependency is required.
 

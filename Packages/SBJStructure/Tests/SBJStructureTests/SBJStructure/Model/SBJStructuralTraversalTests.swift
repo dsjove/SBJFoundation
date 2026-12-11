@@ -66,7 +66,6 @@ final class SBJStructuralTraversalTests: XCTestCase {
         let nodes = SBJStructuralTraversal.properties(of: TraversedModel.self)
         XCTAssertEqual(nodes.map(\.sourceName), ["first", "second"])
         XCTAssertEqual(nodes.map(\.displayName), ["First", "Second"])
-        XCTAssertEqual(nodes.map(\.name), ["First", "Second"])
         XCTAssertEqual(nodes.map(\.locationComponent), ["field:0", "field:1"])
         XCTAssertEqual(nodes.map(\.identityComponent), ["property:first", "property:second"])
     }

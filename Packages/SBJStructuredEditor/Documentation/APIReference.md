@@ -193,20 +193,12 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 ## [SBJStructuredEditor/Editor/Public/SBJEditorView.swift](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift)
 
 - `public extension SBJBundledContentReference` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L7))
-- `static var structuredEditorCoreHelp: SBJBundledContentReference` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L8))
-- `public struct SBJEditorView<Value: SBJMutableStructure>: View` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L17))
-- `public init(` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L33))
-- `public var body: some View` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L68))
-- `public struct SBJCodableEditorCore<Value: SBJMutableStructure>: View` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L108))
-- `public init(` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L115))
-- `public var body: some View` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L127))
-- `public struct SBJCodableEditor<Value: SBJMutableStructure>: View` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L139))
-- `public init(` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L145))
-- `public var body: some View` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L158))
-
-## [SBJStructuredEditor/Editor/Public/SBJStructuralEditorView.swift](../Sources/SBJStructuredEditor/Editor/Public/SBJStructuralEditorView.swift)
-
-- `public typealias SBJStructuralEditorView<Value: SBJMutableStructure> = SBJEditorView<Value>` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJStructuralEditorView.swift#L5))
+- `public struct SBJEditorView<Value: SBJStructuralMutationNode>: View` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L17))
+- `public init(` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L32))
+- `public var body: some View` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L65))
+- `public struct SBJEditorCore<Value: SBJMutableStructure>: View` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L113))
+- `public init(` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L122))
+- `public var body: some View` ([source](../Sources/SBJStructuredEditor/Editor/Public/SBJEditorView.swift#L138))
 
 ## [SBJStructuredEditor/Editor/Public/SBJStructuredEditorSymbology.swift](../Sources/SBJStructuredEditor/Editor/Public/SBJStructuredEditorSymbology.swift)
 

@@ -10,6 +10,27 @@ import SBJUIVocabulary
     @MainActor
     private struct SBJEditFieldPreviewHost: View {
       @State private var model = SBJStructureSampleModel()
+      @State private var fields = StandaloneFields()
+
+      private struct StandaloneFields {
+        var sheetTextValue =
+          "This string uses the sheet-edit presentation."
+        var int8Value: Int8 = 8
+        var int16Value: Int16 = 16
+        var int32Value: Int32 = 32
+        var int64Value: Int64 = 64
+        var uintValue: UInt = 1
+        var uint8Value: UInt8 = 8
+        var uint16Value: UInt16 = 16
+        var uint32Value: UInt32 = 32
+        var uint64Value: UInt64 = 64
+        var floatValue: Float = 2.5
+        var cgFloatValue: CGFloat = 1.25
+        var decimalValue: Decimal = 12.34
+        var dateValue = Date(
+          timeIntervalSince1970: 1_700_000_000)
+        var urlValue = URL(string: "https://example.com")!
+      }
 
       private var registry: SBJEditorRegistry {
         var registry = SBJEditorRegistry()
@@ -39,7 +60,7 @@ import SBJUIVocabulary
               SBJEditField("String", value: $model.name)
               SBJEditField("Multiline String", value: $model.summary, textStyle: .multiline)
               SBJEditField(
-                "Sheet-edit String", value: $model.editorSheetText, textStyle: .sheetEdit)
+                "Sheet-edit String", value: $fields.sheetTextValue, textStyle: .sheetEdit)
               SBJEditField(
                 "Font Family", value: $model.recipeCardFontFamily)
             }
@@ -48,25 +69,25 @@ import SBJUIVocabulary
               Text("Numbers and Boolean").font(.headline)
               SBJEditField("Bool", value: $model.vegetarian)
               SBJEditField("Int", value: $model.servings, integerRange: 0...100)
-              SBJEditField("Int8", value: $model.editorInt8)
-              SBJEditField("Int16", value: $model.editorInt16)
-              SBJEditField("Int32", value: $model.editorInt32)
-              SBJEditField("Int64", value: $model.editorInt64)
-              SBJEditField("UInt", value: $model.editorUInt)
-              SBJEditField("UInt8", value: $model.editorUInt8)
-              SBJEditField("UInt16", value: $model.editorUInt16)
-              SBJEditField("UInt32", value: $model.editorUInt32)
-              SBJEditField("UInt64", value: $model.editorUInt64)
+              SBJEditField("Int8", value: $fields.int8Value)
+              SBJEditField("Int16", value: $fields.int16Value)
+              SBJEditField("Int32", value: $fields.int32Value)
+              SBJEditField("Int64", value: $fields.int64Value)
+              SBJEditField("UInt", value: $fields.uintValue)
+              SBJEditField("UInt8", value: $fields.uint8Value)
+              SBJEditField("UInt16", value: $fields.uint16Value)
+              SBJEditField("UInt32", value: $fields.uint32Value)
+              SBJEditField("UInt64", value: $fields.uint64Value)
               SBJEditField("Double", value: $model.nutrition.proteinGrams, numberRange: 0...200)
-              SBJEditField("Float", value: $model.editorFloat)
-              SBJEditField("CGFloat", value: $model.editorCGFloat)
-              SBJEditField("Decimal", value: $model.editorDecimal)
+              SBJEditField("Float", value: $fields.floatValue)
+              SBJEditField("CGFloat", value: $fields.cgFloatValue)
+              SBJEditField("Decimal", value: $fields.decimalValue)
             }
 
             Group {
               Text("Foundation and SBJFoundation Leaves").font(.headline)
-              SBJEditField("Date", value: $model.editorDate)
-              SBJEditField("URL", value: $model.editorURL)
+              SBJEditField("Date", value: $fields.dateValue)
+              SBJEditField("URL", value: $fields.urlValue)
               SBJEditField("UUID", value: $model.identifier)
               SBJEditField("Data", value: $model.importFingerprint)
               SBJEditField("Color", value: $model.recipeCardTint, colorSupportsAlpha: false)

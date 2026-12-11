@@ -3,8 +3,8 @@ import Observation
 import SBJLocalization
 import SBJStructure
 
-/// Backend-independent proposal lifecycle, adapted from the former SBJAIProposalDocument.
-/// The host must supply value-semantic document snapshots and atomically check the
+/// Backend-independent proposal lifecycle.
+/// The host supplies the document isolation contract and must atomically check the
 /// expected ID/revision when persisting. No live model is changed during staging.
 @MainActor
 @Observable
@@ -51,13 +51,14 @@ final class SBJAssistantTransaction<Root> {
     }
 
     /// Location and replacement must come from deterministic resolution/conversion,
-    /// never directly from a model-generated path. The receipt is built by the tool.
+    /// never directly from a model-generated path. The receipt is derived from the isolated mutation result.
     @discardableResult
     func stage(document: SBJAssistantDocument<Root>, location: [String], replacement: Any,
-               changes: [SBJFieldChangeSummary]) throws -> SBJStructuralChangeSummary {
+               options: SBJTraversalOptions, encoding: any SBJStructuralEncoding) throws -> SBJStructuralChangeSummary {
         let current = try stagingDocument(for: document)
-        guard !location.isEmpty, !changes.isEmpty else { throw Failure.invalidProposal }
-        let candidate = try SBJStructuralMutation.replacing(current.content, at: location[...], with: replacement)
+        guard !location.isEmpty else { throw Failure.invalidProposal }
+        let (candidate, differences) = try SBJAIIsolatedStructure.replacing(current.content, location: location, replacement: replacement, isolation: current.isolation, options: options)
+        let changes = try SBJAIIsolatedStructure.summaries(differences, options: options, encoding: encoding)
         return try finishStaging(current: current, candidate: candidate, changes: changes)
     }
 
@@ -75,16 +76,15 @@ final class SBJAssistantTransaction<Root> {
         guard persist != nil, let current = snapshot(), current.allowsEditing, document.allowsEditing else {
             throw Failure.notWritable
         }
-        guard current.content is any SBJMutableStructure,
-              !(Swift.type(of: current.content) is AnyClass) else { throw Failure.unsupportedRoot }
+        guard current.content is any SBJMutableStructure else { throw Failure.unsupportedRoot }
         guard matches(current, document) else { throw Failure.staleProposal }
-        return current
+        return try current.detached()
     }
 
     private func finishStaging(current: SBJAssistantDocument<Root>, candidate: Root,
                                changes: [SBJFieldChangeSummary]) throws -> SBJStructuralChangeSummary {
         try SBJInvariantCheck.validate(candidate, at: .root)
-        guard !SBJStructuralCompare.equals(current.content, candidate) else { throw Failure.noChange }
+        guard !changes.isEmpty, !SBJStructuralCompare.equals(current.content, candidate) else { throw Failure.noChange }
         let summary = SBJStructuralChangeSummary(id: UUID().uuidString, changes: changes)
         pending = Pending(original: current, candidate: candidate, summary: summary)
         return summary

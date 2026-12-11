@@ -56,7 +56,7 @@ import SBJUIVocabulary
           SBJEditorSearchView(value: value, presentationModel: editorState, registry: registry)
 
           SBJEditorScrollView(presentationModel: editorState) {
-            SBJEditorView(value: $value, presentationModel: editorState, registry: registry)
+            SBJEditorView(value: $value, presentationModel: editorState, registry: registry, isolation: .valueSemantic)
               .frame(maxWidth: .infinity, alignment: .leading)
               .padding(.vertical, 8)
           }

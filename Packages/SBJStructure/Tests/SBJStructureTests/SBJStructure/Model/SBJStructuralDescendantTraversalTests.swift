@@ -108,12 +108,12 @@ final class SBJStructuralDescendantTraversalTests: XCTestCase {
         let before = SBJStructuralValueWalker.children(
             of: [first, second], identityPath: ["property:items"],
             locationPath: ["field:0"], displayPath: ["Items"],
-            isPositional: false, ancestorsWritable: true, itemIdentifierKey: "id"
+            isPositional: false, ancestorsWritable: true, identityKeyPath: \IdentifiedDescendant.id
         )
         let after = SBJStructuralValueWalker.children(
             of: [second, first], identityPath: ["property:items"],
             locationPath: ["field:0"], displayPath: ["Items"],
-            isPositional: false, ancestorsWritable: true, itemIdentifierKey: "id"
+            isPositional: false, ancestorsWritable: true, identityKeyPath: \IdentifiedDescendant.id
         )
         let beforeAlpha = before.first { ($0.value as? IdentifiedDescendant)?.id == "alpha" }
         let afterAlpha = after.first { ($0.value as? IdentifiedDescendant)?.id == "alpha" }
@@ -145,8 +145,8 @@ final class SBJStructuralDescendantTraversalTests: XCTestCase {
 
     func testCollectionKeysFollowSamePolicyAsEditor() {
         XCTAssertNil(SBJStructuralCollectionKeys.title(in: []))
-        XCTAssertNil(SBJStructuralCollectionKeys.identifier(in: []))
+        XCTAssertNil(SBJStructuralCollectionKeys.identityKeyPath(in: []))
         XCTAssertEqual(SBJStructuralCollectionKeys.title(in: [.elementName(\IdentifiedDescendant.id)]), \IdentifiedDescendant.id)
-        XCTAssertEqual(SBJStructuralCollectionKeys.identifier(in: [.uniqueBy("element.id")]), "id")
+        XCTAssertEqual(SBJStructuralCollectionKeys.identityKeyPath(in: [.elementIdentity(\IdentifiedDescendant.id)]), \IdentifiedDescendant.id)
     }
 }

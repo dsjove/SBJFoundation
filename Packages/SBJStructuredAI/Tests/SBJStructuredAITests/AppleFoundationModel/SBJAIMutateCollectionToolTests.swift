@@ -30,7 +30,7 @@ struct SBJAIMutateCollectionToolTests {
         var persistCalls = 0
         let coordinator = SBJAIAssistantCoordinator(snapshot: { document }, persist: { _, _, _, _ in persistCalls += 1 }, domainInstructions: "Test document.")
         coordinator.activate()
-        let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJSemanticReadFixture(), allowsEditing: true)
+        let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJSemanticReadFixture(), isolation: .valueSemantic, allowsEditing: true)
         document = original
         let context = try SBJSemanticReadSnapshot(instance: original.content)
         let field = String(try #require(context.declaredName(for: [.field("items")])))

@@ -15,7 +15,7 @@ struct ModelEditor<Model: SBJMutableStructure>: View {
 
     var body: some View {
         SBJEditorScrollView(presentationModel: presentation) {
-            SBJEditorView(value: $model, presentationModel: presentation)
+            SBJEditorView(value: $model, presentationModel: presentation, isolation: .valueSemantic)
         }
     }
 }

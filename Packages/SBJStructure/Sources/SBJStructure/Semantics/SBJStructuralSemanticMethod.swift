@@ -54,6 +54,13 @@ private extension SBJTraversalOptions {
     }
 }
 
+/// A detached method result and its actual discoverable consequences.
+public struct SBJStructuralMethodResult<Root> {
+    public let receiver: Root
+    public let value: Any
+    public let differences: [SBJStructuralDifference]
+}
+
 public extension SBJStructuralSemanticCatalog {
     /// Finds methods on the exact canonical owner path (including explicit
     /// optional layers). Methods do not alter the property catalog's ordinals.
@@ -68,10 +75,46 @@ public extension SBJStructuralSemanticCatalog {
     /// This API does not persist data or automatically grant preview safety.
     func invoking<Root>(method: SBJStructuralSemanticMethod, in root: Root, arguments: [Any],
                         matchingMember: (SBJStructuralSemanticMember) -> Bool = { _ in true }) throws -> SBJMethodInvocationResult<Root> {
+        let canonical = try canonicalMethod(method)
+        return try invoke(canonical, in: root, arguments: arguments, matchingMember: matchingMember, requiredEffect: nil)
+    }
+
+    /// Resolve and invoke a declared local method on detached root state.
+    /// Reject external and unclassified methods before dispatch. The caller
+    /// still owns authorization, current revision checks, and eventual persistence.
+    /// The member predicate, arguments and result must respect the same isolation contract.
+    func invokingIsolated<Root: SBJStructured>(
+        method: SBJStructuralSemanticMethod, in root: Root, arguments: [Any],
+        isolation: SBJStructuralIsolation<Root>, options: SBJTraversalOptions,
+        matchingMember: (SBJStructuralSemanticMember) -> Bool
+    ) throws -> SBJStructuralMethodResult<Root> {
+        let canonical = try canonicalMethod(method)
+        let effect = canonical.definition.effect
+        guard effect.isStageable else { throw SBJStructuralExecutionError.methodNotStageable }
+        let before = try isolation.snapshot(of: root)
+        let detached = try isolation.snapshot(of: root)
+        let invocation = try invoke(canonical, in: detached, arguments: arguments,
+                                    matchingMember: matchingMember, requiredEffect: effect)
+        let candidate = try isolation.snapshot(of: invocation.receiver)
+        try candidate.invariant(at: .root)
+        if effect == .calculation && !SBJStructuralCompare.equals(before, candidate) {
+            throw SBJStructuralExecutionError.calculationChangedReceiver
+        }
+        return .init(receiver: candidate, value: invocation.value,
+                     differences: SBJStructuralDifferences.between(before, candidate, options: options))
+    }
+
+    private func canonicalMethod(_ method: SBJStructuralSemanticMethod) throws -> SBJStructuralSemanticMethod {
         let matches = methods(at: method.ownerPath).filter {
             ObjectIdentifier($0.ownerType) == ObjectIdentifier(method.ownerType) && $0.definition.identifier == method.definition.identifier
         }
         guard matches.count == 1, let canonical = matches.first else { throw SBJMethodInvocationError.unknownMethod }
+        return canonical
+    }
+
+    private func invoke<Root>(_ canonical: SBJStructuralSemanticMethod, in root: Root, arguments: [Any],
+                              matchingMember: (SBJStructuralSemanticMember) -> Bool,
+                              requiredEffect: SBJStructuralMethodEffect?) throws -> SBJMethodInvocationResult<Root> {
         let resolved = resolve(in: root, path: canonical.ownerPath, limit: 2, matchingMember: matchingMember)
         guard !resolved.truncated, resolved.occurrences.count <= 1 else { throw SBJMethodInvocationError.ambiguousReceiver }
         guard let occurrence = resolved.occurrences.first,
@@ -81,7 +124,13 @@ public extension SBJStructuralSemanticCatalog {
                 throw SBJMethodInvocationError.immutableReceiver
             }
         }
-        let invocation = try SBJMethodInvocation.invoking(canonical.definition.identifier, on: occurrence.value, arguments: arguments)
+        let invocation: SBJMethodInvocationResult<Any>
+        if let requiredEffect {
+            invocation = try SBJMethodInvocation.invokingLocal(canonical.definition.identifier, on: occurrence.value,
+                                                                arguments: arguments, requiredEffect: requiredEffect)
+        } else {
+            invocation = try SBJMethodInvocation.invoking(canonical.definition.identifier, on: occurrence.value, arguments: arguments)
+        }
         guard canonical.definition.isMutating, let location = occurrence.locationPath else {
             return .init(receiver: root, value: invocation.value)
         }

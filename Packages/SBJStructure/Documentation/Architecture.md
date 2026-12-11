@@ -15,3 +15,11 @@ Generic ordering and collision-safe replacement are supplied by SBJLocalization.
 ## Structural methods
 
 Methods with explicit nomenclature are discovered separately from property values. Their typed signatures and nomenclature support parameterized calculations and domain operations without changing the property schema. See [Structural methods](StructuralMethods.md) for participation, invocation, nested receiver resolution and side-effect boundaries.
+
+## Isolated structural operations
+
+Applications can explicitly establish independent document copies with `SBJStructuralIsolation`. Local staged mutations and classified semantic methods validate the detached result and use the shared structural difference projection. See [Structural isolation and resulting changes](StructuralIsolation.md) for the ownership boundary, execution contracts.
+
+## Structural inspection
+
+Structural inspection uses generated declarations, typed collection accessors and explicit value capabilities. Opaque values are leaves. Search uses declared fields or an explicit search/description contract; resource discovery visits structural members only. Collection identity uses the complete key path supplied by `uniqueBy`. Stable identities cannot be resolved by array position.

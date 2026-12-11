@@ -217,24 +217,26 @@ extension SBJStructureUsageTests {
     }
 }
 
-private struct TestPlainAggregate {
+@SBJStructure
+private struct TestContentAggregate: Codable {
     var name: String = ""
     var children: [String] = []
 }
 
-private enum TestPayloadEnum {
+@SBJStructure
+private enum TestPayloadEnum: Codable {
     case empty
     case text(String)
     case pair(String, Int?)
 }
 
 extension SBJStructureUsageTests {
-    @Test func structuralContentRulesForPlainValues() {
+    @Test func structuralContentRulesForDeclaredValues() {
         #expect(SBJContentCheck.hasContent(0.0))
         #expect(SBJContentCheck.hasContent(false))
         #expect(SBJContentCheck.hasContent(TestPlainScalarEnum.second))
-        #expect(!SBJContentCheck.hasContent(TestPlainAggregate()))
-        #expect(SBJContentCheck.hasContent(TestPlainAggregate(name: "hello")))
+        #expect(!SBJContentCheck.hasContent(TestContentAggregate()))
+        #expect(SBJContentCheck.hasContent(TestContentAggregate(name: "hello")))
         #expect(!SBJContentCheck.hasContent(TestPayloadEnum.text("")))
         #expect(SBJContentCheck.hasContent(TestPayloadEnum.empty))
         #expect(!SBJContentCheck.hasContent(TestPayloadEnum.pair("", nil)))
@@ -579,9 +581,10 @@ extension SBJStructureUsageTests {
             .uniqueBy("\\TestUniqueItem.id"),
         ])
         #expect(items?.hints == [
-            .arrayPresentation(SBJArrayPresentationValue(reorderable: false)),
-            .elementName(\TestUniqueItem.name),
-        ])
+    .elementIdentity(\TestUniqueItem.id),
+    .arrayPresentation(SBJArrayPresentationValue(reorderable: false)),
+    .elementName(\TestUniqueItem.name),
+])
 
         let members = CollectionRuleFixture.propertyMetadata(for: \CollectionRuleFixture.members)
         #expect(members?.kind == .set)

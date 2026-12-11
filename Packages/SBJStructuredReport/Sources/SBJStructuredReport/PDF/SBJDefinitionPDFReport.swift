@@ -28,6 +28,23 @@ public enum SBJDefinitionPDFReport {
             .form(body, chrome: PageChrome(footer: JCSPageNumber(font: .systemFont(ofSize: 8)), contentInsets: Insets(bottom: 8), footerGap: 5))
     }
 
+    private static func visibilityName(_ visibility: SBJPropertyVisibility) -> String {
+        switch visibility {
+        case .publicAccess: "Public"
+        case .packageAccess: "Package"
+        case .internalAccess: "Internal"
+        }
+    }
+
+    private static func effectName(_ effect: SBJStructuralMethodEffect) -> String {
+        switch effect {
+        case .unspecified: "Unspecified"
+        case .calculation: "Calculation"
+        case .documentMutation: "Document mutation"
+        case .externalCommand: "External command"
+        }
+    }
+
     // The report is intentionally constructed from public SBJLayout renderables.
     // Each row remains an independent pagination unit, preserving section positions.
     private static func content(_ catalog: SBJDefinitionCatalog, title: String) -> Grid {
@@ -113,6 +130,7 @@ public enum SBJDefinitionPDFReport {
         let structureCount = catalog.types.filter {
             if case .structure = $0.content { return true }; return false
         }.count
+        let methodCount = catalog.types.reduce(0) { $0 + $1.methods.count }
         let propertyCount = catalog.types.reduce(0) { count, definition in
             if case .structure(let fields) = definition.content { return count + fields.count }
             return count
@@ -125,7 +143,7 @@ public enum SBJDefinitionPDFReport {
         line("STRUCTURE / SCHEMA REFERENCE", size: 9, bold: true, color: blue)
         line(title, size: 22, bold: true)
         line("Compiled declaration metadata · No model instances or runtime values", size: 9, color: muted)
-        line("\(catalog.types.count) TYPES     \(structureCount) STRUCTURES     \(enumCount) ENUMERATIONS     \(propertyCount) PROPERTIES     \(caseCount) CASES", size: 9, bold: true, color: blue)
+        line("\(catalog.types.count) TYPES     \(structureCount) STRUCTURES     \(enumCount) ENUMERATIONS     \(propertyCount) PROPERTIES     \(caseCount) CASES     \(methodCount) METHODS", size: 9, bold: true, color: blue)
         let constraintCount = catalog.types.reduce(0) { sum, definition in
             if case .structure(let fields) = definition.content {
                 return sum + fields.reduce(0) { $0 + $1.constraints.count }
@@ -141,9 +159,9 @@ public enum SBJDefinitionPDFReport {
         let documentedCount = catalog.types.reduce(0) { sum, definition in
             switch definition.content {
             case .structure(let fields):
-                return sum + fields.filter { $0.info != nil }.count
+                return sum + fields.filter { $0.info != nil }.count + definition.methods.count
             case .enumeration(let cases):
-                return sum + cases.filter { $0.info != nil }.count
+                return sum + cases.filter { $0.info != nil }.count + definition.methods.count
             }
         }
         line("ANNOTATIONS  /  \(constraintCount) validation rules  ·  \(presentationCount) presentation hints  ·  \(documentedCount) documented declarations", size: 9, color: muted)
@@ -165,7 +183,7 @@ public enum SBJDefinitionPDFReport {
                      String(describing: field.info?.accessibilityLabel),
                      String(describing: field.info?.accessibilityHint),
                      String(describing: field.kind), String(describing: field.storage),
-                     String(describing: field.access), String(field.isPresentationExcluded),
+                     String(describing: field.access), String(describing: field.visibility), String(field.isPresentationExcluded),
                      field.info?.aliases.joined(separator: "|") ?? "",
                      field.constraints.map(\.description).joined(separator: "|"),
                      field.hints.map(\.description).joined(separator: "|")].joined(separator: "\u{1f}")
@@ -183,7 +201,7 @@ public enum SBJDefinitionPDFReport {
         for definition in catalog.types {
             if let family = familyName(definition),
                let section = sections.indices.first(where: {
-                   guard let first = sections[$0].first else { return false }
+                   guard let first = sections[$0].first, first.methods.isEmpty, definition.methods.isEmpty else { return false }
                    return family == familyName(first) && signature(first) == signature(definition)
                }) {
                 sections[section].append(definition)
@@ -232,6 +250,7 @@ public enum SBJDefinitionPDFReport {
                         hasDeclaration = true
                     }
                     metadata("Declaration kind", "\(field.isComputed ? "Computed" : "Stored"), \(field.access == .readWrite ? "read-write" : "read-only")")
+                    metadata("Visibility", visibilityName(field.visibility))
                     if let summary = field.info?.summary {
                         metadata("Summary", summary, keepWithPrevious: !hasDeclaration)
                     }
@@ -284,6 +303,36 @@ public enum SBJDefinitionPDFReport {
                     if !value.payloads.isEmpty {
                         for payload in value.payloads {
                             metadata("Associated value", "\(payload.name): \(SBJDefinitionTypeDisplay.format(payload.typeName))")
+                        }
+                    }
+                    flushPropertyMetadata()
+                    insideProperty = false
+                }
+            }
+            if !definition.methods.isEmpty {
+                line("Methods", size: 13, bold: true, color: blue)
+                for method in definition.methods {
+                    insideProperty = true
+                    firstPropertyRow = true
+                    line(method.displayName, size: 11, bold: true, color: ink)
+                    let parameters = method.parameters.map { parameter in
+                        let label = parameter.label ?? "_"
+                        let name = label == parameter.name ? label : "\(label) \(parameter.name)"
+                        let type = SBJDefinitionTypeDisplay.format(String(reflecting: parameter.valueType))
+                        return "\(name): \(type)" + (parameter.defaultExpression.map { " = \($0)" } ?? "")
+                    }.joined(separator: ", ")
+                    let receiver = method.isMutating ? "mutating " : ""
+                    let throwing = method.isThrowing ? " throws" : ""
+                    let result = method.returnsValue ? " -> " + SBJDefinitionTypeDisplay.format(String(reflecting: method.returnType)) : ""
+                    metadata("Declaration", "\(receiver)func \(method.sourceName)(\(parameters))\(throwing)\(result)")
+                    metadata("Visibility", visibilityName(method.visibility))
+                    metadata("Execution effect", effectName(method.effect))
+                    if let summary = method.nomenclature.summary { metadata("Summary", summary) }
+                    if let details = method.nomenclature.details { metadata("Description", details) }
+                    if !method.aliases.isEmpty { metadata("Aliases", method.aliases.joined(separator: ", ")) }
+                    for parameter in method.parameters {
+                        if let info = parameter.nomenclature {
+                            metadata(parameter.displayName, [info.summary, info.details].compactMap { $0 }.joined(separator: " "))
                         }
                     }
                     flushPropertyMetadata()

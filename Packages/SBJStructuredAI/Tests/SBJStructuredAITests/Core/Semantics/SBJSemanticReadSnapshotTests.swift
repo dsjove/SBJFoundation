@@ -126,7 +126,7 @@ struct SBJSemanticReadSnapshotTests {
         let items = snapshot.entries.filter { $0.path == "$/items/0" || $0.path == "$/items/1" }
         #expect(items.compactMap(\.position) == [1, 2])
         #expect(Set(snapshot.paths).count == snapshot.entries.count)
-        let text = snapshot.structuralDescription()
+        let text = SBJExpandedKeyPathEncoding().encodeKeyPaths(snapshot)
         #expect(text.contains("experience level # record level"))
         #expect(!text.contains("Used for level-dependent calculations"))
         #expect(!text.contains("immutable value"))
@@ -205,7 +205,7 @@ struct SBJSemanticReadSnapshotTests {
         #expect(try before.modelQuery(.read, stringKeyPath: [items, "Alpha", rank]).readValue == .signed(7))
         fixture.items[0].name = "Quartz"
         let after = try SBJSemanticReadSnapshot(instance: fixture)
-        #expect(before.structuralDescription() == after.structuralDescription())
+        #expect(SBJExpandedKeyPathEncoding().encodeKeyPaths(before) == SBJExpandedKeyPathEncoding().encodeKeyPaths(after))
         #expect(try after.modelQuery(.keys, stringKeyPath: [items]).available?.members.map(\.key) == ["Quartz", "Same"])
         let stale = try after.modelQuery(.read, stringKeyPath: [items, "Alpha", rank])
         #expect(stale.memberRequest?.action == .replace)
@@ -236,7 +236,7 @@ struct SBJSemanticReadSnapshotTests {
         let after = try SBJSemanticReadSnapshot(instance: fixture)
         #expect(try record(before, .read, "doubled").readValue == .signed(18))
         #expect(try record(after, .read, "doubled").readValue == .signed(24))
-        #expect(before.structuralDescription() == after.structuralDescription())
+        #expect(SBJExpandedKeyPathEncoding().encodeKeyPaths(before) == SBJExpandedKeyPathEncoding().encodeKeyPaths(after))
         #expect(before.paths.contains("$/lookup/key:a~1b~0c/value"))
         #expect(!after.paths.contains("$/lookup/key:a~1b~0c/value"))
         #expect(after.paths.contains("$/lookup/key:new-key/value"))
@@ -257,7 +257,7 @@ struct SBJSemanticReadSnapshotTests {
         changed.choice = .inactive(neverActivePayload: .init())
         let before = try SBJSemanticReadSnapshot(instance: original)
         let after = try SBJSemanticReadSnapshot(instance: changed)
-        #expect(before.structuralDescription() == after.structuralDescription())
+        #expect(SBJExpandedKeyPathEncoding().encodeKeyPaths(before) == SBJExpandedKeyPathEncoding().encodeKeyPaths(after))
         #expect(before.declarationCount == after.declarationCount)
         #expect(before.entries.count != after.entries.count)
     }
@@ -307,7 +307,7 @@ struct SBJSemanticReadSnapshotTests {
         #expect(try before.modelQuery(.read, keyPath: [.field(choice), .field(numeric)]).state == .inactive)
         fixture.choice = .numeric(label: 42)
         let after = try SBJSemanticReadSnapshot(instance: fixture)
-        #expect(before.structuralDescription() == after.structuralDescription())
+        #expect(SBJExpandedKeyPathEncoding().encodeKeyPaths(before) == SBJExpandedKeyPathEncoding().encodeKeyPaths(after))
         #expect(try after.modelQuery(.read, keyPath: [.field(choice), .field(numeric)]).readValue == .signed(42))
         #expect(try after.modelQuery(.read, keyPath: [.field(choice), .field(label)]).readValue == nil)
     }

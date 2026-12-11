@@ -2,7 +2,7 @@
 
 ## Purpose
 
-SBJStructuredAI is a conventional software participant in a conversation with a language model and a human. It is responsible for structural evidence and controlled operations, not for understanding the user's language. This document is normative for guided and autonomous reasoning, all providers, retrieval strategies, and future features. Existing exceptions are tracked in [Architectural conformance audit](ArchitecturalConformance.md); their existence is not precedent.
+SBJStructuredAI is a conventional software participant in a conversation with a language model and a human. It is responsible for structural evidence and controlled operations, not for understanding the user's language. This document is normative for guided and autonomous reasoning, all providers, retrieval strategies, and future features.
 
 The established related patterns are tool/function calling, deterministic workflow orchestration, semantic grounding and semantic parsing. Our descriptive name is **semantic orchestration with a deterministic actor**. It does not imply the Swift actor concurrency construct, an autonomous LLM agent, or a guarantee that an entire conversation is deterministic. The host's decisions are governed by explicit contracts given the same inputs and state; provider inference, embedding services, external effects and domain methods may vary.
 
@@ -51,4 +51,4 @@ The selectable address is the unit of interpretation. A numbered row maps mechan
 
 ## Consumer API discipline
 
-Expose only intentional application, presentation, provider, strategy and evaluation contracts. Configuration and presentation policy are immutable after construction; keep mutable session state private or explicitly controlled. Use consistent terminology for language models and structured document content. Presentation metadata supplies titles, descriptions, symbols and accessibility semantics without carrying execution authority. A device command is not a document edit: never allow candidate evaluation to produce external side effects. See [Production readiness](ProductionReadiness.md) for release risks and integration guidance.
+Expose only intentional application, presentation, provider, strategy and evaluation contracts. Configuration and presentation policy are immutable after construction; keep mutable session state private or explicitly controlled. Use consistent terminology for language models and structured document content. Presentation metadata supplies titles, descriptions, symbols and accessibility semantics without carrying execution authority. A device command is not a document edit: never allow candidate evaluation to produce external side effects.

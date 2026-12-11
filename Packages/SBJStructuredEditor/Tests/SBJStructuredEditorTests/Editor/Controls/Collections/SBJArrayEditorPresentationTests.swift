@@ -56,7 +56,7 @@ extension SBJArrayEditorPresentationTests {
             DuplicateIdentifierFixture(name: "Strength"),
             DuplicateIdentifierFixture(name: "Strength")
         ]
-        let nodes = SBJCollectionTraversal.array(items, itemIdentifierKey: "name")
+        let nodes = SBJCollectionTraversal.array(items, identityKeyPath: \DuplicateIdentifierFixture.name)
         #expect(nodes.map(\.identifier) == ["item:slot:0", "item:slot:1"])
         #expect(nodes.map(\.index) == [0, 1])
     }

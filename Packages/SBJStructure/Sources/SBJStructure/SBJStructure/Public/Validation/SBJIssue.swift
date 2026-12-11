@@ -127,7 +127,7 @@ public enum SBJValueDescription {
     public static func describe(_ value: Any) -> String? {
         if case .optional? = SBJStructuralType.container(of: type(of: value)),
            let container = value as? any SBJStructuralValueContainer {
-            return container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil).first.flatMap { describe($0.value) }
+            return container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).first.flatMap { describe($0.value) }
         }
         if let associated = value as? any SBJEnumCaseIdentifiable { return associated.sbjCaseName }
 
@@ -136,12 +136,6 @@ public enum SBJValueDescription {
             return text.isEmpty ? nil : text
         }
 
-        if value is any SBJStructured { return nil }
-        // Third-party enums do not expose source case metadata.
-        if Mirror(reflecting: value).displayStyle == .enum {
-            let text = String(describing: value).trimmingCharacters(in: .whitespacesAndNewlines)
-            return text.isEmpty ? nil : text
-        }
         return nil
     }
 }

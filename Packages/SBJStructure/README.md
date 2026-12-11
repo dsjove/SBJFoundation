@@ -24,3 +24,5 @@ struct Note {
 - [Semantic structural discovery](Documentation/SemanticStructure.md)
 
 - [Structural methods: discovery and invocation](Documentation/StructuralMethods.md)
+
+- [Structural isolation and resulting changes](Documentation/StructuralIsolation.md)

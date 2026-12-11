@@ -51,14 +51,14 @@ enum SBJAIMethodSemantics {
                 .object(["name": .text(parameter.name), "label": parameter.label.map(SBJSemanticValue.text) ?? .null,
                     "type": .text(String(describing: parameter.valueType)), "title": .text(parameter.displayName),
                     "nomenclature": parameter.nomenclature.map(nomenclature) ?? .null])
-            }), "returnType": .text(String(describing: definition.returnType)), "mutating": .bool(definition.isMutating)])
+            }), "returnType": .text(String(describing: definition.returnType)), "mutating": .bool(definition.isMutating), "effect": .text(String(describing: definition.effect))])
     }
     static func compatible(_ method: SBJStructuralSemanticMethod, intent: SBJAIMethodIntent, allowsMutation: Bool) -> Bool {
         guard method.definition.parameters.allSatisfy({ $0.valueType is any Decodable.Type }) else { return false }
         switch intent {
-        case .calculate: return !method.definition.isMutating && method.definition.returnsValue
-        case .preview: return method.definition.isMutating && method.isReceiverWritable
-        case .propose: return allowsMutation && method.definition.isMutating && method.isReceiverWritable
+        case .calculate: return method.definition.effect == .calculation && method.definition.returnsValue
+        case .preview: return method.definition.effect == .documentMutation && method.isReceiverWritable
+        case .propose: return allowsMutation && method.definition.effect == .documentMutation && method.isReceiverWritable
         }
     }
 }
@@ -89,12 +89,11 @@ struct SBJAIMethodExecution {
     static func invoke<Root>(root: Root, snapshot: SBJSemanticReadSnapshot,
                              decision: SBJAIReasoningDecision, resolvedPath: [String], intent: SBJAIMethodIntent,
                              allowsMutation: Bool, authorization: SBJAIMethodAuthorization,
-                             encoding: any SBJStructuralEncoding,
+                             encoding: any SBJStructuralEncoding, isolation: SBJStructuralIsolation<Root>,
                              stage: (Root, [SBJFieldChangeSummary]) throws -> Void) throws -> Result {
         guard let method = snapshot.guidedSemanticIndex.method(for: decision.path) else { throw Failure.invalidReceiver }
         guard SBJAIMethodSemantics.compatible(method, intent: intent, allowsMutation: allowsMutation) else { throw Failure.incompatible }
         guard authorization(method, intent) else { throw Failure.unauthorized }
-        if method.definition.isMutating, Swift.type(of: root) is AnyClass { throw Failure.incompatible }
         guard decision.value.utf8.count <= 4096 else { throw Failure.excessiveResult }
         let arguments = try method.definition.decodeArguments(fromJSON: Data(decision.value.utf8))
         let slots = decision.path.indices.filter { decision.path[$0] == "*" }
@@ -107,7 +106,7 @@ struct SBJAIMethodExecution {
             locations[Array(method.ownerPath.prefix(canonical + 1))] = try snapshot.resolveCollectionMember(parent, member: resolvedPath[slot], parent: parentLocation)
         }
         try SBJAIGuidedDeadline.check()
-        let invocation = try snapshot.semanticCatalog.invoking(method: method, in: root, arguments: arguments) { member in
+        let invocation = try SBJAIIsolatedStructure.invoking(root, method: method, catalog: snapshot.semanticCatalog, arguments: arguments, isolation: isolation, options: snapshot.traversalOptions) { member in
             if member.declarationPath.last == .optionalMember { return true }
             return locations[member.declarationPath] == member.location
         }
@@ -120,9 +119,8 @@ struct SBJAIMethodExecution {
             guard !resultSnapshot.hasUnreadableValue else { throw Failure.unsupportedResult }
             evidence = "method result: " + encoding.encodeValue(resultSnapshot.documentValue)
         }
-        if method.definition.isMutating {
-            let candidate = try SBJSemanticReadSnapshot(instance: invocation.receiver, traversalOptions: snapshot.traversalOptions)
-            let changes = try differences(before: snapshot.documentValue, after: candidate.documentValue, encoding: encoding)
+        if method.definition.effect == .documentMutation {
+            let changes = try SBJAIIsolatedStructure.summaries(invocation.differences, options: snapshot.traversalOptions, encoding: encoding)
             guard !changes.isEmpty else { throw Failure.noVisibleChanges }
             let changeText = changes.map { "\($0.field): \($0.oldValue) → \($0.proposedValue)" }.joined(separator: "\n")
             let prefix = intent == .preview ? "Projected changes (not applied):" : "Proposed changes (not applied):"
@@ -134,29 +132,4 @@ struct SBJAIMethodExecution {
         return .init(evidence: evidence, proposed: intent == .propose)
     }
 
-    /// Compare the semantic document projection; never silently truncate a review.
-    /// The authorizing host must ensure the operation affects only reviewable state.
-    static func differences(before: SBJSemanticValue, after: SBJSemanticValue,
-                            encoding: any SBJStructuralEncoding) throws -> [SBJFieldChangeSummary] {
-        var changes: [SBJFieldChangeSummary] = []
-        var bytes = 0
-        func walk(_ lhs: SBJSemanticValue?, _ rhs: SBJSemanticValue?, path: [String]) throws {
-            guard lhs != rhs else { return }
-            if case .object(let left)? = lhs, case .object(let right)? = rhs {
-                for key in Set(left.keys).union(right.keys).sorted() {
-                    try walk(left[key], right[key], path: path + [key])
-                }
-            } else if case .array(let left)? = lhs, case .array(let right)? = rhs, left.count == right.count {
-                for index in left.indices { try walk(left[index], right[index], path: path + ["@\(index + 1)"]) }
-            } else {
-                let change = SBJFieldChangeSummary(field: path.isEmpty ? "Document" : path.joined(separator: " / "),
-                    oldValue: lhs.map(encoding.encodeValue) ?? "(missing)", proposedValue: rhs.map(encoding.encodeValue) ?? "(missing)")
-                bytes += change.field.utf8.count + change.oldValue.utf8.count + change.proposedValue.utf8.count + 10
-                guard changes.count < 64, bytes <= 3500 else { throw Failure.excessiveResult }
-                changes.append(change)
-            }
-        }
-        try walk(before, after, path: [])
-        return changes
-    }
 }

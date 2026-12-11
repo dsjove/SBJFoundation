@@ -2,7 +2,8 @@ import SBJLocalization
 import Foundation
 
 /// An implementation detail shared by structured models and supported containers.
-/// This is a value operation: failure never mutates its receiver.
+/// This is a local value operation, not a rollback guarantee. Reference members
+/// and side-effecting setters require an explicit isolation contract.
 public protocol SBJStructuralMutationNode {
     func sbjReplacingStructuralValue(at location: ArraySlice<String>, with replacement: Any) throws -> Any
 }

@@ -21,7 +21,6 @@ enum SBJLeafMutation {
     struct Proposal {
         let location: [String]
         let replacement: Any
-        let change: SBJFieldChangeSummary
     }
 
     static func prepare<Root>(_ root: Root, snapshot: SBJSemanticReadSnapshot,
@@ -32,15 +31,7 @@ enum SBJLeafMutation {
         guard matches.count == 1, let occurrence = matches.first else { throw SBJLeafMutationError.notLeaf }
         guard occurrence.isWritableProperty else { throw SBJLeafMutationError.immutable }
         let replacement = try convert(value, matching: occurrence.value)
-        return .init(location: target.location, replacement: replacement,
-                     change: .init(field: occurrence.displayPath.joined(separator: " / "),
-                                   oldValue: preview(occurrence.value), proposedValue: preview(replacement)))
-    }
-
-    private static func preview(_ value: Any) -> String {
-        if let optional = value as? any SBJLeafOptional, let wrapped = optional.leafWrapped { return preview(wrapped) }
-        if let presented = value as? any SBJTextPresentable { return presented.presentedValue }
-        return SBJSemanticScalarReading.value(value, type: Swift.type(of: value))?.label ?? String(describing: value)
+        return .init(location: target.location, replacement: replacement)
     }
 
     static func convert(_ input: String, matching old: Any) throws -> Any {
@@ -88,11 +79,9 @@ enum SBJLeafMutation {
 }
 
 private protocol SBJLeafOptional {
-    var leafWrapped: Any? { get }
     func leafReplacement(_ input: String) throws -> Any
 }
 extension Optional: SBJLeafOptional {
-    fileprivate var leafWrapped: Any? { map { $0 as Any } }
     fileprivate func leafReplacement(_ input: String) throws -> Any {
         guard let wrapped = self, let replacement = try SBJLeafMutation.convert(input, matching: wrapped) as? Wrapped else {
             throw SBJLeafMutationError.invalidValue

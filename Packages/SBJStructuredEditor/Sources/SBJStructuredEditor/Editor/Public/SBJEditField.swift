@@ -23,7 +23,7 @@ import SBJUIVocabulary
     let dictionaryKeyGenerator: SBJDictionaryKeyGenerator?
     let dictionaryPresentation: SBJDictionaryPresentationValue?
     let collectionItemTitleKey: AnyKeyPath?
-    let collectionItemIdentifierKey: String?
+    let collectionIdentityKeyPath: AnyKeyPath?
 
     init<Root: SBJStructured>(metadata: SBJPropertyMetadata<Root>?) {
       let projection = SBJConstraintProjection(metadata?.constraints ?? [])
@@ -69,7 +69,7 @@ import SBJUIVocabulary
         return nil
       }.first
       collectionItemTitleKey = metadata.map { SBJStructuralCollectionKeys.title(in: $0.hints) } ?? nil
-      collectionItemIdentifierKey = metadata.map { SBJStructuralCollectionKeys.identifier(in: $0.constraints) } ?? nil
+      collectionIdentityKeyPath = metadata.map { SBJStructuralCollectionKeys.identityKeyPath(in: $0.hints) } ?? nil
     }
   }
 
@@ -196,7 +196,7 @@ import SBJUIVocabulary
           collectionRemovable: configuration.collectionRemovable,
           collectionReorderable: configuration.collectionReorderable,
           collectionItemTitleKey: configuration.collectionItemTitleKey,
-          collectionItemIdentifierKey: configuration.collectionItemIdentifierKey,
+          collectionIdentityKeyPath: configuration.collectionIdentityKeyPath,
           focusRequest: focusRequest,
           labelIsUnknown: labelIsUnknown,
           context: context,

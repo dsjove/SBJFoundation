@@ -62,11 +62,10 @@ extension SBJStructuralFieldProjectionTests {
 #if canImport(SwiftUI) && !os(tvOS) && !os(watchOS)
 extension SBJStructuralFieldProjectionTests {
     @Test @MainActor
-    func bothPublicRootEditorNamesAcceptStructureOnlyModels() {
+    func publicRootEditorAcceptsStructureOnlyModels() {
         let binding = Binding.constant(StructuralProjectionFixture())
         let presentation = SBJEditorPresentationModel()
-        _ = SBJEditorView(value: binding, presentationModel: presentation)
-        _ = SBJStructuralEditorView(value: binding, presentationModel: presentation)
+        _ = SBJEditorView(value: binding, presentationModel: presentation, isolation: .valueSemantic)
     }
 
     @Test @MainActor

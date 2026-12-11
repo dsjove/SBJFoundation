@@ -41,7 +41,7 @@ struct SBJAIMutateValueToolTests {
             finish = completion
         }, domainInstructions: "Test document.")
         coordinator.activate() // No document at activation; no native inference needed.
-        let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJTransactionFixture(), allowsEditing: true)
+        let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJTransactionFixture(), isolation: .valueSemantic, allowsEditing: true)
         document = original
         let context = try SBJSemanticReadSnapshot(instance: original.content)
         let field = String(try #require(context.declaredName(for: [.field("level")])))
@@ -57,7 +57,7 @@ struct SBJAIMutateValueToolTests {
         #expect(coordinator.isPersisting)
         #expect(candidate?.level == 12)
         #expect(document?.content.level == 9)
-        document = .init(id: "doc", revision: 2, content: try #require(candidate), allowsEditing: true)
+        document = .init(id: "doc", revision: 2, content: try #require(candidate), isolation: .valueSemantic, allowsEditing: true)
         let completion = try #require(finish)
         completion(.success(()))
         #expect(try await call.value == "status: applied")
@@ -71,7 +71,7 @@ struct SBJAIMutateValueToolTests {
         var persistCalls = 0
         let coordinator = SBJAIAssistantCoordinator(snapshot: { document }, persist: { _, _, _, _ in persistCalls += 1 }, domainInstructions: "Test document.")
         coordinator.activate()
-        let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJTransactionFixture(), allowsEditing: true)
+        let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJTransactionFixture(), isolation: .valueSemantic, allowsEditing: true)
         document = original
         let context = try SBJSemanticReadSnapshot(instance: original.content)
         let field = String(try #require(context.declaredName(for: [.field("level")])))
@@ -107,7 +107,7 @@ struct SBJAIMutateValueToolTests {
         var persistCalls = 0
         let coordinator = SBJAIAssistantCoordinator(snapshot: { document }, persist: { _, _, _, _ in persistCalls += 1 }, domainInstructions: "Test document.")
         coordinator.activate()
-        let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJTransactionFixture(), allowsEditing: true)
+        let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJTransactionFixture(), isolation: .valueSemantic, allowsEditing: true)
         document = original
         let context = try SBJSemanticReadSnapshot(instance: original.content)
         let field = String(try #require(context.declaredName(for: [.field("level")])))

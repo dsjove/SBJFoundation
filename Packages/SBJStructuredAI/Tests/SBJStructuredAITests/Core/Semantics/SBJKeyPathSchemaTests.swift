@@ -51,7 +51,7 @@ struct SBJKeyPathSchemaTests {
 
     @Test func nestedTagsFromDeclaredSwiftTypes() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJNestedSchemaFixture())
-        let expanded = snapshot.structuralDescription()
+        let expanded = SBJExpandedKeyPathEncoding().encodeKeyPaths(snapshot)
         #expect(expanded.contains("equipment !aodds"))
         #expect(expanded.contains("absent !oaoa"))
         let nestedOptionals = try #require(snapshot.declaredName(for: [.field("nestedOptionals")])).lowercased()

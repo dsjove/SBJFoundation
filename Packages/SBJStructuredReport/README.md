@@ -1,6 +1,6 @@
 # SBJStructuredReport
 
-Generate a PDF of the annotations and nomenclature of an annotated structure. Share the business vocabulary, definitions and rules across departments without maintaining a parallel glossary. The report describes declarations rather than live instance values.
+Generate a PDF of the annotations, semantic methods and nomenclature of an annotated structure. Share the business vocabulary, definitions and rules across departments without maintaining a parallel glossary. The report describes declarations rather than live instance values.
 
 ## Example
 

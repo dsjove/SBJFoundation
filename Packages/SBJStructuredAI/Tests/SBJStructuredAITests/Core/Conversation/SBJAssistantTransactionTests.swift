@@ -17,7 +17,7 @@ struct SBJAssistantTransactionTests {
     private typealias Transaction = SBJAssistantTransaction<SBJTransactionFixture>
     @MainActor
     private final class Host {
-        var document: SBJAssistantDocument<SBJTransactionFixture>? = .init(id: "doc", revision: 1, content: .init(), allowsEditing: true)
+        var document: SBJAssistantDocument<SBJTransactionFixture>? = .init(id: "doc", revision: 1, content: .init(), isolation: .valueSemantic, allowsEditing: true)
         var calls = 0
         var candidate: SBJTransactionFixture?
         var finish: (@MainActor (Result<Void, Error>) -> Void)?
@@ -37,7 +37,7 @@ struct SBJAssistantTransactionTests {
     @discardableResult
     private func stage(_ transaction: Transaction, host: Host, value: Int = 12) throws -> SBJStructuralChangeSummary {
         try transaction.stage(document: #require(host.document), location: location(), replacement: value,
-                              changes: [.init(field: "Level", oldValue: "9", proposedValue: String(value))])
+                              options: .all, encoding: SBJJSONSchemaStructuralEncoding())
     }
 
     @Test func approvalWaitsForPersistenceAndIsSingleUse() throws {
@@ -56,7 +56,7 @@ struct SBJAssistantTransactionTests {
         transaction.approve { _ in Issue.record("Duplicate approval") }
         #expect(host.calls == 1)
         #expect(throws: Transaction.Failure.self) { try stage(transaction, host: host) }
-        host.document = .init(id: "doc", revision: 2, content: try #require(host.candidate), allowsEditing: true)
+        host.document = .init(id: "doc", revision: 2, content: try #require(host.candidate), isolation: .valueSemantic, allowsEditing: true)
         host.finish?(.success(()))
         host.finish?(.success(()))
         #expect(applied == 1)
@@ -69,7 +69,7 @@ struct SBJAssistantTransactionTests {
         #expect(throws: Transaction.Failure.self) { try stage(transaction, host: host, value: 9) }
         #expect(throws: (any Error).self) {
             try transaction.stage(document: #require(host.document), location: location("fixed"), replacement: "Other",
-                                  changes: [.init(field: "Fixed", oldValue: "Fixed", proposedValue: "Other")])
+                                  options: .all, encoding: SBJJSONSchemaStructuralEncoding())
         }
         #expect(transaction.summary == nil)
         try stage(transaction, host: host)
@@ -85,7 +85,7 @@ struct SBJAssistantTransactionTests {
             try stage(transaction, host: host)
             var model = SBJTransactionFixture()
             model.level = 10
-            host.document = .init(id: "doc", revision: revision, content: model, allowsEditing: true)
+            host.document = .init(id: "doc", revision: revision, content: model, isolation: .valueSemantic, allowsEditing: true)
             #expect(!transaction.canApprove)
             var failed = false
             transaction.approve { if case .failed = $0 { failed = true } }
@@ -101,7 +101,7 @@ struct SBJAssistantTransactionTests {
         #expect(throws: Transaction.Failure.self) { try stage(readOnly, host: host) }
         let transaction = host.transaction()
         try stage(transaction, host: host)
-        host.document = .init(id: "doc", revision: 1, content: .init(), allowsEditing: false)
+        host.document = .init(id: "doc", revision: 1, content: .init(), isolation: .valueSemantic, allowsEditing: false)
         #expect(transaction.synchronize())
         #expect(transaction.summary == nil)
         #expect(throws: Transaction.Failure.self) { try stage(transaction, host: host) }

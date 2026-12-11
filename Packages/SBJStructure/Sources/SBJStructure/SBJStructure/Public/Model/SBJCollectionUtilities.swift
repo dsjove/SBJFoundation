@@ -75,17 +75,6 @@ public enum SBJCollectionItemIdentification {
         return title
     }
 
-    /// Stable string token for a configured collection item identifier property.
-    /// The key is normally supplied by `@SBJArray(uniqueBy:)`.
-    public static func stableIdentifier<Element>(
-        for element: Element,
-        itemIdentifierKey: String?
-    ) -> String? {
-        guard let itemIdentifierKey,
-              let raw = propertyValue(named: itemIdentifierKey, in: element) else { return nil }
-        return "\(String(reflecting: type(of: raw))):\(String(reflecting: raw))"
-    }
-
     /// Typed identity uses the complete compiler-checked accessor.
     public static func stableIdentifier<Element>(for element: Element, identityKeyPath: AnyKeyPath) -> String? {
         guard let raw = element[keyPath: identityKeyPath] else { return nil }
@@ -98,40 +87,21 @@ public enum SBJCollectionItemIdentification {
     public static func uniqueIndex<Element>(
         in elements: [Element],
         identifier: String,
-        itemIdentifierKey: String
+        identityKeyPath: AnyKeyPath
     ) -> Int? {
         var match: Int?
         for (index, element) in elements.enumerated() {
-            guard stableIdentifier(for: element, itemIdentifierKey: itemIdentifierKey) == identifier else { continue }
+            guard stableIdentifier(for: element, identityKeyPath: identityKeyPath) == identifier else { continue }
             guard match == nil else { return nil }
             match = index
         }
         return match
     }
 
-    private static func propertyValue(named key: String, in value: Any) -> Any? {
-        if let structured = value as? any SBJStructured {
-            return structuredProperty(named: key, in: structured)
-        }
-        // Compatibility with uniqueBy key paths on unannotated third-party items.
-        var mirror: Mirror? = Mirror(reflecting: value)
-        while let current = mirror {
-            for child in current.children where child.label == key {
-                return child.value
-            }
-            mirror = current.superclassMirror
-        }
-        return nil
-    }
-
-    private static func structuredProperty<Root: SBJStructured>(named key: String, in value: Root) -> Any? {
-        Root.sbjProperties.first { $0.sourceName == key }?.value(in: value)
-    }
-
     private static func displayTitle(_ value: Any) -> String? {
         if case .optional? = SBJStructuralType.container(of: type(of: value)),
            let container = value as? any SBJStructuralValueContainer {
-            guard let child = container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil).first else { return nil }
+            guard let child = container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).first else { return nil }
             return displayTitle(child.value)
         }
         if let string = value as? String { return string }

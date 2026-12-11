@@ -78,6 +78,7 @@ public struct SBJDefinitionType {
     public let swiftName: String
     public var isAtomic: Bool { SBJStructuralType.isAtomic(swiftType) }
     public let content: Content
+    public let methods: [SBJMethodDefinition]
     public let declarationIndex: Int
 }
 
@@ -102,7 +103,7 @@ public struct SBJDefinitionCatalog {
                     : cases.sorted { $0.declarationIndex < $1.declarationIndex })
             }
             return SBJDefinitionType(swiftType: definition.swiftType, swiftName: definition.swiftName,
-                                     content: content, declarationIndex: definition.declarationIndex)
+                                     content: content, methods: definition.methods, declarationIndex: definition.declarationIndex)
         }
         let ordered = options.typeSort == .alphabetical
             ? types.sorted { Self.sortNames($0.swiftName, $0.declarationIndex, $1.swiftName, $1.declarationIndex) }
@@ -149,7 +150,7 @@ public struct SBJDefinitionCatalog {
                                                $1.swiftIdentifier, $1.declarationIndex) }
             }
             definitions[id] = SBJDefinitionType(swiftType: type, swiftName: String(reflecting: type),
-                                                 content: .structure(fields), declarationIndex: order.count)
+                                                 content: .structure(fields), methods: methodDefinitions(of: type), declarationIndex: order.count)
             order.append(id)
         }
 
@@ -187,7 +188,7 @@ public struct SBJDefinitionCatalog {
             })
         }
 
-        private mutating func insertEnum<Enum>(_ type: Enum.Type, cases: [SBJDefinitionCase]) {
+        private mutating func insertEnum<Enum: SBJMethodProviding>(_ type: Enum.Type, cases: [SBJDefinitionCase]) {
             let id = ObjectIdentifier(type)
             guard definitions[id] == nil else { return }
             var result = cases
@@ -196,8 +197,18 @@ public struct SBJDefinitionCatalog {
                                               $1.swiftIdentifier, $1.declarationIndex) }
             }
             definitions[id] = SBJDefinitionType(swiftType: type, swiftName: String(reflecting: type),
-                                                content: .enumeration(result), declarationIndex: order.count)
+                                                content: .enumeration(result), methods: methodDefinitions(of: type), declarationIndex: order.count)
             order.append(id)
+        }
+
+        private func methodDefinitions<Owner: SBJMethodProviding>(of type: Owner.Type) -> [SBJMethodDefinition] {
+            type.sbjMethods.map(\.definition).filter { method in
+                switch method.visibility {
+                case .publicAccess: traversalOptions.contains(.publicAccess)
+                case .packageAccess: traversalOptions.contains(.packageAccess)
+                case .internalAccess: traversalOptions.contains(.internalAccess)
+                }
+            }
         }
 
         private mutating func discover(_ type: Any.Type) {

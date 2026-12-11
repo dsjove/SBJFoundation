@@ -36,7 +36,7 @@ public struct SBJReferencedContentOccurrence: Sendable, Equatable, Hashable {
 /// Traversal of referenced-content identifiers used by persistence, diagnostics and tools.
 ///
 /// Traversal enters only generated `SBJStructured` properties and standard value
-/// containers (optional/collection/set/dictionary/tuple/associated enum payloads).
+/// containers (optional/array/set/dictionary/associated enum payloads).
 /// Arbitrary non-structured objects are treated as leaves.
 public enum SBJReferencedContentTraversal {
     public static func occurrences<Value>(in value: Value, path: String = "") -> [SBJReferencedContentOccurrence] {
@@ -56,7 +56,7 @@ public enum SBJReferencedContentTraversal {
         }
         if value is any SBJEnumCaseIdentifiable { return [] }
         if let container = value as? any SBJStructuralValueContainer {
-            let children = container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil)
+            let children = container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil)
             if case .optional? = SBJStructuralType.container(of: type(of: value)) {
                 return children.flatMap { collect($0.value, path: path) }
             }
@@ -68,36 +68,7 @@ public enum SBJReferencedContentTraversal {
                 return collect(child.value, path: appending("[\(index)]", to: path, separator: ""))
             }
         }
-        // Compatibility for unannotated tuple and enum payloads.
-        let mirror = Mirror(reflecting: value)
-        switch mirror.displayStyle {
-        case .optional:
-            guard let child = mirror.children.first else { return [] }
-            return collect(child.value, path: path)
-        case .collection, .set:
-            return mirror.children.enumerated().flatMap { index, child in
-                collect(child.value, path: appending("[\(index)]", to: path, separator: ""))
-            }
-        case .dictionary:
-            return mirror.children.enumerated().flatMap { index, child -> [SBJReferencedContentOccurrence] in
-                let pair = Array(Mirror(reflecting: child.value).children)
-                guard pair.count == 2 else { return [] }
-                return collect(pair[0].value, path: appending("[\(index)].key", to: path))
-                    + collect(pair[1].value, path: appending("[\(index)].value", to: path))
-            }
-        case .tuple:
-            return mirror.children.enumerated().flatMap { index, child in
-                let component = child.label ?? "[\(index)]"
-                return collect(child.value, path: appending(component, to: path, separator: component.hasPrefix("[") ? "" : "."))
-            }
-        case .enum:
-            // Unannotated enums have no generated payload accessors.
-            return mirror.children.flatMap { child in
-                collect(child.value, path: appending(child.label ?? "value", to: path))
-            }
-        default:
-            return []
-        }
+        return []
     }
 
     private static func collectAssociated<Root: SBJStructuredEnum>(_ value: Root, path: String) -> [SBJReferencedContentOccurrence] {

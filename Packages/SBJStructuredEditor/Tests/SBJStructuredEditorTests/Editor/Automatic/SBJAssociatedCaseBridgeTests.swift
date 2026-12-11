@@ -52,7 +52,7 @@ extension SBJAssociatedCaseBridgeTests {
         let binding = Binding(get: { selection }, set: { selection = $0 })
         let registry = SBJEditorRegistry()
         let presentation = SBJEditorPresentationModel()
-        _ = SBJEditorView(value: binding, presentationModel: presentation, registry: registry)
+        _ = SBJEditorView(value: binding, presentationModel: presentation, registry: registry, isolation: .valueSemantic)
         func rows() -> [SBJEditorTraversalNode] {
             sbjEditorRows(roots: SBJEditorValueTraversal.rootNodes(binding: binding, originalValue: nil, registry: registry, context: .root), presentationModel: presentation)
         }

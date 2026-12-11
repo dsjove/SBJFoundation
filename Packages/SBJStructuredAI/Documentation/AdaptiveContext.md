@@ -1,6 +1,6 @@
 # Context management and diagnostics
 
-The normative [Design principles](DesignPrinciples.md) govern this implementation. Where current behavior deviates, see the [Architectural conformance audit](ArchitecturalConformance.md). Descriptions of existing behavior do not supersede that contract.
+The normative [Design principles](DesignPrinciples.md) govern this implementation.
 
 The application's complete domain instructions remain at the front of both full and reduced session instructions. Structural encoding, semantic matching and inference providers are independently selected. The Intel distribution does not enable the assistant.
 
@@ -21,7 +21,7 @@ A context error permits at most one retry, never after a staged mutation. Existi
 
 ## Limitations
 
-The legacy schema projection still rejects recursive types when the declaration catalog is truncated; nested optional layers are not all individually selectable using existing wire paths. Paged member discovery operates on the frozen snapshot and may enumerate a collection to calculate matches. Sets with duplicate names may be unaddressable without a unique existing content selector. The provider-owned transcript is not measured or rewritten to switch context representations midway through a conversation. Translation and multilingual embeddings remain possible extensions, not included here. Ranking thresholds, page sizes and reserve policy are heuristics; evaluate them on representative documents.
+The schema projection rejects recursive types when the declaration catalog is truncated; nested optional layers are not all individually selectable using existing wire paths. Paged member discovery operates on the frozen snapshot and may enumerate a collection to calculate matches. Sets with duplicate names may be unaddressable without a unique existing content selector. The provider-owned transcript is not measured or rewritten to switch context representations midway through a conversation. Translation and multilingual embeddings remain possible extensions, not included here. Ranking thresholds, page sizes and reserve policy are heuristics; evaluate them on representative documents.
 
 ## Guided context and request diagnostics
 

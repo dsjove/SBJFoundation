@@ -41,9 +41,10 @@ struct SBJAIEvaluationMatrixLiveTests {
         @MainActor
         func mutation(_ id: String, _ question: String, _ value: String) throws -> Pair {
             let path = ["Servings"]
-            let prepared = try SBJLeafMutation.prepare(fixture, snapshot: snapshot, keyPath: path, value: value)
-            let change = SBJAIEvaluationProposedChange(field: prepared.change.field, oldValue: prepared.change.oldValue, proposedValue: prepared.change.proposedValue)
-            return (.init(id: id, prompt: question, expectedTool: "mutateValue", expectedPath: path, expectedAnswer: nil, expectsProposal: true, expectedProposedChanges: [change]),
+            let count = try #require(Int(value))
+            let changes = [SBJAIEvaluationProposedChange(field: "Servings", oldValue: "4", proposedValue: value),
+                .init(field: "Total recipe calories", oldValue: "1680", proposedValue: String(count * 420))]
+            return (.init(id: id, prompt: question, expectedTool: "mutateValue", expectedPath: path, expectedAnswer: nil, expectsProposal: true, expectedProposedChanges: changes),
                 .init(action: .mutateValue, guidedStatus: "proposal", guidedPath: path, nativeTools: ["mutateValue"], nativePath: path, exactEvidence: nil, evidenceFragments: [], answerAlternatives: nil))
         }
         @MainActor
@@ -90,7 +91,7 @@ struct SBJAIEvaluationMatrixLiveTests {
             for (policyName, policy) in policies {
                 for matcher in matching {
                     configs.append(.init(model: modelName, reasoning: policyName, matching: matcher.name) { scenario in
-                        let document = SBJAssistantDocument(id: scenario.id, revision: 0, content: fixture, allowsEditing: scenario.turns.contains(where: \.expectsProposal))
+                        let document = SBJAssistantDocument(id: scenario.id, revision: 0, content: fixture, isolation: .valueSemantic, allowsEditing: scenario.turns.contains(where: \.expectsProposal))
                         let persist: @MainActor (SBJStructureSampleModel, String, Int, @escaping @MainActor (Result<Void, Error>) -> Void) -> Void = { _, _, _, completion in
                             Issue.record("Comparative evaluation must never persist a mutation")
                             completion(.failure(CancellationError()))

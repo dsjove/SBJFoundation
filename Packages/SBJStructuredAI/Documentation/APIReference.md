@@ -1,6 +1,6 @@
 # API reference
 
-The normative [Design principles](DesignPrinciples.md) govern this implementation. Where current behavior deviates, see the [Architectural conformance audit](ArchitecturalConformance.md). Descriptions of existing behavior do not supersede that contract.
+The normative [Design principles](DesignPrinciples.md) govern this implementation.
 
 This is a source-linked guide to the main public interfaces, rather than a generated symbol graph. The linked Swift declarations are authoritative for complete signatures, platform availability, generic constraints and default arguments. Start with [Integration](PublicInterfaces.md) for usage and [Architecture](Architecture.md) for strategy selection.
 
@@ -55,4 +55,4 @@ This is a source-linked guide to the main public interfaces, rather than a gener
 
 ## Guided address and result contract
 
-`SBJAISemanticIndex.Candidate.address` is the optional realized address; `selectedPath` returns it or the declaration template. `SBJAIInterpretationRequest.Declaration.address` is the selectable address; `unresolvedMemberPositions` identifies remaining slots. `historicalAddresses` provides checked reference availability. Custom providers may use `numberedDecision` to map a row and unresolved selectors to an `SBJAIReasoningDecision`; `selectedAddress` and exact selectors preserve the selected keys. `responseMode` distinguishes direct presentation from model composition (omitted means legacy composition). `SBJAssistantMessage.executionResult` carries the host result separately from generated `text` and diagnostic `evidence`. Exhaustive switches over interpretation errors should account for unavailable addresses; language-derived scope mismatch errors are not part of the structural contract.
+`SBJAISemanticIndex.Candidate.address` is the optional realized address; `selectedPath` returns it or the declaration template. `SBJAIInterpretationRequest.Declaration.address` is the selectable address; `unresolvedMemberPositions` identifies remaining slots. `historicalAddresses` provides checked reference availability. Custom providers may use `numberedDecision` to map a row and unresolved selectors to an `SBJAIReasoningDecision`; `selectedAddress` and exact selectors preserve the selected keys. `responseMode` distinguishes direct presentation from model composition (omitted selects model composition). `SBJAssistantMessage.executionResult` carries the host result separately from generated `text` and diagnostic `evidence`. Exhaustive switches over interpretation errors should account for unavailable addresses; language-derived scope mismatch errors are not part of the structural contract.

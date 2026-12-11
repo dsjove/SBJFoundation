@@ -543,7 +543,7 @@ public struct SBJSemanticReadSnapshot: Sendable {
 	private static func memberTitle(_ value: Any, type: Any.Type, hints: [SBJPropertyHint]) -> String? {
 		if case .optional(let wrapped)? = SBJStructuralType.container(of: type),
 		   let container = value as? any SBJStructuralValueContainer {
-			guard let child = container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil).first else { return nil }
+			guard let child = container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).first else { return nil }
 			return memberTitle(child.value, type: wrapped, hints: hints)
 		}
 		return SBJCollectionItemIdentification.configuredTitle(for: value, itemTitleKey: SBJStructuralCollectionKeys.title(in: hints))
@@ -563,7 +563,7 @@ public struct SBJSemanticReadSnapshot: Sendable {
 		// not an empty collection, a zero, or an unavailable field.
 		while case .optional(let wrapped)? = SBJStructuralType.container(of: type) {
 			guard let container = value as? any SBJStructuralValueContainer,
-				  let child = container.sbjStructuralChildren(itemTitleKey: isOuterOptional ? SBJStructuralCollectionKeys.optionalTitle(in: hints) : nil, itemIdentifierKey: nil).first else {
+				  let child = container.sbjStructuralChildren(itemTitleKey: isOuterOptional ? SBJStructuralCollectionKeys.optionalTitle(in: hints) : nil, identityKeyPath: nil).first else {
 				return .init(path: path, name: name, title: title, swiftType: declaredType, kind: .absent,
 							 description: description, value: .null, children: [], nomenclature: typeNomenclature(type), optionalCount: optionalCount, hasContent: false)
 			}
@@ -598,7 +598,7 @@ public struct SBJSemanticReadSnapshot: Sendable {
 		if let container = value as? any SBJStructuralValueContainer,
 		   let containerType = SBJStructuralType.container(of: type) {
 			let parts = container.sbjStructuralChildren(itemTitleKey: SBJStructuralCollectionKeys.title(in: hints),
-                itemIdentifierKey: SBJStructuralCollectionKeys.identifier(in: constraints),
+
                 identityKeyPath: SBJStructuralCollectionKeys.identityKeyPath(in: hints))
 			let projection = SBJConstraintProjection(constraints)
 			switch containerType {

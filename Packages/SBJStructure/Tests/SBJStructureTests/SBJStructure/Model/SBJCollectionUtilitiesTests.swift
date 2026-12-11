@@ -38,25 +38,25 @@ struct SBJCollectionUtilitiesTests {
         let original = [CollectionUtilityItem(name: "Alpha", rank: 1),
                         CollectionUtilityItem(name: "Beta", rank: 2)]
         let id = SBJCollectionItemIdentification.stableIdentifier(
-            for: original[1], itemIdentifierKey: "name"
+            for: original[1], identityKeyPath: \CollectionUtilityItem.name
         )!
         #expect(SBJCollectionItemIdentification.uniqueIndex(
-            in: original, identifier: id, itemIdentifierKey: "name") == 1)
+            in: original, identifier: id, identityKeyPath: \CollectionUtilityItem.name) == 1)
         let reordered = [original[1], CollectionUtilityItem(name: "New", rank: 3), original[0]]
         #expect(SBJCollectionItemIdentification.uniqueIndex(
-            in: reordered, identifier: id, itemIdentifierKey: "name") == 0)
+            in: reordered, identifier: id, identityKeyPath: \CollectionUtilityItem.name) == 0)
         #expect(SBJCollectionItemIdentification.uniqueIndex(
-            in: [original[0]], identifier: id, itemIdentifierKey: "name") == nil)
+            in: [original[0]], identifier: id, identityKeyPath: \CollectionUtilityItem.name) == nil)
     }
 
     @Test func ambiguousIdentifierNeverSelectsFirstMatchingElement() {
         let elements = [CollectionUtilityItem(name: "Duplicate", rank: 1),
                         CollectionUtilityItem(name: "Duplicate", rank: 2)]
         let id = SBJCollectionItemIdentification.stableIdentifier(
-            for: elements[0], itemIdentifierKey: "name"
+            for: elements[0], identityKeyPath: \CollectionUtilityItem.name
         )!
         #expect(SBJCollectionItemIdentification.uniqueIndex(
-            in: elements, identifier: id, itemIdentifierKey: "name") == nil)
+            in: elements, identifier: id, identityKeyPath: \CollectionUtilityItem.name) == nil)
     }
 
     @Test func configuredItemTitleUsesNamedProperty() {

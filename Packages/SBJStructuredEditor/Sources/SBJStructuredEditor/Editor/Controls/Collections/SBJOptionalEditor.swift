@@ -23,7 +23,7 @@ struct SBJOptionalEditor<Wrapped>: View {
     let collectionRemovable: Bool
     let collectionReorderable: Bool
     let collectionItemTitleKey: AnyKeyPath?
-    let collectionItemIdentifierKey: String?
+    let collectionIdentityKeyPath: AnyKeyPath?
     let itemActions: SBJEditorItemActions?
     let focusRequest: SBJEditorFocusRequest?
     let context: SBJEditTraversalContext
@@ -100,7 +100,7 @@ struct SBJOptionalEditor<Wrapped>: View {
                         collectionRemovable: collectionRemovable,
                         collectionReorderable: collectionReorderable,
                         collectionItemTitleKey: collectionItemTitleKey,
-                        collectionItemIdentifierKey: collectionItemIdentifierKey,
+                        collectionIdentityKeyPath: collectionIdentityKeyPath,
                         optionalCollectionControl: AnyView(clearButton),
                         context: context
                     )

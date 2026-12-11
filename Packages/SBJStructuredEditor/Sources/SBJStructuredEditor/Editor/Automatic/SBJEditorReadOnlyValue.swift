@@ -11,7 +11,7 @@ enum SBJEditorReadOnlyValue {
         // Preserve the original collection policy when an optional wraps a collection.
         if case .optional? = SBJStructuralType.container(of: type(of: value)),
            let container = value as? any SBJStructuralValueContainer {
-            guard let child = container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil).first else { return "—" }
+            guard let child = container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).first else { return "—" }
             return text(child.value, hints: hints, constraints: constraints, traversalOptions: traversalOptions)
         }
         if let atomic = value as? any SBJAtomicStructuralValue { return atomic.presentedValue }
@@ -22,7 +22,7 @@ enum SBJEditorReadOnlyValue {
             of: value, identityPath: [], locationPath: [], displayPath: [],
             isPositional: false, ancestorsWritable: false,
             itemTitleKey: SBJStructuralCollectionKeys.title(in: hints),
-            itemIdentifierKey: SBJStructuralCollectionKeys.identifier(in: constraints),
+            identityKeyPath: SBJStructuralCollectionKeys.identityKeyPath(in: hints),
             options: traversalOptions
         )
         if !descendants.isEmpty {

@@ -207,10 +207,9 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
     }
     /// Common transaction entry point for deterministic mutation adapters.
     @discardableResult
-    func stageMutation(document: SBJAssistantDocument<Root>, location: [String], replacement: Any,
-                       changes: [SBJFieldChangeSummary]) throws -> SBJStructuralChangeSummary {
+    func stageMutation(document: SBJAssistantDocument<Root>, location: [String], replacement: Any) throws -> SBJStructuralChangeSummary {
         guard isActive else { throw SBJAssistantTransaction<Root>.Failure.notWritable }
-        return try transaction.stage(document: document, location: location, replacement: replacement, changes: changes)
+        return try transaction.stage(document: document, location: location, replacement: replacement, options: traversalOptions, encoding: structuralEncoding)
     }
 
     /// Stage one checked edit and suspend the native tool until the user has
@@ -238,7 +237,7 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
             return try await withCheckedThrowingContinuation { continuation in
                 do {
                     _ = try stageMutation(document: document, location: proposal.location,
-                                          replacement: proposal.replacement, changes: [proposal.change])
+                                          replacement: proposal.replacement)
                     mutationAttempted = true
                     mutationWaiter = (id, continuation)
                 } catch { continuation.resume(throwing: error) }
@@ -301,12 +300,13 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
     func prewarm() {
         guard availabilityState == .ready, !isResponding, !isPersisting, pendingProposal == nil else { return }
         synchronize()
-        guard let document = snapshot(), availabilityState.canPrewarm(
+        guard let source = snapshot(), availabilityState.canPrewarm(
             hasSession: session != nil || (guidedReasoning != nil && sessionInstructions != nil), isResponding: isResponding
         ) else { return }
         // The actual session is created only after the native tokenizer has
         // selected a structural representation that leaves space for inference.
-        _ = try? startPreparation(for: document)
+        do { _ = try startPreparation(for: source.detached()) }
+        catch { executionDiagnostics.append(error.localizedDescription) }
     }
 
     private func startPreparation(for document: SBJAssistantDocument<Root>) throws -> Task<Void, Error>? {
@@ -468,8 +468,9 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
     /// Inspect the exact candidate instructions, even before native session installation.
     /// Local conversation diagnostic only; do not send to the model or feedback collector.
     func printInstructions() {
-        guard canPrintInstructions, let document = snapshot() else { return }
+        guard canPrintInstructions, let source = snapshot() else { return }
         do {
+            let document = try source.detached()
             let context: SBJSemanticReadSnapshot
             if sessionDocument == DocumentVersion(document), let existing = structureContext {
                 context = existing
@@ -589,7 +590,10 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
         // Do not accept a new request while a prior native request is active.
         guard !isResponding else { return }
         synchronize()
-        guard canSubmit, !question.isEmpty, let document = snapshot() else { return }
+        guard canSubmit, !question.isEmpty, let source = snapshot() else { return }
+        let document: SBJAssistantDocument<Root>
+        do { document = try source.detached() }
+        catch { messages.append(.init(speaker: .error, text: error.localizedDescription)); return }
         let version = DocumentVersion(document)
         mutationAttempted = false
         mutationCommittedVersion = nil
@@ -803,7 +807,7 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                     try SBJAIGuidedDeadline.check()
                     guard generation == request, isActive, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
                     let proposal = try SBJLeafMutation.prepare(document.content, snapshot: structure, keyPath: path, value: value)
-                    return try stageMutation(document: document, location: proposal.location, replacement: proposal.replacement, changes: [proposal.change])
+                    return try stageMutation(document: document, location: proposal.location, replacement: proposal.replacement)
                 }
             } else { stage = nil }
             let authorization = context.configuration.reasoning.methodAuthorization
@@ -823,7 +827,7 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                     guard generation == request, isActive, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
                     return try SBJAIMethodExecution.invoke(root: document.content, snapshot: structure, decision: decision,
                         resolvedPath: path, intent: intent, allowsMutation: writable, authorization: authorization,
-                        encoding: structuralEncoding) { candidate, changes in
+                        encoding: structuralEncoding, isolation: document.isolation) { candidate, changes in
                             guard generation == request, isActive, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
                             _ = try transaction.stageCandidate(document: document, candidate: candidate, changes: changes)
                         }

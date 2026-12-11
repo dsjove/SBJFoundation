@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import SBJLocalization
 
 /// Describes how one designated initializer parameter maps to a stored property.
@@ -74,8 +75,7 @@ public struct SBJSwiftArgument {
 public struct SBJSwiftEncoder {
     public init() {}
 
-    /// A lossless source-expression fallback when a structure's Codable contract
-    /// is available but no complete Swift initializer is selected.
+    /// A source expression reconstructing the Codable representation.
     /// The generated expression requires Foundation at its call site.
     func codableReconstructionExpression(for value: Any) -> String? {
         guard let encodable = value as? any Encodable,
@@ -91,7 +91,7 @@ public struct SBJSwiftEncoder {
     }
 
     /// General value export. `SBJStructured` values use their structural metadata;
-    /// other custom values fall back to reflection.
+    /// custom values implement `SBJSwiftExpressionRepresentable`.
     public func expression<Value>(for value: Value, nested: Bool = true) -> String {
         expression(forAny: value, nested: nested)
     }
@@ -162,17 +162,11 @@ public struct SBJSwiftEncoder {
                let container = value as? any SBJStructuralValueContainer {
                 switch kind {
                 case .array, .set, .dictionary:
-                    return container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil).isEmpty
+                    return container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).isEmpty
                 case .optional: return false
                 }
             }
-            let mirror = Mirror(reflecting: value)
-            switch mirror.displayStyle {
-            case .collection, .set, .dictionary:
-                return mirror.children.isEmpty
-            default:
-                break
-            }
+
         }
         return false
     }
@@ -221,6 +215,10 @@ public struct SBJSwiftEncoder {
         if let value = value as? String { return String(reflecting: value) }
         if let value = value as? Character { return String(reflecting: value) }
         if let value = value as? Bool { return value ? "true" : "false" }
+        if type(of: value) == Decimal.self, let value = value as? Decimal {
+            if value.isNaN { return "Decimal.nan" }
+            return "Decimal(string: \(String(reflecting: NSDecimalNumber(decimal: value).stringValue)), locale: Locale(identifier: \"en_US_POSIX\"))!"
+        }
         if let value = value as? Int { return String(value) }
         if let value = value as? Int8 { return String(value) }
         if let value = value as? Int16 { return String(value) }
@@ -233,6 +231,8 @@ public struct SBJSwiftEncoder {
         if let value = value as? UInt64 { return String(value) }
         if let value = value as? Float { return floatingPointExpression(value) }
         if let value = value as? Double { return floatingPointExpression(value) }
+        if let value = value as? CGFloat { return floatingPointExpression(value) }
+
         if let value = value as? URL { return urlExpression(value) }
         if let value = value as? UUID { return "UUID(uuidString: \(String(reflecting: value.uuidString)))!" }
         if let value = value as? Date { return "Date(timeIntervalSinceReferenceDate: \(floatingPointExpression(value.timeIntervalSinceReferenceDate)))" }
@@ -244,31 +244,7 @@ public struct SBJSwiftEncoder {
         if let identifiable = value as? any SBJEnumCaseIdentifiable {
             return ".\(identifiable.sbjCaseName)"
         }
-        // Fallback source export for unannotated types.
-        let mirror = Mirror(reflecting: value)
-        switch mirror.displayStyle {
-        case .optional:
-            guard let child = mirror.children.first else { return "nil" }
-            return expression(forAny: child.value, nested: true)
-        case .collection:
-            return collectionExpression(mirror)
-        case .set:
-            return setExpression(mirror)
-        case .dictionary:
-            return dictionaryExpression(mirror)
-        case .enum:
-            return enumExpression(value, mirror: mirror)
-        case .struct, .class:
-            return reflectedInitializerExpression(value, mirror: mirror, nested: nested)
-        case .tuple:
-            return tupleExpression(mirror)
-        case .none:
-            return String(describing: value)
-		case .some(.foreignReference):
-            return String(describing: value)
-		@unknown default:
-            return String(describing: value)
-        }
+        return "/* Unsupported Swift source type: \(type(of: value)) */"
     }
 
 
@@ -292,7 +268,7 @@ public struct SBJSwiftEncoder {
     }
 
     private func containerExpression(_ container: any SBJStructuralValueContainer, kind: SBJStructuralType.Container) -> String {
-        let children = container.sbjStructuralChildren(itemTitleKey: nil, itemIdentifierKey: nil)
+        let children = container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil)
         let expressions: [String]
         switch kind {
         case .optional:
@@ -315,41 +291,6 @@ public struct SBJSwiftEncoder {
         return "[\n\(indent(expressions.joined(separator: ",\n")))\n]"
     }
 
-    private func collectionExpression(_ mirror: Mirror) -> String {
-        let values = mirror.children.map { child -> String in
-            let elementExpression = expression(forAny: child.value, nested: true)
-            // An unqualified `.init()` inside an array can also be interpreted as
-            // an empty collection initializer. Use the concrete element type to
-            // remove that ambiguity without changing ordinary nested expressions.
-            guard elementExpression == ".init()" else { return elementExpression }
-            return expression(forAny: child.value, nested: false)
-        }
-        guard !values.isEmpty else { return "[]" }
-        let body = values.joined(separator: ",\n")
-        return "[\n\(indent(body))\n]"
-    }
-
-    private func setExpression(_ mirror: Mirror) -> String {
-        let values = mirror.children.map { expression(forAny: $0.value, nested: true) }.sorted()
-        guard !values.isEmpty else { return "[]" }
-        let body = values.joined(separator: ",\n")
-        return "[\n\(indent(body))\n]"
-    }
-
-    private func dictionaryExpression(_ mirror: Mirror) -> String {
-        let entries: [String] = mirror.children.compactMap { child in
-            let pair = Mirror(reflecting: child.value)
-            let values = Array(pair.children)
-            guard values.count == 2 else { return nil }
-            let key = expression(forAny: values[0].value, nested: true)
-            let value = expression(forAny: values[1].value, nested: true)
-            return "\(key): \(value)"
-        }
-        guard !entries.isEmpty else { return "[:]" }
-        let sortedEntries = entries.sorted()
-        return "[\n\(indent(sortedEntries.joined(separator: ",\n")))\n]"
-    }
-
     private func associatedExpression<Root: SBJStructuredEnum>(_ value: Root) -> String {
         guard let active = Root.sbjAssociatedCases.first(where: { $0.matches(value) }) else { return ".\(value.sbjCaseName)" }
         let arguments = zip(active.associatedValues, value.sbjActiveAssociatedChildren()).map { property, part in
@@ -359,89 +300,12 @@ public struct SBJSwiftEncoder {
         return enumCase(active.sourceName, arguments: arguments)
     }
 
-    private func enumExpression(_ value: Any, mirror: Mirror) -> String {
-        guard let payload = mirror.children.first else {
-            if let structuredEnumType = type(of: value) as? any SBJEnumCaseIdentifiable.Type,
-               let caseName = structuredEnumType.sbjCaseName(for: value) {
-                return ".\(caseName)"
-            }
-            if let rawRepresentable = value as? any RawRepresentable,
-               let rawValue = rawRepresentable.rawValue as? String {
-                let caseName = swiftEnumCaseIdentifier(from: rawValue)
-                if isSwiftIdentifier(caseName) {
-                    return ".\(caseName)"
-                }
-            }
-            let describedCase = String(describing: value)
-            return ".\(swiftEnumCaseIdentifier(from: describedCase))"
-        }
-
-        let described = String(describing: value)
-        let caseName = payload.label
-            ?? described.split(separator: "(", maxSplits: 1).first.map(String.init)
-            ?? described
-        let payloadMirror = Mirror(reflecting: payload.value)
-
-        if payloadMirror.displayStyle == .tuple {
-            let arguments = payloadMirror.children.map { child -> String in
-                let expression = expression(forAny: child.value, nested: true)
-                guard let label = child.label, !label.hasPrefix(".") else { return expression }
-                return "\(label): \(expression)"
-            }
-            return enumCase(caseName, arguments: arguments)
-        }
-
-        return enumCase(
-            caseName,
-            arguments: [expression(forAny: payload.value, nested: true)]
-        )
-    }
-
     private func enumCase(_ name: String, arguments: [String]) -> String {
         guard !arguments.isEmpty else { return ".\(name)" }
         if arguments.count == 1, !arguments[0].contains("\n") {
             return ".\(name)(\(arguments[0]))"
         }
         return ".\(name)(\n\(indent(arguments.joined(separator: ",\n")))\n)"
-    }
-
-    private func swiftEnumCaseIdentifier(from rawValue: String) -> String {
-        guard let first = rawValue.first else { return rawValue }
-        return first.lowercased() + rawValue.dropFirst()
-    }
-
-    private func isSwiftIdentifier(_ value: String) -> Bool {
-        guard !value.isEmpty else { return false }
-        let scalars = value.unicodeScalars
-        guard let first = scalars.first,
-              CharacterSet.letters.union(CharacterSet(charactersIn: "_")).contains(first)
-        else { return false }
-
-        let remainder = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_"))
-        return scalars.dropFirst().allSatisfy { remainder.contains($0) }
-    }
-
-    private func reflectedInitializerExpression(_ value: Any, mirror: Mirror, nested: Bool) -> String {
-        let reflectedType = String(reflecting: Swift.type(of: value))
-        let typeName = reflectedType.split(separator: ".").last.map(String.init)
-            ?? String(describing: Swift.type(of: value))
-        let constructor = nested ? ".init" : typeName
-        let arguments = mirror.children.compactMap { child -> String? in
-            guard let label = child.label else { return nil }
-            let expression = expression(forAny: child.value, nested: true)
-            return "\(label): \(expression)"
-        }
-        guard !arguments.isEmpty else { return "\(constructor)()" }
-        return "\(constructor)(\n\(indent(arguments.joined(separator: ",\n")))\n)"
-    }
-
-    private func tupleExpression(_ mirror: Mirror) -> String {
-        let elements = mirror.children.map { child -> String in
-            let expression = expression(forAny: child.value, nested: true)
-            guard let label = child.label, !label.hasPrefix(".") else { return expression }
-            return "\(label): \(expression)"
-        }
-        return "(\(elements.joined(separator: ", ")))"
     }
 
     private func argumentsOmittingDefaults(

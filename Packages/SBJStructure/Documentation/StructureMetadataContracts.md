@@ -4,7 +4,7 @@ The structural `@SBJStructure` declaration generates a canonical definition of a
 
 `@SBJNomenclatureEnum` is a separate extension annotation for enum-case documentation. Enum cases are not key-path targets; use `sbjCaseNomenclature(for:)`. Plain enums do not automatically conform to `SBJStructuredEnum`.
 
-`@SBJDesignatedInit` records the initializer's argument order, external labels, defaults, and simple direct self-property assignments in `sbjSwiftInitializerParameters`. The current representation is intended for Swift-source construction, not default-value synthesis; broader synthesis and the fallback encoder are separate work. Complex expressions assigned to stored properties are not inferred as parameter mappings.
+`@SBJDesignatedInit` records the initializer's argument order, external labels, defaults, and simple direct self-property assignments in `sbjSwiftInitializerParameters`. The representation is intended for Swift-source construction, not default-value synthesis. Complex expressions assigned to stored properties are not inferred as parameter mappings.
 
 ## Regression checks
 
@@ -19,7 +19,7 @@ These tests must be run with the package's specified Swift 6.4 toolchain and App
 
 `@SBJStructure(atomic: true)` declares `SBJAtomicStructuralValue` conformance. The type supplies `SBJTextPresentable.presentedValue` for the complete business value. `SBJStructuralType.isAtomic(_:)` is the type-level consumer query. The canonical definition, stored state, validation, construction and Swift export remain unchanged. User-facing descendant traversal and search stop at the atomic boundary. UnitValue, MixedUnitValue and PairedUnitValue are atomic; UnitEditingPolicy remains compound because its independent settings are meaningful members.
 
-Collection nomenclature is independent of structural properties. `SBJCollectionItemIdentification.hasDeclaredName(_:)` checks for an actual user-facing `name` property regardless of content; `declaredName(for:)` reads its current usable text. A configured title takes precedence for collection presentation, followed by a declared name, then the existing fallback. No synthetic name or description is added to the canonical structure.
+Collection nomenclature is independent of structural properties. `SBJCollectionItemIdentification.hasDeclaredName(_:)` checks for an actual user-facing `name` property regardless of content; `declaredName(for:)` reads its current usable text. A configured title takes precedence for collection presentation, followed by a declared name, then the collection presentation default. No synthetic name or description is added to the canonical structure.
 
 `SBJStructuralType.optionalPresence(of:)` distinguishes non-optionals, unset optionals and set optionals, even when the wrapped value is empty or itself an unset optional. The existing optional collection operation implementation continues to enforce cardinality zero or one. Inactive union cases and invalid addresses are resolution outcomes, not optional states.
 
