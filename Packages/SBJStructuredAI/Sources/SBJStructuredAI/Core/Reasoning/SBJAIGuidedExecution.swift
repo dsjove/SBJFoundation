@@ -21,7 +21,7 @@ struct SBJAIGuidedExecution {
     }
     struct Outcome: Codable, Sendable {
         enum Status: String, Codable, Sendable {
-            case read, proposal, clarification, response, denied, unresolved, stale
+            case read, proposal, commandProposal, clarification, response, denied, unresolved, stale
         }
         let status: Status
         let path: [String]
@@ -41,6 +41,7 @@ struct SBJAIGuidedExecution {
     let stageMutation: (@MainActor ([String], String) throws -> SBJStructuralChangeSummary)?
     let methodIntents: [[String]: [SBJAIMethodIntent]]
     let executeMethod: SBJAIMethodExecution.Executor?
+    let proposeCommand: (@MainActor ([String], SBJAIReasoningDecision) throws -> String)?
     let maxAttempts: Int
 
     func run(expression: String, domain: String, allowsMutation: Bool,
@@ -215,6 +216,22 @@ struct SBJAIGuidedExecution {
                     if (decision.action == .mutateValue || decision.action == .proposeMethod) && (!allowsMutation || (stageMutation == nil && decision.action == .mutateValue)) {
                         attempts.append(.init(decision: decision, feedback: "Execution denied: editing is disabled."))
                         return finish(.denied, path, "This document is currently read-only.")
+                    }
+                    if decision.action == .proposeCommand {
+                        guard methodIntents[decision.path]?.contains(.command) == true, let proposeCommand else {
+                            attempts.append(.init(decision: decision, feedback: "External command is not authorized."))
+                            return finish(.denied, path, "The application has not authorized this external command.")
+                        }
+                        do {
+                            let evidence = try proposeCommand(path, decision)
+                            attempts.append(.init(decision: decision, feedback: "Command proposed; not dispatched."))
+                            return finish(.commandProposal, path, evidence)
+                        } catch is CancellationError { throw CancellationError() }
+                        catch let error as SBJAIGuidedDeadline.Expired { throw error }
+                        catch {
+                            attempts.append(.init(decision: decision, feedback: error.localizedDescription))
+                            return finish(.unresolved, path, error.localizedDescription)
+                        }
                     }
                     if let intent = decision.action.methodIntent {
                         guard methodIntents[decision.path]?.contains(intent) == true else {

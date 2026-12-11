@@ -34,7 +34,7 @@ The application owns the domain, personality, conversational policy, document li
 
 ## Getting started
 
-Add the package alongside its sibling `SBJStructure` and `SBJLocalization` packages. The manifest requires Swift 6.4. Native inference requires Foundation Models and supported OS 27 hardware/runtime; the package can also be built for older deployment targets, including Intel distributions where the assistant is disabled. See [Integration](Documentation/PublicInterfaces.md) for availability and external providers.
+Add the package alongside its sibling `SBJStructure` and `SBJLocalization` packages. The manifest requires Swift 6.4. Native inference requires Foundation Models and supported OS 27 hardware/runtime; the package can also be built for older deployment targets, including Intel distributions where native inference is unavailable. See [Integration](Documentation/PublicInterfaces.md) for availability and external providers.
 
 From a main-actor host, supply a **live snapshot closure** returning an optional `SBJAssistantDocument<Root>`. Here `currentDocument` represents the application's current snapshot, not a constant captured when opening the assistant. Each document supplies an explicit `SBJStructuralIsolation` contract; use `.valueSemantic` only for audited value-semantic models.
 
@@ -86,6 +86,7 @@ This is an example, not a claim that any strategy is universally most accurate. 
 ## Documentation
 
 - [Integration and public interfaces](Documentation/PublicInterfaces.md): factories, configuration, lifecycle, presentation, model availability and persistence.
+- [External commands](Documentation/ExternalCommands.md): host-owned equipment resolution, command review, dispatch and acknowledgment.
 - [Semantic methods](Documentation/SemanticMethods.md): parameterized calculations, method nomenclature, authorization, preview and reviewed operations.
 - [Strategies and architecture](Documentation/Architecture.md): reasoning, structural representation, tool execution and conversation.
 - [Semantic matching](Documentation/SemanticRetrieval.md): lexical and embedding-assisted retrieval, ranking and custom implementations.

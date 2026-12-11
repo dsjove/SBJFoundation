@@ -31,12 +31,14 @@ public struct SBJAssistantMessage: Identifiable, Equatable, Sendable {
 
 /// Each message kind owns its presentation nomenclature, as in other SBJFoundation models.
 public extension SBJAssistantMessage.Speaker {
-	var nomenclature: SBJNomenclature {
+	var nomenclature: SBJNomenclature { nomenclature(in: .init()) }
+
+	func nomenclature(in vocabulary: SBJAssistantVocabulary) -> SBJNomenclature {
 		switch self {
-		case .user: SBJAssistantNomenclature.speakerUser
-		case .assistant: SBJAssistantNomenclature.speakerAssistant
-		case .error: SBJAssistantNomenclature.speakerError
-		case .diagnostic: SBJAssistantNomenclature.speakerDiagnostic
+		case .user: vocabulary.speakerUser
+		case .assistant: vocabulary.speakerAssistant
+		case .error: vocabulary.speakerError
+		case .diagnostic: vocabulary.speakerDiagnostic
 		}
 	}
 }

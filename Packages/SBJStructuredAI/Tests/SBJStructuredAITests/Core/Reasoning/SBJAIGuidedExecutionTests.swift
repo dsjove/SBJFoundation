@@ -21,7 +21,7 @@ struct SBJAIGuidedExecutionTests {
                           current: @escaping @MainActor () -> Bool,
                           stage: (@MainActor ([String], String) throws -> SBJStructuralChangeSummary)?) -> SBJAIGuidedExecution {
         .init(snapshot: snapshot, strategy: script, matching: SBJAILexicalSemanticMatching(),
-              encoding: SBJJSONSchemaStructuralEncoding(), isCurrent: current, stageMutation: stage, methodIntents: [:], executeMethod: nil, maxAttempts: 3)
+              encoding: SBJJSONSchemaStructuralEncoding(), isCurrent: current, stageMutation: stage, methodIntents: [:], executeMethod: nil, proposeCommand: nil, maxAttempts: 3)
     }
     // Isolate execution from retrieval: provide the declaration the scripted model selects.
     private func candidate(_ path: [String], in snapshot: SBJSemanticReadSnapshot) throws -> SBJAISemanticIndex.Candidate {
@@ -358,7 +358,7 @@ struct SBJAIGuidedExecutionTests {
             }, methodIntents: [:], executeMethod: { _, _, _ in
                 Issue.record("Unauthorized method must not invoke")
                 return .init(evidence: "Unexpected", proposed: true)
-            }, maxAttempts: 3)
+            }, proposeCommand: nil, maxAttempts: 3)
         let candidate = SBJAISemanticIndex.Candidate(path: method.path, memberPositions: [], kind: "method", optionalDepth: nil, writable: nil, score: 1, lexical: 1, embedding: nil)
         let result = try await executor.run(expression: "Resize recipe to 8 servings", domain: "Recipe", allowsMutation: true, candidates: [candidate])
         #expect(result.status == .denied)
@@ -385,7 +385,7 @@ struct SBJAIGuidedExecutionTests {
         let strategy = RejectedMutation()
         let executor = SBJAIGuidedExecution(snapshot: snapshot, strategy: strategy, matching: SBJAILexicalSemanticMatching(),
             encoding: SBJJSONSchemaStructuralEncoding(), isCurrent: { true }, stageMutation: nil,
-            methodIntents: [:], executeMethod: nil, maxAttempts: 3)
+            methodIntents: [:], executeMethod: nil, proposeCommand: nil, maxAttempts: 3)
         let result = try await executor.run(expression: "Change servings to 7", domain: "Recipe", allowsMutation: false, candidates: [])
         #expect(result.status == .denied)
         #expect(result.attempts.count == 1)
@@ -464,7 +464,7 @@ struct SBJAIGuidedExecutionTests {
                     #expect(value == "8")
                     staged += 1
                     return .init(id: "test", changes: [.init(field: "Servings", oldValue: "4", proposedValue: value)])
-                }, methodIntents: [:], executeMethod: nil, maxAttempts: 3)
+                }, methodIntents: [:], executeMethod: nil, proposeCommand: nil, maxAttempts: 3)
             let outcome = try await workflow.run(expression: "Double servings", domain: "Recipe", allowsMutation: true, candidates: [])
             #expect(strategy.evidence == "value: 4")
             #expect(strategy.resolvedPath == ["Servings"])

@@ -4,6 +4,7 @@ import SBJLocalization
 
 @MainActor
 struct SBJAssistantMessageView: View {
+    @Environment(\.assistantVocabulary) private var N
     let message: SBJAssistantMessage
     let showsDiagnostics: Bool
     let displayError: (String) -> String
@@ -33,21 +34,21 @@ struct SBJAssistantMessageView: View {
         HStack {
             if message.speaker == .user { Spacer(minLength: 45) }
             VStack(alignment: .leading, spacing: 5) {
-                Text(message.speaker.nomenclature.title)
+                Text(message.speaker.nomenclature(in: N).title)
                     .font(.caption).bold().foregroundStyle(.secondary)
                 if let result = message.executionResult {
                     Text(result).font(.body)
 #if !os(watchOS) && !os(tvOS)
                         .textSelection(.enabled)
 #endif
-                    Text(SBJAssistantNomenclature.explanation.title).font(.caption).foregroundStyle(.secondary)
+                    Text(N.explanation.title).font(.caption).foregroundStyle(.secondary)
                 }
                 messageText
 #if !os(watchOS) && !os(tvOS)
                     .textSelection(.enabled)
 #endif
                 if showsDiagnostics, let evidence = message.evidence {
-                    Text(SBJAssistantNomenclature.documentEvidence.title + ": " + evidence)
+                    Text(N.documentEvidence.title + ": " + evidence)
                         .font(.caption).italic().foregroundStyle(.secondary)
 #if !os(watchOS) && !os(tvOS)
                         .textSelection(.enabled)

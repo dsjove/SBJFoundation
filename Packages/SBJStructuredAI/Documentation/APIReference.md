@@ -10,6 +10,8 @@ This is a source-linked guide to the main public interfaces, rather than a gener
 - [SBJLanguageModelSelection](../Sources/SBJStructuredAI/Core/SBJLanguageModelSelection.swift): Native and external provider selection.
 - [SBJAIConfiguration](../Sources/SBJStructuredAI/Core/SBJAIConfiguration.swift): Reusable policy, nested structure/reasoning settings, callbacks and persistence.
 - [SBJAssistantDocument](../Sources/SBJStructuredAI/Core/Conversation/SBJAssistantDocument.swift): Document identity, revision, root value and editability.
+- [SBJAssistant](../Sources/SBJStructuredAI/Core/SBJAssistant.swift): Complete application-facing assistant protocol.
+- [SBJAICommandExecution](../Sources/SBJStructuredAI/Core/Commands/SBJAICommandExecution.swift): External command selection, host resolution, review, dispatch and acknowledgment. See [External commands](ExternalCommands.md).
 - [SBJAssistantCoordinating](../Sources/SBJStructuredAI/Core/SBJAssistantCoordinating.swift): Host lifecycle.
 - [SBJAssistantPresenting](../Sources/SBJStructuredAI/Core/SBJAssistantPresenting.swift): Presentation state, actions and export.
 - [SBJAssistantState](../Sources/SBJStructuredAI/Core/Conversation/SBJAssistantState.swift): Availability and UI policy.

@@ -10,6 +10,7 @@ struct SBJAIContext<Root> {
     let backend: any SBJAIBackend
     let modelIsPrepared: Bool
     let callbacks: SBJAICallbacks
+    let commands: SBJAICommandExecution?
 
     func instructions(allowsMutation: Bool) -> SBJSessionInstructions {
         .init(domain: configuration.domainInstructions, documentName: configuration.documentName,

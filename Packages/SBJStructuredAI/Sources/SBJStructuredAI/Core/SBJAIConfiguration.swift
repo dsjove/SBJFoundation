@@ -35,6 +35,8 @@ public struct SBJAIConfiguration {
         }
     }
 
+    /// Host policy independent of the selected provider.
+    public let isEnabled: Bool
     public let languageModel: SBJLanguageModelSelection
     public let domainInstructions: String
     public let documentName: String
@@ -43,11 +45,13 @@ public struct SBJAIConfiguration {
 
     public init(
         languageModel: SBJLanguageModelSelection = .system,
+        isEnabled: Bool = true,
         domainInstructions: String,
         documentName: String = "document",
         structure: Structure = .init(),
         reasoning: Reasoning = .init()
     ) {
+        self.isEnabled = isEnabled
         self.languageModel = languageModel
         self.domainInstructions = domainInstructions
         self.documentName = documentName

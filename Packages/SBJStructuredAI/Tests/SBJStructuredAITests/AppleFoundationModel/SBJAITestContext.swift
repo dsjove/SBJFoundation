@@ -22,7 +22,7 @@ extension SBJAIAssistantCoordinator {
                 structure: .init(traversalOptions: .all, encoding: structuralEncoding),
                 reasoning: .init(strategy: .autonomousTools, semanticMatching: SBJAILexicalSemanticMatching())),
             backend: SBJAppleAIBackend(model: SystemLanguageModel.default, availability: { .ready }), modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })))
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil))
     }
 }
 #endif

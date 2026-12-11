@@ -66,13 +66,27 @@ private final class ExternalSession: SBJAISession {
 @Suite("Public external backend")
 @MainActor
 struct SBJExternalBackendTests {
+    @Test func hostPolicyIsIndependentOfProviderReadiness() async throws {
+        let backend = ExternalBackend()
+        let enabled = SBJAIConfiguration(languageModel: .backend(backend), domainInstructions: "Recipe")
+        let disabled = SBJAIConfiguration(languageModel: .backend(backend), isEnabled: false, domainInstructions: "Recipe")
+        #expect(SBJAIAvailability.state(for: enabled) == .ready)
+        #expect(SBJAIAvailability.isVisible(for: enabled))
+        #expect(SBJAIAvailability.state(for: disabled) == .unsupported)
+        #expect(!SBJAIAvailability.isVisible(for: disabled))
+        var reads = 0
+        let assistant = try await SBJAIAvailability.makeAssistant(snapshot: {
+            reads += 1
+            return nil as SBJAssistantDocument<SBJStructureSampleModel>?
+        }, configuration: disabled)
+        #expect(assistant == nil)
+        #expect(reads == 0)
+    }
+
     @Test func externalProviderUsesSharedToolsAndPublicFactory() async throws {
         let document = SBJAssistantDocument(id: "external", revision: 1, content: SBJStructureSampleModel(), isolation: .valueSemantic, allowsEditing: false)
         let result = try await SBJAIAvailability.makeAssistant(snapshot: { document }, configuration: .init(languageModel: .backend(ExternalBackend()), domainInstructions: "External test domain.",
             reasoning: .init(semanticMatching: SBJAILexicalSemanticMatching())))
-        #if arch(x86_64)
-        #expect(result == nil)
-        #else
         let assistant = try #require(result)
         assistant.activate()
         defer { assistant.deactivate() }
@@ -87,6 +101,5 @@ struct SBJExternalBackendTests {
         let answer = try #require(assistant.messages.last)
         #expect(answer.speaker == .assistant)
         #expect(answer.text == "value: \(document.content.servings)")
-        #endif
     }
 }

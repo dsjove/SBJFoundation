@@ -9,18 +9,18 @@ import SBJLocalization
 /// through the explicit ShareLink action; no diagnostics are sent automatically.
 @MainActor
 public struct SBJAssistantFeedbackView: View {
-	private typealias N = SBJAssistantNomenclature
+	@Environment(\.assistantVocabulary) private var N
 	@Bindable private var feedback: SBJAssistantFeedback
 	@Environment(\.dismiss) private var dismiss
 	private let turnID: UUID
 	private let revision: Int
-	private let title: String
+	private let title: String?
 
 	public init(
 		feedback: SBJAssistantFeedback,
 		turnID: UUID,
 		revision: Int,
-		title: String = SBJAssistantNomenclature.feedbackTitle.title
+		title: String? = nil
 	) {
 		self.feedback = feedback
 		self.turnID = turnID
@@ -67,7 +67,7 @@ public struct SBJAssistantFeedbackView: View {
 				}
 				.disabled(!feedback.isEnabled)
 			}
-			.navigationTitle(title)
+			.navigationTitle(title ?? N.feedbackTitle.title)
 			.toolbar {
 				ToolbarItem { Button(N.done.title) { dismiss() }.accessibility(N.done) }
 			}

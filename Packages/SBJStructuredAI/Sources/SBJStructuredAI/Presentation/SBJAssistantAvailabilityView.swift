@@ -3,7 +3,7 @@ import SBJLocalization
 
 @MainActor
 public struct SBJAssistantAvailabilityView: View {
-    private typealias N = SBJAssistantNomenclature
+    @Environment(\.assistantVocabulary) private var N
     public let state: SBJAssistantState
     public let providerName: String?
     public let message: String?

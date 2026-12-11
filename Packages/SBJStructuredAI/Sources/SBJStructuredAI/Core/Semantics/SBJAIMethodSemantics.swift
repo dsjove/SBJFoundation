@@ -4,11 +4,11 @@ import SBJLocalization
 
 /// The requested effect, independent of the Swift receiver's mutating keyword.
 public enum SBJAIMethodIntent: String, Codable, Sendable, CaseIterable {
-    case calculate, preview, propose
+    case calculate, preview, propose, command
 }
 
-/// The host explicitly authorizes side-effect-safe execution for a semantic method.
-/// Authorization does not replace the document revision, editing or approval checks.
+/// Host policy for a canonical method and intent. The closure must be side-effect-free.
+/// Command intent authorizes proposal only; actual dispatch requires a separate host handler and explicit review.
 public typealias SBJAIMethodAuthorization = @MainActor (SBJStructuralSemanticMethod, SBJAIMethodIntent) -> Bool
 
 /// Typed signature information supplied to model-independent interpretation strategies.
@@ -53,9 +53,25 @@ enum SBJAIMethodSemantics {
                     "nomenclature": parameter.nomenclature.map(nomenclature) ?? .null])
             }), "returnType": .text(String(describing: definition.returnType)), "mutating": .bool(definition.isMutating), "effect": .text(String(describing: definition.effect))])
     }
+    /// Resolve collection identities through the same snapshot resolver as reads.
+    static func memberLocations(_ method: SBJStructuralSemanticMethod, declarationPath: [String],
+                                resolvedPath: [String], snapshot: SBJSemanticReadSnapshot) throws -> [[SBJStructuralSemanticStep]: String] {
+        let slots = declarationPath.indices.filter { declarationPath[$0] == "*" }
+        let canonicalSlots = method.ownerPath.indices.filter { method.ownerPath[$0] == .member }
+        guard slots.count == canonicalSlots.count, resolvedPath.count == declarationPath.count else { throw SBJAIMethodExecution.Failure.invalidReceiver }
+        var locations: [[SBJStructuralSemanticStep]: String] = [:]
+        for (slot, canonical) in zip(slots, canonicalSlots) {
+            let parent = Array(resolvedPath.prefix(slot))
+            let parentLocation = parent.isEmpty ? [] : try snapshot.resolveCollection(parent)
+            locations[Array(method.ownerPath.prefix(canonical + 1))] = try snapshot.resolveCollectionMember(parent, member: resolvedPath[slot], parent: parentLocation)
+        }
+        return locations
+    }
+
     static func compatible(_ method: SBJStructuralSemanticMethod, intent: SBJAIMethodIntent, allowsMutation: Bool) -> Bool {
         guard method.definition.parameters.allSatisfy({ $0.valueType is any Decodable.Type }) else { return false }
         switch intent {
+        case .command: return method.definition.effect == .externalCommand
         case .calculate: return method.definition.effect == .calculation && method.definition.returnsValue
         case .preview: return method.definition.effect == .documentMutation && method.isReceiverWritable
         case .propose: return allowsMutation && method.definition.effect == .documentMutation && method.isReceiverWritable
@@ -92,19 +108,12 @@ struct SBJAIMethodExecution {
                              encoding: any SBJStructuralEncoding, isolation: SBJStructuralIsolation<Root>,
                              stage: (Root, [SBJFieldChangeSummary]) throws -> Void) throws -> Result {
         guard let method = snapshot.guidedSemanticIndex.method(for: decision.path) else { throw Failure.invalidReceiver }
-        guard SBJAIMethodSemantics.compatible(method, intent: intent, allowsMutation: allowsMutation) else { throw Failure.incompatible }
+        guard intent != .command, SBJAIMethodSemantics.compatible(method, intent: intent, allowsMutation: allowsMutation) else { throw Failure.incompatible }
         guard authorization(method, intent) else { throw Failure.unauthorized }
         guard decision.value.utf8.count <= 4096 else { throw Failure.excessiveResult }
         let arguments = try method.definition.decodeArguments(fromJSON: Data(decision.value.utf8))
-        let slots = decision.path.indices.filter { decision.path[$0] == "*" }
-        let canonicalSlots = method.ownerPath.indices.filter { method.ownerPath[$0] == .member }
-        guard slots.count == canonicalSlots.count, resolvedPath.count == decision.path.count else { throw Failure.invalidReceiver }
-        var locations: [[SBJStructuralSemanticStep]: String] = [:]
-        for (slot, canonical) in zip(slots, canonicalSlots) {
-            let parent = Array(resolvedPath.prefix(slot))
-            let parentLocation = parent.isEmpty ? [] : try snapshot.resolveCollection(parent)
-            locations[Array(method.ownerPath.prefix(canonical + 1))] = try snapshot.resolveCollectionMember(parent, member: resolvedPath[slot], parent: parentLocation)
-        }
+        let locations = try SBJAIMethodSemantics.memberLocations(method, declarationPath: decision.path,
+            resolvedPath: resolvedPath, snapshot: snapshot)
         try SBJAIGuidedDeadline.check()
         let invocation = try SBJAIIsolatedStructure.invoking(root, method: method, catalog: snapshot.semanticCatalog, arguments: arguments, isolation: isolation, options: snapshot.traversalOptions) { member in
             if member.declarationPath.last == .optionalMember { return true }

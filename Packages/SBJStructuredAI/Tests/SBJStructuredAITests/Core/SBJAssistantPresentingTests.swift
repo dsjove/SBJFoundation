@@ -12,6 +12,7 @@ final class TestAssistant: SBJAssistantPresenting {
     var feedbackRevision = 1
     var availabilityState: SBJAssistantState = .ready
     var messages: [SBJAssistantMessage] = []
+    let commands: SBJAICommandExecution? = nil
     var pendingProposal: SBJStructuralChangeSummary? { nil }
     var isResponding = false
     var isActive = true
@@ -73,6 +74,21 @@ struct SBJAssistantPresentingTests {
         #expect(assistant.displayError("Example") == "Example")
     }
 
+    @Test func localizedVocabularyIsScopedAndUsedForExport() {
+        let assistant = TestAssistant()
+        assistant.messages = [.init(speaker: .assistant, text: "Answer", evidence: "Servings: 4")]
+        let vocabulary = SBJAssistantVocabulary(overrides: [
+            "speakerAssistant": .init(title: "Recipe helper", accessibilityLabel: "Recipe assistant"),
+            "documentEvidence": .init(title: "Recipe evidence")
+        ])
+        #expect(vocabulary.speakerAssistant.accessibilityLabel == "Recipe assistant")
+        #expect(vocabulary.prompt == SBJAssistantNomenclature.prompt)
+        #expect(assistant.exportText(vocabulary: vocabulary).contains("Recipe helper:\nAnswer"))
+        #expect(assistant.exportText(vocabulary: vocabulary).contains("Recipe evidence: Servings: 4"))
+        #expect(assistant.exportText().contains("Assistant:\nAnswer"))
+        #expect(assistant.messages.first?.text == "Answer")
+    }
+
     @Test func transcriptUsesCanonicalSpeakerLabelsAndBackendDiagnostics() {
         let assistant = TestAssistant()
         assistant.messages = [
@@ -83,7 +99,7 @@ struct SBJAssistantPresentingTests {
         ]
         assistant.frameworkDiagnostics = ["Tool detail"]
         assistant.frameworkTranscript = "Native log"
-        let transcript = assistant.exportText
+        let transcript = assistant.exportText()
         for message in assistant.messages {
             #expect(transcript.contains("\(message.speaker.nomenclature.title):\n\(message.text)"))
         }

@@ -7,7 +7,7 @@ import FoundationModels
 private enum SBJAppleReasoningAction: String {
     case readValue, readDescription, count, presence, list, mutateValue
     case searchStructure, inspectStructure, discoverMembers, requestClarification, respond
-    case invokeMethod, previewMethod, proposeMethod
+    case invokeMethod, previewMethod, proposeMethod, proposeCommand
 }
 
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
@@ -17,11 +17,11 @@ private enum SBJAppleResponseMode: String { case direct, compose }
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 @Generable
 private struct SBJAppleReasoningDecision {
-    @Guide(description: "Choose the requested operation: current value is readValue, definition is readDescription, explicit property change is mutateValue, semantic method operations use invokeMethod, previewMethod or proposeMethod, a response needing no document data is respond")
+    @Guide(description: "Choose the requested operation: current value is readValue, definition is readDescription, explicit property change is mutateValue, semantic method operations use invokeMethod, previewMethod, proposeMethod or proposeCommand, a response needing no document data is respond")
     let action: SBJAppleReasoningAction
     @Guide(description: "Numeric ID of the selected visible declaration; 0 for respond, searchStructure, requestClarification or root inspectStructure")
     let declarationID: Int
-    @Guide(description: "Replacement scalar for mutateValue; ordered JSON argument array for invokeMethod, previewMethod or proposeMethod; otherwise empty")
+    @Guide(description: "Replacement scalar for mutateValue; ordered JSON argument array for invokeMethod, previewMethod, proposeMethod or proposeCommand; otherwise empty")
     let value: String
     @Guide(description: "For respond, the actual answer; for requestClarification, the question; otherwise a short purpose or search concept. Do not copy declarations")
     let detail: String

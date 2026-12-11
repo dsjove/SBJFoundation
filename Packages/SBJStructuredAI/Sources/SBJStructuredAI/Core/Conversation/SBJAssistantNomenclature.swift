@@ -4,7 +4,6 @@ import SBJLocalization
 /// Stable keys follow the same SBJNomenclatureSet pattern as other SBJFoundation editors.
 /// Canonical visible wording, symbols and accessibility metadata.
 /// Descriptors are presentation data; they do not authorize domain operations.
-/// App-specific translation and override injection are not yet provided.
 public enum SBJAssistantNomenclature: SBJNomenclatureSet {
     public static let all: [String: SBJNomenclature] = [
         "emptyTitle": .init(title: "Ask the Assistant", summary: "Ask questions about the current document or request a change.", symbol: .system("sparkles")),
@@ -18,6 +17,18 @@ public enum SBJAssistantNomenclature: SBJNomenclatureSet {
         "approveTitle": .init(title: "Review proposed changes", summary: "Inspect the proposed changes before applying them.", symbol: .system("checkmark.shield")),
         "approve": .init(title: "Apply", summary: "Approve the displayed proposal and ask the application to save it."),
         "reject": .init(title: "Cancel", summary: "Dismiss without applying changes."),
+        "commandReview": .init(title: "Review external command", symbol: .system("exclamationmark.shield")),
+        "commandDispatch": .init(title: "Dispatch command", summary: "Authorize the displayed command to operate the specified device."),
+        "commandTarget": .init(title: "Target"),
+        "commandArguments": .init(title: "Arguments"),
+        "commandAwaiting": .init(title: "Awaiting device acknowledgment"),
+        "commandUncertain": .init(title: "Command outcome unknown"),
+        "commandExecuted": .init(title: "Device confirmed execution"),
+        "commandNotExecuted": .init(title: "Device confirmed no execution"),
+        "commandRejected": .init(title: "Command not dispatched"),
+        "commandStopWaiting": .init(title: "Stop waiting", summary: "Stop waiting for acknowledgment; this does not stop the device."),
+        "commandNoDispatch": .init(title: "No device operation has been dispatched."),
+        "commandUnknownGuidance": .init(title: "Check the equipment before sending another command. Stopping the assistant does not stop the equipment."),
         "resolvedField": .init(title: "Field"),
         "currentValue": .init(title: "Current"),
         "proposedValue": .init(title: "Proposed"),
@@ -60,4 +71,22 @@ public enum SBJAssistantNomenclature: SBJNomenclatureSet {
         "wrongValue": .init(title: "Wrong value", summary: "Report that the assistant returned or proposed an incorrect value."),
         "done": .init(title: "Done", summary: "Close the feedback view."),
     ]
+}
+
+/// Immutable presentation vocabulary. Hosts provide localized descriptors by stable key.
+/// Overrides do not affect structural identifiers, tool arguments or model instructions.
+@dynamicMemberLookup
+public struct SBJAssistantVocabulary: Sendable, Equatable {
+    public let entries: [String: SBJNomenclature]
+
+    public init(overrides: [String: SBJNomenclature] = [:]) {
+        precondition(overrides.keys.allSatisfy { SBJAssistantNomenclature.all[$0] != nil },
+                     "Unknown assistant nomenclature key")
+        entries = SBJAssistantNomenclature.all.merging(overrides) { _, override in override }
+    }
+
+    public subscript(dynamicMember key: String) -> SBJNomenclature {
+        guard let entry = entries[key] else { preconditionFailure("Unknown assistant nomenclature key: \(key)") }
+        return entry
+    }
 }

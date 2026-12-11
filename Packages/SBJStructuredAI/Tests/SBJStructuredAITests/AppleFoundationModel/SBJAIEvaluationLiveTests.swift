@@ -12,7 +12,7 @@ struct SBJAIEvaluationLiveTests {
         FileHandle.standardError.write(Data("[SBJ evaluation] \(message)\n".utf8))
     }
 
-    private func heartbeat(_ label: String, assistant: (any SBJAssistantCoordinating & SBJAssistantPresenting)?) -> Task<Void, Never> {
+    private func heartbeat(_ label: String, assistant: (any SBJAssistant)?) -> Task<Void, Never> {
         Task { @MainActor in
             let start = ContinuousClock.now
             while !Task.isCancelled {

@@ -7,13 +7,14 @@ import SBJLocalization
 @available(iOS 18.0, macOS 15.0, macCatalyst 18.0, visionOS 2.0, *)
 @MainActor
 struct SBJAssistantCommandField: View {
+    @Environment(\.assistantVocabulary) private var N
     @Binding var draft: String
     let inputFocused: FocusState<Bool>.Binding
     let send: () -> Void
     @State private var selection: TextSelection?
 
     var body: some View {
-        TextField(SBJAssistantNomenclature.prompt.title, text: $draft,
+        TextField(N.prompt.title, text: $draft,
                   selection: $selection, axis: .vertical)
             .lineLimit(1...5)
             .focused(inputFocused)

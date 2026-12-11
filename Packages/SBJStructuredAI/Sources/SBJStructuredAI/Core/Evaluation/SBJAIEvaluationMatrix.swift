@@ -17,9 +17,9 @@ public struct SBJAIEvaluationConfiguration {
     public let model: String
     public let reasoning: String
     public let matching: String
-    public let makeAssistant: @MainActor (SBJAIEvaluationScenario) async throws -> (any SBJAssistantCoordinating & SBJAssistantPresenting)?
+    public let makeAssistant: @MainActor (SBJAIEvaluationScenario) async throws -> (any SBJAssistant)?
     public init(model: String, reasoning: String, matching: String,
-                makeAssistant: @escaping @MainActor (SBJAIEvaluationScenario) async throws -> (any SBJAssistantCoordinating & SBJAssistantPresenting)?) {
+                makeAssistant: @escaping @MainActor (SBJAIEvaluationScenario) async throws -> (any SBJAssistant)?) {
         self.model = model; self.reasoning = reasoning; self.matching = matching
         self.makeAssistant = makeAssistant
     }

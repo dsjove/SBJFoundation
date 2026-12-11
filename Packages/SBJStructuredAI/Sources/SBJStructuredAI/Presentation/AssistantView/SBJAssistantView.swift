@@ -47,9 +47,12 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
             if availability.canChat {
                 chatBody
             } else {
-                SBJAssistantAvailabilityView(state: availability,
-                                             providerName: assistant.availabilityProviderName,
-                                             message: assistant.availabilityMessage(for: availability))
+                VStack(spacing: 0) {
+                    SBJAssistantAvailabilityView(state: availability,
+                                                 providerName: assistant.availabilityProviderName,
+                                                 message: assistant.availabilityMessage(for: availability))
+                    commandStatus
+                }
             }
         }
         .frame(minWidth: 320, minHeight: 300)
@@ -105,12 +108,13 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
             if let proposal = assistant.pendingProposal {
                 approvalView(proposal)
             }
+            commandStatus
             if assistant.isPersisting { ProgressView() }
             Divider()
             SBJAssistantComposer(draft: draft, inputFocused: $inputFocused, speech: speech,
                                  options: options,
                                  showFeedback: { showFeedback = true },
-                                 transcript: options.hasShareDialog ? assistant.exportText : "",
+                                 transcript: options.hasShareDialog ? assistant.exportText(vocabulary: N) : "",
                                  canShare: options.hasShareDialog && (!assistant.messages.isEmpty || !assistant.frameworkDiagnostics.isEmpty),
                                  canEdit: assistant.isActive && assistant.canSubmit && !assistant.isResponding,
                                  canStartNewSession: canReset,
@@ -146,7 +150,16 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
         inputFocused = assistant.canSubmit
     }
 
-    private typealias N = SBJAssistantNomenclature
+    @Environment(\.assistantVocabulary) private var N
+
+    @ViewBuilder
+    private var commandStatus: some View {
+        if let commands = assistant.commands {
+            SBJAICommandStatusView(execution: commands, reviewOwner: assistant.currentTurnID,
+                canDispatch: availability.canChat && assistant.isActive && !assistant.isResponding && !assistant.isPersisting && assistant.pendingProposal == nil,
+                displayError: assistant.displayError)
+        }
+    }
 
     private func approvalView(_ proposal: SBJStructuralChangeSummary) -> some View {
         VStack(alignment: .leading, spacing: 12) {

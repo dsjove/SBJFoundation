@@ -1,7 +1,8 @@
 import Testing
+import SBJStructure
 @testable import SBJStructuredAI
 
-#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS)
+#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
 import FoundationModels
 
 @Suite("Apple Foundation Models availability mapping")
@@ -34,7 +35,7 @@ struct SBJAIUnsupportedRuntimeTests {
     func unsupportedRuntime() async throws {
         #expect(SBJAIAvailability.state == .unsupported)
         #expect(!SBJAIAvailability.isVisible)
-        let assistant = try await SBJAIAvailability.makeAssistant(snapshot: { nil as SBJAssistantDocument<Int>? }, configuration: .init(domainInstructions: "Test document."))
+        let assistant = try await SBJAIAvailability.makeAssistant(snapshot: { nil as SBJAssistantDocument<SBJStructureSampleModel>? }, configuration: .init(domainInstructions: "Test document."))
         #expect(assistant == nil)
     }
 }

@@ -171,7 +171,7 @@ struct SBJAIGuidedInterpretationLiveTests {
                     encoding: encoding, isCurrent: { true }, stageMutation: { path, value in
                         let proposal = try SBJLeafMutation.prepare(document.content, snapshot: snapshot, keyPath: path, value: value)
                         return try transaction.stage(document: document, location: proposal.location, replacement: proposal.replacement, options: .all, encoding: SBJJSONSchemaStructuralEncoding())
-                    }, methodIntents: [:], executeMethod: nil, maxAttempts: 3)
+                    }, methodIntents: [:], executeMethod: nil, proposeCommand: nil, maxAttempts: 3)
                 let outcome = try await SBJAIGuidedDeadline.$deadline.withValue(deadline) {
                     try await workflow.run(expression: item.expression, domain: domain, allowsMutation: document.allowsEditing, candidates: candidates)
                 }

@@ -147,14 +147,14 @@ public enum SBJAIEvaluation {
     /// Never approves a proposal. `expectedAnswer` is a case-insensitive substring,
     /// not a semantic judgment; inspect the response and proposal fields as well.
     @MainActor
-    public static func run(_ item: SBJAIEvaluationCase, assistant: any SBJAssistantCoordinating & SBJAssistantPresenting, timeout: Duration, contextMode: SBJAIEvaluationContextMode = .automatic) async throws -> SBJAIEvaluationResult {
+    public static func run(_ item: SBJAIEvaluationCase, assistant: any SBJAssistant, timeout: Duration, contextMode: SBJAIEvaluationContextMode = .automatic) async throws -> SBJAIEvaluationResult {
         let results = try await conversation([item], assistant: assistant, timeoutPerTurn: timeout, contextMode: contextMode)
         return results[0]
     }
 
     /// Runs dependent turns in one session; stops after an unsuccessful turn.
     @MainActor
-    public static func conversation(_ cases: [SBJAIEvaluationCase], assistant: any SBJAssistantCoordinating & SBJAssistantPresenting, timeoutPerTurn: Duration, contextMode: SBJAIEvaluationContextMode = .automatic) async throws -> [SBJAIEvaluationResult] {
+    public static func conversation(_ cases: [SBJAIEvaluationCase], assistant: any SBJAssistant, timeoutPerTurn: Duration, contextMode: SBJAIEvaluationContextMode = .automatic) async throws -> [SBJAIEvaluationResult] {
         try Task.checkCancellation()
         guard !assistant.isActive else { throw SBJAIEvaluationError.assistantAlreadyActive }
         if let configuration = assistant as? any SBJAIEvaluationConfiguring {
@@ -176,7 +176,7 @@ public enum SBJAIEvaluation {
     }
 
     @MainActor
-    private static func runActive(_ item: SBJAIEvaluationCase, assistant: any SBJAssistantCoordinating & SBJAssistantPresenting, timeout: Duration, contextMode: SBJAIEvaluationContextMode) async throws -> SBJAIEvaluationResult {
+    private static func runActive(_ item: SBJAIEvaluationCase, assistant: any SBJAssistant, timeout: Duration, contextMode: SBJAIEvaluationContextMode) async throws -> SBJAIEvaluationResult {
         try Task.checkCancellation()
         let started = ContinuousClock.now
         let deadline = started.advanced(by: timeout)

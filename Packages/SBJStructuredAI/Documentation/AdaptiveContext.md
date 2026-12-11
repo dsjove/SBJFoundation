@@ -2,7 +2,7 @@
 
 The normative [Design principles](DesignPrinciples.md) govern this implementation.
 
-The application's complete domain instructions remain at the front of both full and reduced session instructions. Structural encoding, semantic matching and inference providers are independently selected. The Intel distribution does not enable the assistant.
+The application's complete domain instructions remain at the front of both full and reduced session instructions. Structural encoding, semantic matching and inference providers are independently selected. External providers are independent of native hardware support.
 
 ## Autonomous context selection
 

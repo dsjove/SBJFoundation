@@ -139,7 +139,15 @@ struct SBJAIMethodTests {
             let methodPath = try path(name, owner: [], snapshot: snapshot)
             let method = try #require(snapshot.guidedSemanticIndex.method(for: methodPath))
             for intent in SBJAIMethodIntent.allCases {
-                #expect(!SBJAIMethodSemantics.compatible(method, intent: intent, allowsMutation: true))
+                let compatible = intent == .command && name == "externalOperation"
+                #expect(SBJAIMethodSemantics.compatible(method, intent: intent, allowsMutation: true) == compatible)
+            }
+            #expect(throws: SBJAIMethodExecution.Failure.incompatible) {
+                try SBJAIMethodExecution.invoke(root: root, snapshot: snapshot,
+                    decision: decision(.proposeCommand, path: methodPath, value: "[]", selectors: []),
+                    resolvedPath: methodPath, intent: .command, allowsMutation: true,
+                    authorization: { _, _ in Issue.record("Command entered the local method executor"); return true },
+                    encoding: encoding, isolation: .valueSemantic) { _, _ in Issue.record("Unexpected stage") }
             }
             #expect(throws: SBJAIMethodExecution.Failure.incompatible) {
                 try SBJAIMethodExecution.invoke(root: root, snapshot: snapshot,

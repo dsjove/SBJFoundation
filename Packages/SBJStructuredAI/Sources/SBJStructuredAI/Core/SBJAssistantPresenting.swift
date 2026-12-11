@@ -15,6 +15,8 @@ public protocol SBJAssistantPresenting: AnyObject {
 	var feedbackRevision: Int { get }
 	var messages: [SBJAssistantMessage] { get }
 	var pendingProposal: SBJStructuralChangeSummary? { get }
+	/// Optional host-owned external command review, independent of document approval.
+	var commands: SBJAICommandExecution? { get }
 	var isResponding: Bool { get }
 	var isPersisting: Bool { get }
 	var isActive: Bool { get }
@@ -56,23 +58,23 @@ public extension SBJAssistantPresenting {
 	func displayError(_ message: String) -> String { message }
 
 	/// Explicit export only; raw backend diagnostics may contain document values.
-	var exportText: String {
-		var lines: [String] = [SBJAssistantNomenclature.conversationExport.title, ""]
+	func exportText(vocabulary: SBJAssistantVocabulary = .init()) -> String {
+		var lines: [String] = [vocabulary.conversationExport.title, ""]
 		for message in messages {
-			let speaker = message.speaker.nomenclature.title
+			let speaker = message.speaker.nomenclature(in: vocabulary).title
 			lines.append("\(speaker):")
-			if let result = message.executionResult { lines.append(result + "\n\n" + SBJAssistantNomenclature.explanation.title + ":") }
+			if let result = message.executionResult { lines.append(result + "\n\n" + vocabulary.explanation.title + ":") }
 			lines.append(message.text)
-			if let evidence = message.evidence { lines.append("\n" + SBJAssistantNomenclature.documentEvidence.title + ": " + evidence) }
+			if let evidence = message.evidence { lines.append("\n" + vocabulary.documentEvidence.title + ": " + evidence) }
 			lines.append("")
 		}
 		let diagnostics = frameworkDiagnostics
 		if !diagnostics.isEmpty {
-			lines.append("\n--- " + SBJAssistantNomenclature.toolDiagnostics.title + " ---\n")
+			lines.append("\n--- " + vocabulary.toolDiagnostics.title + " ---\n")
 			lines.append(contentsOf: diagnostics)
 		}
 		if let transcript = frameworkTranscript {
-			lines.append("\n--- " + SBJAssistantNomenclature.backendTranscript.title + " ---\n")
+			lines.append("\n--- " + vocabulary.backendTranscript.title + " ---\n")
 			lines.append(transcript)
 		}
 		return lines.joined(separator: "\n")

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import SBJStructure
+import SBJLocalization
 @testable import SBJStructuredAI
 
 @MainActor
@@ -152,6 +153,21 @@ private final class DiagnosticCountingEncoding: SBJStructuralEncoding, @unchecke
     func encodeValue(_ value: SBJSemanticValue) -> String { base.encodeValue(value) }
 }
 
+#if DEBUG
+@SBJStructure
+private struct SimulatedKitchen {
+    var recipe = SBJStructureSampleModel()
+    static let startTimerNomenclature = SBJNomenclature(title: "Start timer")
+    static func methodEffect(for method: SBJMethodIdentifier) -> SBJStructuralMethodEffect {
+        method.sourceName == "startTimer" ? .externalCommand : .unspecified
+    }
+    func startTimer(seconds: Int) -> Int {
+        Issue.record("The assistant must never invoke an external structural method")
+        return seconds
+    }
+}
+#endif
+
 @Suite("Provider-independent assistant backend")
 @MainActor
 struct SBJAIBackendTests {
@@ -164,7 +180,7 @@ struct SBJAIBackendTests {
                 structure: .init(traversalOptions: .all, encoding: encoding),
                 reasoning: .init(strategy: .guided, semanticMatching: SBJAILexicalSemanticMatching())),
             backend: backend, modelIsPrepared: true,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         coordinator.activate()
         defer { coordinator.deactivate() }
@@ -174,7 +190,7 @@ struct SBJAIBackendTests {
         #expect(encoding.calls == [1, 1])
         for _ in 0..<20 {
             #expect(coordinator.frameworkDiagnostics == initial)
-            _ = coordinator.exportText
+            _ = coordinator.exportText()
         }
         #expect(encoding.calls == [1, 1])
         document = .init(id: document.id, revision: 1, content: document.content, isolation: .valueSemantic, allowsEditing: false)
@@ -209,9 +225,6 @@ struct SBJAIBackendTests {
             diagnostic: { event, _, _ in events.append(event) }, displayError: { "Host: " + $0 }
         ))
         #expect(reads == 0)
-        #if arch(x86_64)
-        #expect(result == nil)
-        #else
         let assistant = try #require(result)
         #expect(assistant.displayError("error") == "Host: error")
         #expect(backend.guidedCreations == 1)
@@ -227,7 +240,6 @@ struct SBJAIBackendTests {
         #expect(assistant.frameworkDiagnostics.contains { $0 == "Structural encoding: " + SBJExpandedKeyPathEncoding().name })
         assistant.stop()
         #expect(events.last?.code == "request.stopped")
-        #endif
     }
 
     @Test func evaluationRunnerUsesActualCoordinator() async throws {
@@ -238,7 +250,7 @@ struct SBJAIBackendTests {
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
                 reasoning: .init(strategy: .autonomousTools, semanticMatching: SBJAILexicalSemanticMatching())),
             backend: backend, modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         let item = SBJAIEvaluationCase(id: "scripted", prompt: "Hello", expectedTool: "readValue", expectedPath: [], expectedAnswer: "Reply: Hello", expectsProposal: false)
         let result = try await SBJAIEvaluation.run(item, assistant: coordinator, timeout: .seconds(5))
@@ -277,7 +289,7 @@ struct SBJAIBackendTests {
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
                 reasoning: .init(strategy: .autonomousTools, semanticMatching: SBJAILexicalSemanticMatching())),
             backend: backend, modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         coordinator.activate()
         defer { coordinator.deactivate() }
@@ -305,7 +317,7 @@ struct SBJAIBackendTests {
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
                 reasoning: .init(strategy: .autonomousTools, semanticMatching: SBJAILexicalSemanticMatching())),
             backend: backend, modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         coordinator.activate()
         defer { coordinator.deactivate() }
@@ -336,7 +348,7 @@ struct SBJAIBackendTests {
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
                 reasoning: .init(strategy: .autonomousTools, semanticMatching: SBJAILexicalSemanticMatching())),
             backend: backend, modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         coordinator.activate()
         defer { coordinator.deactivate() }
@@ -361,7 +373,7 @@ struct SBJAIBackendTests {
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
                 reasoning: .init(strategy: .guided, semanticMatching: SBJAILexicalSemanticMatching())),
             backend: backend, modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         #expect(coordinator.configureEvaluationContext(.automatic))
         #expect(!coordinator.configureEvaluationContext(.outline(rootLimit: 0)))
@@ -381,9 +393,9 @@ struct SBJAIBackendTests {
         #expect(coordinator.messages.last?.text == "Answer: value: true")
         #expect(coordinator.messages.last?.evidence == "Vegetarian: value: true")
         #expect(coordinator.messages.last?.executionResult == "Read result (no changes applied): Vegetarian: value: true")
-        #expect(coordinator.exportText.contains("Read result (no changes applied): Vegetarian: value: true"))
+        #expect(coordinator.exportText().contains("Read result (no changes applied): Vegetarian: value: true"))
         #expect(coordinator.frameworkDiagnostics.contains { $0.hasPrefix("StructuredAI build:") })
-        #expect(coordinator.exportText.contains("Document evidence: Vegetarian: value: true"))
+        #expect(coordinator.exportText().contains("Document evidence: Vegetarian: value: true"))
         #expect(reasoning.synthesisPurposes == [""])
         #expect(coordinator.frameworkTranscript == nil)
         #expect(coordinator.evaluationToolCalls.isEmpty)
@@ -407,7 +419,7 @@ struct SBJAIBackendTests {
         let coordinator = SBJAIAssistantCoordinator(context: .init(
             snapshot: { document }, persist: nil, configuration: .init(domainInstructions: "Respond naturally to general conversation.",
                 reasoning: .init(strategy: .guided, semanticMatching: SBJAILexicalSemanticMatching())),
-            backend: backend, modelIsPrepared: false, callbacks: .init(diagnostic: nil, displayError: { $0 })
+            backend: backend, modelIsPrepared: false, callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         coordinator.activate()
         defer { coordinator.deactivate() }
@@ -431,7 +443,7 @@ struct SBJAIBackendTests {
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
                 reasoning: .init(strategy: .guided, semanticMatching: SBJAILexicalSemanticMatching())),
             backend: backend, modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         coordinator.activate()
         defer { coordinator.deactivate() }
@@ -459,7 +471,7 @@ struct SBJAIBackendTests {
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
                 reasoning: .init(strategy: .customGuided(reasoning), semanticMatching: SBJAILexicalSemanticMatching())),
             backend: backend, modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         coordinator.activate()
         defer { coordinator.deactivate() }
@@ -491,6 +503,68 @@ struct SBJAIBackendTests {
         #expect(backend.sessionCount == 0)
     }
 
+    @Test func guidedCommandUsesSeparateReviewAndHostDispatch() async throws {
+        var document = SBJAssistantDocument(id: "kitchen", revision: 1, content: SimulatedKitchen(), isolation: .valueSemantic, allowsEditing: false)
+        let snapshot = try SBJSemanticReadSnapshot(instance: document.content)
+        let path = try #require(snapshot.guidedSemanticIndex.entries.first {
+            snapshot.guidedSemanticIndex.method(for: $0.path)?.definition.sourceName == "startTimer"
+        }).path
+        let invalid = SBJAIReasoningDecision(action: .proposeCommand, path: path, selectors: [], value: "[\"30\"]", detail: "Start timer")
+        let valid = SBJAIReasoningDecision(action: .proposeCommand, path: path, selectors: [], value: "[30]", detail: "Start timer")
+        let reasoning = ScriptedGuidedReasoning(decisions: [invalid, valid, valid])
+        var dispatches: [SBJAICommandRequest] = []
+        var acknowledgment: SBJAICommandHandler.Completion?
+        let commands = SBJAICommandExecution(handler: .init(resolve: { selection in
+            #expect(selection.declarationPath == path)
+            #expect(selection.resolvedPath == path)
+            #expect(selection.documentID == "kitchen")
+            return .init(name: "Start timer", target: "timer-01")
+        }, validate: { request in
+            #expect(request.selection.arguments == Data("[30]".utf8))
+        }, authorize: { _ in true }, dispatch: { request, completion in
+            dispatches.append(request)
+            acknowledgment = completion
+        }), timeout: .seconds(30))
+        let coordinator = SBJAIAssistantCoordinator(context: .init(snapshot: { document }, persist: nil,
+            configuration: .init(domainInstructions: "Kitchen.", reasoning: .init(strategy: .customGuided(reasoning),
+                semanticMatching: SBJAILexicalSemanticMatching(), methodAuthorization: { method, intent in
+                    method.definition.sourceName == "startTimer" && intent == .command
+                })), backend: ScriptedBackend(), modelIsPrepared: false,
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: commands))
+        coordinator.activate()
+        defer { coordinator.deactivate() }
+        coordinator.submit("Start timer with invalid argument")
+        try await complete(coordinator)
+        #expect(commands.pendingReview == nil)
+        #expect(dispatches.isEmpty)
+        coordinator.submit("Start timer for 30 seconds")
+        try await complete(coordinator)
+        let review = try #require(commands.pendingReview)
+        #expect(review.selection.revision == 1)
+        #expect(coordinator.pendingProposal == nil)
+        #expect(!coordinator.canSubmit)
+        #expect(!coordinator.canApprove)
+        #expect(dispatches.isEmpty)
+        coordinator.approve()
+        #expect(dispatches.isEmpty)
+        try commands.approve(id: review.id)
+        #expect(dispatches == [review])
+        #expect(commands.state == .awaitingAcknowledgment(review))
+        coordinator.startNewSession()
+        #expect(commands.state == .awaitingAcknowledgment(review))
+        let completion = try #require(acknowledgment)
+        completion(.executed("Timer started"))
+        #expect(commands.state == .completed(review, .executed("Timer started")))
+        #expect(reasoning.synthesisEvidence.isEmpty)
+        coordinator.submit("Start timer again")
+        try await complete(coordinator)
+        let stale = try #require(commands.pendingReview)
+        document = .init(id: document.id, revision: 2, content: document.content, isolation: .valueSemantic, allowsEditing: false)
+        #expect(throws: SBJAICommandExecution.Failure.stale) { try commands.approve(id: stale.id) }
+        #expect(dispatches.count == 1)
+        #expect(document.content.recipe.servings == 4)
+    }
+
     @Test func guidedMethodsUseDomainImplementationAndSharedApproval() async throws {
         var document = SBJAssistantDocument(id: "guided-methods", revision: 1, content: SBJStructureSampleModel(), isolation: .valueSemantic, allowsEditing: true)
         let snapshot = try SBJSemanticReadSnapshot(instance: document.content)
@@ -520,7 +594,7 @@ struct SBJAIBackendTests {
                     default: return false
                     }
                 })), backend: ScriptedBackend(), modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         coordinator.activate()
         defer { coordinator.deactivate() }
@@ -569,7 +643,7 @@ struct SBJAIBackendTests {
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
                 reasoning: .init(strategy: .customGuided(reasoning), semanticMatching: SBJAILexicalSemanticMatching())),
             backend: backend, modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         coordinator.activate()
         defer { coordinator.deactivate() }
@@ -629,7 +703,7 @@ struct SBJAIBackendTests {
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
                 reasoning: .init(strategy: .customGuided(reasoning), semanticMatching: SBJAILexicalSemanticMatching())),
             backend: backend, modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         coordinator.activate()
         defer { coordinator.deactivate() }
@@ -662,7 +736,7 @@ struct SBJAIBackendTests {
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
                 reasoning: .init(strategy: .customGuided(reasoning), semanticMatching: SBJAILexicalSemanticMatching())),
             backend: backend, modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         coordinator.activate()
         defer { coordinator.deactivate() }
@@ -700,7 +774,7 @@ struct SBJAIBackendTests {
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
                 reasoning: .init(strategy: .customGuided(reasoning), semanticMatching: SBJAILexicalSemanticMatching())),
             backend: ScriptedBackend(), modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })))
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil))
         }
         let report = try await SBJAIEvaluation.matrix(configurations: [config], scenarios: [scenario], repetitions: 2,
             timeoutPerTurn: .seconds(5), progress: { _ in }, checkpoint: { _ in checkpoints += 1 })
@@ -747,7 +821,7 @@ struct SBJAIBackendTests {
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
                 reasoning: .init(strategy: .customGuided(reasoning), semanticMatching: SBJAILexicalSemanticMatching())),
             backend: backend, modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         let item = SBJAIEvaluationCase(id: "guided", prompt: "Set servings to 6", expectedTool: nil, expectedPath: nil, expectedAnswer: nil, expectsProposal: true,
             expectedProposedChanges: [.init(field: "Servings", oldValue: "4", proposedValue: "6"),
@@ -774,7 +848,7 @@ struct SBJAIBackendTests {
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
                 reasoning: .init(strategy: .customGuided(reasoning), semanticMatching: SBJAILexicalSemanticMatching())),
             backend: backend, modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         coordinator.activate()
         defer { reasoning.resume(); coordinator.deactivate() }
@@ -803,7 +877,7 @@ struct SBJAIBackendTests {
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
                 reasoning: .init(strategy: .customGuided(reasoning), semanticMatching: SBJAILexicalSemanticMatching())),
             backend: backend, modelIsPrepared: false,
-            callbacks: .init(diagnostic: nil, displayError: { $0 })
+            callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil
         ))
         coordinator.activate()
         defer { reasoning.resume(); coordinator.deactivate() }

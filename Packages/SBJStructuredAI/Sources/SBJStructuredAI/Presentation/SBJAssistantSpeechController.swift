@@ -26,7 +26,7 @@ final class SBJAssistantSpeechController {
 	private var recognitionTask: SFSpeechRecognitionTask?
 	private var generation = 0
 
-	func start() async {
+	func start(vocabulary: SBJAssistantVocabulary) async {
 		guard !isListening else { return }
 		errorMessage = nil
 		generation += 1
@@ -36,7 +36,7 @@ final class SBJAssistantSpeechController {
 		}
 		guard currentGeneration == generation else { return }
 		guard permission == .authorized else {
-			errorMessage = SBJAssistantNomenclature.speechPermissionDenied.title
+			errorMessage = vocabulary.speechPermissionDenied.title
 			return
 		}
 		let audioPermission = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
@@ -44,11 +44,11 @@ final class SBJAssistantSpeechController {
 		}
 		guard currentGeneration == generation else { return }
 		guard audioPermission else {
-			errorMessage = SBJAssistantNomenclature.microphonePermissionDenied.title
+			errorMessage = vocabulary.microphonePermissionDenied.title
 			return
 		}
 		guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else {
-			errorMessage = SBJAssistantNomenclature.speechUnavailable.title
+			errorMessage = vocabulary.speechUnavailable.title
 			return
 		}
 		transcript = ""
@@ -123,7 +123,7 @@ final class SBJAssistantSpeechController {
 	var speaksResponses = false
 
 	init() {}
-	func start() async {}
+	func start(vocabulary: SBJAssistantVocabulary) async {}
 	func reset() {}
 	func stop() {}
 	func speak(_: String) {}

@@ -36,7 +36,7 @@ public struct SBJEditorView<Value: SBJStructuralMutationNode>: View {
         documentID: String? = nil,
         traversalOptions: SBJTraversalOptions = .editor,
         options: SBJEditorOptions = .init(),
-        isolation: SBJStructuralIsolation<Value>
+        isolation: SBJStructuralIsolation<Value> = .valueSemantic
     ) {
         self._value = value
         self.documentID = documentID

@@ -3,7 +3,7 @@ import SBJLocalization
 
 @MainActor
 struct SBJAssistantTranscriptView: View {
-    private typealias N = SBJAssistantNomenclature
+    @Environment(\.assistantVocabulary) private var N
     let messages: [SBJAssistantMessage]
     let diagnostics: [String]
     let showsDiagnostics: Bool

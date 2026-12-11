@@ -4,7 +4,7 @@ import Foundation
 public struct SBJAIGuidedConversation: Sendable, Equatable {
     public struct Turn: Codable, Sendable, Equatable {
         public enum Status: String, Codable, Sendable {
-            case read, clarification, response, denied, proposed, applied, rejected, discarded, approvalFailed
+            case read, clarification, response, denied, proposed, commandProposed, applied, rejected, discarded, approvalFailed
         }
         public let id: UUID
         public let revision: Int

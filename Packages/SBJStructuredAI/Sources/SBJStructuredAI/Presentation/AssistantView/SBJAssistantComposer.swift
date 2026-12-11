@@ -3,7 +3,7 @@ import SBJLocalization
 
 @MainActor
 struct SBJAssistantComposer<Accessory: View>: View {
-    private typealias N = SBJAssistantNomenclature
+    @Environment(\.assistantVocabulary) private var N
     @Bindable var draft: SBJAssistantDraft
     let inputFocused: FocusState<Bool>.Binding
     let speech: SBJAssistantSpeechController
@@ -125,7 +125,7 @@ struct SBJAssistantComposer<Accessory: View>: View {
     private var microphoneButton: some View {
         Button {
             if speech.isListening { speech.stop() }
-            else { Task { await speech.start() } }
+            else { Task { await speech.start(vocabulary: N) } }
         } label: {
             Label(speech.isListening ? N.stopDictation : N.startDictation)
                 .labelStyle(.iconOnly)

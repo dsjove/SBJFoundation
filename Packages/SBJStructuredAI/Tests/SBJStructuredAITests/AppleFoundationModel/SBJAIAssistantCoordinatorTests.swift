@@ -61,7 +61,7 @@ struct SBJAIAssistantCoordinatorTests {
         #expect(coordinator.messages.last?.speaker == .diagnostic)
         let expected = SBJJSONSchemaStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: context)
         #expect(coordinator.messages.last?.text == expected)
-        #expect(coordinator.exportText.contains(expected))
+        #expect(coordinator.exportText().contains(expected))
         #expect(coordinator.sessionInstructions == nil)
         #expect(coordinator.frameworkTranscript == nil)
         #expect(coordinator.feedback.events.isEmpty)

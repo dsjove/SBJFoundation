@@ -5,93 +5,64 @@ import SBJStructure
 /// Conversational boundary. Mutation transactions are independent of native tools.
 @MainActor
 @Observable
-final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssistantPresenting, SBJAIEvaluationObserving, SBJAIEvaluationConfiguring {
+final class SBJAIAssistantCoordinator<Root>: SBJAssistant, SBJAIEvaluationObserving, SBJAIEvaluationConfiguring {
     var availabilityState: SBJAssistantState {
         context.configuration.reasoning.strategy.usesGuidedReasoning && guidedReasoning == nil ? .unsupported : backend.availabilityState
     }
     var availabilityProviderName: String? { backend.providerName }
     func availabilityMessage(for state: SBJAssistantState) -> String? { backend.availabilityMessage(for: state) }
+    var commands: SBJAICommandExecution? { context.commands }
     let feedback = SBJAssistantFeedback()
     private(set) var messages: [SBJAssistantMessage] = []
     var pendingProposal: SBJStructuralChangeSummary? { transaction.summary }
     var isPersisting: Bool { transaction.isPersisting }
     private let supportsMutation: Bool
     private let transaction: SBJAssistantTransaction<Root>
-    private(set) var isResponding = false
+    private let requestState = SBJAIRequestLifecycle()
+    var isResponding: Bool { requestState.isResponding }
+    var currentTurnID: UUID { requestState.turnID }
     private(set) var isActive = false
-    private(set) var currentTurnID = UUID()
+    private let sessionState = SBJAISessionState()
     /// Available for inspection without parsing the native session transcript.
-    private(set) var structureContext: SBJSemanticReadSnapshot?
-    // Encoding diagnostics are properties of an immutable prepared snapshot.
-    // Do not re-encode the complete model when SwiftUI reads presentation state.
-    @ObservationIgnored private var snapshotDiagnosticCache: [String]?
+    var structureContext: SBJSemanticReadSnapshot? { sessionState.structureContext }
+    var sessionInstructions: String? { sessionState.sessionInstructions }
+    private let diagnosticsState = SBJAICoordinatorDiagnostics()
     var frameworkDiagnostics: [String] {
-        guard let snapshot = structureContext else { return [SBJAIBuildIdentity.diagnostic] + executionDiagnostics }
-        let lines: [String]
-        if let cached = snapshotDiagnosticCache {
-            lines = cached
-        } else {
-            lines = snapshotDiagnostics(for: snapshot)
-            snapshotDiagnosticCache = lines
-        }
-        return lines + tokenDiagnostics + executionDiagnostics
+        diagnosticsState.lines(snapshot: sessionState.structureContext, encoding: structuralEncoding,
+                               matchingName: context.configuration.reasoning.semanticMatching.name)
     }
-
-    private func snapshotDiagnostics(for context: SBJSemanticReadSnapshot) -> [String] {
-        [
-            SBJAIBuildIdentity.diagnostic,
-            "Guided capabilities: selectable semantic addresses, separate evidence, reference-only synthesis, full template nomenclature.",
-            "Static structure: \(context.rootType), \(context.declarationCount) declarations, \(context.entries.count) snapshot nodes",
-            "Structural encoding: \(structuralEncoding.name)",
-            "Semantic index: \(context.semanticIndex.entries.count) entries, strategy: \(self.context.configuration.reasoning.semanticMatching.name)",
-            "Encoded schema: \(structuralEncoding.encodeKeyPaths(context).utf8.count) UTF-8 bytes",
-            "Encoded document (\(structuralEncoding.includeDocumentInInstructions ? "requested by encoding" : "not requested by encoding")): \(structuralEncoding.encodeDocument(context).utf8.count) UTF-8 bytes",
-        ]
-    }
-    private(set) var frameworkTranscript: String?
-    var canSubmit: Bool { isActive && !isResponding && !isPersisting && pendingProposal == nil && hasDocument && availabilityState == .ready }
+    var frameworkTranscript: String? { diagnosticsState.frameworkTranscript }
+    var evaluationToolCalls: [SBJAIEvaluationToolCall] { diagnosticsState.evaluationToolCalls }
+    var evaluationMetrics: SBJAIEvaluationTurnMetrics { diagnosticsState.evaluationMetrics }
+    var canSubmit: Bool { isActive && !requestState.isResponding && !isPersisting && pendingProposal == nil && commands?.pendingReview == nil && hasDocument && availabilityState == .ready }
     var canApprove: Bool { isActive && transaction.canApprove }
     var hasDocument: Bool { snapshot() != nil }
     var feedbackRevision: Int { snapshot()?.revision ?? -1 }
 
     private let context: SBJAIContext<Root>
     private let guidedReasoning: (any SBJAIGuidedReasoning)?
-    private(set) var guidedConversation = SBJAIGuidedConversation()
-    private var guidedConversationDocumentID: String?
+    private let history = SBJAIGuidedHistory()
+    var guidedConversation: SBJAIGuidedConversation { history.conversation }
 
-    private func resetGuidedConversation() {
-        guidedConversation = .init()
-        guidedConversationDocumentID = nil
-    }
-
-    private func bindGuidedConversation(to documentID: String?) {
-        guard guidedReasoning != nil, guidedConversationDocumentID != documentID else { return }
-        resetGuidedConversation()
-        guidedConversationDocumentID = documentID
+    private func bindHistory(to documentID: String?) {
+        guard guidedReasoning != nil else { return }
+        history.bind(to: documentID)
     }
 
     private func finishGuidedProposal(_ status: SBJAIGuidedConversation.Turn.Status) {
         guard guidedReasoning != nil else { return }
         let current = snapshot()
-        guidedConversation.finishProposal(id: currentTurnID, status: status,
-            revision: current?.id == guidedConversationDocumentID ? current?.revision : nil)
+        history.finishProposal(id: requestState.turnID, status: status, documentID: current?.id, revision: current?.revision)
     }
     private var snapshot: @MainActor () -> SBJAssistantDocument<Root>? { context.snapshot }
     private var diagnostic: (@MainActor (SBJAssistantDiagnostic, UUID, Int) -> Void)? { context.callbacks.diagnostic }
     var instructions: String { context.instructions(allowsMutation: snapshot().map { allowsMutation(for: $0) } ?? false).base }
-    private var tokenDiagnostics: [String] = []
     private var domainInstructions: String { context.configuration.domainInstructions }
     private var backend: any SBJAIBackend { context.backend }
-    private var registeredToolNames: [String] = []
-    private var toolTrace: SBJAIToolTrace?
-    private var executionDiagnostics: [String] = []
-    @ObservationIgnored private var activeGuidedTrace: SBJAIGuidedRequestTrace?
-    private(set) var evaluationToolCalls: [SBJAIEvaluationToolCall] = []
-    private(set) var evaluationMetrics = SBJAIEvaluationTurnMetrics()
     private var evaluationContextMode: SBJAIEvaluationContextMode = .automatic
 
     func configureEvaluationContext(_ mode: SBJAIEvaluationContextMode) -> Bool {
-        guard !isActive, !isResponding, session == nil, preparationTask == nil else { return false }
+        guard !isActive, !requestState.isResponding, sessionState.session == nil, preparation.task == nil else { return false }
         if context.configuration.reasoning.strategy.usesGuidedReasoning {
             // Native session schema overrides are not guided projection controls.
             if case .automatic = mode { return true }
@@ -100,39 +71,19 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
         evaluationContextMode = mode
         return true
     }
-    private var activeTraceAttempt: (trace: SBJAIToolTrace, offset: Int, attempt: Int)?
     private var structuralEncoding: any SBJStructuralEncoding { context.configuration.structure.encoding }
     private var traversalOptions: SBJTraversalOptions { context.configuration.structure.traversalOptions }
-    private var session: (any SBJAISession)?
-    private var preparationTask: Task<Void, Error>?
-    private var preparationID: UUID?
-    private var didPrepareModel: Bool
-    private(set) var sessionInstructions: String?
-    private var completedTranscript: (any SBJAIHistory)?
-    private var activeRequest: Task<Void, Never>?
-    private var generation = 0
+    private let preparation: SBJAISessionPreparation
     // A native tool may suspend while the presentation reviews a proposal.
     // Scope the waiter and tool adapters to this request/session, not the model's text.
-    @ObservationIgnored private var mutationWaiter: (id: UUID, continuation: CheckedContinuation<String, any Error>)?
+    private let mutationWaiter = SBJAIMutationWaiter()
     private var mutationAttempted = false
-    private var mutationCommittedVersion: DocumentVersion?
-    private var sessionToolID: UUID?
-    private struct DocumentVersion: Equatable, Sendable {
-        let id: String
-        let revision: Int
-        let allowsEditing: Bool
-        init(_ document: SBJAssistantDocument<Root>) {
-            id = document.id
-            revision = document.revision
-            allowsEditing = document.allowsEditing
-        }
-    }
-    private var sessionDocument: DocumentVersion?
+    private var mutationCommittedVersion: SBJAIDocumentVersion?
 
     init(context: SBJAIContext<Root>) {
         self.context = context
         self.guidedReasoning = context.configuration.reasoning.strategy.resolve(using: context.backend)
-        self.didPrepareModel = context.modelIsPrepared
+        self.preparation = SBJAISessionPreparation(modelIsPrepared: context.modelIsPrepared)
         self.supportsMutation = context.persist != nil && Root.self is any SBJMutableStructure.Type
         self.transaction = SBJAssistantTransaction(snapshot: context.snapshot, persist: context.persist)
     }
@@ -142,10 +93,10 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
     func activate() {
         guard !isActive else { return }
         isActive = true
-        resetGuidedConversation()
-        completedTranscript = nil
+        history.reset()
+        sessionState.completedTranscript = nil
         messages = []
-        frameworkTranscript = nil
+        diagnosticsState.frameworkTranscript = nil
         prewarm()
     }
 
@@ -153,50 +104,56 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
         guard isActive else { return }
         invalidateRequest()
         clearDocumentContext()
-        resetGuidedConversation()
+        history.reset()
         messages.removeAll()
-        currentTurnID = UUID()
+        requestState.resetTurnIdentity()
         feedback.deleteAll()
         prewarm()
     }
 
     func deactivate() {
-        guard isActive || session != nil || structureContext != nil else { return }
+        guard isActive || sessionState.session != nil || sessionState.structureContext != nil else { return }
         invalidateRequest()
         isActive = false
         clearDocumentContext()
-        resetGuidedConversation()
+        history.reset()
     }
 
     /// Native tools capture an immutable snapshot for one document version.
     /// A different document/revision requires a new snapshot and session.
     func synchronize() {
+        if let review = commands?.pendingReview, review.id == requestState.turnID {
+            let current = snapshot()
+            if current?.id != review.selection.documentID || current?.revision != review.selection.revision {
+                commands?.discardReview(id: review.id)
+            }
+        }
         guard !isPersisting else { return }
         if transaction.synchronize() {
             finishGuidedProposal(.discarded)
-            let documentChanged = sessionDocument?.id != snapshot()?.id
+            let documentChanged = sessionState.sessionDocument?.id != snapshot()?.id
             invalidateRequest()
             clearDocumentContext()
             if documentChanged {
                 messages = []
-                bindGuidedConversation(to: snapshot()?.id)
+                bindHistory(to: snapshot()?.id)
             }
             else { messages.append(.init(speaker: .error, text: "The document changed. Please request the edit again.")) }
             return
         }
         // History is scoped independently of a prepared snapshot, which is
         // cleared after an approved mutation or a same-document revision.
-        if guidedReasoning != nil, let historicalID = guidedConversationDocumentID,
+        if guidedReasoning != nil, let historicalID = history.documentID,
            historicalID != snapshot()?.id {
-            bindGuidedConversation(to: snapshot()?.id)
+            bindHistory(to: snapshot()?.id)
             messages = []
         }
-        guard let previous = sessionDocument else { return }
-        let current = snapshot().map(DocumentVersion.init)
+        guard let previous = sessionState.sessionDocument else { return }
+        let current = snapshot().map(SBJAIDocumentVersion.init)
         guard current != previous else { return }
         // The approved write is the only allowed version transition during a turn.
-        if isResponding, let committed = mutationCommittedVersion, current == committed { return }
-        let wasResponding = isResponding
+        if requestState.isResponding, let committed = mutationCommittedVersion, current == committed { return }
+        let wasResponding = requestState.isResponding
         invalidateRequest()
         clearDocumentContext()
         if current?.id != previous.id {
@@ -239,7 +196,7 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                     _ = try stageMutation(document: document, location: proposal.location,
                                           replacement: proposal.replacement)
                     mutationAttempted = true
-                    mutationWaiter = (id, continuation)
+                    mutationWaiter.install(id: id, continuation: continuation)
                 } catch { continuation.resume(throwing: error) }
             }
         } onCancel: { [weak self] in
@@ -248,35 +205,33 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
     }
 
     private func finishMutation(_ result: Result<String, any Error>) {
-        guard let waiter = mutationWaiter else { return }
-        mutationWaiter = nil
-        waiter.continuation.resume(with: result)
+        mutationWaiter.finish(result)
     }
 
     private func cancelMutationWaiter(id: UUID) {
-        guard mutationWaiter?.id == id else { return }
+        guard mutationWaiter.matches(id) else { return }
         transaction.discardPending()
         finishMutation(.failure(CancellationError()))
     }
 
     func approve() {
         guard canApprove, pendingProposal != nil else { return }
-        let request = generation
+        let request = requestState.generation
         let documentID = snapshot()?.id
         transaction.approve { [weak self] outcome in
-            guard let self, self.isActive, self.generation == request else { return }
+            guard let self, self.isActive, self.requestState.generation == request else { return }
             guard self.snapshot()?.id == documentID else {
                 self.finishMutation(.failure(SBJAssistantTransaction<Root>.Failure.staleProposal))
                 return
             }
             switch outcome {
             case .applied:
-                self.mutationCommittedVersion = self.snapshot().map(DocumentVersion.init)
+                self.mutationCommittedVersion = self.snapshot().map(SBJAIDocumentVersion.init)
                 self.finishGuidedProposal(.applied)
                 self.emit("proposal.applied")
                 self.messages.append(.init(speaker: .assistant, text: "Changes applied."))
                 self.finishMutation(.success(SBJAINativeToolGuidance.mutationApplied))
-                if !self.isResponding { self.clearDocumentContext() }
+                if !self.requestState.isResponding { self.clearDocumentContext() }
             case .failed(let error):
                 self.finishGuidedProposal(.approvalFailed)
                 self.emit("proposal.approvalFailed")
@@ -298,51 +253,39 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
     /// activation and during a conversation; unavailable, busy, or already-created
     /// sessions are left alone. This is a best-effort hint, not a readiness guarantee.
     func prewarm() {
-        guard availabilityState == .ready, !isResponding, !isPersisting, pendingProposal == nil else { return }
+        guard availabilityState == .ready, !requestState.isResponding, !isPersisting, pendingProposal == nil else { return }
         synchronize()
         guard let source = snapshot(), availabilityState.canPrewarm(
-            hasSession: session != nil || (guidedReasoning != nil && sessionInstructions != nil), isResponding: isResponding
+            hasSession: sessionState.session != nil || (guidedReasoning != nil && sessionState.sessionInstructions != nil), isResponding: requestState.isResponding
         ) else { return }
         // The actual session is created only after the native tokenizer has
         // selected a structural representation that leaves space for inference.
         do { _ = try startPreparation(for: source.detached()) }
-        catch { executionDiagnostics.append(error.localizedDescription) }
+        catch { diagnosticsState.executionDiagnostics.append(error.localizedDescription) }
     }
 
     private func startPreparation(for document: SBJAssistantDocument<Root>) throws -> Task<Void, Error>? {
-        let version = DocumentVersion(document)
-        bindGuidedConversation(to: version.id)
-        if sessionDocument != version {
+        let version = SBJAIDocumentVersion(document)
+        bindHistory(to: version.id)
+        if sessionState.sessionDocument != version {
             clearDocumentContext()
-            structureContext = try SBJSemanticReadSnapshot(instance: document.content, traversalOptions: traversalOptions)
-            sessionDocument = version
+            try sessionState.bind(document: document, options: traversalOptions)
         }
-        if session != nil { return nil }
-        if let preparationTask { return preparationTask }
-        guard let context = structureContext else { throw SBJSemanticReadError.noDocument }
+        if sessionState.session != nil { return nil }
+        if let task = preparation.task { return task }
+        guard let context = sessionState.structureContext else { throw SBJSemanticReadError.noDocument }
         if guidedReasoning != nil { return startGuidedPreparation(for: document, snapshot: context, version: version) }
         let toolID = UUID()
-        sessionToolID = toolID
+        sessionState.sessionToolID = toolID
         let tools = sessionTools(context, document: document, id: toolID)
-        if let sessionInstructions {
-            installSession(tools: tools, text: sessionInstructions)
+        if let instructions = sessionState.sessionInstructions {
+            installSession(tools: tools, text: instructions)
             return nil
         }
-        let id = UUID()
-        preparationID = id
-        let task = Task<Void, Error> { @MainActor [weak self] in
+        return preparation.start { [weak self] id in
             guard let self else { throw CancellationError() }
-            defer {
-                if self.preparationID == id {
-                    self.preparationTask = nil
-                    self.preparationID = nil
-                }
-            }
             let preparationStarted = ContinuousClock.now
-            if !self.didPrepareModel {
-                try await self.backend.prepare()
-                self.didPrepareModel = true
-            }
+            try await self.preparation.prepareModel(using: self.backend, id: id)
             let modelDuration = preparationStarted.duration(to: .now)
             let semanticStarted = ContinuousClock.now
             do { try await self.context.configuration.reasoning.semanticMatching.prepare() }
@@ -350,54 +293,47 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
             catch { try Task.checkCancellation() } // Search can still use lexical matching.
             let semanticDuration = semanticStarted.duration(to: .now)
             let preflightStarted = ContinuousClock.now
-            let selected = try await self.prepareInstructions(context, tools: tools, allowsMutation: self.allowsMutation(for: document))
+            let instructionPreparation = SBJAIInstructionPreparation(contextProvider: self.context, evaluationContextMode: self.evaluationContextMode)
+            let selected: (text: String, diagnostics: [String])
+            do {
+                selected = try await instructionPreparation.prepare(context, tools: tools, allowsMutation: self.allowsMutation(for: document))
+            } catch let failure as SBJAIInstructionBudgetFailure {
+                guard self.preparation.isCurrent(id), self.sessionState.sessionDocument == version,
+                      self.snapshot().map(SBJAIDocumentVersion.init) == version else { throw CancellationError() }
+                self.diagnosticsState.tokenDiagnostics = failure.diagnostics
+                throw failure
+            }
             try Task.checkCancellation()
-            guard self.preparationID == id, self.sessionDocument == version,
-                  self.snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
-            self.sessionInstructions = selected.text
-            self.tokenDiagnostics = selected.diagnostics + [
+            guard self.preparation.isCurrent(id), self.sessionState.sessionDocument == version,
+                  self.snapshot().map(SBJAIDocumentVersion.init) == version else { throw CancellationError() }
+            self.sessionState.sessionInstructions = selected.text
+            self.diagnosticsState.tokenDiagnostics = selected.diagnostics + [
                 "Session model preparation/check duration: \(modelDuration)",
                 "Semantic matching preparation: \(self.context.configuration.reasoning.semanticMatching.name), \(semanticDuration)",
                 "Session token preflight duration: \(preflightStarted.duration(to: .now))"
             ]
             self.installSession(tools: tools, text: selected.text)
         }
-        preparationTask = task
-        return task
     }
 
     private func startGuidedPreparation(for document: SBJAssistantDocument<Root>, snapshot: SBJSemanticReadSnapshot,
-                                        version: DocumentVersion) -> Task<Void, Error>? {
-        if sessionInstructions != nil { return nil }
-        let id = UUID()
-        preparationID = id
-        let task = Task<Void, Error> { @MainActor [weak self] in
+                                        version: SBJAIDocumentVersion) -> Task<Void, Error>? {
+        if sessionState.sessionInstructions != nil { return nil }
+        return preparation.start { [weak self] id in
             guard let self else { throw CancellationError() }
-            defer {
-                if self.preparationID == id {
-                    self.preparationTask = nil
-                    self.preparationID = nil
-                }
-            }
-            if !self.didPrepareModel {
-                try await self.backend.prepare()
-                try Task.checkCancellation()
-                self.didPrepareModel = true
-            }
+            try await self.preparation.prepareModel(using: self.backend, id: id)
             do { try await self.context.configuration.reasoning.semanticMatching.prepare() }
             catch is CancellationError { throw CancellationError() }
             catch { try Task.checkCancellation() }
             try Task.checkCancellation()
-            guard self.preparationID == id, self.sessionDocument == version,
-                  self.snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
+            guard self.preparation.isCurrent(id), self.sessionState.sessionDocument == version,
+                  self.snapshot().map(SBJAIDocumentVersion.init) == version else { throw CancellationError() }
             // Preview only: each guided inference constructs its own bounded projection.
-            self.sessionInstructions = SBJAIInterpretationRequest(expression: "", domain: self.domainInstructions,
+            self.sessionState.sessionInstructions = SBJAIInterpretationRequest(expression: "", domain: self.domainInstructions,
                 allowsMutation: self.allowsMutation(for: document), index: snapshot.guidedSemanticIndex,
                 candidates: [], declarationLimit: 100).instructions
-            self.tokenDiagnostics = ["Reasoning strategy: guided (bounded semantic conversation; no native session)."]
+            self.diagnosticsState.tokenDiagnostics = ["Reasoning strategy: guided (bounded semantic conversation; no native session)."]
         }
-        preparationTask = task
-        return task
     }
 
     private func allowsMutation(for document: SBJAssistantDocument<Root>) -> Bool {
@@ -405,14 +341,14 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
     }
 
     func sessionTools(_ context: SBJSemanticReadSnapshot, document: SBJAssistantDocument<Root>, id: UUID) -> any SBJAISessionTools {
-        let version = DocumentVersion(document)
+        let version = SBJAIDocumentVersion(document)
         let current: @MainActor @Sendable () -> Bool = { [weak self] in
             guard let self else { return false }
-            return self.sessionToolID == id && self.isActive && self.isResponding && !self.mutationAttempted &&
-                self.snapshot().map(DocumentVersion.init) == version
+            return self.sessionState.sessionToolID == id && self.isActive && self.requestState.isResponding && !self.mutationAttempted &&
+                self.snapshot().map(SBJAIDocumentVersion.init) == version
         }
         let trace = SBJAIToolTrace()
-        toolTrace = trace
+        diagnosticsState.toolTrace = trace
         let encoding = structuralEncoding
         let leaf: (@MainActor @Sendable ([String], String) async throws -> String)?
         let collection: (@MainActor @Sendable (SBJCollectionMutationRequest) async throws -> String)?
@@ -434,36 +370,26 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
     }
 
     private func installSession(tools: any SBJAISessionTools, text: String) {
-        registeredToolNames = tools.descriptors.map(\.name)
-        let next = tools.makeSession(instructions: text, history: completedTranscript)
-        session = next
-        recordNativeToolDiagnostics(next.history, expected: registeredToolNames)
-        tokenDiagnostics.removeAll { $0.hasPrefix("Native tool definition:") }
-        tokenDiagnostics += next.history.toolDefinitionDiagnostics
+        diagnosticsState.registeredToolNames = tools.descriptors.map(\.name)
+        let next = sessionState.install(tools: tools, instructions: text)
+        diagnosticsState.recordNativeToolDiagnostics(next.history, expected: diagnosticsState.registeredToolNames)
+        diagnosticsState.tokenDiagnostics.removeAll { $0.hasPrefix("Native tool definition:") }
+        diagnosticsState.tokenDiagnostics += next.history.toolDefinitionDiagnostics
         let started = ContinuousClock.now
         next.prewarm()
-        tokenDiagnostics.removeAll { $0.hasPrefix("Native prewarm hint duration:") }
-        tokenDiagnostics.append("Native prewarm hint duration: \(started.duration(to: .now))")
-    }
-
-    private func recordNativeToolDiagnostics(_ transcript: any SBJAIHistory, expected: [String]) {
-        let native = transcript.toolNames
-        tokenDiagnostics.removeAll { $0.hasPrefix("Native transcript tools:") || $0.hasPrefix("Tool registration mismatch:") }
-        tokenDiagnostics.append("Native transcript tools: " + (native.isEmpty ? "(none reported)" : native.joined(separator: ", ")))
-        if Set(expected) != Set(native) {
-            tokenDiagnostics.append("Tool registration mismatch: expected " + expected.joined(separator: ", "))
-        }
+        diagnosticsState.tokenDiagnostics.removeAll { $0.hasPrefix("Native prewarm hint duration:") }
+        diagnosticsState.tokenDiagnostics.append("Native prewarm hint duration: \(started.duration(to: .now))")
     }
 
     private func conversationSession(for document: SBJAssistantDocument<Root>) async throws -> any SBJAISession {
         let preparation = try startPreparation(for: document)
         try await preparation?.value
         try Task.checkCancellation()
-        guard sessionDocument == DocumentVersion(document), let session else { throw CancellationError() }
+        guard sessionState.sessionDocument == SBJAIDocumentVersion(document), let session = sessionState.session else { throw CancellationError() }
         return session
     }
 
-    var canPrintInstructions: Bool { hasDocument && !isResponding }
+    var canPrintInstructions: Bool { hasDocument && !requestState.isResponding }
 
     /// Inspect the exact candidate instructions, even before native session installation.
     /// Local conversation diagnostic only; do not send to the model or feedback collector.
@@ -472,7 +398,7 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
         do {
             let document = try source.detached()
             let context: SBJSemanticReadSnapshot
-            if sessionDocument == DocumentVersion(document), let existing = structureContext {
+            if sessionState.sessionDocument == SBJAIDocumentVersion(document), let existing = sessionState.structureContext {
                 context = existing
             } else {
                 context = try SBJSemanticReadSnapshot(instance: document.content, traversalOptions: traversalOptions)
@@ -484,164 +410,73 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                 messages.append(.init(speaker: .diagnostic, text: "Guided instruction preview (projection varies per request):\n" + preview.instructions))
                 return
             }
-            let text = sessionDocument == DocumentVersion(document) ? (sessionInstructions ?? self.context.instructions(allowsMutation: allowsMutation(for: document)).complete(snapshot: context)) : self.context.instructions(allowsMutation: allowsMutation(for: document)).complete(snapshot: context)
+            let text = sessionState.sessionDocument == SBJAIDocumentVersion(document) ? (sessionState.sessionInstructions ?? self.context.instructions(allowsMutation: allowsMutation(for: document)).complete(snapshot: context)) : self.context.instructions(allowsMutation: allowsMutation(for: document)).complete(snapshot: context)
             messages.append(.init(speaker: .diagnostic, text: text))
         } catch {
             messages.append(.init(speaker: .diagnostic, text: error.localizedDescription))
         }
     }
 
-    /// Measure the complete schema before prewarming. Never silently truncate it.
-    private func prepareInstructions(_ context: SBJSemanticReadSnapshot, tools: any SBJAISessionTools, allowsMutation: Bool) async throws -> (text: String, diagnostics: [String]) {
-        let composition = self.context.instructions(allowsMutation: allowsMutation)
-        let full = composition.complete(snapshot: context)
-        let toolTokens = try await optionalMetric { try await tools.tokenCount() }
-        let fullTokens = try await optionalMetric { try await backend.instructionTokenCount(for: full) }
-        let capacity = try await optionalMetric { try await backend.contextCapacity() }
-        let baseTokens = try await optionalMetric { try await backend.instructionTokenCount(for: composition.base) }
-        let appTokens = try await optionalMetric { try await backend.instructionTokenCount(for: domainInstructions) }
-        let packageTokens = try await optionalMetric { try await backend.instructionTokenCount(for: composition.package) }
-        let structure = structuralEncoding.encodeKeyPaths(context)
-        let structureTokens = try await optionalMetric { try await backend.instructionTokenCount(for: structure) }
-        var diagnostics = [
-            "Static declarations: \(context.declarationCount)",
-            "Expanded key paths: \(context.schemaEntries().count)",
-            "Snapshot nodes: \(context.entries.count)",
-            "Selected model: \(backend.providerName)",
-            "Configured tools: \(tools.descriptors.map(\.name).joined(separator: ", "))"
-        ]
-        diagnostics += backend.capabilityDiagnostics
-        for (index, tool) in tools.descriptors.enumerated() {
-            let count = try await optionalMetric { try await tools.tokenCount(at: index) }
-            diagnostics.append("Registered tool: \(tool.name)\nDescription: \(tool.description)\nIncludes schema in instructions: \(tool.includesSchemaInInstructions)\nStandalone token estimate: \(count.map { "\($0) tokens" } ?? "not reported")")
-        }
-        for (label, value) in [("Model context capacity", capacity), ("Application instructions", appTokens),
-            ("Package instructions", packageTokens), ("Encoded schema", structureTokens),
-            ("Base instructions", baseTokens), ("Complete structural instructions", fullTokens),
-            ("Registered tools (include argument schemas)", toolTokens)] {
-            diagnostics.append("\(label): \(value.map { "\($0) tokens" } ?? "not reported")")
-        }
-        try Task.checkCancellation()
-        switch evaluationContextMode {
-        case .automatic: break
-        case .complete:
-            return (full, diagnostics + ["Structure delivery: evaluation forced complete schema."])
-        case .outline(let rootLimit):
-            let limit = max(0, rootLimit)
-            let reduced = composition.reduced(snapshot: context, rootLimit: limit)
-            return (reduced, diagnostics + ["Structure delivery: evaluation forced outline (up to \(limit) root paths)."])
-        }
-        if let fullTokens, let toolTokens, let capacity {
-            let total = fullTokens + toolTokens
-            diagnostics.append("Initial context component sum (estimate): \(total) tokens")
-            diagnostics.append("Estimated remaining context: \(capacity - total) tokens")
-            if !SBJAIAdaptiveContext.fits(instructions: fullTokens, tools: toolTokens, capacity: capacity) {
-                // Preserve the entire domain, while reducing only structural context.
-                // The root browser remains available even when no outline fits.
-                for limit in [24, 12, 6, 0] {
-                    let reduced = composition.reduced(snapshot: context, rootLimit: limit)
-                    guard let measured = try await optionalMetric({ try await backend.instructionTokenCount(for: reduced) }) else { continue }
-                    if SBJAIAdaptiveContext.fits(instructions: measured, tools: toolTokens, capacity: capacity) {
-                        diagnostics.append("Structure delivery: adaptive outline (up to \(limit) root paths); \(measured) instruction tokens; full domain retained.")
-                        diagnostics.append("Estimated remaining context after adaptation: \(capacity - measured - toolTokens) tokens")
-                        return (reduced, diagnostics)
-                    }
-                }
-                // If even the minimum context cannot leave the preferred reserve,
-                // accept it only when there is still some generation space.
-                let minimal = composition.reduced(snapshot: context, rootLimit: 0)
-                if let measured = try await optionalMetric({ try await backend.instructionTokenCount(for: minimal) }),
-                   toolTokens < capacity, measured < capacity - toolTokens {
-                    diagnostics.append("Structure delivery: root discovery only; limited generation headroom.")
-                    return (minimal, diagnostics)
-                }
-                // A tiny provider may fit the complete schema but not the longer
-                // discovery policy. Preserve the complete schema in that case.
-                if total < capacity { return (full, diagnostics + ["Structure delivery: full, limited generation headroom."]) }
-                tokenDiagnostics = diagnostics
-                throw StructuralContextError.structureTooLarge(tokens: total, capacity: capacity)
-            }
-        } else {
-            diagnostics.append("Context preflight incomplete; relying on provider limits and session recovery.")
-        }
-        return (full, diagnostics + ["Structure delivery: \(structuralEncoding.name)"])
-    }
-
-    private func optionalMetric(_ read: () async throws -> Int?) async throws -> Int? {
-        do { return try await read() }
-        catch is CancellationError { throw CancellationError() }
-        catch { return nil }
-    }
-
     private enum StructuralContextError: LocalizedError {
-        case structureTooLarge(tokens: Int, capacity: Int)
         case mutationTurnExceeded
         var errorDescription: String? {
-            switch self {
-            case .mutationTurnExceeded: "The model ran out of context after a mutation request. The review outcome is shown in the conversation; the request was not replayed."
-            case .structureTooLarge(let tokens, let capacity):
-                "The complete structural instructions and registered tools require approximately \(tokens) tokens; model context capacity is \(capacity). Even adaptive structural discovery could not fit the domain and tools."
-            }
+            "The model ran out of context after a mutation request. The review outcome is shown in the conversation; the request was not replayed."
         }
     }
 
     func submit(_ text: String) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         // Do not accept a new request while a prior native request is active.
-        guard !isResponding else { return }
+        guard !requestState.isResponding else { return }
         synchronize()
         guard canSubmit, !question.isEmpty, let source = snapshot() else { return }
         let document: SBJAssistantDocument<Root>
         do { document = try source.detached() }
         catch { messages.append(.init(speaker: .error, text: error.localizedDescription)); return }
-        let version = DocumentVersion(document)
+        let version = SBJAIDocumentVersion(document)
         mutationAttempted = false
         mutationCommittedVersion = nil
-        generation += 1
-        let request = generation
-        currentTurnID = UUID()
-        executionDiagnostics = []
+        let request = requestState.begin()
         let guidedTrace = guidedReasoning == nil ? nil : SBJAIGuidedRequestTrace()
-        activeGuidedTrace = guidedTrace
-        evaluationToolCalls = []
-        evaluationMetrics = .init()
-        isResponding = true
+        diagnosticsState.beginTurn(guidedTrace: guidedTrace)
         messages.append(.init(speaker: .user, text: question))
-        activeRequest = Task { [weak self] in
-            guard let self, self.generation == request, !Task.isCancelled else { return }
+        requestState.run(request) { [weak self] in
+            guard let self, self.requestState.generation == request, !Task.isCancelled else { return }
             let started = ContinuousClock.now
             var failedTranscript: String?
             var latestSession: (any SBJAISession)?
             var retainGuidedProposal = false
             defer {
-                if self.generation == request {
-                    if !retainGuidedProposal { self.transaction.discardPending() }
+                if self.requestState.generation == request {
+                    if !retainGuidedProposal {
+                        self.transaction.discardPending()
+                        self.commands?.discardReview(id: self.requestState.turnID)
+                    }
                     self.finishMutation(.failure(CancellationError()))
-                    self.isResponding = false
-                    self.activeRequest = nil
-                    let latest = latestSession.map { $0.history.diagnosticText } ?? self.completedTranscript.map { $0.diagnosticText }
+                    self.requestState.finish(request)
+                    let latest = latestSession.map { $0.history.diagnosticText } ?? self.sessionState.completedTranscript.map { $0.diagnosticText }
                     let transcripts = [failedTranscript.map { "Before recovery:\n" + $0 }, latest.map { failedTranscript == nil ? $0 : "After recovery:\n" + $0 }].compactMap { $0 }
                     // A committed mutation must never leave a session backed by the old snapshot.
                     if self.mutationCommittedVersion != nil {
-                        let trace = self.executionDiagnostics
+                        let trace = self.diagnosticsState.executionDiagnostics
                         self.clearDocumentContext()
-                        self.executionDiagnostics = trace
+                        self.diagnosticsState.executionDiagnostics = trace
                     }
                     self.mutationCommittedVersion = nil
                     // Do not publish a previous document's trace after a version change.
-                    if let guidedTrace, self.snapshot().map(DocumentVersion.init) == version {
-                        self.executionDiagnostics += guidedTrace.lines
+                    if let guidedTrace, self.snapshot().map(SBJAIDocumentVersion.init) == version {
+                        self.diagnosticsState.executionDiagnostics += guidedTrace.lines
                     }
-                    self.activeGuidedTrace = nil
-                    self.frameworkTranscript = transcripts.isEmpty ? nil : transcripts.joined(separator: "\n\n")
-                    self.tokenDiagnostics.removeAll { $0.hasPrefix("Latest request duration:") }
-                    self.tokenDiagnostics.append("Latest request duration: \(started.duration(to: .now))")
+                    self.diagnosticsState.activeGuidedTrace = nil
+                    self.diagnosticsState.frameworkTranscript = transcripts.isEmpty ? nil : transcripts.joined(separator: "\n\n")
+                    self.diagnosticsState.tokenDiagnostics.removeAll { $0.hasPrefix("Latest request duration:") }
+                    self.diagnosticsState.tokenDiagnostics.append("Latest request duration: \(started.duration(to: .now))")
                 }
             }
             do {
                 // The host may change documents before this task starts. Never
                 // build or answer against a stale captured document version.
-                guard self.snapshot().map(DocumentVersion.init) == version else {
+                guard self.snapshot().map(SBJAIDocumentVersion.init) == version else {
                     self.discardStaleDocument(version)
                     self.messages.append(.init(speaker: .error, text: "The document changed before the query. Ask again."))
                     return
@@ -654,28 +489,28 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                 }
                 var session = try await self.conversationSession(for: document)
                 latestSession = session
-                self.tokenDiagnostics.removeAll {
+                self.diagnosticsState.tokenDiagnostics.removeAll {
                     $0.hasPrefix("Latest user question:") || $0.hasPrefix("Latest submitted prompt:") || $0.hasPrefix("Latest retry prompt:") || $0.hasPrefix("Latest input language:") || $0.hasPrefix("Latest automatic retrieval:")
                 }
                 if let questionTokens = try? await self.backend.tokenCount(for: question) {
-                    guard self.generation == request, !Task.isCancelled else { return }
-                    self.evaluationMetrics.questionTokens = questionTokens
-                    self.tokenDiagnostics.append("Latest user question: \(questionTokens) tokens")
+                    guard self.requestState.generation == request, !Task.isCancelled else { return }
+                    self.diagnosticsState.evaluationMetrics.questionTokens = questionTokens
+                    self.diagnosticsState.tokenDiagnostics.append("Latest user question: \(questionTokens) tokens")
                 }
                 let prompt = try await self.augmentedPrompt(question)
-                if let promptTokens = try await self.optionalMetric({ try await self.backend.tokenCount(for: prompt) }) {
-                    guard self.generation == request, !Task.isCancelled else { return }
-                    self.evaluationMetrics.promptTokens = promptTokens
-                    self.tokenDiagnostics.append("Latest submitted prompt: \(promptTokens) tokens")
+                if let promptTokens = try await sbjAIOptionalMetric({ try await self.backend.tokenCount(for: prompt) }) {
+                    guard self.requestState.generation == request, !Task.isCancelled else { return }
+                    self.diagnosticsState.evaluationMetrics.promptTokens = promptTokens
+                    self.diagnosticsState.tokenDiagnostics.append("Latest submitted prompt: \(promptTokens) tokens")
                 }
-                guard self.generation == request, !Task.isCancelled else { return }
-                guard self.snapshot().map(DocumentVersion.init) == version else {
+                guard self.requestState.generation == request, !Task.isCancelled else { return }
+                guard self.snapshot().map(SBJAIDocumentVersion.init) == version else {
                     self.discardStaleDocument(version)
                     self.messages.append(.init(speaker: .error, text: "The document changed before the query. Ask again."))
                     return
                 }
-                self.tokenDiagnostics.removeAll { $0.hasPrefix("Latest request error:") || $0.hasPrefix("Latest turn tool diagnostics:") || $0.hasPrefix("Latest response tool markup:") || $0.hasPrefix("Native transcript may omit") }
-                self.tokenDiagnostics.removeAll { $0.hasPrefix("Latest inference attempt ") || $0.hasPrefix("Context recovery:") }
+                self.diagnosticsState.tokenDiagnostics.removeAll { $0.hasPrefix("Latest request error:") || $0.hasPrefix("Latest turn tool diagnostics:") || $0.hasPrefix("Latest response tool markup:") || $0.hasPrefix("Native transcript may omit") }
+                self.diagnosticsState.tokenDiagnostics.removeAll { $0.hasPrefix("Latest inference attempt ") || $0.hasPrefix("Context recovery:") }
                 let response: String
                 do {
                     response = try await self.respond(session, prompt: prompt, attempt: 1, request: request)
@@ -683,8 +518,8 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                     guard self.backend.contextLimit(for: error) != nil else { throw error }
                     // Never replay a turn that has already staged a mutation.
                     if self.mutationAttempted { throw StructuralContextError.mutationTurnExceeded }
-                    guard self.generation == request, !Task.isCancelled else { return }
-                    guard self.snapshot().map(DocumentVersion.init) == version else {
+                    guard self.requestState.generation == request, !Task.isCancelled else { return }
+                    guard self.snapshot().map(SBJAIDocumentVersion.init) == version else {
                         self.discardStaleDocument(version)
                         self.messages.append(.init(speaker: .error, text: "The document changed during the query. Ask again to read the current values."))
                         return
@@ -692,67 +527,67 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                     failedTranscript = session.history.diagnosticText
                     // Only the last successful transcript is eligible for replay.
                     // The failed prompt and its partial tool activity are excluded.
-                    let previous = self.completedTranscript ?? session.initialHistory
+                    let previous = self.sessionState.completedTranscript ?? session.initialHistory
                     if let condensed = previous.recoveryHistory() {
-                        self.tokenDiagnostics.append("Context recovery: reduced retained conversation from \(previous.entryCount) to \(condensed.entryCount) entries.")
-                        self.completedTranscript = condensed
-                    } else if self.completedTranscript == nil, let context = self.structureContext {
+                        self.diagnosticsState.tokenDiagnostics.append("Context recovery: reduced retained conversation from \(previous.entryCount) to \(condensed.entryCount) entries.")
+                        self.sessionState.completedTranscript = condensed
+                    } else if self.sessionState.completedTranscript == nil, let context = self.sessionState.structureContext {
                         // On the first turn there is no conversation to preserve.
                         // A provider transcript otherwise retains its original instructions.
                         let minimal = self.context.instructions(allowsMutation: self.allowsMutation(for: document)).reduced(snapshot: context, rootLimit: 0)
-                        guard self.sessionInstructions != minimal || prompt != question else {
-                            self.tokenDiagnostics.append("Context recovery: skipped; already minimal with no completed turns.")
+                        guard self.sessionState.sessionInstructions != minimal || prompt != question else {
+                            self.diagnosticsState.tokenDiagnostics.append("Context recovery: skipped; already minimal with no completed turns.")
                             failedTranscript = nil
                             throw error
                         }
-                        self.sessionInstructions = minimal
-                        self.tokenDiagnostics.append("Context recovery: fresh session with root discovery only; domain retained.")
+                        self.sessionState.sessionInstructions = minimal
+                        self.diagnosticsState.tokenDiagnostics.append("Context recovery: fresh session with root discovery only; domain retained.")
                     } else {
-                        self.tokenDiagnostics.append("Context recovery: skipped; no completed turns to remove.")
+                        self.diagnosticsState.tokenDiagnostics.append("Context recovery: skipped; no completed turns to remove.")
                         failedTranscript = nil
                         throw error
                     }
-                    self.session = nil
+                    self.sessionState.invalidateSession()
                     latestSession = nil
                     session = try await self.conversationSession(for: document)
                     latestSession = session
                     self.emit("session.rollover")
                     if let retryTokens = try? await self.backend.tokenCount(for: question) {
-                        guard self.generation == request, !Task.isCancelled else { return }
-                        self.tokenDiagnostics.removeAll { $0.hasPrefix("Latest retry prompt:") }
-                        self.evaluationMetrics.retryPromptTokens = retryTokens
-                        self.tokenDiagnostics.append("Latest retry prompt: \(retryTokens) tokens")
+                        guard self.requestState.generation == request, !Task.isCancelled else { return }
+                        self.diagnosticsState.tokenDiagnostics.removeAll { $0.hasPrefix("Latest retry prompt:") }
+                        self.diagnosticsState.evaluationMetrics.retryPromptTokens = retryTokens
+                        self.diagnosticsState.tokenDiagnostics.append("Latest retry prompt: \(retryTokens) tokens")
                     }
                     // Exactly one retry. A second context error reaches the outer catch.
                     response = try await self.respond(session, prompt: question, attempt: 2, request: request)
                 }
-                guard self.generation == request, !Task.isCancelled else { return }
-                guard self.snapshot().map(DocumentVersion.init) == (self.mutationCommittedVersion ?? version) else {
+                guard self.requestState.generation == request, !Task.isCancelled else { return }
+                guard self.snapshot().map(SBJAIDocumentVersion.init) == (self.mutationCommittedVersion ?? version) else {
                     self.discardStaleDocument(version)
                     self.messages.append(.init(speaker: .error, text: "The document changed during the query. Ask again to read the current values."))
                     return
                 }
-                self.completedTranscript = session.history
-                self.recordNativeToolDiagnostics(session.history, expected: self.registeredToolNames)
-                self.tokenDiagnostics.removeAll { $0.hasPrefix("Latest turn tool diagnostics:") || $0.hasPrefix("Latest response tool markup:") || $0.hasPrefix("Native transcript may omit") }
-                self.tokenDiagnostics += session.history.turnDiagnostics(response: response)
+                self.sessionState.completedTranscript = session.history
+                self.diagnosticsState.recordNativeToolDiagnostics(session.history, expected: self.diagnosticsState.registeredToolNames)
+                self.diagnosticsState.tokenDiagnostics.removeAll { $0.hasPrefix("Latest turn tool diagnostics:") || $0.hasPrefix("Latest response tool markup:") || $0.hasPrefix("Native transcript may omit") }
+                self.diagnosticsState.tokenDiagnostics += session.history.turnDiagnostics(response: response)
                 self.messages.append(.init(speaker: .assistant, text: response))
             } catch {
-                guard self.generation == request, !Task.isCancelled else { return }
-                self.session = nil
+                guard self.requestState.generation == request, !Task.isCancelled else { return }
+                self.sessionState.invalidateSession()
                 if let latestSession {
-                    self.recordNativeToolDiagnostics(latestSession.history, expected: self.registeredToolNames)
-                    self.tokenDiagnostics.append("Native transcript may omit the failed turn; use the direct execution trace for actual invocations.")
+                    self.diagnosticsState.recordNativeToolDiagnostics(latestSession.history, expected: self.diagnosticsState.registeredToolNames)
+                    self.diagnosticsState.tokenDiagnostics.append("Native transcript may omit the failed turn; use the direct execution trace for actual invocations.")
                 }
-                self.tokenDiagnostics.removeAll { $0.hasPrefix("Latest request error:") }
-                self.tokenDiagnostics.append("Latest request error: \(String(reflecting: error))")
-                if self.snapshot().map(DocumentVersion.init) != (self.mutationCommittedVersion ?? version) {
+                self.diagnosticsState.tokenDiagnostics.removeAll { $0.hasPrefix("Latest request error:") }
+                self.diagnosticsState.tokenDiagnostics.append("Latest request error: \(String(reflecting: error))")
+                if self.snapshot().map(SBJAIDocumentVersion.init) != (self.mutationCommittedVersion ?? version) {
                     self.discardStaleDocument(version)
                     self.messages.append(.init(speaker: .error, text: "The document changed during the query. Ask again."))
                 } else {
                     self.emit("request.failed")
                     if error is SBJAIGuidedDeadline.Expired {
-                        self.evaluationMetrics.guidedDeadlineExpired = true
+                        self.diagnosticsState.evaluationMetrics.guidedDeadlineExpired = true
                         self.messages.append(.init(speaker: .error, text: "The guided request exceeded its time budget. No changes were applied."))
                     } else if let details = self.backend.contextLimit(for: error) {
                         self.messages.append(.init(speaker: .error, text:
@@ -768,19 +603,19 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
     /// Guided turns use the same lifecycle and transaction, but do not create a native
     /// session or pretend to have native tool history. History is reference data.
     private func runGuidedTurn(_ question: String, document: SBJAssistantDocument<Root>,
-                               version: DocumentVersion, request: Int,
+                               version: SBJAIDocumentVersion, request: Int,
                                strategy: any SBJAIGuidedReasoning) async throws -> Bool {
         let deadline = ContinuousClock.now.advanced(by: .seconds(60))
         return try await SBJAIGuidedDeadline.$deadline.withValue(deadline) {
             let preparation = try startPreparation(for: document)
             try await preparation?.value
             try SBJAIGuidedDeadline.check()
-            guard generation == request, snapshot().map(DocumentVersion.init) == version,
-                  let structure = structureContext else { throw CancellationError() }
+            guard requestState.generation == request, snapshot().map(SBJAIDocumentVersion.init) == version,
+                  let structure = sessionState.structureContext else { throw CancellationError() }
             let started = ContinuousClock.now
             let memberIndex = try await SBJAIRuntimeMemberIndex.build(snapshot: structure)
             let matchedMembers = Array(memberIndex.matches(question).prefix(24))
-            let historyMatches = memberIndex.history(conversation: guidedConversation, snapshot: structure).matches
+            let historyMatches = memberIndex.history(conversation: history.conversation, snapshot: structure).matches
             let addresses = memberIndex.addresses(matches: matchedMembers + historyMatches, index: structure.guidedSemanticIndex)
             SBJAIGuidedRequestTrace.record("Unified semantic retrieval: \(structure.guidedSemanticIndex.entries.count) templates, \(addresses.count) realized addresses.")
             let candidates: [SBJAISemanticIndex.Candidate]
@@ -796,16 +631,16 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                 SBJAIGuidedRequestTrace.record("Fallback retrieval: \(result.strategy), top 8 requested.")
             }
             try SBJAIGuidedDeadline.check()
-            guard generation == request, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
-            evaluationMetrics.retrievalSeconds = SBJAIEvaluation.seconds(started.duration(to: .now))
-            evaluationMetrics.retrievalCandidates = candidates
+            guard requestState.generation == request, snapshot().map(SBJAIDocumentVersion.init) == version else { throw CancellationError() }
+            diagnosticsState.evaluationMetrics.retrievalSeconds = SBJAIEvaluation.seconds(started.duration(to: .now))
+            diagnosticsState.evaluationMetrics.retrievalCandidates = candidates
             let writable = allowsMutation(for: document)
             SBJAIGuidedRequestTrace.record("Editing authority: allowed=\(writable); documentAllowsEditing=\(document.allowsEditing); persistenceConfigured=\(context.persist != nil); mutableRoot=\(Root.self is any SBJMutableStructure.Type).")
             let stage: (@MainActor ([String], String) throws -> SBJStructuralChangeSummary)?
             if writable {
                 stage = { [self] path, value in
                     try SBJAIGuidedDeadline.check()
-                    guard generation == request, isActive, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
+                    guard requestState.generation == request, isActive, snapshot().map(SBJAIDocumentVersion.init) == version else { throw CancellationError() }
                     let proposal = try SBJLeafMutation.prepare(document.content, snapshot: structure, keyPath: path, value: value)
                     return try stageMutation(document: document, location: proposal.location, replacement: proposal.replacement)
                 }
@@ -815,38 +650,54 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
             for entry in structure.guidedSemanticIndex.entries where entry.kind == "method" {
                 guard let method = structure.guidedSemanticIndex.method(for: entry.path) else { continue }
                 methodIntents[entry.path] = SBJAIMethodIntent.allCases.filter {
-                    SBJAIMethodSemantics.compatible(method, intent: $0, allowsMutation: writable) && authorization(method, $0)
+                    SBJAIMethodSemantics.compatible(method, intent: $0, allowsMutation: writable) &&
+                    ($0 != .command || commands != nil) && authorization(method, $0)
                 }
             }
             SBJAIGuidedRequestTrace.record("Semantic methods: \(structure.guidedSemanticIndex.methodCount); with authorized execution modes: \(methodIntents.values.filter { !$0.isEmpty }.count).")
             let execution = SBJAIGuidedExecution(snapshot: structure, strategy: strategy, matching: context.configuration.reasoning.semanticMatching,
                 encoding: structuralEncoding, isCurrent: { [self] in
-                    generation == request && isActive && !Task.isCancelled && snapshot().map(DocumentVersion.init) == version
+                    requestState.generation == request && isActive && !Task.isCancelled && snapshot().map(SBJAIDocumentVersion.init) == version
                 }, stageMutation: stage, methodIntents: methodIntents, executeMethod: { [self] path, decision, intent in
                     try SBJAIGuidedDeadline.check()
-                    guard generation == request, isActive, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
+                    guard requestState.generation == request, isActive, snapshot().map(SBJAIDocumentVersion.init) == version else { throw CancellationError() }
                     return try SBJAIMethodExecution.invoke(root: document.content, snapshot: structure, decision: decision,
                         resolvedPath: path, intent: intent, allowsMutation: writable, authorization: authorization,
                         encoding: structuralEncoding, isolation: document.isolation) { candidate, changes in
-                            guard generation == request, isActive, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
+                            guard requestState.generation == request, isActive, snapshot().map(SBJAIDocumentVersion.init) == version else { throw CancellationError() }
                             _ = try transaction.stageCandidate(document: document, candidate: candidate, changes: changes)
                         }
+                }, proposeCommand: { [self] path, decision in
+                    try SBJAIGuidedDeadline.check()
+                    guard requestState.generation == request, isActive, snapshot().map(SBJAIDocumentVersion.init) == version else { throw CancellationError() }
+                    guard let commands, let method = structure.guidedSemanticIndex.method(for: decision.path),
+                          SBJAIMethodSemantics.compatible(method, intent: .command, allowsMutation: false),
+                          authorization(method, .command) else { throw SBJAICommandExecution.Failure.unauthorized }
+                    let selection = try SBJAICommandProposal.prepare(root: document.content, snapshot: structure,
+                        method: method, decision: decision, resolvedPath: path, documentID: document.id,
+                        revision: document.revision, id: requestState.turnID)
+                    try commands.propose(selection, isCurrent: { [weak self] in
+                        guard let self else { return false }
+                        return self.isActive && self.requestState.generation == request &&
+                            self.snapshot().map(SBJAIDocumentVersion.init) == version && authorization(method, .command)
+                    })
+                    return "External command proposed. No device operation has been dispatched."
                 }, maxAttempts: 3)
-            let conversation = guidedConversation
+            let conversation = history.conversation
             let executionStarted = ContinuousClock.now
             let outcome = try await execution.run(expression: question, domain: domainInstructions, allowsMutation: writable, candidates: candidates, conversation: conversation, memberIndex: memberIndex)
             try SBJAIGuidedDeadline.check()
-            guard generation == request, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
-            executionDiagnostics += outcome.attempts.enumerated().map { index, attempt in
+            guard requestState.generation == request, snapshot().map(SBJAIDocumentVersion.init) == version else { throw CancellationError() }
+            diagnosticsState.executionDiagnostics += outcome.attempts.enumerated().map { index, attempt in
                 "Guided attempt \(index + 1): \(attempt.decision.map { "\($0.action.rawValue) \($0.path)" } ?? "no decision"); \(attempt.feedback)"
             }
-            executionDiagnostics.append("Guided outcome: \(outcome.status.rawValue)")
-            if let evidence = outcome.evidencePresentation { executionDiagnostics.append(evidence) }
-            executionDiagnostics.append("Guided historical context: \(conversation.turns.count) retained turns, \(conversation.omittedTurns) omitted, \(conversation.promptData.utf8.count) UTF-8 bytes.")
+            diagnosticsState.executionDiagnostics.append("Guided outcome: \(outcome.status.rawValue)")
+            if let evidence = outcome.evidencePresentation { diagnosticsState.executionDiagnostics.append(evidence) }
+            diagnosticsState.executionDiagnostics.append("Guided historical context: \(conversation.turns.count) retained turns, \(conversation.omittedTurns) omitted, \(conversation.promptData.utf8.count) UTF-8 bytes.")
             let executionSeconds = SBJAIEvaluation.seconds(executionStarted.duration(to: .now))
             @MainActor
             func observe(answer: String?, synthesisSeconds: Double?) {
-                evaluationMetrics.guided = .init(status: outcome.status.rawValue,
+                diagnosticsState.evaluationMetrics.guided = .init(status: outcome.status.rawValue,
                     decision: outcome.attempts.last?.decision, resolvedPath: outcome.path,
                     evidence: [.response, .denied].contains(outcome.status) ? "" : outcome.evidence, attempts: outcome.attempts.count, answer: answer,
                     executionSeconds: executionSeconds, synthesisSeconds: synthesisSeconds)
@@ -854,11 +705,16 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
             observe(answer: nil, synthesisSeconds: nil)
             @MainActor
             func record(_ status: SBJAIGuidedConversation.Turn.Status, answer: String) {
-                guidedConversation.append(id: currentTurnID, revision: version.revision, expression: question,
+                history.conversation.append(id: requestState.turnID, revision: version.revision, expression: question,
                     decision: outcome.attempts.last?.decision, path: outcome.path, evidence: [.response, .denied].contains(status) ? "" : outcome.evidence,
                     answer: answer, status: status)
             }
             switch outcome.status {
+            case .commandProposal:
+                let answer = "Review the external command before dispatch. No device operation has been dispatched."
+                messages.append(.init(speaker: .assistant, text: answer))
+                record(.commandProposed, answer: answer)
+                return true
             case .proposal:
                 // The normal review UI owns approval. Keep the proposal after this turn
                 // completes, and do not claim persistence or launch further inference.
@@ -886,14 +742,14 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                         synthesized = "Unable to generate an answer: \(error.localizedDescription)"
                     }
                     try SBJAIGuidedDeadline.check()
-                    guard generation == request, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
+                    guard requestState.generation == request, snapshot().map(SBJAIDocumentVersion.init) == version else { throw CancellationError() }
                     // Host-owned execution result is always visible. The separate
                     // generated explanation is not a receipt for a state change.
                     answer = synthesized
                     observe(answer: synthesized, synthesisSeconds: SBJAIEvaluation.seconds(synthesisStarted.duration(to: .now)))
                 }
                 try SBJAIGuidedDeadline.check()
-                guard generation == request, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
+                guard requestState.generation == request, snapshot().map(SBJAIDocumentVersion.init) == version else { throw CancellationError() }
                 let executionResult = outcome.directAnswer == nil ? "Read result (no changes applied): \(outcome.path.joined(separator: " / ")): \(outcome.evidence)" : nil
                 messages.append(.init(speaker: .assistant, text: answer, evidence: outcome.evidencePresentation ?? outcome.evidence, executionResult: executionResult))
                 record(.read, answer: answer)
@@ -903,13 +759,13 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                 record(.clarification, answer: outcome.evidence)
             case .response:
                 let answer = outcome.evidence
-                executionDiagnostics.append("Path-independent response; no document values read.")
+                diagnosticsState.executionDiagnostics.append("Path-independent response; no document values read.")
                 messages.append(.init(speaker: .assistant, text: answer))
                 observe(answer: outcome.evidence, synthesisSeconds: nil)
                 record(.response, answer: answer)
             case .denied:
                 let answer = outcome.evidence
-                executionDiagnostics.append("Execution authorization denied; no changes applied.")
+                diagnosticsState.executionDiagnostics.append("Execution authorization denied; no changes applied.")
                 messages.append(.init(speaker: .assistant, text: answer))
                 observe(answer: answer, synthesisSeconds: nil)
                 record(.denied, answer: answer)
@@ -924,10 +780,10 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
 
     private func augmentedPrompt(_ question: String) async throws -> String {
         try Task.checkCancellation()
-        let request = generation
+        let request = requestState.generation
         let language = SBJAIAdaptiveContext.language(of: question)
-        tokenDiagnostics.append("Latest input language: \(language ?? "undetermined")")
-        guard let snapshot = structureContext, question.utf8.count <= 4096 else { return question }
+        diagnosticsState.tokenDiagnostics.append("Latest input language: \(language ?? "undetermined")")
+        guard let snapshot = sessionState.structureContext, question.utf8.count <= 4096 else { return question }
         let retrievalStarted = ContinuousClock.now
         let members = try await SBJAIRuntimeMemberIndex.build(snapshot: snapshot)
         let addresses = members.addresses(matches: Array(members.matches(question).prefix(24)), index: snapshot.semanticIndex)
@@ -936,122 +792,104 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
         catch is CancellationError { throw CancellationError() }
         catch { result = try await snapshot.semanticIndex.search(question, limit: 3, strategy: SBJAILexicalSemanticMatching(), addresses: addresses) }
         try Task.checkCancellation()
-        guard generation == request else { throw CancellationError() }
-        evaluationMetrics.retrievalSeconds = SBJAIEvaluation.seconds(retrievalStarted.duration(to: .now))
-        evaluationMetrics.retrievalCandidates = result.candidates
-        evaluationMetrics.suppliedCandidates = []
+        guard requestState.generation == request else { throw CancellationError() }
+        diagnosticsState.evaluationMetrics.retrievalSeconds = SBJAIEvaluation.seconds(retrievalStarted.duration(to: .now))
+        diagnosticsState.evaluationMetrics.retrievalCandidates = result.candidates
+        diagnosticsState.evaluationMetrics.suppliedCandidates = []
         // Suppress weak automatic matches; explicit findPaths is unrestricted.
         let candidates = result.candidates.filter { $0.score >= 0.55 }
         guard !candidates.isEmpty else {
-            tokenDiagnostics.append("Latest automatic retrieval: no strong candidates.")
+            diagnosticsState.tokenDiagnostics.append("Latest automatic retrieval: no strong candidates.")
             return question
         }
-        let capacity = try await optionalMetric { try await backend.contextCapacity() }
-        let original = try await optionalMetric { try await backend.tokenCount(for: question) }
+        let capacity = try await sbjAIOptionalMetric { try await backend.contextCapacity() }
+        let original = try await sbjAIOptionalMetric { try await backend.tokenCount(for: question) }
         for count in stride(from: candidates.count, through: 1, by: -1) {
             let selected = Array(candidates.prefix(count))
             let prompt = SBJAIAdaptiveContext.prompt(question: question, candidates: selected)
             guard prompt.utf8.count - question.utf8.count <= 1536 else { continue }
             if let capacity, let original,
-               let tokens = try await optionalMetric({ try await backend.tokenCount(for: prompt) }),
+               let tokens = try await sbjAIOptionalMetric({ try await backend.tokenCount(for: prompt) }),
                tokens - original > max(1, capacity / 16) { continue }
             try Task.checkCancellation()
-            guard generation == request else { throw CancellationError() }
-            evaluationMetrics.suppliedCandidates = selected
-            tokenDiagnostics.append("Latest automatic retrieval: \(result.strategy), \(selected.map { "\($0.path) (\($0.score))" }.joined(separator: "; "))")
+            guard requestState.generation == request else { throw CancellationError() }
+            diagnosticsState.evaluationMetrics.suppliedCandidates = selected
+            diagnosticsState.tokenDiagnostics.append("Latest automatic retrieval: \(result.strategy), \(selected.map { "\($0.path) (\($0.score))" }.joined(separator: "; "))")
             return prompt
         }
         try Task.checkCancellation()
-        guard generation == request else { throw CancellationError() }
-        tokenDiagnostics.append("Latest automatic retrieval: omitted for prompt budget.")
+        guard requestState.generation == request else { throw CancellationError() }
+        diagnosticsState.tokenDiagnostics.append("Latest automatic retrieval: omitted for prompt budget.")
         return question
     }
 
     private func respond(_ session: any SBJAISession, prompt: String, attempt: Int, request: Int) async throws -> String {
         let started = ContinuousClock.now
-        let trace = toolTrace
+        let trace = diagnosticsState.toolTrace
         trace?.reset()
-        if let trace { activeTraceAttempt = (trace, 0, attempt) }
+        if let trace { diagnosticsState.activeTraceAttempt = (trace, 0, attempt) }
         defer {
-            if generation == request {
+            if requestState.generation == request {
                 if let trace {
-                    executionDiagnostics += trace.diagnostics(from: 0, attempt: attempt)
-                    evaluationToolCalls += trace.observations(attempt: attempt)
+                    diagnosticsState.executionDiagnostics += trace.diagnostics(from: 0, attempt: attempt)
+                    diagnosticsState.evaluationToolCalls += trace.observations(attempt: attempt)
                 }
-                activeTraceAttempt = nil
-                tokenDiagnostics.append("Latest inference attempt \(attempt) duration: \(started.duration(to: .now))")
+                diagnosticsState.activeTraceAttempt = nil
+                diagnosticsState.tokenDiagnostics.append("Latest inference attempt \(attempt) duration: \(started.duration(to: .now))")
             }
         }
         return try await session.respond(to: prompt)
     }
 
-    private func discardStaleDocument(_ version: DocumentVersion) {
+    private func discardStaleDocument(_ version: SBJAIDocumentVersion) {
         if snapshot()?.id != version.id {
             messages = []
-            bindGuidedConversation(to: snapshot()?.id)
+            bindHistory(to: snapshot()?.id)
         }
         clearDocumentContext()
     }
 
     private func clearDocumentContext() {
-        session = nil
-        sessionToolID = nil
-        toolTrace = nil
-        activeTraceAttempt = nil
-        executionDiagnostics = []
-        sessionDocument = nil
-        preparationTask?.cancel()
-        preparationTask = nil
-        preparationID = nil
-        structureContext = nil
-        snapshotDiagnosticCache = nil
-        sessionInstructions = nil
-        tokenDiagnostics = []
-        completedTranscript = nil
-        frameworkTranscript = nil
+        preparation.cancel()
+        sessionState.clearDocument()
+        diagnosticsState.clearDocument()
     }
 
     private func invalidateRequest() {
+        commands?.discardReview(id: requestState.turnID)
         if pendingProposal != nil { finishGuidedProposal(.discarded) }
         transaction.discardPending()
         finishMutation(.failure(CancellationError()))
         mutationAttempted = false
         mutationCommittedVersion = nil
-        sessionToolID = nil
-        generation += 1
-        activeRequest?.cancel()
-        activeRequest = nil
-        activeGuidedTrace = nil
-        preparationTask?.cancel()
-        preparationTask = nil
-        preparationID = nil
-        isResponding = false
-        // A cancelled native session may still be unwinding. Never reuse it.
-        session = nil
+        requestState.cancel()
+        diagnosticsState.activeGuidedTrace = nil
+        preparation.cancel()
+        sessionState.invalidateSession()
     }
 
     func stop() {
-        guard isResponding || pendingProposal != nil else { return }
-        let trace = activeTraceAttempt
-        let guidedLines = activeGuidedTrace?.lines
+        guard requestState.isResponding || pendingProposal != nil || commands?.pendingReview?.id == requestState.turnID else { return }
+        let trace = diagnosticsState.activeTraceAttempt
+        let guidedLines = diagnosticsState.activeGuidedTrace?.lines
         invalidateRequest()
         if let guidedLines {
-            executionDiagnostics += guidedLines
-            executionDiagnostics.append("Guided trace captured at stop; outstanding calls may still unwind.")
+            diagnosticsState.executionDiagnostics += guidedLines
+            diagnosticsState.executionDiagnostics.append("Guided trace captured at stop; outstanding calls may still unwind.")
         }
         if let trace {
-            executionDiagnostics += trace.trace.diagnostics(from: trace.offset, attempt: trace.attempt)
-            evaluationToolCalls += trace.trace.observations(attempt: trace.attempt)
-            executionDiagnostics.append("Tool trace captured at stop; outstanding calls may still unwind.")
+            diagnosticsState.executionDiagnostics += trace.trace.diagnostics(from: trace.offset, attempt: trace.attempt)
+            diagnosticsState.evaluationToolCalls += trace.trace.observations(attempt: trace.attempt)
+            diagnosticsState.executionDiagnostics.append("Tool trace captured at stop; outstanding calls may still unwind.")
         }
-        activeTraceAttempt = nil
+        diagnosticsState.activeTraceAttempt = nil
         emit("request.stopped")
         messages.append(.init(speaker: .assistant, text: "Request stopped."))
     }
 
     private func emit(_ code: String) {
         let event = SBJAssistantDiagnostic(code: code)
-        feedback.record(event: event, turnID: currentTurnID, revision: feedbackRevision)
-        diagnostic?(event, currentTurnID, feedbackRevision)
+        feedback.record(event: event, turnID: requestState.turnID, revision: feedbackRevision)
+        diagnostic?(event, requestState.turnID, feedbackRevision)
     }
 }
