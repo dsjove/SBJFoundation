@@ -9,18 +9,18 @@ import Testing
 struct SBJAIAssistantCoordinatorTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func publicFactoriesDefaultToJSONSchema() async throws {
-        let document = SBJAssistantDocument(id: "test", revision: 1, model: 42, allowsEditing: false)
-        let snapshot = try SBJSemanticReadSnapshot(instance: document.model)
+        let document = SBJAssistantDocument(id: "test", revision: 1, content: 42, allowsEditing: false)
+        let snapshot = try SBJSemanticReadSnapshot(instance: document.content)
         let expected = SBJJSONSchemaStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: snapshot)
-        let firstResult = SBJAIAvailability.makeAssistant(snapshot: { document }, configuration: .init(domainInstructions: "Test document."))
+        let firstResult = try await SBJAIAvailability.makeAssistant(snapshot: { document }, configuration: .init(domainInstructions: "Test document."))
         let first = try #require(firstResult)
         first.printInstructions()
         #expect(first.messages.last?.text == expected)
-        let secondResult = try await SBJAIAvailability.makeAssistant(snapshot: { document }, configuration: .init(domainInstructions: "Test document."), model: .system)
+        let secondResult = try await SBJAIAvailability.makeAssistant(snapshot: { document }, configuration: .init(languageModel: .native(SystemLanguageModel.default), domainInstructions: "Test document."))
         let second = try #require(secondResult)
         second.printInstructions()
         #expect(second.messages.last?.text == expected)
-        let explicitResult = SBJAIAvailability.makeAssistant(snapshot: { document }, configuration: .init(domainInstructions: "Test document.", structure: .init(encoding: SBJExpandedKeyPathEncoding())))
+        let explicitResult = try await SBJAIAvailability.makeAssistant(snapshot: { document }, configuration: .init(domainInstructions: "Test document.", structure: .init(encoding: SBJExpandedKeyPathEncoding())))
         let explicit = try #require(explicitResult)
         explicit.printInstructions()
         #expect(explicit.messages.last?.text == SBJExpandedKeyPathEncoding().completeInstructions(domain: "Test document.", snapshot: snapshot))
@@ -28,9 +28,9 @@ struct SBJAIAssistantCoordinatorTests {
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func toolRegistrationRespectsEditingAndPersistence() throws {
-        let editable = SBJAssistantDocument(id: "test", revision: 1, model: SBJTransactionFixture(), allowsEditing: true)
-        let readOnly = SBJAssistantDocument(id: "test", revision: 1, model: SBJTransactionFixture(), allowsEditing: false)
-        let context = try SBJSemanticReadSnapshot(instance: editable.model)
+        let editable = SBJAssistantDocument(id: "test", revision: 1, content: SBJTransactionFixture(), allowsEditing: true)
+        let readOnly = SBJAssistantDocument(id: "test", revision: 1, content: SBJTransactionFixture(), allowsEditing: false)
+        let context = try SBJSemanticReadSnapshot(instance: editable.content)
         let coordinator = SBJAIAssistantCoordinator(snapshot: { editable }, persist: { _, _, _, _ in }, domainInstructions: "Test document.")
         let readers = ["readValue", "readKeys", "readDescription", "readCollectionState", "findPaths", "discoverStructure", "findMembers"]
         #expect(coordinator.sessionTools(context, document: editable, id: UUID()).descriptors.map(\.name) == readers + ["mutateValue", "mutateCollection"])
@@ -50,7 +50,7 @@ struct SBJAIAssistantCoordinatorTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func printInstructionsWithoutNativeSession() throws {
         let coordinator = SBJAIAssistantCoordinator<Int>(snapshot: {
-            .init(id: "test", revision: 1, model: 42, allowsEditing: false)
+            .init(id: "test", revision: 1, content: 42, allowsEditing: false)
         }, domainInstructions: "Test document.")
         let context = try SBJSemanticReadSnapshot(instance: 42)
         coordinator.feedback.isEnabled = true
@@ -135,7 +135,7 @@ struct SBJAIAssistantCoordinatorTests {
         #expect(assistant.isActive)
         #expect(!assistant.isResponding)
         #expect(assistant.messages.isEmpty)
-        #expect(assistant.frameworkDiagnostics.isEmpty)
+        #expect(assistant.frameworkDiagnostics == [SBJAIBuildIdentity.diagnostic])
         #expect(assistant.frameworkTranscript == nil)
         #expect(coordinator.sessionInstructions == nil)
         #expect(assistant.currentTurnID != previousTurn)
@@ -149,7 +149,7 @@ struct SBJAIAssistantCoordinatorTests {
         struct Root { let name: String }
         var persistCalls = 0
         let coordinator = SBJAIAssistantCoordinator<Root>(snapshot: {
-            .init(id: "test", revision: 1, model: .init(name: "Test"), allowsEditing: true)
+            .init(id: "test", revision: 1, content: .init(name: "Test"), allowsEditing: true)
         }, persist: { _, _, _, _ in persistCalls += 1 }, domainInstructions: "Test document.")
         coordinator.activate()
         coordinator.approve()

@@ -4,13 +4,13 @@ import FoundationModels
 
 /// Optional resource-loading capability for an app-owned model. No CoreAI dependency.
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-public protocol SBJAIModelPreparing: LanguageModel {
+public protocol SBJLanguageModelPreparing: LanguageModel {
     func prepareForAssistant() async throws
 }
 
 /// Optional native token metrics. Return nil where a provider cannot measure the input.
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-public protocol SBJAIModelMetrics: LanguageModel {
+public protocol SBJLanguageModelMetrics: LanguageModel {
     func assistantTokenCount(for text: String) async throws -> Int?
     func assistantTokenCount(for instructions: Instructions) async throws -> Int?
     func assistantTokenCount(for tools: [any Tool]) async throws -> Int?
@@ -18,7 +18,7 @@ public protocol SBJAIModelMetrics: LanguageModel {
 }
 
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-public extension SBJAIModelMetrics {
+public extension SBJLanguageModelMetrics {
     func assistantTokenCount(for text: String) async throws -> Int? { nil }
     func assistantTokenCount(for instructions: Instructions) async throws -> Int? { nil }
     func assistantTokenCount(for tools: [any Tool]) async throws -> Int? { nil }
@@ -26,7 +26,7 @@ public extension SBJAIModelMetrics {
 }
 
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-extension SystemLanguageModel: SBJAIModelMetrics {
+extension SystemLanguageModel: SBJLanguageModelMetrics {
     public func assistantTokenCount(for text: String) async throws -> Int? {
         let count: Int = try await tokenCount(for: text)
         return count
@@ -43,27 +43,27 @@ extension SystemLanguageModel: SBJAIModelMetrics {
 }
 
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-extension PrivateCloudComputeLanguageModel: SBJAIModelMetrics {
+extension PrivateCloudComputeLanguageModel: SBJLanguageModelMetrics {
     public func assistantContextSize() async throws -> Int? { try await contextSize }
 }
 
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-public extension LanguageModel {
+extension LanguageModel {
     // Dispatch through an optional protocol, not a provider cast in the coordinator.
     func tokenCount(for text: String) async throws -> Int? {
-        try await (self as? any SBJAIModelMetrics)?.assistantTokenCount(for: text)
+        try await (self as? any SBJLanguageModelMetrics)?.assistantTokenCount(for: text)
     }
     func tokenCount(for instructions: Instructions) async throws -> Int? {
-        try await (self as? any SBJAIModelMetrics)?.assistantTokenCount(for: instructions)
+        try await (self as? any SBJLanguageModelMetrics)?.assistantTokenCount(for: instructions)
     }
     func tokenCount(for tools: [any Tool]) async throws -> Int? {
-        try await (self as? any SBJAIModelMetrics)?.assistantTokenCount(for: tools)
+        try await (self as? any SBJLanguageModelMetrics)?.assistantTokenCount(for: tools)
     }
     func contextCapacity() async throws -> Int? {
-        try await (self as? any SBJAIModelMetrics)?.assistantContextSize()
+        try await (self as? any SBJLanguageModelMetrics)?.assistantContextSize()
     }
     func prepareAssistantModel() async throws {
-        try await (self as? any SBJAIModelPreparing)?.prepareForAssistant()
+        try await (self as? any SBJLanguageModelPreparing)?.prepareForAssistant()
         try Task.checkCancellation()
     }
 
@@ -97,7 +97,7 @@ public extension LanguageModel {
 }
 
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-public enum SBJAIModelLoadError: LocalizedError {
+public enum SBJLanguageModelLoadError: LocalizedError {
     case invalidResource(URL)
     case coreAILoaderUnavailable(URL)
 
@@ -110,13 +110,13 @@ public enum SBJAIModelLoadError: LocalizedError {
 }
 
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-extension SBJAIModel {
+extension SBJLanguageModelSelection {
     @MainActor
     func resolve() async throws -> (any LanguageModel, @MainActor () -> SBJAssistantState)? {
         let instance: any LanguageModel
         let availability: @MainActor () -> SBJAssistantState
         switch self {
-        case .noAI:
+        case .noAI, .backend:
             return nil
         case .system:
             instance = SystemLanguageModel.default
@@ -140,14 +140,14 @@ extension SBJAIModel {
         try Task.checkCancellation()
         var directory: ObjCBool = false
         guard url.isFileURL, FileManager.default.fileExists(atPath: url.path, isDirectory: &directory), directory.boolValue else {
-            throw SBJAIModelLoadError.invalidResource(url)
+            throw SBJLanguageModelLoadError.invalidResource(url)
         }
         // Once CoreAI can be linked, enable its import and these two stages:
         // let model = try await CoreAILanguageModel(resourcesAt: url, mode: .lazy)
         // try await model.load()
         // try Task.checkCancellation()
         // return (model, { .ready })
-        throw SBJAIModelLoadError.coreAILoaderUnavailable(url)
+        throw SBJLanguageModelLoadError.coreAILoaderUnavailable(url)
     }
 }
 #endif

@@ -17,7 +17,7 @@ struct SBJAssistantTransactionTests {
     private typealias Transaction = SBJAssistantTransaction<SBJTransactionFixture>
     @MainActor
     private final class Host {
-        var document: SBJAssistantDocument<SBJTransactionFixture>? = .init(id: "doc", revision: 1, model: .init(), allowsEditing: true)
+        var document: SBJAssistantDocument<SBJTransactionFixture>? = .init(id: "doc", revision: 1, content: .init(), allowsEditing: true)
         var calls = 0
         var candidate: SBJTransactionFixture?
         var finish: (@MainActor (Result<Void, Error>) -> Void)?
@@ -45,7 +45,7 @@ struct SBJAssistantTransactionTests {
         let summary = try stage(transaction, host: host)
         #expect(transaction.summary == summary)
         #expect(transaction.canApprove)
-        #expect(host.document?.model.level == 9)
+        #expect(host.document?.content.level == 9)
         #expect(host.calls == 0)
         var applied = 0
         transaction.approve { if case .applied = $0 { applied += 1 } }
@@ -56,7 +56,7 @@ struct SBJAssistantTransactionTests {
         transaction.approve { _ in Issue.record("Duplicate approval") }
         #expect(host.calls == 1)
         #expect(throws: Transaction.Failure.self) { try stage(transaction, host: host) }
-        host.document = .init(id: "doc", revision: 2, model: try #require(host.candidate), allowsEditing: true)
+        host.document = .init(id: "doc", revision: 2, content: try #require(host.candidate), allowsEditing: true)
         host.finish?(.success(()))
         host.finish?(.success(()))
         #expect(applied == 1)
@@ -85,7 +85,7 @@ struct SBJAssistantTransactionTests {
             try stage(transaction, host: host)
             var model = SBJTransactionFixture()
             model.level = 10
-            host.document = .init(id: "doc", revision: revision, model: model, allowsEditing: true)
+            host.document = .init(id: "doc", revision: revision, content: model, allowsEditing: true)
             #expect(!transaction.canApprove)
             var failed = false
             transaction.approve { if case .failed = $0 { failed = true } }
@@ -101,7 +101,7 @@ struct SBJAssistantTransactionTests {
         #expect(throws: Transaction.Failure.self) { try stage(readOnly, host: host) }
         let transaction = host.transaction()
         try stage(transaction, host: host)
-        host.document = .init(id: "doc", revision: 1, model: .init(), allowsEditing: false)
+        host.document = .init(id: "doc", revision: 1, content: .init(), allowsEditing: false)
         #expect(transaction.synchronize())
         #expect(transaction.summary == nil)
         #expect(throws: Transaction.Failure.self) { try stage(transaction, host: host) }
@@ -118,7 +118,7 @@ struct SBJAssistantTransactionTests {
         #expect(failed)
         #expect(!transaction.isPersisting)
         #expect(transaction.summary == nil)
-        #expect(host.document?.model.level == 9)
+        #expect(host.document?.content.level == 9)
         try stage(transaction, host: host)
         transaction.discardPending()
         #expect(transaction.summary == nil)

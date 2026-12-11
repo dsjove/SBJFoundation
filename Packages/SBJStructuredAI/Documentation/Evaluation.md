@@ -1,5 +1,7 @@
 # Testing and evaluation
 
+The normative [Design principles](DesignPrinciples.md) govern this implementation. Where current behavior deviates, see the [Architectural conformance audit](ArchitecturalConformance.md). Descriptions of existing behavior do not supersede that contract.
+
 The reusable `SBJAIEvaluation` harness accepts application-defined retrieval cases and conversation cases. It does not run automatically, send evaluation data elsewhere, or change the production context policy. No new package dependency is required.
 
 ## Run on an Apple silicon Mac
@@ -138,3 +140,9 @@ missing counts are not zero. Native prompt estimates remain in existing turn met
 tokens and full provider-internal token consumption are not exposed by this instrumentation.
 No model quality threshold fails the test. Deterministic regression tests separately check the
 runner, denominators and separation of actual evidence from synthesis.
+
+## Evaluating semantic methods
+
+Provider-independent regression tests use the canonical recipe sample to exercise discovery, typed argument decoding, nested receiver selection, authorization, previews and proposal approval. Use `guidedSemanticIndex` for method retrieval experiments; the ordinary property index and existing autonomous benchmarks do not invoke methods. Method execution is denied by default. A live method evaluation must explicitly authorize only isolated, deterministic, reviewable sample operations. Do not grant broad invocation permission to an arbitrary document model merely to run a benchmark. Compare actual returned evidence and staged changes separately from model interpretation.
+
+Evaluate interpretation accuracy separately from host conformance. A structurally valid but semantically wrong selection is a model/representation evaluation finding. A generated explanation is not proof of execution; compare it with the host result, resolved address and disposition.

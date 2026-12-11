@@ -158,7 +158,7 @@ struct SBJAIGuidedInterpretationLiveTests {
             FileHandle.standardError.write(Data("[SBJ execution] Starting \(item.id)\n".utf8))
             let start = Date()
             let deadline = ContinuousClock.now.advanced(by: .seconds(60))
-            let document = SBJAssistantDocument(id: "recipe", revision: 1, model: root, allowsEditing: item.action == .mutateValue)
+            let document = SBJAssistantDocument(id: "recipe", revision: 1, content: root, allowsEditing: item.action == .mutateValue)
             let transaction = SBJAssistantTransaction(snapshot: { document }, persist: { _, _, _, completion in
                 Issue.record("Evaluation must never persist")
                 completion(.failure(CancellationError()))
@@ -169,9 +169,9 @@ struct SBJAIGuidedInterpretationLiveTests {
             do {
                 let workflow = SBJAIGuidedExecution(snapshot: snapshot, strategy: strategy, matching: matching,
                     encoding: encoding, isCurrent: { true }, stageMutation: { path, value in
-                        let proposal = try SBJLeafMutation.prepare(document.model, snapshot: snapshot, keyPath: path, value: value)
+                        let proposal = try SBJLeafMutation.prepare(document.content, snapshot: snapshot, keyPath: path, value: value)
                         return try transaction.stage(document: document, location: proposal.location, replacement: proposal.replacement, changes: [proposal.change])
-                    }, maxAttempts: 3)
+                    }, methodIntents: [:], executeMethod: nil, maxAttempts: 3)
                 let outcome = try await SBJAIGuidedDeadline.$deadline.withValue(deadline) {
                     try await workflow.run(expression: item.expression, domain: domain, allowsMutation: document.allowsEditing, candidates: candidates)
                 }

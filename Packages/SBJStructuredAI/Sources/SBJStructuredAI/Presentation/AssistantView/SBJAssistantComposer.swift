@@ -4,7 +4,7 @@ import SBJLocalization
 @MainActor
 struct SBJAssistantComposer<Accessory: View>: View {
     private typealias N = SBJAssistantNomenclature
-    @Binding var draft: String
+    @Bindable var draft: SBJAssistantDraft
     let inputFocused: FocusState<Bool>.Binding
     let speech: SBJAssistantSpeechController
     let options: SBJAssistantViewOptions
@@ -12,7 +12,6 @@ struct SBJAssistantComposer<Accessory: View>: View {
     let transcript: String
     let canShare: Bool
     let canEdit: Bool
-    let canSend: Bool
     let canStartNewSession: Bool
     let startNewSession: () -> Void
     let inputAccessory: Accessory
@@ -44,22 +43,23 @@ struct SBJAssistantComposer<Accessory: View>: View {
 
     private var newSessionButton: some View {
         Button(action: startNewSession) {
-            Label(N.newSession.title, systemImage: "trash.fill")
+            Label(N.newSession)
                 .labelStyle(.iconOnly)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
         .foregroundStyle(Color.red)
-        .accessibilityLabel(N.newSession.title)
+        .accessibility(N.newSession)
 #if os(macOS) || targetEnvironment(macCatalyst)
-        .help(N.newSession.title)
+        .help(N.newSession.summary ?? N.newSession.title)
 #endif
         .disabled(!canStartNewSession)
     }
 
     private var promptField: some View {
         textField
+            .accessibility(N.prompt)
 #if !os(tvOS) && !os(watchOS)
             .textFieldStyle(.roundedBorder)
 #endif
@@ -70,12 +70,12 @@ struct SBJAssistantComposer<Accessory: View>: View {
     private var textField: some View {
         if options.simpleCommands {
 #if os(watchOS) || os(tvOS)
-            TextField(N.prompt.title, text: $draft)
+            TextField(N.prompt.title, text: $draft.text)
                 .focused(inputFocused)
                 .onSubmit(send)
 #else
             if #available(iOS 18.0, macOS 15.0, macCatalyst 18.0, visionOS 2.0, *) {
-                SBJAssistantCommandField(draft: $draft, inputFocused: inputFocused, send: send)
+                SBJAssistantCommandField(draft: $draft.text, inputFocused: inputFocused, send: send)
             } else {
                 multilineField
                     .onKeyPress(.return, phases: .down) { press in
@@ -92,7 +92,7 @@ struct SBJAssistantComposer<Accessory: View>: View {
     }
 
     private var multilineField: some View {
-        TextField(N.prompt.title, text: $draft, axis: .vertical)
+        TextField(N.prompt.title, text: $draft.text, axis: .vertical)
             .lineLimit(1...5)
             .focused(inputFocused)
     }
@@ -101,22 +101,22 @@ struct SBJAssistantComposer<Accessory: View>: View {
     private var leadingActions: some View {
         if options.hasFeedbackDialog {
             Button(action: showFeedback) {
-                Label(N.feedback.title, systemImage: "exclamationmark.bubble")
+                Label(N.feedback)
                     .labelStyle(.iconOnly)
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel(N.feedback.title)
+            .accessibility(N.feedback)
         }
 #if !os(tvOS)
         if options.hasShareDialog {
             ShareLink(item: transcript, subject: Text(N.shareSubject.title),
                       message: Text(N.shareMessage.title)) {
-                Label(N.shareTranscript.title, systemImage: "square.and.arrow.up")
+                Label(N.shareTranscript)
                     .labelStyle(.iconOnly)
             }
             .disabled(!canShare)
             .buttonStyle(.borderless)
-            .accessibilityLabel(N.shareTranscript.accessibilityLabel ?? N.shareTranscript.title)
+            .accessibility(N.shareTranscript)
         }
 #endif
     }
@@ -127,10 +127,11 @@ struct SBJAssistantComposer<Accessory: View>: View {
             if speech.isListening { speech.stop() }
             else { Task { await speech.start() } }
         } label: {
-            Image(systemName: speech.isListening ? "stop.circle.fill" : "mic")
+            Label(speech.isListening ? N.stopDictation : N.startDictation)
+                .labelStyle(.iconOnly)
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel(speech.isListening ? N.stopDictation.title : N.startDictation.title)
+        .accessibility(speech.isListening ? N.stopDictation : N.startDictation)
         .disabled(!canEdit)
     }
 
@@ -138,24 +139,27 @@ struct SBJAssistantComposer<Accessory: View>: View {
         Button {
             speech.speaksResponses.toggle()
         } label: {
-            Label(N.speakResponses.title,
-                  systemImage: speech.speaksResponses ? "speaker.wave.2.fill" : "speaker.slash")
+            Label(speech.speaksResponses ? N.speakResponsesEnabled : N.speakResponses)
                 .labelStyle(.iconOnly)
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel(N.speakResponses.title)
+        .accessibility(speech.speaksResponses ? N.speakResponsesEnabled : N.speakResponses)
         .accessibilityAddTraits(speech.speaksResponses ? .isSelected : [])
     }
 #endif
 
+    private var canSend: Bool {
+        canEdit && !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private var sendButton: some View {
         Button(action: send) {
-            Label(N.send.title, systemImage: "arrow.up.circle.fill")
+            Label(N.send)
                 .labelStyle(.iconOnly)
                 .font(.title2)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(N.send.title)
+        .accessibility(N.send)
 #if !os(tvOS) && !os(watchOS)
         // A native Return shortcut also covers platforms where the multiline
         // text field does not deliver onSubmit (notably Mac Catalyst).

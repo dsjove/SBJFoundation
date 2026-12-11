@@ -23,7 +23,7 @@ struct SBJAssistantTranscriptView: View {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         if messages.isEmpty {
                             ContentUnavailableView {
-                                Label(N.emptyTitle.title, systemImage: "sparkles")
+                                Label(N.emptyTitle)
                             } description: {
                                 Text(N.emptyDescription.title)
                             }
@@ -45,6 +45,7 @@ struct SBJAssistantTranscriptView: View {
                                 ProgressView(N.thinking.title)
                                 Spacer()
                                 Button(N.stop.title) { stop() }
+                                    .accessibility(N.stop)
                                     .buttonStyle(.bordered)
                             }.id("responding")
                         }

@@ -35,12 +35,19 @@ struct SBJAssistantMessageView: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(message.speaker.nomenclature.title)
                     .font(.caption).bold().foregroundStyle(.secondary)
+                if let result = message.executionResult {
+                    Text(result).font(.body)
+#if !os(watchOS) && !os(tvOS)
+                        .textSelection(.enabled)
+#endif
+                    Text(SBJAssistantNomenclature.explanation.title).font(.caption).foregroundStyle(.secondary)
+                }
                 messageText
 #if !os(watchOS) && !os(tvOS)
                     .textSelection(.enabled)
 #endif
                 if showsDiagnostics, let evidence = message.evidence {
-                    Text("Document evidence: " + evidence)
+                    Text(SBJAssistantNomenclature.documentEvidence.title + ": " + evidence)
                         .font(.caption).italic().foregroundStyle(.secondary)
 #if !os(watchOS) && !os(tvOS)
                         .textSelection(.enabled)

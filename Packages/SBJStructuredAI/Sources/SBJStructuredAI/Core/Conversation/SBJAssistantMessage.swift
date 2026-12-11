@@ -16,12 +16,16 @@ public struct SBJAssistantMessage: Identifiable, Equatable, Sendable {
 	public let text: String
 	/// Host-retrieved evidence, independent of the conversational answer.
 	public let evidence: String?
+	/// Host-owned result of an executed operation, visible independently of diagnostics.
+	/// Present before generated explanation. Not a mutation receipt.
+	public let executionResult: String?
 
-	public init(id: UUID = UUID(), speaker: Speaker, text: String, evidence: String? = nil) {
+	public init(id: UUID = UUID(), speaker: Speaker, text: String, evidence: String? = nil, executionResult: String? = nil) {
 		self.id = id
 		self.speaker = speaker
 		self.text = text
 		self.evidence = evidence
+		self.executionResult = executionResult
 	}
 }
 

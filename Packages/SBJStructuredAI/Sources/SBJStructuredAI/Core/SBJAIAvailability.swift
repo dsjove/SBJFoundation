@@ -4,148 +4,71 @@ import SBJStructure
 import FoundationModels
 #endif
 
-/// Model selection on SDKs and architectures supporting the native backend.
-#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
-public enum SBJAIModel {
-    case noAI
-    case system
-    case privateCloudCompute
-    case url(URL)
-    case injectedModel(NativeModel)
-
-    public var enabled: Bool {
-        switch self {
-		case .noAI:
-			return false
-		case .system:
-			return true
-		case .privateCloudCompute:
-			return true
-		case .url(_):
-			return true
-		case .injectedModel(_):
-			return true
-		}
-    }
-
-    /// Keeps OS 27-only types out of the enum's stored layout on older runtimes.
-    public struct NativeModel {
-        let instance: Any
-        let availability: @MainActor () -> SBJAssistantState
-
-        fileprivate init(instance: Any, availability: @escaping @MainActor () -> SBJAssistantState) {
-            self.instance = instance
-            self.availability = availability
-        }
-    }
-
-    @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-    public static func model(_ instance: any LanguageModel, availability: @escaping @MainActor () -> SBJAssistantState = { .ready }) -> Self {
-        .injectedModel(NativeModel(instance: instance, availability: availability))
-    }
-}
-#else
-/// Model selection on platforms without the native backend.
-public enum SBJAIModel {
-    case noAI
-
-    public var enabled: Bool { false }
-}
-#endif
-
+/// Provider availability and the single public assistant construction boundary.
 @MainActor
 public enum SBJAIAvailability {
-	public static var isVisible: Bool { state.isVisible }
+    public static var isVisible: Bool { state.isVisible }
+    public static var state: SBJAssistantState { state(for: .system) }
 
-    /// Runtime support, independent of the selected model's availability.
-    public static var supportsBackend: Bool {
+    /// OS/SDK/architecture support for the Apple adapter, not provider readiness.
+    public static var supportsNativeBackend: Bool {
         #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
         if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) { return true }
         #endif
         return false
     }
 
-    /// Create a lazy system-model assistant on a supported SDK/runtime.
-    /// Construction does not load a model, read the snapshot, or start a conversation.
+    /// Construction never reads the document or starts a conversation. System and
+    /// external providers prepare lazily; other native selections prepare before return.
+    /// Disabled selections and unsupported runtimes return nil; preparation can throw.
     public static func makeAssistant<Root>(
         snapshot: @escaping @MainActor () -> SBJAssistantDocument<Root>?,
         persist: SBJAIPersistence<Root>? = nil,
         configuration: SBJAIConfiguration,
-        callbacks: SBJAICallbacks = .init()
-    ) -> (any SBJAssistantCoordinating & SBJAssistantPresenting)? {
-        #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
-        if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
-            return SBJAIAssistantCoordinator(context: .init(
-                snapshot: snapshot, persist: persist, configuration: configuration,
-                backend: SBJAppleAIBackend(model: SystemLanguageModel.default, availability: { .ready }),
-                modelIsPrepared: false, callbacks: callbacks
-            ))
-        }
-        #endif
-        return nil
-    }
-
-    /// Resolve and prepare the explicit model before constructing the assistant.
-    /// Disabled selections and unsupported runtimes return nil without reading the document.
-    public static func makeAssistant<Root>(
-        snapshot: @escaping @MainActor () -> SBJAssistantDocument<Root>?,
-        persist: SBJAIPersistence<Root>? = nil,
-        configuration: SBJAIConfiguration,
-        model: SBJAIModel,
         callbacks: SBJAICallbacks = .init()
     ) async throws -> (any SBJAssistantCoordinating & SBJAssistantPresenting)? {
-        #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
-        if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
-            guard let (instance, availability) = try await model.resolve() else { return nil }
-            try Task.checkCancellation()
-            return SBJAIAssistantCoordinator(context: .init(
-                snapshot: snapshot, persist: persist, configuration: configuration,
-                backend: SBJAppleAIBackend(model: instance, availability: availability),
-                modelIsPrepared: true, callbacks: callbacks
-            ))
-        }
-        #endif
-        return nil
+        guard let prepared = try await resolve(configuration.languageModel) else { return nil }
+        try Task.checkCancellation()
+        return SBJAIAssistantCoordinator(context: .init(
+            snapshot: snapshot, persist: persist, configuration: configuration,
+            backend: prepared.backend, modelIsPrepared: prepared.isPrepared, callbacks: callbacks
+        ))
     }
 
-    /// External providers use the same configuration and coordinator.
-    /// Intel distributions retain their existing disabled behavior.
-    public static func makeAssistant<Root>(
-        snapshot: @escaping @MainActor () -> SBJAssistantDocument<Root>?,
-        persist: SBJAIPersistence<Root>? = nil,
-        configuration: SBJAIConfiguration,
-        backend: any SBJAIBackend,
-        callbacks: SBJAICallbacks = .init()
-    ) -> (any SBJAssistantCoordinating & SBJAssistantPresenting)? {
+    private static func resolve(_ selection: SBJLanguageModelSelection) async throws -> (backend: any SBJAIBackend, isPrepared: Bool)? {
+        // Preserve the existing Intel distribution policy, including external providers.
         #if arch(x86_64)
         return nil
         #else
-        return SBJAIAssistantCoordinator(context: .init(
-            snapshot: snapshot, persist: persist, configuration: configuration,
-            backend: backend, modelIsPrepared: false, callbacks: callbacks
-        ))
-        #endif
-    }
-
-	public static var state: SBJAssistantState {
-        #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
+        if case .backend(let backend) = selection { return (backend, false) }
+        #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS)
         if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
-            return state(for: .system)
+            if case .system = selection {
+                return (SBJAppleAIBackend(model: SystemLanguageModel.default, availability: { .ready }), false)
+            }
+            guard let (instance, availability) = try await selection.resolve() else { return nil }
+            return (SBJAppleAIBackend(model: instance, availability: availability), true)
         }
         #endif
-        return .unsupported
+        return nil
+        #endif
     }
 
-    public static func isVisible(for model: SBJAIModel) -> Bool { state(for: model).isVisible }
+    public static func isVisible(for selection: SBJLanguageModelSelection) -> Bool { state(for: selection).isVisible }
 
-    public static func state(for model: SBJAIModel) -> SBJAssistantState {
-		#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
-		if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
-            switch model {
+    public static func state(for selection: SBJLanguageModelSelection) -> SBJAssistantState {
+        #if arch(x86_64)
+        return .unsupported
+        #else
+        if case .backend(let backend) = selection { return backend.availabilityState }
+        #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS)
+        if #available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *) {
+            switch selection {
             case .noAI: return .unsupported
             case .system: return SystemLanguageModel.default.assistantState(fallback: { .unknown })
             case .privateCloudCompute: return PrivateCloudComputeLanguageModel().assistantState(fallback: { .unknown })
-            case .url: return .unknown // No loader linked yet.
+            case .url: return .unknown
+            case .backend(let backend): return backend.availabilityState
             case .injectedModel(let native):
                 guard let instance = native.instance as? any LanguageModel else { return .unsupported }
                 return instance.assistantState(fallback: native.availability)
@@ -153,10 +76,11 @@ public enum SBJAIAvailability {
         }
         #endif
         return .unsupported
+        #endif
     }
 
 	/// Provider-specific guidance is owned by the Apple adapter, not the views.
-	public static func message(for state: SBJAssistantState) -> String? {
+	static func message(for state: SBJAssistantState) -> String? {
 		switch state {
 		case .disabled:
 			"Enable Apple Intelligence in Settings (System Settings on Mac) to use the Assistant."
@@ -169,7 +93,7 @@ public enum SBJAIAvailability {
 
 	#if canImport(FoundationModels) && !os(watchOS) && !os(tvOS)
 	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-	public static func classify(_ availability: SystemLanguageModel.Availability) -> SBJAssistantState {
+	static func classify(_ availability: SystemLanguageModel.Availability) -> SBJAssistantState {
 		switch availability {
 		case .available: return .ready
 		case .unavailable(let reason):

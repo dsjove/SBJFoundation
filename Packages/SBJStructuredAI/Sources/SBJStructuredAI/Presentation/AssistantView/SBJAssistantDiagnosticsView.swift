@@ -14,23 +14,25 @@ struct SBJAssistantDiagnosticsView: View {
             Button {
                 showsFrameworkDiagnostics.toggle()
             } label: {
-                Label(N.backendDiagnostics.title, systemImage: "stethoscope")
+                Label(N.backendDiagnostics)
                     .font(.caption)
                     .padding(.horizontal, 8)
                     .frame(minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
+            .accessibility(N.backendDiagnostics)
             if showsFrameworkDiagnostics {
                 if canPrintInstructions {
                     Button(action: printInstructions) {
-                        Label(N.printInstructions.title, systemImage: "doc.text")
+                        Label(N.printInstructions)
                             .font(.caption)
                             .padding(.horizontal, 8)
                             .frame(minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
+                    .accessibility(N.printInstructions)
                 }
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     Text(line)

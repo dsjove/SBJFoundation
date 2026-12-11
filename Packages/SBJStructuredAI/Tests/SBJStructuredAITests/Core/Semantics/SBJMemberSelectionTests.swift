@@ -72,13 +72,13 @@ struct SBJMemberSelectionTests {
         #expect(throws: (any Error).self) {
             try SBJLeafMutation.prepare(root, snapshot: snapshot, keyPath: [notes, "where content has:Find"], value: "Unsafe")
         }
-        let result = try SBJCollectionMutation.prepare(root, snapshot: snapshot, request: .init(keyPath: [notes], operation: "remove", member: "where content has:book"))
+        let result = try SBJCollectionMutation.prepare(root, snapshot: snapshot, request: .init(keyPath: [notes], operation: "remove", member: "where content has:book", position: nil, value: nil))
         if case .proposal(let change) = result {
             let removed = try SBJStructuralMutation.replacing(root, at: change.location[...], with: change.replacement)
             #expect(removed.notes == ["Meet at noon", "Find the wizard"])
         } else { Issue.record("Expected mutation proposal") }
         #expect(throws: (any Error).self) {
-            try SBJCollectionMutation.prepare(root, snapshot: snapshot, request: .init(keyPath: [notes], operation: "remove", member: "where content has:Find"))
+            try SBJCollectionMutation.prepare(root, snapshot: snapshot, request: .init(keyPath: [notes], operation: "remove", member: "where content has:Find", position: nil, value: nil))
         }
     }
 }

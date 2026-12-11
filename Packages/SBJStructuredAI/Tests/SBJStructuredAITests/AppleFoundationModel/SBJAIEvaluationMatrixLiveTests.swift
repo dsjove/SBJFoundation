@@ -83,24 +83,20 @@ struct SBJAIEvaluationMatrixLiveTests {
         let scenarios = independent.map { scenario($0.0.id, [$0]) } + followups
         let requestedMatching = environment["SBJ_MATRIX_MATCHING"] ?? "both"
         let matching: [any SBJAISemanticMatchingStrategy] = requestedMatching == "lexical" ? [SBJAILexicalSemanticMatching()] : requestedMatching == "hybrid" ? [SBJAIHybridSemanticMatching.standard] : [SBJAILexicalSemanticMatching(), SBJAIHybridSemanticMatching.standard]
-        let models: [(String, SBJAIModel)] = environment["SBJ_MATRIX_ALLOW_PCC"] == "1" ? [("apple-system", .system), ("apple-private-cloud-compute", .privateCloudCompute)] : [("apple-system", .system)]
+        let models: [(String, SBJLanguageModelSelection)] = environment["SBJ_MATRIX_ALLOW_PCC"] == "1" ? [("apple-system", .system), ("apple-private-cloud-compute", .privateCloudCompute)] : [("apple-system", .system)]
         let policies: [(String, SBJAIReasoningStrategy)] = [("guided", .guided), ("autonomous", .autonomousTools)]
         var configs: [SBJAIEvaluationConfiguration] = []
         for (modelName, model) in models {
             for (policyName, policy) in policies {
                 for matcher in matching {
                     configs.append(.init(model: modelName, reasoning: policyName, matching: matcher.name) { scenario in
-                        let document = SBJAssistantDocument(id: scenario.id, revision: 0, model: fixture, allowsEditing: scenario.turns.contains(where: \.expectsProposal))
+                        let document = SBJAssistantDocument(id: scenario.id, revision: 0, content: fixture, allowsEditing: scenario.turns.contains(where: \.expectsProposal))
                         let persist: @MainActor (SBJStructureSampleModel, String, Int, @escaping @MainActor (Result<Void, Error>) -> Void) -> Void = { _, _, _, completion in
                             Issue.record("Comparative evaluation must never persist a mutation")
                             completion(.failure(CancellationError()))
                         }
-                        if modelName == "apple-system" {
-                            return SBJAIAvailability.makeAssistant(snapshot: { document }, persist: persist,
-                                configuration: .init(domainInstructions: domain, reasoning: .init(strategy: policy, semanticMatching: UnrankedControl(base: matcher))))
-                        }
                         return try await SBJAIAvailability.makeAssistant(snapshot: { document }, persist: persist,
-                            configuration: .init(domainInstructions: domain, reasoning: .init(strategy: policy, semanticMatching: UnrankedControl(base: matcher))), model: model)
+                            configuration: .init(languageModel: model, domainInstructions: domain, reasoning: .init(strategy: policy, semanticMatching: UnrankedControl(base: matcher))))
                     })
                 }
             }

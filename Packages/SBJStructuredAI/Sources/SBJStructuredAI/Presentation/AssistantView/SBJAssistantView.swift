@@ -9,7 +9,7 @@ import SBJLocalization
 @MainActor
 public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
     public let assistant: any SBJAssistantPresenting
-    @State private var draft = ""
+    @State private var draft = SBJAssistantDraft()
     private let options: SBJAssistantViewOptions
     private let header: Header
     private let inputAccessory: InputAccessory
@@ -34,7 +34,7 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
 
     private var canSend: Bool {
         availability.canChat && assistant.isActive && assistant.canSubmit && !assistant.isResponding &&
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var canReset: Bool {
@@ -92,7 +92,7 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
         VStack(spacing: 0) {
             header
             SBJAssistantTranscriptView(messages: assistant.messages,
-                                       diagnostics: assistant.frameworkDiagnostics,
+                                       diagnostics: options.hasDiagnostics ? assistant.frameworkDiagnostics : [],
                                        showsDiagnostics: options.hasDiagnostics,
                                        canPrintInstructions: assistant.canPrintInstructions,
                                        printInstructions: assistant.printInstructions,
@@ -107,13 +107,12 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
             }
             if assistant.isPersisting { ProgressView() }
             Divider()
-            SBJAssistantComposer(draft: $draft, inputFocused: $inputFocused, speech: speech,
+            SBJAssistantComposer(draft: draft, inputFocused: $inputFocused, speech: speech,
                                  options: options,
                                  showFeedback: { showFeedback = true },
                                  transcript: options.hasShareDialog ? assistant.exportText : "",
-                                 canShare: !assistant.messages.isEmpty || !assistant.frameworkDiagnostics.isEmpty,
+                                 canShare: options.hasShareDialog && (!assistant.messages.isEmpty || !assistant.frameworkDiagnostics.isEmpty),
                                  canEdit: assistant.isActive && assistant.canSubmit && !assistant.isResponding,
-                                 canSend: canSend,
                                  canStartNewSession: canReset,
                                  startNewSession: { if canReset { showResetConfirmation = true } },
                                  inputAccessory: inputAccessory,
@@ -129,7 +128,7 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
             if responding { speech.stop() }
         }
         .onChange(of: speech.transcript) { _, transcript in
-            if !transcript.isEmpty { draft = transcript }
+            if !transcript.isEmpty { draft.text = transcript }
         }
         .onChange(of: assistant.messages.count) { _, _ in
             guard let message = assistant.messages.last else { return }
@@ -141,7 +140,7 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
     private func startNewSession() {
         guard canReset else { return }
         speech.reset()
-        draft = ""
+        draft.text = ""
         showFeedback = false
         assistant.startNewSession()
         inputFocused = assistant.canSubmit
@@ -151,15 +150,17 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
 
     private func approvalView(_ proposal: SBJStructuralChangeSummary) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(N.approveTitle.title, systemImage: "checkmark.shield")
+            Label(N.approveTitle)
                 .font(.headline)
             ScrollView {
                 ForEach(Array(proposal.changes.enumerated()), id: \.offset) { _, change in
                     VStack(alignment: .leading, spacing: 8) {
                         Text(change.field)
                             .font(.subheadline.weight(.semibold))
+#if !os(watchOS) && !os(tvOS)
                             .textSelection(.enabled)
-                            .accessibilityLabel("\(N.resolvedField.title): \(change.field)")
+#endif
+                            .accessibility(label: "\(N.resolvedField.title): \(change.field)")
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(N.currentValue.title).font(.caption).foregroundStyle(.secondary)
@@ -181,9 +182,11 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
             HStack(spacing: 10) {
                 Spacer()
                 Button(N.reject.title, role: .cancel) { assistant.reject() }
+                    .accessibility(N.reject)
                     .buttonStyle(.bordered)
                     .disabled(assistant.isPersisting)
                 Button(N.approve.title) { assistant.approve() }
+                    .accessibility(N.approve)
                     .buttonStyle(.borderedProminent)
                     .disabled(!assistant.isActive || !assistant.canApprove || assistant.isPersisting)
             }
@@ -197,9 +200,9 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
 
     private func send() {
         guard canSend else { return }
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
         assistant.submit(text)
-        draft = ""
+        draft.text = ""
     }
 }
 

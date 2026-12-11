@@ -32,6 +32,7 @@ public struct SBJAssistantFeedbackView: View {
 		NavigationStack {
 			Form {
 				Toggle(N.collectDiagnostics.title, isOn: $feedback.isEnabled)
+                    .accessibility(N.collectDiagnostics)
 				Text(N.privacyDescription.title)
 					.font(.caption)
 
@@ -46,24 +47,29 @@ public struct SBJAssistantFeedbackView: View {
 					}
 #if !os(tvOS)
 					ShareLink(item: feedback.exportJSON) {
-						Label(N.exportDiagnostics.title, systemImage: "square.and.arrow.up")
+						Label(N.exportDiagnostics)
 					}
+                    .accessibility(N.exportDiagnostics)
 #endif
 					Button(N.deleteDiagnostics.title, role: .destructive) {
 						feedback.deleteAll()
 					}
+                    .accessibility(N.deleteDiagnostics)
 				}
 
 				Section(N.reportMistake.title) {
 					Button(N.wrongField.title) { record(.wrongField) }
+                        .accessibility(N.wrongField)
 					Button(N.wrongIntent.title) { record(.wrongIntent) }
+                        .accessibility(N.wrongIntent)
 					Button(N.wrongValue.title) { record(.wrongValue) }
+                        .accessibility(N.wrongValue)
 				}
 				.disabled(!feedback.isEnabled)
 			}
 			.navigationTitle(title)
 			.toolbar {
-				ToolbarItem { Button(N.done.title) { dismiss() } }
+				ToolbarItem { Button(N.done.title) { dismiss() }.accessibility(N.done) }
 			}
 		}
 		.frame(minWidth: 360, minHeight: 360)

@@ -31,10 +31,10 @@ struct SBJAIAvailabilityTests {
 @Suite("Unsupported backend runtime")
 struct SBJAIUnsupportedRuntimeTests {
     @MainActor @Test("Unsupported runtime does not offer an Assistant")
-    func unsupportedRuntime() {
+    func unsupportedRuntime() async throws {
         #expect(SBJAIAvailability.state == .unsupported)
         #expect(!SBJAIAvailability.isVisible)
-        let assistant = SBJAIAvailability.makeAssistant(snapshot: { nil as SBJAssistantDocument<Int>? }, configuration: .init(domainInstructions: "Test document."))
+        let assistant = try await SBJAIAvailability.makeAssistant(snapshot: { nil as SBJAssistantDocument<Int>? }, configuration: .init(domainInstructions: "Test document."))
         #expect(assistant == nil)
     }
 }

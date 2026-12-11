@@ -4,8 +4,8 @@ import Foundation
 public enum SBJKeyPathSchema {
     public struct Node: Sendable, Hashable {
         public let title: String
-        public var aliases: [String] = []
-        public var tags: String = ""
+        public let aliases: [String]
+        public let tags: String
         public let children: [Node]
         /// Unwrapped body type, for descriptive reusable definition labels only.
         public let bodyTypeName: String?

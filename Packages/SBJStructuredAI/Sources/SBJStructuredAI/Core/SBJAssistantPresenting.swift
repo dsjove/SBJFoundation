@@ -57,19 +57,22 @@ public extension SBJAssistantPresenting {
 
 	/// Explicit export only; raw backend diagnostics may contain document values.
 	var exportText: String {
-		var lines: [String] = ["Assistant Conversation", ""]
+		var lines: [String] = [SBJAssistantNomenclature.conversationExport.title, ""]
 		for message in messages {
 			let speaker = message.speaker.nomenclature.title
-			lines.append("\(speaker):\n\(message.text)")
-			if let evidence = message.evidence { lines.append("\nDocument evidence: " + evidence) }
+			lines.append("\(speaker):")
+			if let result = message.executionResult { lines.append(result + "\n\n" + SBJAssistantNomenclature.explanation.title + ":") }
+			lines.append(message.text)
+			if let evidence = message.evidence { lines.append("\n" + SBJAssistantNomenclature.documentEvidence.title + ": " + evidence) }
 			lines.append("")
 		}
-		if !frameworkDiagnostics.isEmpty {
-			lines.append("\n--- Tool diagnostics ---\n")
-			lines.append(contentsOf: frameworkDiagnostics)
+		let diagnostics = frameworkDiagnostics
+		if !diagnostics.isEmpty {
+			lines.append("\n--- " + SBJAssistantNomenclature.toolDiagnostics.title + " ---\n")
+			lines.append(contentsOf: diagnostics)
 		}
 		if let transcript = frameworkTranscript {
-			lines.append("\n--- Backend transcript ---\n")
+			lines.append("\n--- " + SBJAssistantNomenclature.backendTranscript.title + " ---\n")
 			lines.append(transcript)
 		}
 		return lines.joined(separator: "\n")

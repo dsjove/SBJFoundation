@@ -2,7 +2,7 @@ import Foundation
 import SBJStructure
 
 /// A searchable projection of the authoritative SBJStructure declaration catalog.
-/// Paths are model-facing templates, never live collection addresses.
+/// Static templates are reusable; concrete addresses are request-local projections.
 public struct SBJAISemanticIndex: Sendable {
     public struct Entry: Sendable {
         public let path: [String]
@@ -16,7 +16,7 @@ public struct SBJAISemanticIndex: Sendable {
         public let kind: String
         /// Representative canonical declaration (nil for synthetic member metadata).
         public let declaration: SBJStructuralSemanticDeclaration?
-        /// English text for embeddings. No document values are included.
+        /// Semantic text for embeddings. No document values are included.
         public var searchText: String {
             var seen = Set<String>()
             return (ancestorNames + [primaryName] + aliases + descriptions + (declaration?.vocabulary ?? []))
@@ -33,6 +33,23 @@ public struct SBJAISemanticIndex: Sendable {
         public let score: Double
         public let lexical: Double
         public let embedding: Double?
+        /// Realized address, when applicable. The template path remains the metadata identity.
+        public let address: [String]?
+        public var selectedPath: [String] { address ?? path }
+        public var unresolvedMemberPositions: [Int] {
+            memberPositions.filter { $0 > 0 && $0 <= selectedPath.count && selectedPath[$0 - 1] == "*" }
+        }
+        init(path: [String], memberPositions: [Int], kind: String, optionalDepth: Int?, writable: Bool?,
+             score: Double, lexical: Double, embedding: Double?) {
+            self.init(path: path, memberPositions: memberPositions, kind: kind, optionalDepth: optionalDepth,
+                      writable: writable, score: score, lexical: lexical, embedding: embedding, address: nil)
+        }
+        init(path: [String], memberPositions: [Int], kind: String, optionalDepth: Int?, writable: Bool?,
+             score: Double, lexical: Double, embedding: Double?, address: [String]?) {
+            self.path = path; self.memberPositions = memberPositions; self.kind = kind
+            self.optionalDepth = optionalDepth; self.writable = writable; self.score = score
+            self.lexical = lexical; self.embedding = embedding; self.address = address
+        }
     }
 
     public struct Result: Sendable, Codable {
@@ -42,6 +59,62 @@ public struct SBJAISemanticIndex: Sendable {
 
     public let entries: [Entry]
     private let metadataByPath: [[String]: SBJSemanticValue]
+    private let methodsByPath: [[String]: SBJStructuralSemanticMethod]
+
+    public func method(for path: [String]) -> SBJStructuralSemanticMethod? { methodsByPath[path] }
+    public var methodCount: Int { methodsByPath.count }
+
+    private init(entries: [Entry], metadata: [[String]: SBJSemanticValue], methods: [[String]: SBJStructuralSemanticMethod]) {
+        self.entries = entries
+        self.metadataByPath = metadata
+        self.methodsByPath = methods
+    }
+
+    /// Methods are a separate projection for consumers that understand invocation.
+    /// Never add them to the property schema or the native read-tool index.
+    func includingMethods(from catalog: SBJStructuralSemanticCatalog) -> Self {
+        func normalized(_ path: [SBJStructuralSemanticStep]) -> [SBJStructuralSemanticStep] {
+            path.filter { $0 != .optionalMember }
+        }
+        var candidates: [(Entry, SBJStructuralSemanticMethod)] = []
+        for method in catalog.methods {
+            let definition = method.definition
+            let ownerPath = normalized(method.ownerPath)
+            // Dictionary keys are not receivers in the document wire format.
+            guard !ownerPath.contains(.dictionaryKey) else { continue }
+            let owner: Entry?
+            if ownerPath.isEmpty { owner = nil }
+            else {
+                let matches = entries.filter { entry in
+                    entry.declaration.map { normalized($0.path) == ownerPath } == true
+                }
+                guard matches.count == 1 else { continue }
+                owner = matches[0]
+            }
+            let signature = definition.identifier.parameters.map { "\($0.label ?? "_"):\($0.typeName)" }.joined(separator: ",")
+            let component = "@method:\(definition.sourceName)(\(signature))->\(definition.identifier.returnTypeName)"
+            let path = (owner?.path ?? []) + [component]
+            let terms = definition.parameters.flatMap { parameter in
+                [parameter.name, parameter.displayName] + parameter.aliases + [parameter.nomenclature?.summary, parameter.nomenclature?.details].compactMap { $0 }
+            }
+            let descriptions = [definition.nomenclature.summary, definition.nomenclature.details].compactMap { $0 } + terms
+            candidates.append((Entry(path: path, memberPositions: owner?.memberPositions ?? [], primaryName: definition.displayName,
+                aliases: definition.aliases, sourceName: definition.sourceName,
+                ancestorNames: (owner?.ancestorNames ?? []) + [owner?.primaryName].compactMap { $0 } + (owner?.aliases ?? []),
+                descriptions: descriptions, kind: "method", declaration: nil), method))
+        }
+        let grouped = Dictionary(grouping: candidates, by: { $0.0.path })
+        let propertyPaths = Set(entries.map(\.path))
+        var metadata = metadataByPath
+        var methods: [[String]: SBJStructuralSemanticMethod] = [:]
+        var extended = entries
+        for (entry, method) in candidates where grouped[entry.path]?.count == 1 && !propertyPaths.contains(entry.path) {
+            extended.append(entry)
+            methods[entry.path] = method
+            metadata[entry.path] = SBJAIMethodSemantics.description(method)
+        }
+        return .init(entries: extended, metadata: metadata, methods: methods)
+    }
 
     /// Full declared metadata for an exact declaration template; no live value or member is needed.
     public func description(for path: [String]) -> SBJSemanticValue? { metadataByPath[path] }
@@ -102,6 +175,51 @@ public struct SBJAISemanticIndex: Sendable {
                          descriptions: descriptions, kind: kind, declaration: declaration.semanticDeclaration)
         }
         metadataByPath = metadata
+        methodsByPath = [:]
+    }
+
+    /// A semantic address uses the same entry and matching strategy regardless
+    /// of where its components were discovered. The template is retained only
+    /// for metadata lookup and checked execution, not as a ranking weight.
+    struct Address: Sendable {
+        let template: Entry
+        let entry: Entry
+    }
+
+    /// Score the static and realized addresses together, preserving each selected
+    /// address and template identity. A score never establishes user intent.
+    @concurrent
+    func search(_ query: String, limit: Int, strategy: any SBJAISemanticMatchingStrategy,
+                addresses: [Address]) async throws -> Result {
+        try Task.checkCancellation()
+        guard limit > 0, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .init(strategy: strategy.name, candidates: [])
+        }
+        let projected = entries.map { Address(template: $0, entry: $0) } + addresses
+        let scores = try await strategy.scores(query: query, entries: projected.map(\.entry))
+        try Task.checkCancellation()
+        guard scores.count == projected.count else { throw SBJAISemanticSearchError.invalidScoreCount }
+        let ranked = zip(projected, scores).enumerated().compactMap { offset, pair -> (Int, Candidate)? in
+            let (address, score) = pair
+            let template = address.template
+            guard score.total.isFinite, score.lexical.isFinite, score.total > 0 else { return nil }
+            func normalized(_ x: Double) -> Double { (max(0, min(1, x)) * 1000).rounded() / 1000 }
+            return (offset, .init(path: template.path, memberPositions: template.memberPositions, kind: template.kind,
+                                 optionalDepth: template.declaration.flatMap { $0.optionalDepth > 0 ? $0.optionalDepth : nil },
+                                 writable: template.declaration?.isWritable,
+                                 score: normalized(score.total), lexical: normalized(score.lexical),
+                                 embedding: score.embedding.flatMap { $0.isFinite ? normalized($0) : nil },
+                                 address: address.entry.path == template.path ? nil : address.entry.path))
+        }.sorted {
+            if $0.1.score != $1.1.score { return $0.1.score > $1.1.score }
+            if $0.1.path.count != $1.1.path.count { return $0.1.path.count < $1.1.path.count }
+            return $0.0 < $1.0
+        }
+        struct Identity: Hashable { let template: [String]; let address: [String] }
+        var seen = Set<Identity>()
+        return .init(strategy: strategy.name, candidates: Array(ranked.map(\.1).filter {
+            seen.insert(.init(template: $0.path, address: $0.selectedPath)).inserted
+        }.prefix(limit)))
     }
 
     /// Scores are ranking weights, not probabilities. A strategy may return no
@@ -109,28 +227,7 @@ public struct SBJAISemanticIndex: Sendable {
     @concurrent
     public func search(_ query: String, limit: Int,
                        strategy: any SBJAISemanticMatchingStrategy) async throws -> Result {
-        try Task.checkCancellation()
-        guard limit > 0, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return .init(strategy: strategy.name, candidates: [])
-        }
-        let scores = try await strategy.scores(query: query, entries: entries)
-        try Task.checkCancellation()
-        guard scores.count == entries.count else { throw SBJAISemanticSearchError.invalidScoreCount }
-        let ranked = zip(entries, scores).enumerated().compactMap { index, pair -> (Int, Candidate)? in
-            let (entry, score) = pair
-            guard score.total.isFinite, score.lexical.isFinite, score.total > 0 else { return nil }
-            func normalized(_ x: Double) -> Double { (max(0, min(1, x)) * 1000).rounded() / 1000 }
-            return (index, .init(path: entry.path, memberPositions: entry.memberPositions, kind: entry.kind,
-                                 optionalDepth: entry.declaration.flatMap { $0.optionalDepth > 0 ? $0.optionalDepth : nil },
-                                 writable: entry.declaration?.isWritable,
-                                 score: normalized(score.total), lexical: normalized(score.lexical),
-                                 embedding: score.embedding.flatMap { $0.isFinite ? normalized($0) : nil }))
-        }.sorted {
-            if $0.1.score != $1.1.score { return $0.1.score > $1.1.score }
-            if $0.1.path.count != $1.1.path.count { return $0.1.path.count < $1.1.path.count }
-            return $0.0 < $1.0
-        }
-        return .init(strategy: strategy.name, candidates: Array(ranked.prefix(limit).map(\.1)))
+        try await search(query, limit: limit, strategy: strategy, addresses: [])
     }
 }
 

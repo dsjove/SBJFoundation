@@ -30,14 +30,14 @@ struct SBJAIMutateCollectionToolTests {
         var persistCalls = 0
         let coordinator = SBJAIAssistantCoordinator(snapshot: { document }, persist: { _, _, _, _ in persistCalls += 1 }, domainInstructions: "Test document.")
         coordinator.activate()
-        let original = SBJAssistantDocument(id: "doc", revision: 1, model: SBJSemanticReadFixture(), allowsEditing: true)
+        let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJSemanticReadFixture(), allowsEditing: true)
         document = original
-        let context = try SBJSemanticReadSnapshot(instance: original.model)
+        let context = try SBJSemanticReadSnapshot(instance: original.content)
         let field = String(try #require(context.declaredName(for: [.field("items")])))
-        #expect(try await coordinator.requestCollectionMutation(document: original, context: context, request: .init(keyPath: [field], operation: "count")) == "value: 2")
+        #expect(try await coordinator.requestCollectionMutation(document: original, context: context, request: .init(keyPath: [field], operation: "count", member: nil, position: nil, value: nil)) == "value: 2")
         #expect(coordinator.pendingProposal == nil)
         let call = Task { @MainActor in
-            try await coordinator.requestCollectionMutation(document: original, context: context, request: .init(keyPath: [field], operation: "remove", member: "@1"))
+            try await coordinator.requestCollectionMutation(document: original, context: context, request: .init(keyPath: [field], operation: "remove", member: "@1", position: nil, value: nil))
         }
         defer { call.cancel(); coordinator.deactivate() }
         for _ in 0..<100 where coordinator.pendingProposal == nil { await Task.yield() }

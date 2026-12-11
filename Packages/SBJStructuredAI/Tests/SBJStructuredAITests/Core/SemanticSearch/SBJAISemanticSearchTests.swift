@@ -55,6 +55,37 @@ struct SBJAISemanticSearchTests {
         #expect(memberQuery[2].total > memberQuery[1].total)
     }
 
+    @Test func qualifiedSourceNameOutranksParent() async throws {
+        let parent = SBJAISemanticIndex.Entry(path: ["Items"], memberPositions: [],
+            primaryName: "Items", aliases: [], sourceName: "items", ancestorNames: [],
+            descriptions: [], kind: "array", declaration: nil)
+        let field = SBJAISemanticIndex.Entry(path: ["Items", "*", "Rank number"], memberPositions: [2],
+            primaryName: "Rank number", aliases: ["Training tier"], sourceName: "rank", ancestorNames: ["Items"],
+            descriptions: ["Relative training rank."], kind: "value", declaration: nil)
+        let unrelated = SBJAISemanticIndex.Entry(path: ["Other", "*", "Rank number"], memberPositions: [2],
+            primaryName: "Rank number", aliases: ["Training tier"], sourceName: "rank", ancestorNames: ["Other"],
+            descriptions: ["Items rank."], kind: "value", declaration: nil)
+        let matching = SBJAILexicalSemanticMatching()
+        let entries = [parent, field, unrelated]
+        let qualified = try await matching.scores(query: "items rank", entries: entries)
+        #expect(qualified[1].total > qualified[0].total)
+        #expect(qualified[1].total > qualified[2].total)
+        let unqualified = try await matching.scores(query: "items", entries: entries)
+        #expect(unqualified[0].total == 1)
+        #expect(unqualified[0].total > unqualified[1].total)
+    }
+
+    @Test func directAliasInNamedRequestOutranksIncidentalDescription() async throws {
+        let field = SBJAISemanticIndex.Entry(path: ["Items", "*", "Quantity"], memberPositions: [2],
+            primaryName: "Quantity", aliases: ["qty"], sourceName: "quantity", ancestorNames: ["Items"],
+            descriptions: [], kind: "value", declaration: nil)
+        let unrelated = SBJAISemanticIndex.Entry(path: ["Restock"], memberPositions: [],
+            primaryName: "Restock", aliases: ["increase qty"], sourceName: "restock", ancestorNames: [],
+            descriptions: ["Restock the qty of stock-002."], kind: "value", declaration: nil)
+        let scores = try await SBJAILexicalSemanticMatching().scores(query: "What is stock-002’s qty?", entries: [unrelated, field])
+        #expect(scores[1].total > scores[0].total)
+    }
+
     @Test func hybridUsesEmbeddingsAndFallsBack() async throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJSemanticReadFixture())
         let strategy = SBJAIHybridSemanticMatching(embedding: FixedEmbedding(value: 0.9), name: "test")

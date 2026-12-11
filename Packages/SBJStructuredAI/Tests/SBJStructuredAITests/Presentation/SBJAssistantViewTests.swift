@@ -1,4 +1,5 @@
 import SwiftUI
+import Observation
 import Testing
 #if os(macOS)
 import AppKit
@@ -10,6 +11,27 @@ import UIKit
 @Suite("Backend-independent assistant views")
 @MainActor
 struct SBJAssistantViewTests {
+    @Test func draftReferenceDoesNotObserveTextEdits() async {
+        let draft = SBJAssistantDraft()
+        await confirmation("Passing the draft reference does not observe text", expectedCount: 0) { changed in
+            withObservationTracking {
+                _ = draft
+            } onChange: {
+                changed()
+            }
+            draft.text = "Typing"
+        }
+        await confirmation("The composer observes text") { changed in
+            withObservationTracking {
+                _ = draft.text
+            } onChange: {
+                changed()
+            }
+            draft.text += " continues"
+        }
+        #expect(draft.text == "Typing continues")
+    }
+
     @Test(arguments: [SBJAssistantState.unsupported, .disabled, .preparing, .ready, .unknown])
     func conversationBuildsWithoutFoundationModels(state: SBJAssistantState) {
         let assistant = TestAssistant()

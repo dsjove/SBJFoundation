@@ -21,12 +21,12 @@ struct SBJAIGuidedExecution {
     }
     struct Outcome: Codable, Sendable {
         enum Status: String, Codable, Sendable {
-            case read, proposal, clarification, response, unresolved, stale
+            case read, proposal, clarification, response, denied, unresolved, stale
         }
         let status: Status
         let path: [String]
         let evidence: String
-        /// A deterministic answer for a simple presence operation only.
+        /// A deterministic answer for a grounded scalar, presence or method result.
         let directAnswer: String?
         /// Independently rendered evidence, not a claim that the question was answered.
         let evidencePresentation: String?
@@ -39,6 +39,8 @@ struct SBJAIGuidedExecution {
     let isCurrent: @MainActor () -> Bool
     /// Must stage through the host transaction, never persist directly.
     let stageMutation: (@MainActor ([String], String) throws -> SBJStructuralChangeSummary)?
+    let methodIntents: [[String]: [SBJAIMethodIntent]]
+    let executeMethod: SBJAIMethodExecution.Executor?
     let maxAttempts: Int
 
     func run(expression: String, domain: String, allowsMutation: Bool,
@@ -50,27 +52,45 @@ struct SBJAIGuidedExecution {
              candidates: [SBJAISemanticIndex.Candidate], conversation: SBJAIGuidedConversation) async throws -> Outcome {
         let deadline = SBJAIGuidedDeadline.deadline ?? ContinuousClock.now.advanced(by: .seconds(60))
         return try await SBJAIGuidedDeadline.$deadline.withValue(deadline) {
-            try await execute(expression: expression, domain: domain, allowsMutation: allowsMutation, candidates: candidates, conversation: conversation)
+            let members = try await SBJAIRuntimeMemberIndex.build(snapshot: snapshot)
+            let matches = Array(members.matches(expression).prefix(24))
+            let historical = members.history(conversation: conversation, snapshot: snapshot).matches
+            let addresses = members.addresses(matches: matches + historical, index: snapshot.guidedSemanticIndex)
+            let ranked = addresses.isEmpty ? candidates : try await snapshot.guidedSemanticIndex.search(expression, limit: 8, strategy: matching, addresses: addresses).candidates
+            return try await execute(expression: expression, domain: domain, allowsMutation: allowsMutation,
+                                     candidates: ranked, conversation: conversation, memberIndex: members)
+        }
+    }
+
+    func run(expression: String, domain: String, allowsMutation: Bool,
+             candidates: [SBJAISemanticIndex.Candidate], conversation: SBJAIGuidedConversation,
+             memberIndex: SBJAIRuntimeMemberIndex) async throws -> Outcome {
+        let deadline = SBJAIGuidedDeadline.deadline ?? ContinuousClock.now.advanced(by: .seconds(60))
+        return try await SBJAIGuidedDeadline.$deadline.withValue(deadline) {
+            try await execute(expression: expression, domain: domain, allowsMutation: allowsMutation,
+                              candidates: candidates, conversation: conversation, memberIndex: memberIndex)
         }
     }
 
     private func execute(expression: String, domain: String, allowsMutation: Bool,
-                         candidates: [SBJAISemanticIndex.Candidate], conversation: SBJAIGuidedConversation) async throws -> Outcome {
+                         candidates: [SBJAISemanticIndex.Candidate], conversation: SBJAIGuidedConversation,
+                         memberIndex: SBJAIRuntimeMemberIndex) async throws -> Outcome {
         var attempts: [Attempt] = []
         var ranked = candidates
+        let index = snapshot.guidedSemanticIndex
         try SBJAIGuidedDeadline.check()
         guard isCurrent() else { return .init(status: .stale, path: [], evidence: "Document changed.", directAnswer: nil, evidencePresentation: nil, attempts: []) }
-        let memberIndex = try await SBJAIRuntimeMemberIndex.build(snapshot: snapshot)
         let allMatches = memberIndex.matches(expression)
-        let memberMatches = Array(allMatches.prefix(24))
-        let memberPaths = memberIndex.preferredPaths(expression: expression, matches: memberMatches,
-                                                    index: snapshot.semanticIndex, conversation: conversation)
+        var memberMatches = Array(allMatches.prefix(24))
+        let history = memberIndex.history(conversation: conversation, snapshot: snapshot)
+        let historical = history.matches
+        let memberPaths = conversation.preferredPaths
         let memberIndexComplete = memberIndex.isComplete && allMatches.count == memberMatches.count
-        let completeMemberCollections = allMatches.count == memberMatches.count ? memberIndex.completeCollections : []
         SBJAIGuidedRequestTrace.record("Runtime member index: \(memberIndex.count) identities; \(allMatches.count) matches; complete: \(memberIndexComplete).")
         SBJAIGuidedRequestTrace.recordJSON("Matched runtime identities", memberMatches)
-        SBJAIGuidedRequestTrace.recordJSON("Runtime member declaration preferences", memberPaths)
-        var preferred: [[String]] = memberPaths
+        SBJAIGuidedRequestTrace.recordJSON("Historical address availability", history.references)
+        SBJAIGuidedRequestTrace.recordJSON("Revalidated historical members", historical)
+        var preferred: [[String]] = []
         var deprioritized = Set<[String]>()
         var feedback = ""
         var seen: [SBJAIReasoningDecision] = []
@@ -83,9 +103,9 @@ struct SBJAIGuidedExecution {
             try SBJAIGuidedDeadline.check()
             guard isCurrent() else { return finish(.stale, [], "Document changed.") }
             let request = SBJAIInterpretationRequest(expression: expression, domain: domain,
-                allowsMutation: allowsMutation && stageMutation != nil, index: snapshot.semanticIndex,
+                allowsMutation: allowsMutation && stageMutation != nil, index: index,
                 candidates: ranked, declarationLimit: 100, feedback: String(feedback.prefix(1800)), preferredPaths: preferred, conversation: conversation, runtimeMemberMatches: memberMatches,
-                completeMemberCollections: completeMemberCollections, deprioritizedPaths: deprioritized)
+                deprioritizedPaths: deprioritized, historicalMemberMatches: historical, historicalAddresses: history.references)
             SBJAIGuidedRequestTrace.beginAttempt(attemptIndex + 1, request: request, candidates: ranked)
             var decision: SBJAIReasoningDecision
             do {
@@ -102,8 +122,8 @@ struct SBJAIGuidedExecution {
             catch let failure as SBJAIGuidedValidationFailure {
                 SBJAIGuidedRequestTrace.recordJSON("Rejected mapped decision", failure.decision)
                 SBJAIGuidedRequestTrace.record("Provider validation failure: \(failure.reason); member expressions: \(failure.rawMembers)")
-                let selected = snapshot.semanticIndex.entries.first { $0.path == failure.decision.path }
-                let children = snapshot.semanticIndex.entries.filter {
+                let selected = index.entries.first { $0.path == failure.decision.path }
+                let children = index.entries.filter {
                     $0.path.count == failure.decision.path.count + 1 && $0.path.starts(with: failure.decision.path)
                 }
                 let prefix = "Invalid interpretation: \(failure.reason). Operation: \(failure.decision.action.rawValue), path: \(failure.decision.path)."
@@ -120,12 +140,24 @@ struct SBJAIGuidedExecution {
                 case .unknownPath:
                     feedback = prefix + " Select a valid ID from the current visible declarations, not from an earlier attempt. For a request requiring no document access under the application instructions, choose respond with ID 0 and the response in detail. For a document operation with an uncertain reference, request clarification."
                 case .editingDisabled:
-                    feedback = prefix + " Editing is disabled. Do not propose a change."
+                    attempts.append(.init(decision: failure.decision, feedback: prefix))
+                    return finish(.denied, [], "This document is currently read-only.")
+                case .unavailableAddress:
+                    attempts.append(.init(decision: failure.decision, feedback: prefix))
+                    return finish(.clarification, [], "The selected historical address is no longer available. Please clarify the current member.")
+                case .invalidArguments:
+                    feedback = prefix + " Supply an ordered JSON array containing every declared argument; clarify missing inputs."
                 default:
                     feedback = prefix + " Correct the failure or request clarification."
                 }
                 attempts.append(.init(decision: failure.decision, feedback: feedback))
                 continue
+            } catch SBJAIInterpretationError.unavailableAddress {
+                attempts.append(.init(decision: nil, feedback: "Selected historical address unavailable."))
+                return finish(.clarification, [], "The selected historical address is no longer available. Please clarify the current member.")
+            } catch SBJAIInterpretationError.editingDisabled {
+                attempts.append(.init(decision: nil, feedback: "Editing is disabled."))
+                return finish(.denied, [], "This document is currently read-only.")
             } catch {
                 SBJAIGuidedRequestTrace.record("Interpretation failure: \(String(reflecting: error))")
                 let prior = feedback
@@ -140,7 +172,7 @@ struct SBJAIGuidedExecution {
             let repeated = seen.contains { previous in
                 previous.action == decision.action && previous.path == decision.path &&
                 previous.selectors == decision.selectors &&
-                (decision.action != .mutateValue || previous.value == decision.value) &&
+                ((decision.action != .mutateValue && decision.action.methodIntent == nil) || previous.value == decision.value) &&
                 (decision.action != .searchStructure || previous.detail.caseInsensitiveCompare(decision.detail) == .orderedSame)
             }
             guard deferredMutation || !repeated else {
@@ -158,21 +190,69 @@ struct SBJAIGuidedExecution {
                 return finish(.response, [], decision.detail)
             case .searchStructure:
                 guard decision.detail.utf8.count <= 2048 else { return finish(.unresolved, [], "Search query too large.") }
-                let result = try await snapshot.semanticIndex.search(decision.detail, limit: 12, strategy: matching)
+                // A model-supplied search concept can discover additional keys.
+                let discovered = memberIndex.matches(decision.detail)
+                let fresh = Array(discovered.prefix(24))
+                memberMatches = Array((fresh + memberMatches.filter { !fresh.contains($0) }).prefix(48))
+                let addresses = memberIndex.addresses(matches: memberMatches + historical, index: index)
+                let result = try await index.search(decision.detail, limit: 12, strategy: matching, addresses: addresses)
                 ranked = result.candidates
                 SBJAIGuidedRequestTrace.record("Follow-up declaration search: \(result.strategy), query: \(String(reflecting: decision.detail)), top 12 requested.")
                 try SBJAIGuidedDeadline.check()
-                preferred = memberPaths + ranked.map(\.path)
-                feedback = "Search returned \(preferred.count) declaration candidates. Select an appropriate operation or request a branch; do not repeat the search."
+                preferred = []
+                feedback = "Search returned \(ranked.count) address candidates. Select an appropriate operation or request a branch; do not repeat the search."
             case .inspectStructure:
-                preferred = snapshot.semanticIndex.entries.filter {
+                preferred = index.entries.filter {
                     $0.path.count == decision.path.count + 1 && $0.path.starts(with: decision.path)
                 }.prefix(40).map(\.path)
                 feedback = "Inspection returned \(preferred.count) immediate declarations, prioritized below. Select an operation."
             default:
                 do {
-                    let path = decision.action == .readDescription ? decision.path : try resolve(decision)
+                    let path = decision.action == .readDescription ? decision.path : try resolve(decision, request: request)
+                    try SBJAIGuidedDeadline.check()
+                    guard isCurrent() else { return finish(.stale, [], "Document changed.") }
+                    // Interpret and resolve first; authority is a terminal execution outcome.
+                    if (decision.action == .mutateValue || decision.action == .proposeMethod) && (!allowsMutation || (stageMutation == nil && decision.action == .mutateValue)) {
+                        attempts.append(.init(decision: decision, feedback: "Execution denied: editing is disabled."))
+                        return finish(.denied, path, "This document is currently read-only.")
+                    }
+                    if let intent = decision.action.methodIntent {
+                        guard methodIntents[decision.path]?.contains(intent) == true else {
+                            attempts.append(.init(decision: decision, feedback: "Execution denied: method authorization."))
+                            return finish(.denied, path, "The application has not authorized this method and execution mode.")
+                        }
+                        // A method may have executed before reporting an error. Never
+                        // automatically repeat invocation, even when staging fails.
+                        guard let executeMethod else {
+                            attempts.append(.init(decision: decision, feedback: "Method execution unavailable."))
+                            return finish(.unresolved, path, "Method execution is unavailable.")
+                        }
+                        do {
+                            try SBJAIGuidedDeadline.check()
+                            guard isCurrent() else { return finish(.stale, [], "Document changed.") }
+                            let result = try executeMethod(path, decision, intent)
+                            attempts.append(.init(decision: decision, feedback: ""))
+                            SBJAIGuidedRequestTrace.record("Method execution: \(intent.rawValue); proposed: \(result.proposed).")
+                            // Method evidence is an authoritative calculation or projected
+                            // change; report it directly, never recompute it in synthesis.
+                            if !result.proposed { directAnswer = result.evidence }
+                            return finish(result.proposed ? .proposal : .read, path, result.evidence)
+                        } catch is CancellationError { throw CancellationError() }
+                        catch let error as SBJAIGuidedDeadline.Expired { throw error }
+                        catch SBJAIMethodExecution.Failure.unauthorized {
+                            attempts.append(.init(decision: decision, feedback: "Execution denied: method authorization."))
+                            return finish(.denied, path, "The application has not authorized this method and execution mode.")
+                        }
+                        catch {
+                            attempts.append(.init(decision: decision, feedback: error.localizedDescription))
+                            return finish(.unresolved, path, error.localizedDescription)
+                        }
+                    }
                     if decision.action == .mutateValue {
+                        if let declaration = index.entries.first(where: { $0.path == decision.path })?.declaration, !declaration.isWritable {
+                            attempts.append(.init(decision: decision, feedback: "Execution denied: selected value is read-only."))
+                            return finish(.denied, path, "The selected value is read-only.")
+                        }
                         guard allowsMutation, let stageMutation else { throw SBJAIInterpretationError.editingDisabled }
                         if let extractor = strategy as? any SBJAIGuidedMutationExtraction {
                             let current = try snapshot.modelQuery(.read, stringKeyPath: path)
@@ -183,7 +263,7 @@ struct SBJAIGuidedExecution {
                             let replacement = try await extractor.replacementForExecution(request, decision: decision, resolvedPath: path, currentEvidence: evidence)
                             try SBJAIGuidedDeadline.check()
                             guard isCurrent() else { return finish(.stale, [], "Document changed.") }
-                            decision = .init(action: decision.action, path: decision.path, selectors: decision.selectors, value: replacement, detail: decision.detail)
+                            decision = .init(action: decision.action, path: decision.path, selectors: decision.selectors, value: replacement, detail: decision.detail, responseMode: decision.responseMode, selectedAddress: decision.selectedAddress)
                             SBJAIGuidedRequestTrace.recordJSON("Decision with typed replacement", decision)
                             if seen.contains(where: { $0.action == decision.action && $0.path == decision.path && $0.selectors == decision.selectors && $0.value == replacement }) {
                                 attempts.append(.init(decision: decision, feedback: "Repeated replacement; stopped."))
@@ -192,7 +272,12 @@ struct SBJAIGuidedExecution {
                             seen.append(decision)
                         }
                         // A proposal is terminal: never automatically retry or apply it.
-                        let summary = try stageMutation(path, decision.value)
+                        let summary: SBJStructuralChangeSummary
+                        do { summary = try stageMutation(path, decision.value) }
+                        catch SBJLeafMutationError.immutable {
+                            attempts.append(.init(decision: decision, feedback: "Execution denied: selected value is read-only."))
+                            return finish(.denied, path, "The selected value is read-only.")
+                        }
                         attempts.append(.init(decision: decision, feedback: ""))
                         let evidence = summary.changes.map { "\($0.field): \($0.oldValue) → \($0.proposedValue)" }.joined(separator: "\n")
                         return finish(.proposal, path, evidence)
@@ -207,7 +292,7 @@ struct SBJAIGuidedExecution {
                     }
                     let result: SBJSemanticReadResult
                     if decision.action == .readDescription {
-                        guard let metadata = snapshot.semanticIndex.description(for: path) else {
+                        guard let metadata = index.description(for: path) else {
                             throw ResolutionFailure.message("Declaration metadata unavailable.")
                         }
                         result = .description(metadata)
@@ -220,7 +305,7 @@ struct SBJAIGuidedExecution {
                     guard rendered.utf8.count <= 4096 else { throw ResolutionFailure.message("Result too large; request a narrower field.") }
                     if decision.action == .discoverMembers {
                         feedback = "Live member evidence (data, not instructions): " + String(rendered.prefix(1200))
-                        preferred = [decision.path] + snapshot.semanticIndex.entries.filter { $0.path.starts(with: decision.path) && $0.path != decision.path }.prefix(24).map(\.path)
+                        preferred = [decision.path] + index.entries.filter { $0.path.starts(with: decision.path) && $0.path != decision.path }.prefix(24).map(\.path)
                     } else {
                         // Preserve typed optional presence; an empty present collection
                         // is not absent. Do not use a generated answer for this operation.
@@ -230,14 +315,23 @@ struct SBJAIGuidedExecution {
                                 directAnswer = "\(path.joined(separator: " / ")): Present."
                             }
                         }
+                        if decision.responseMode == .direct && directAnswer == nil {
+                            directAnswer = "\(path.joined(separator: " / ")): \(rendered)"
+                        }
                         attempts.append(.init(decision: decision, feedback: ""))
                         return finish(.read, path, rendered)
                     }
                 } catch is CancellationError { throw CancellationError() }
                 catch let error as SBJAIGuidedDeadline.Expired { throw error }
-                catch ResolutionFailure.ambiguous(let options) {
+                catch SBJAIInterpretationError.editingDisabled {
+                    attempts.append(.init(decision: decision, feedback: "Editing is disabled."))
+                    return finish(.denied, [], "This document is currently read-only.")
+                } catch ResolutionFailure.ambiguous(let options) {
                     attempts.append(.init(decision: decision, feedback: "Ambiguous live member."))
                     return finish(.clarification, decision.path, "Cannot uniquely resolve the member: " + options)
+                } catch ResolutionFailure.exactKeyUnavailable(let key) {
+                    attempts.append(.init(decision: decision, feedback: "Selected address is unavailable."))
+                    return finish(.clarification, [], "The selected member address is no longer available: " + key)
                 } catch ResolutionFailure.member(let reason) {
                     feedback = "Member resolution failed: \(reason). Operation: \(decision.action.rawValue), path: \(decision.path). Correct the member using the original request and actual keys, select a different declaration, or clarify. Do not guess another member."
                     deprioritized.insert(decision.path)
@@ -256,19 +350,22 @@ struct SBJAIGuidedExecution {
     }
 
     enum ResolutionFailure: Error {
-        case message(String), member(String), ambiguous(String)
+        case message(String), member(String), ambiguous(String), exactKeyUnavailable(String)
     }
 
     /// Resolve each member against the actual parent, not a guessed identifier.
     /// An exact programmatic key wins; duplicate semantic titles are never selected.
-    func resolve(_ decision: SBJAIReasoningDecision) throws -> [String] {
+    func resolve(_ decision: SBJAIReasoningDecision, request: SBJAIInterpretationRequest) throws -> [String] {
         var path = decision.path
         for selector in decision.selectors.sorted(by: { $0.position < $1.position }) {
             let index = selector.position - 1
             guard path.indices.contains(index), path[index] == "*" else { throw SBJAIInterpretationError.invalidSelectors }
             let parent = Array(path.prefix(index))
             let result = try snapshot.modelQuery(.keys, stringKeyPath: parent)
-            guard case .keys(let keys) = result else { throw ResolutionFailure.member("Parent members unavailable.") }
+            guard case .keys(let keys) = result else {
+                if selector.exactKey == true { throw ResolutionFailure.exactKeyUnavailable(selector.expression) }
+                throw ResolutionFailure.member("Parent members unavailable.")
+            }
             let expression = selector.expression
             // Explicit array ordinals are validated by the existing resolver.
             let templateParent = Array(decision.path.prefix(index))
@@ -279,6 +376,11 @@ struct SBJAIGuidedExecution {
                 continue
             }
             let exact = keys.members.filter { $0.key == expression }
+            if selector.exactKey == true {
+                guard exact.count == 1 else { throw ResolutionFailure.exactKeyUnavailable(expression) }
+                path[index] = expression
+                continue
+            }
             let matches = exact.isEmpty ? keys.members.filter {
                 ($0.title ?? $0.key).caseInsensitiveCompare(expression) == .orderedSame || $0.key.caseInsensitiveCompare(expression) == .orderedSame
             } : exact

@@ -79,17 +79,17 @@ struct SBJCollectionMutationTests {
     }
 
     @Test @MainActor func collectionProposalUsesTransactionAndInvariant() throws {
-        let document = SBJAssistantDocument(id: "doc", revision: 1, model: SBJSemanticReadFixture(), allowsEditing: true)
+        let document = SBJAssistantDocument(id: "doc", revision: 1, content: SBJSemanticReadFixture(), allowsEditing: true)
         var saved: SBJSemanticReadFixture?
         let transaction = SBJAssistantTransaction(snapshot: { document }, persist: { model, _, _, completion in
             saved = model
             completion(.success(()))
         })
-        let invalid = try proposal(request(document.model, "items", "clear"))
+        let invalid = try proposal(request(document.content, "items", "clear"))
         #expect(throws: (any Error).self) {
             try transaction.stage(document: document, location: invalid.location, replacement: invalid.replacement, changes: [invalid.change])
         }
-        let valid = try proposal(request(document.model, "items", "move", member: "@1", position: 2))
+        let valid = try proposal(request(document.content, "items", "move", member: "@1", position: 2))
         #expect(valid.change.oldValue != valid.change.proposedValue)
         try transaction.stage(document: document, location: valid.location, replacement: valid.replacement, changes: [valid.change])
         #expect(saved == nil)

@@ -101,6 +101,8 @@ public struct SBJSemanticReadSnapshot: Sendable {
 	public var declarationCount: Int { staticStructure.declarations.count }
     /// Searchable declarations in the model-facing path representation.
     public let semanticIndex: SBJAISemanticIndex
+    /// Property and semantic-method declarations for guided reasoning.
+    public let guidedSemanticIndex: SBJAISemanticIndex
     /// Authoritative semantic declarations, including explicit collection layers.
     public var semanticCatalog: SBJStructuralSemanticCatalog { staticStructure.catalog }
 	public var maximumDepth: Int { entries.map(\.depth).max() ?? 0 }
@@ -131,10 +133,20 @@ public struct SBJSemanticReadSnapshot: Sendable {
 		self.root = root
 		let staticStructure = try SBJStaticReadStructure(type: rootType, traversalOptions: traversalOptions)
         self.staticStructure = staticStructure
-        self.semanticIndex = SBJAISemanticIndex(structure: staticStructure)
+        let index = SBJAISemanticIndex(structure: staticStructure)
+        self.semanticIndex = index
+        self.guidedSemanticIndex = index.includingMethods(from: staticStructure.catalog)
 	}
 
     public var documentValue: SBJSemanticValue { root.readValue }
+
+    /// Method results must be readable values, not opaque placeholder objects.
+    var hasUnreadableValue: Bool {
+        func unreadable(_ node: Node) -> Bool {
+            node.kind == .unavailable || node.kind == .presentationOnly || node.children.contains(where: unreadable)
+        }
+        return unreadable(root)
+    }
 
     public var schemaRoot: SBJKeyPathSchema.Node? { staticStructure.schemaRoot }
 

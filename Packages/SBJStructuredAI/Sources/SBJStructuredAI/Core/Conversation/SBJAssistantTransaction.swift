@@ -47,7 +47,7 @@ final class SBJAssistantTransaction<Root> {
 
     private func matches(_ current: SBJAssistantDocument<Root>, _ original: SBJAssistantDocument<Root>) -> Bool {
         current.id == original.id && current.revision == original.revision &&
-            SBJStructuralCompare.equals(current.model, original.model)
+            SBJStructuralCompare.equals(current.content, original.content)
     }
 
     /// Location and replacement must come from deterministic resolution/conversion,
@@ -55,17 +55,36 @@ final class SBJAssistantTransaction<Root> {
     @discardableResult
     func stage(document: SBJAssistantDocument<Root>, location: [String], replacement: Any,
                changes: [SBJFieldChangeSummary]) throws -> SBJStructuralChangeSummary {
+        let current = try stagingDocument(for: document)
+        guard !location.isEmpty, !changes.isEmpty else { throw Failure.invalidProposal }
+        let candidate = try SBJStructuralMutation.replacing(current.content, at: location[...], with: replacement)
+        return try finishStaging(current: current, candidate: candidate, changes: changes)
+    }
+
+    /// Stage an already evaluated, host-authorized structural method result.
+    /// Approval persists this exact candidate; it never invokes the method again.
+    func stageCandidate(document: SBJAssistantDocument<Root>, candidate: Root,
+                        changes: [SBJFieldChangeSummary]) throws -> SBJStructuralChangeSummary {
+        let current = try stagingDocument(for: document)
+        guard !changes.isEmpty else { throw Failure.invalidProposal }
+        return try finishStaging(current: current, candidate: candidate, changes: changes)
+    }
+
+    private func stagingDocument(for document: SBJAssistantDocument<Root>) throws -> SBJAssistantDocument<Root> {
         guard pending == nil, !isPersisting else { throw Failure.busy }
         guard persist != nil, let current = snapshot(), current.allowsEditing, document.allowsEditing else {
             throw Failure.notWritable
         }
-        guard current.model is any SBJMutableStructure,
-              !(Swift.type(of: current.model) is AnyClass) else { throw Failure.unsupportedRoot }
+        guard current.content is any SBJMutableStructure,
+              !(Swift.type(of: current.content) is AnyClass) else { throw Failure.unsupportedRoot }
         guard matches(current, document) else { throw Failure.staleProposal }
-        guard !location.isEmpty, !changes.isEmpty else { throw Failure.invalidProposal }
-        let candidate = try SBJStructuralMutation.replacing(current.model, at: location[...], with: replacement)
+        return current
+    }
+
+    private func finishStaging(current: SBJAssistantDocument<Root>, candidate: Root,
+                               changes: [SBJFieldChangeSummary]) throws -> SBJStructuralChangeSummary {
         try SBJInvariantCheck.validate(candidate, at: .root)
-        guard !SBJStructuralCompare.equals(current.model, candidate) else { throw Failure.noChange }
+        guard !SBJStructuralCompare.equals(current.content, candidate) else { throw Failure.noChange }
         let summary = SBJStructuralChangeSummary(id: UUID().uuidString, changes: changes)
         pending = Pending(original: current, candidate: candidate, summary: summary)
         return summary

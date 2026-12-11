@@ -116,8 +116,8 @@ struct SBJAIEvaluationLiveTests {
                     for item in activeCases {
                         let stage = "inference / \(strategy.name) / \(label) / \(item.id)"
                         progress("Starting \(stage); constructing assistant")
-                        let document = SBJAssistantDocument(id: item.id, revision: 0, model: fixture, allowsEditing: item.expectsProposal)
-                        let candidate = SBJAIAvailability.makeAssistant(snapshot: { document }, persist: { _, _, _, completion in
+                        let document = SBJAssistantDocument(id: item.id, revision: 0, content: fixture, allowsEditing: item.expectsProposal)
+                        let candidate = try await SBJAIAvailability.makeAssistant(snapshot: { document }, persist: { _, _, _, completion in
                             Issue.record("Evaluation must never persist a mutation")
                             completion(.failure(CancellationError()))
                         }, configuration: .init(domainInstructions: "A recipe describes ingredients and portions. Doubling a recipe doubles its servings and ingredient quantities. Use current document values.", reasoning: .init(semanticMatching: strategy)))
@@ -136,8 +136,8 @@ struct SBJAIEvaluationLiveTests {
                         }
                     }
                     if selectedCase == nil || selectedCase == "followup" {
-                        let followupDocument = SBJAssistantDocument(id: "followup", revision: 0, model: fixture, allowsEditing: false)
-                        let followupCandidate = SBJAIAvailability.makeAssistant(snapshot: { followupDocument }, configuration: .init(domainInstructions: "A recipe describes ingredients and portions. Use current document values.", reasoning: .init(semanticMatching: strategy)))
+                        let followupDocument = SBJAssistantDocument(id: "followup", revision: 0, content: fixture, allowsEditing: false)
+                        let followupCandidate = try await SBJAIAvailability.makeAssistant(snapshot: { followupDocument }, configuration: .init(domainInstructions: "A recipe describes ingredients and portions. Use current document values.", reasoning: .init(semanticMatching: strategy)))
                         let followup = try #require(followupCandidate)
                         let continuation: [SBJAIEvaluationCase] = [
                             .init(id: "followup-1", prompt: "What is the name of the topping?", expectedTool: nil, expectedPath: nil, expectedAnswer: "Parsley", expectsProposal: false),

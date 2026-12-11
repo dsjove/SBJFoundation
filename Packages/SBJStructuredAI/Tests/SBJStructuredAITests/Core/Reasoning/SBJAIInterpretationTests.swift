@@ -20,18 +20,18 @@ struct SBJAIInterpretationTests {
         #expect(request.instructions.contains("Recipe"))
     }
 
-    @Test func rejectsInventedPathsWrongOperationAndUnpermittedMutation() throws {
+    @Test func validatesStructureWithoutReinterpretingAuthorization() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
         let servings = try #require(snapshot.declaredName(for: [.field("servings")]))
         let request = SBJAIInterpretationRequest(expression: "Change servings", domain: "Recipe", allowsMutation: false,
             index: snapshot.semanticIndex, candidates: [], declarationLimit: 100)
         for decision in [
             SBJAIReasoningDecision(action: .readValue, path: ["Invented"], selectors: [], value: "", detail: ""),
-            .init(action: .count, path: [servings], selectors: [], value: "", detail: ""),
-            .init(action: .mutateValue, path: [servings], selectors: [], value: "8", detail: "")
+            .init(action: .count, path: [servings], selectors: [], value: "", detail: "")
         ] {
             #expect(throws: SBJAIInterpretationError.self) { try request.validate(decision, visible: request.declarations) }
         }
+        try request.validate(.init(action: .mutateValue, path: [servings], selectors: [], value: "8", detail: ""), visible: request.declarations)
         let search = SBJAIReasoningDecision(action: .searchStructure, path: [], selectors: [], value: "", detail: "jacket size")
         try request.validate(search, visible: [])
         let read = SBJAIReasoningDecision(action: .readValue, path: [servings], selectors: [], value: "", detail: "")
@@ -113,11 +113,13 @@ struct SBJAIInterpretationTests {
         #expect(presence.contains { $0.path == ["Optional Garnish"] })
         #expect(!presence.contains { $0.path == ["Optional Garnish", "Name"] })
         let edits = request.compatibleDeclarations(for: .mutateValue)
-        #expect(edits.allSatisfy { $0.kind == "value" && $0.writable })
+        #expect(edits.allSatisfy { $0.kind == "value" })
         #expect(edits.contains { $0.path == ["Servings"] && $0.scalarType == "Int" })
         let readOnly = SBJAIInterpretationRequest(expression: "Recipe", domain: "Recipe", allowsMutation: false,
             index: snapshot.semanticIndex, candidates: [], declarationLimit: 100)
-        #expect(readOnly.compatibleDeclarations(for: .mutateValue).isEmpty)
+        #expect(readOnly.compatibleDeclarations(for: .mutateValue) == edits)
+        #expect(readOnly.instructions == request.instructions)
+        try readOnly.validate(.init(action: .mutateValue, path: ["Servings"], selectors: [], value: "7", detail: ""), visible: readOnly.declarations)
     }
 
     @Test func memberSelectorsAreValidated() throws {

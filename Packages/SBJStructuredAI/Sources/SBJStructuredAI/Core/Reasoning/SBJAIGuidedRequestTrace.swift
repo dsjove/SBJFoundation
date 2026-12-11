@@ -27,9 +27,9 @@ final class SBJAIGuidedRequestTrace {
                              candidates: [SBJAISemanticIndex.Candidate]) {
         guard let trace = current, !Task.isCancelled else { return }
         trace.attempt = number
-        record("Host projection before provider budgeting: \(request.declarations.count) of \(request.catalogCount) declarations. IDs are 1-based.")
+        record("Host projection before provider budgeting: \(request.declarations.count) address rows from \(request.catalogCount) templates. IDs are 1-based.")
         recordJSON("Ranked retrieval candidates in order (score, lexical, embedding when available)", candidates)
-        recordJSON("Host projection paths in ID order (not proof of provider delivery)", request.declarations.map(\.path))
+        recordJSON("Host projection paths in ID order (not proof of provider delivery)", request.declarations.map(\.address))
     }
 
     /// Capture exactly the strings submitted by this adapter, while preserving

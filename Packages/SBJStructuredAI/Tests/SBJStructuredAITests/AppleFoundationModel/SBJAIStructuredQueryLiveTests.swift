@@ -18,7 +18,7 @@ struct SBJAIStructuredQueryLiveTests {
     func discoversDeclaredPath() async throws {
         try #require(SBJAIAvailability.state == .ready)
         let coordinator = SBJAIAssistantCoordinator<SBJLiveQueryFixture>(snapshot: {
-            .init(id: "query-test", revision: 0, model: .init(), allowsEditing: false)
+            .init(id: "query-test", revision: 0, content: .init(), allowsEditing: false)
         }, domainInstructions: "Test document.")
         defer { coordinator.deactivate() }
         coordinator.activate()

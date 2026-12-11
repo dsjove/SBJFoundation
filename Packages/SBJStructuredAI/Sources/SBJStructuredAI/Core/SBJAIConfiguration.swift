@@ -1,12 +1,13 @@
 import Foundation
 import SBJStructure
 
-/// Reusable document policy. Model selection and document access belong to the factory.
+/// Immutable assistant policy, including language-model/provider selection.
+/// Live document access and persistence remain at the factory boundary.
 /// The coordinator captures this value at construction; create a new assistant to change policy.
 public struct SBJAIConfiguration {
     public struct Structure {
-        public var traversalOptions: SBJTraversalOptions
-        public var encoding: any SBJStructuralEncoding
+        public let traversalOptions: SBJTraversalOptions
+        public let encoding: any SBJStructuralEncoding
 
         public init(
             traversalOptions: SBJTraversalOptions = .all,
@@ -19,29 +20,35 @@ public struct SBJAIConfiguration {
 
     /// Semantic matching and orchestration remain independently selectable for any model.
     public struct Reasoning {
-        public var strategy: SBJAIReasoningStrategy
-        public var semanticMatching: any SBJAISemanticMatchingStrategy
+        public let strategy: SBJAIReasoningStrategy
+        public let semanticMatching: any SBJAISemanticMatchingStrategy
+        public let methodAuthorization: SBJAIMethodAuthorization
 
         public init(
             strategy: SBJAIReasoningStrategy = .autonomousTools,
-            semanticMatching: any SBJAISemanticMatchingStrategy = SBJAIHybridSemanticMatching.standard
+            semanticMatching: any SBJAISemanticMatchingStrategy = SBJAIHybridSemanticMatching.standard,
+            methodAuthorization: @escaping SBJAIMethodAuthorization = { _, _ in false }
         ) {
             self.strategy = strategy
             self.semanticMatching = semanticMatching
+            self.methodAuthorization = methodAuthorization
         }
     }
 
-    public var domainInstructions: String
-    public var documentName: String
-    public var structure: Structure
-    public var reasoning: Reasoning
+    public let languageModel: SBJLanguageModelSelection
+    public let domainInstructions: String
+    public let documentName: String
+    public let structure: Structure
+    public let reasoning: Reasoning
 
     public init(
+        languageModel: SBJLanguageModelSelection = .system,
         domainInstructions: String,
         documentName: String = "document",
         structure: Structure = .init(),
         reasoning: Reasoning = .init()
     ) {
+        self.languageModel = languageModel
         self.domainInstructions = domainInstructions
         self.documentName = documentName
         self.structure = structure
@@ -59,8 +66,8 @@ public struct SBJAICallbacks {
     public typealias Diagnostic = @MainActor (SBJAssistantDiagnostic, UUID, Int) -> Void
     public typealias ErrorFormatter = @MainActor (String) -> String
 
-    public var diagnostic: Diagnostic?
-    public var displayError: ErrorFormatter
+    public let diagnostic: Diagnostic?
+    public let displayError: ErrorFormatter
 
     public init(
         diagnostic: Diagnostic? = nil,

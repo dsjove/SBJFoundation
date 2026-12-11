@@ -11,7 +11,7 @@ struct SBJAIConversationContinuityLiveTests {
     func remembersEarlierTurn() async throws {
         try #require(SBJAIAvailability.state == .ready)
         let coordinator = SBJAIAssistantCoordinator<Int>(snapshot: {
-            .init(id: "test", revision: 0, model: 0, allowsEditing: false)
+            .init(id: "test", revision: 0, content: 0, allowsEditing: false)
         }, domainInstructions: "Test document.")
         defer { coordinator.deactivate() }
         coordinator.activate()

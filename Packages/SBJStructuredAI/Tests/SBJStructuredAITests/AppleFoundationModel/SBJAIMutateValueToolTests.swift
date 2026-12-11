@@ -41,9 +41,9 @@ struct SBJAIMutateValueToolTests {
             finish = completion
         }, domainInstructions: "Test document.")
         coordinator.activate() // No document at activation; no native inference needed.
-        let original = SBJAssistantDocument(id: "doc", revision: 1, model: SBJTransactionFixture(), allowsEditing: true)
+        let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJTransactionFixture(), allowsEditing: true)
         document = original
-        let context = try SBJSemanticReadSnapshot(instance: original.model)
+        let context = try SBJSemanticReadSnapshot(instance: original.content)
         let field = String(try #require(context.declaredName(for: [.field("level")])))
         let call = Task { @MainActor in
             try await coordinator.requestLeafMutation(document: original, context: context, path: [field], value: "12")
@@ -56,13 +56,13 @@ struct SBJAIMutateValueToolTests {
         coordinator.approve()
         #expect(coordinator.isPersisting)
         #expect(candidate?.level == 12)
-        #expect(document?.model.level == 9)
-        document = .init(id: "doc", revision: 2, model: try #require(candidate), allowsEditing: true)
+        #expect(document?.content.level == 9)
+        document = .init(id: "doc", revision: 2, content: try #require(candidate), allowsEditing: true)
         let completion = try #require(finish)
         completion(.success(()))
         #expect(try await call.value == "status: applied")
         #expect(!coordinator.isPersisting)
-        #expect(document?.model.level == 12)
+        #expect(document?.content.level == 12)
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
@@ -71,9 +71,9 @@ struct SBJAIMutateValueToolTests {
         var persistCalls = 0
         let coordinator = SBJAIAssistantCoordinator(snapshot: { document }, persist: { _, _, _, _ in persistCalls += 1 }, domainInstructions: "Test document.")
         coordinator.activate()
-        let original = SBJAssistantDocument(id: "doc", revision: 1, model: SBJTransactionFixture(), allowsEditing: true)
+        let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJTransactionFixture(), allowsEditing: true)
         document = original
-        let context = try SBJSemanticReadSnapshot(instance: original.model)
+        let context = try SBJSemanticReadSnapshot(instance: original.content)
         let field = String(try #require(context.declaredName(for: [.field("level")])))
         let call = Task { @MainActor in
             try await coordinator.requestLeafMutation(document: original, context: context, path: [field], value: "12")
@@ -107,9 +107,9 @@ struct SBJAIMutateValueToolTests {
         var persistCalls = 0
         let coordinator = SBJAIAssistantCoordinator(snapshot: { document }, persist: { _, _, _, _ in persistCalls += 1 }, domainInstructions: "Test document.")
         coordinator.activate()
-        let original = SBJAssistantDocument(id: "doc", revision: 1, model: SBJTransactionFixture(), allowsEditing: true)
+        let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJTransactionFixture(), allowsEditing: true)
         document = original
-        let context = try SBJSemanticReadSnapshot(instance: original.model)
+        let context = try SBJSemanticReadSnapshot(instance: original.content)
         let field = String(try #require(context.declaredName(for: [.field("level")])))
         let previousTurn = coordinator.currentTurnID
         let call = Task { @MainActor in
@@ -126,7 +126,7 @@ struct SBJAIMutateValueToolTests {
         #expect(coordinator.isActive)
         #expect(coordinator.currentTurnID != previousTurn)
         #expect(coordinator.messages.isEmpty)
-        #expect(document?.model.level == 9)
+        #expect(document?.content.level == 9)
         #expect(persistCalls == 0)
     }
 

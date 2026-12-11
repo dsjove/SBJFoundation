@@ -5,9 +5,14 @@ import SBJStructure
 struct SBJCollectionMutationRequest: Sendable {
     let keyPath: [String]
     let operation: String
-    var member: String? = nil
-    var position: Int? = nil
-    var value: String? = nil
+    let member: String?
+    let position: Int?
+    let value: String?
+
+    init(keyPath: [String], operation: String, member: String?, position: Int?, value: String?) {
+        self.keyPath = keyPath; self.operation = operation; self.member = member
+        self.position = position; self.value = value
+    }
 }
 
 enum SBJCollectionMutation {

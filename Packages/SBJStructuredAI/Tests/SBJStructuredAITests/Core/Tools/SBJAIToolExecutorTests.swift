@@ -78,7 +78,7 @@ struct SBJAIToolExecutorTests {
         let executor = request.executor(tokenCount: { _ in nil }, contextCapacity: { nil })
         let leaf = try await executor.execute(.mutateValue(["Level"], "12"), diagnosticArguments: "test")
         #expect(leaf == "Level=12")
-        let collection = try await executor.execute(.mutateCollection(.init(keyPath: ["Items"], operation: "count")), diagnosticArguments: "test")
+        let collection = try await executor.execute(.mutateCollection(.init(keyPath: ["Items"], operation: "count", member: nil, position: nil, value: nil)), diagnosticArguments: "test")
         #expect(collection == "count")
     }
 }

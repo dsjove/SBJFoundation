@@ -14,13 +14,15 @@ struct SBJAISemanticSearchExecutor: Sendable {
             return encoding.encodeReadResult(.error("Supply a nonempty, specific field concept (at most 2048 UTF-8 bytes)."))
         }
         do {
+            let members = try await SBJAIRuntimeMemberIndex.build(snapshot: context.snapshot)
+            let addresses = members.addresses(matches: Array(members.matches(query).prefix(24)), index: context.snapshot.semanticIndex)
             let result: SBJAISemanticIndex.Result
             do {
-                result = try await context.snapshot.semanticIndex.search(query, limit: 5, strategy: context.semanticMatching)
+                result = try await context.snapshot.semanticIndex.search(query, limit: 5, strategy: context.semanticMatching, addresses: addresses)
             } catch is CancellationError { throw CancellationError() }
             catch {
                 try Task.checkCancellation()
-                result = try await context.snapshot.semanticIndex.search(query, limit: 5, strategy: SBJAILexicalSemanticMatching())
+                result = try await context.snapshot.semanticIndex.search(query, limit: 5, strategy: SBJAILexicalSemanticMatching(), addresses: addresses)
             }
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]

@@ -130,26 +130,82 @@ private final class ScriptedSession: SBJAISession {
     }
 }
 
+/// Instrument only encoding entry points; configuration remains Sendable.
+private final class DiagnosticCountingEncoding: SBJStructuralEncoding, @unchecked Sendable {
+    private let base = SBJJSONSchemaStructuralEncoding()
+    private let lock = NSLock()
+    private var counts = [0, 0]
+    var calls: [Int] { lock.withLock { counts } }
+    var name: String { base.name }
+    var schemaInstructions: String { base.schemaInstructions }
+    var keyPathInstructions: String { base.keyPathInstructions }
+    var documentInstructions: String { base.documentInstructions }
+    var structureHeading: String { base.structureHeading }
+    func encodeKeyPaths(_ snapshot: SBJSemanticReadSnapshot) -> String {
+        lock.withLock { counts[0] += 1 }
+        return base.encodeKeyPaths(snapshot)
+    }
+    func encodeDocument(_ snapshot: SBJSemanticReadSnapshot) -> String {
+        lock.withLock { counts[1] += 1 }
+        return base.encodeDocument(snapshot)
+    }
+    func encodeValue(_ value: SBJSemanticValue) -> String { base.encodeValue(value) }
+}
+
 @Suite("Provider-independent assistant backend")
 @MainActor
 struct SBJAIBackendTests {
+    @Test func diagnosticEncodingsAreCachedForOnePreparedSnapshot() throws {
+        let encoding = DiagnosticCountingEncoding()
+        let backend = ScriptedGuidedBackend(reasoning: .init(decisions: []))
+        var document = SBJAssistantDocument(id: "diagnostics", revision: 0, content: SBJStructureSampleModel(), allowsEditing: false)
+        let coordinator = SBJAIAssistantCoordinator(context: .init(
+            snapshot: { document }, persist: nil, configuration: .init(domainInstructions: "Test domain.",
+                structure: .init(traversalOptions: .all, encoding: encoding),
+                reasoning: .init(strategy: .guided, semanticMatching: SBJAILexicalSemanticMatching())),
+            backend: backend, modelIsPrepared: true,
+            callbacks: .init(diagnostic: nil, displayError: { $0 })
+        ))
+        coordinator.activate()
+        defer { coordinator.deactivate() }
+        try #require(coordinator.structureContext != nil)
+        #expect(encoding.calls == [0, 0])
+        let initial = coordinator.frameworkDiagnostics
+        #expect(encoding.calls == [1, 1])
+        for _ in 0..<20 {
+            #expect(coordinator.frameworkDiagnostics == initial)
+            _ = coordinator.exportText
+        }
+        #expect(encoding.calls == [1, 1])
+        document = .init(id: document.id, revision: 1, content: document.content, allowsEditing: false)
+        coordinator.prewarm()
+        try #require(coordinator.structureContext != nil)
+        #expect(encoding.calls == [1, 1])
+        _ = coordinator.frameworkDiagnostics
+        #expect(encoding.calls == [2, 2])
+        coordinator.deactivate()
+        _ = coordinator.frameworkDiagnostics
+        #expect(encoding.calls == [2, 2])
+    }
+
     @Test func publicFactoryCapturesConfigurationAndForwardsCallbacks() async throws {
         let reasoning = ScriptedGuidedReasoning(decisions: [
             .init(action: .readValue, path: ["Name"], selectors: [], value: "", detail: "Read name")
         ])
         let backend = ScriptedGuidedBackend(reasoning: reasoning)
-        let document = SBJAssistantDocument(id: "configuration", revision: 7, model: SBJStructureSampleModel(), allowsEditing: false)
+        let document = SBJAssistantDocument(id: "configuration", revision: 7, content: SBJStructureSampleModel(), allowsEditing: false)
         var reads = 0
         var events: [SBJAssistantDiagnostic] = []
-        var configuration = SBJAIConfiguration(
+        let configuration = SBJAIConfiguration(
+            languageModel: .backend(backend),
             domainInstructions: "Host-owned recipe policy.", documentName: "recipe",
             structure: .init(traversalOptions: .all, encoding: SBJExpandedKeyPathEncoding()),
             reasoning: .init(strategy: .guided, semanticMatching: SBJAILexicalSemanticMatching())
         )
-        let result = SBJAIAvailability.makeAssistant(snapshot: {
+        let result = try await SBJAIAvailability.makeAssistant(snapshot: {
             reads += 1
             return document
-        }, configuration: configuration, backend: backend, callbacks: .init(
+        }, configuration: configuration, callbacks: .init(
             diagnostic: { event, _, _ in events.append(event) }, displayError: { "Host: " + $0 }
         ))
         #expect(reads == 0)
@@ -159,8 +215,6 @@ struct SBJAIBackendTests {
         let assistant = try #require(result)
         #expect(assistant.displayError("error") == "Host: error")
         #expect(backend.guidedCreations == 1)
-        configuration.domainInstructions = "Changed configuration."
-        configuration.reasoning.strategy = .autonomousTools
         assistant.activate()
         defer { reasoning.resume(); assistant.deactivate() }
         reasoning.suspendInterpretation = true
@@ -178,7 +232,7 @@ struct SBJAIBackendTests {
 
     @Test func evaluationRunnerUsesActualCoordinator() async throws {
         let backend = ScriptedBackend()
-        let document = SBJAssistantDocument(id: "evaluation", revision: 0, model: 42, allowsEditing: false)
+        let document = SBJAssistantDocument(id: "evaluation", revision: 0, content: 42, allowsEditing: false)
         let coordinator = SBJAIAssistantCoordinator(context: .init(
             snapshot: { document }, persist: nil, configuration: .init(domainInstructions: "Test domain.", documentName: "document",
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
@@ -217,7 +271,7 @@ struct SBJAIBackendTests {
 
     @Test func conversationPreservesDomainAndReusesSession() async throws {
         let backend = ScriptedBackend()
-        let document = SBJAssistantDocument(id: "test", revision: 1, model: 42, allowsEditing: false)
+        let document = SBJAssistantDocument(id: "test", revision: 1, content: 42, allowsEditing: false)
         let coordinator = SBJAIAssistantCoordinator(context: .init(
             snapshot: { document }, persist: nil, configuration: .init(domainInstructions: "Test domain.", documentName: "document",
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
@@ -245,7 +299,7 @@ struct SBJAIBackendTests {
     @Test func adaptiveContextRetainsDomainAndAddsBoundedHints() async throws {
         let backend = ScriptedBackend()
         backend.usesMetrics = true
-        let document = SBJAssistantDocument(id: "adaptive", revision: 1, model: SBJSemanticReadFixture(), allowsEditing: false)
+        let document = SBJAssistantDocument(id: "adaptive", revision: 1, content: SBJSemanticReadFixture(), allowsEditing: false)
         let coordinator = SBJAIAssistantCoordinator(context: .init(
             snapshot: { document }, persist: nil, configuration: .init(domainInstructions: "Complete domain rules.", documentName: "record",
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
@@ -276,7 +330,7 @@ struct SBJAIBackendTests {
     @Test func firstTurnContextFailureRetriesWithRootDiscovery() async throws {
         let backend = ScriptedBackend()
         backend.failNextResponseForContext = true
-        let document = SBJAssistantDocument(id: "recovery", revision: 1, model: 42, allowsEditing: false)
+        let document = SBJAssistantDocument(id: "recovery", revision: 1, content: 42, allowsEditing: false)
         let coordinator = SBJAIAssistantCoordinator(context: .init(
             snapshot: { document }, persist: nil, configuration: .init(domainInstructions: "Domain retained.", documentName: "document",
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
@@ -301,7 +355,7 @@ struct SBJAIBackendTests {
             .init(action: .readValue, path: ["Vegetarian"], selectors: [], value: "false", detail: "Check meat-free")
         ])
         let backend = ScriptedGuidedBackend(reasoning: reasoning)
-        let document = SBJAssistantDocument(id: "guided", revision: 1, model: SBJStructureSampleModel(), allowsEditing: false)
+        let document = SBJAssistantDocument(id: "guided", revision: 1, content: SBJStructureSampleModel(), allowsEditing: false)
         let coordinator = SBJAIAssistantCoordinator(context: .init(
             snapshot: { document }, persist: nil, configuration: .init(domainInstructions: "Recipe domain.", documentName: "recipe",
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
@@ -326,6 +380,9 @@ struct SBJAIBackendTests {
         #expect(reasoning.synthesisDomains == ["Recipe domain."])
         #expect(coordinator.messages.last?.text == "Answer: value: true")
         #expect(coordinator.messages.last?.evidence == "Vegetarian: value: true")
+        #expect(coordinator.messages.last?.executionResult == "Read result (no changes applied): Vegetarian: value: true")
+        #expect(coordinator.exportText.contains("Read result (no changes applied): Vegetarian: value: true"))
+        #expect(coordinator.frameworkDiagnostics.contains { $0.hasPrefix("StructuredAI build:") })
         #expect(coordinator.exportText.contains("Document evidence: Vegetarian: value: true"))
         #expect(reasoning.synthesisPurposes == [""])
         #expect(coordinator.frameworkTranscript == nil)
@@ -346,7 +403,7 @@ struct SBJAIBackendTests {
             .init(action: .respond, path: [], selectors: [], value: "", detail: "Hello!")
         ])
         let backend = ScriptedGuidedBackend(reasoning: reasoning)
-        let document = SBJAssistantDocument(id: "conversation", revision: 0, model: SBJStructureSampleModel(), allowsEditing: false)
+        let document = SBJAssistantDocument(id: "conversation", revision: 0, content: SBJStructureSampleModel(), allowsEditing: false)
         let coordinator = SBJAIAssistantCoordinator(context: .init(
             snapshot: { document }, persist: nil, configuration: .init(domainInstructions: "Respond naturally to general conversation.",
                 reasoning: .init(strategy: .guided, semanticMatching: SBJAILexicalSemanticMatching())),
@@ -368,7 +425,7 @@ struct SBJAIBackendTests {
 
     @Test func guidedSelectionDoesNotSilentlyFallBackToTools() async throws {
         let backend = ScriptedBackend()
-        let document = SBJAssistantDocument(id: "unsupported", revision: 0, model: SBJStructureSampleModel(), allowsEditing: false)
+        let document = SBJAssistantDocument(id: "unsupported", revision: 0, content: SBJStructureSampleModel(), allowsEditing: false)
         let coordinator = SBJAIAssistantCoordinator(context: .init(
             snapshot: { document }, persist: nil, configuration: .init(domainInstructions: "Recipe.", documentName: "recipe",
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
@@ -391,12 +448,12 @@ struct SBJAIBackendTests {
             .init(action: .mutateValue, path: ["Servings"], selectors: [], value: "8", detail: "Set servings")
         ])
         let backend = ScriptedBackend()
-        var document = SBJAssistantDocument(id: "guided-write", revision: 1, model: SBJStructureSampleModel(), allowsEditing: true)
+        var document = SBJAssistantDocument(id: "guided-write", revision: 1, content: SBJStructureSampleModel(), allowsEditing: true)
         var saves = 0
         let coordinator = SBJAIAssistantCoordinator(context: .init(
             snapshot: { document }, persist: { candidate, id, revision, completion in
                 saves += 1
-                document = .init(id: id, revision: revision + 1, model: candidate, allowsEditing: true)
+                document = .init(id: id, revision: revision + 1, content: candidate, allowsEditing: true)
                 completion(.success(()))
             }, configuration: .init(domainInstructions: "Recipe.", documentName: "recipe",
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
@@ -412,7 +469,7 @@ struct SBJAIBackendTests {
         #expect(coordinator.canApprove)
         #expect(!coordinator.canSubmit)
         #expect(saves == 0)
-        #expect(document.model.servings == 4)
+        #expect(document.content.servings == 4)
         coordinator.reject()
         #expect(coordinator.pendingProposal == nil)
         #expect(coordinator.canSubmit)
@@ -422,7 +479,7 @@ struct SBJAIBackendTests {
         #expect(coordinator.pendingProposal?.changes.first?.proposedValue == "8")
         coordinator.approve()
         #expect(saves == 1)
-        #expect(document.model.servings == 8)
+        #expect(document.content.servings == 8)
         #expect(document.revision == 2)
         #expect(coordinator.pendingProposal == nil)
         #expect(coordinator.structureContext == nil)
@@ -432,6 +489,63 @@ struct SBJAIBackendTests {
         #expect(reasoning.requests.last?.conversation.turns.last?.status == .rejected)
         #expect(reasoning.synthesisEvidence.isEmpty)
         #expect(backend.sessionCount == 0)
+    }
+
+    @Test func guidedMethodsUseDomainImplementationAndSharedApproval() async throws {
+        var document = SBJAssistantDocument(id: "guided-methods", revision: 1, content: SBJStructureSampleModel(), allowsEditing: true)
+        let snapshot = try SBJSemanticReadSnapshot(instance: document.content)
+        let methodPath = try #require(snapshot.guidedSemanticIndex.entries.first {
+            snapshot.guidedSemanticIndex.method(for: $0.path)?.definition.sourceName == "scaleRecipe"
+        }).path
+        let calculationPath = try #require(snapshot.guidedSemanticIndex.entries.first {
+            snapshot.guidedSemanticIndex.method(for: $0.path)?.definition.sourceName == "projectedPreparationMinutes"
+        }).path
+        let reasoning = ScriptedGuidedReasoning(decisions: [
+            .init(action: .invokeMethod, path: calculationPath, selectors: [], value: "[3,false]", detail: ""),
+            .init(action: .previewMethod, path: methodPath, selectors: [], value: "[8]", detail: ""),
+            .init(action: .proposeMethod, path: methodPath, selectors: [], value: "[8]", detail: "")
+        ])
+        var saves = 0
+        let coordinator = SBJAIAssistantCoordinator(context: .init(
+            snapshot: { document }, persist: { candidate, id, revision, completion in
+                saves += 1
+                document = .init(id: id, revision: revision + 1, content: candidate, allowsEditing: true)
+                completion(.success(()))
+            }, configuration: .init(domainInstructions: "Recipe.", reasoning: .init(
+                strategy: .customGuided(reasoning), semanticMatching: SBJAILexicalSemanticMatching(),
+                methodAuthorization: { method, intent in
+                    guard method.ownerPath.isEmpty else { return false }
+                    switch (method.definition.sourceName, intent) {
+                    case ("projectedPreparationMinutes", .calculate), ("scaleRecipe", .preview), ("scaleRecipe", .propose): return true
+                    default: return false
+                    }
+                })), backend: ScriptedBackend(), modelIsPrepared: false,
+            callbacks: .init(diagnostic: nil, displayError: { $0 })
+        ))
+        coordinator.activate()
+        defer { coordinator.deactivate() }
+        coordinator.submit("Preparation time for 3 sequential batches?")
+        try await complete(coordinator)
+        #expect(coordinator.messages.last?.text == "method result: 60")
+        #expect(coordinator.pendingProposal == nil)
+        coordinator.submit("What if I scale the recipe to 8 servings?")
+        try await complete(coordinator)
+        #expect(coordinator.messages.last?.text.contains("Projected changes (not applied)") == true)
+        #expect(coordinator.pendingProposal == nil)
+        #expect(document.content.servings == 4)
+        coordinator.submit("Scale the recipe to 8 servings")
+        try await complete(coordinator)
+        #expect(coordinator.canApprove)
+        #expect(coordinator.pendingProposal?.changes.contains { $0.oldValue == "4" && $0.proposedValue == "8" } == true)
+        #expect(saves == 0)
+        #expect(document.content.servings == 4)
+        coordinator.approve()
+        #expect(saves == 1)
+        #expect(document.content.servings == 8)
+        #expect(document.content.ingredients[0].quantity == 4)
+        #expect(coordinator.pendingProposal == nil)
+        #expect(reasoning.synthesisEvidence.isEmpty)
+        #expect(coordinator.guidedConversation.turns.last?.status == .applied)
     }
 
     @Test func guidedFollowUpsUseBoundedHistoryAndCurrentEvidence() async throws {
@@ -444,12 +558,12 @@ struct SBJAIBackendTests {
         ])
         reasoning.scriptedAnswers = ["4 servings", "8 servings"]
         let backend = ScriptedBackend()
-        var document = SBJAssistantDocument(id: "recipe-one", revision: 1, model: SBJStructureSampleModel(), allowsEditing: true)
+        var document = SBJAssistantDocument(id: "recipe-one", revision: 1, content: SBJStructureSampleModel(), allowsEditing: true)
         var saves = 0
         let coordinator = SBJAIAssistantCoordinator(context: .init(
             snapshot: { document }, persist: { candidate, id, revision, completion in
                 saves += 1
-                document = .init(id: id, revision: revision + 1, model: candidate, allowsEditing: true)
+                document = .init(id: id, revision: revision + 1, content: candidate, allowsEditing: true)
                 completion(.success(()))
             }, configuration: .init(domainInstructions: "Doubling the recipe doubles servings.", documentName: "recipe",
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
@@ -479,7 +593,7 @@ struct SBJAIBackendTests {
         #expect(third.conversation.turns.last?.purpose == "Double servings hypothetically")
         #expect(third.conversation.turns.last?.answer.contains("8 servings") == true)
         #expect(coordinator.pendingProposal?.changes.first?.proposedValue == "8")
-        #expect(document.model.servings == 4)
+        #expect(document.content.servings == 4)
         #expect(saves == 0)
         coordinator.approve()
         #expect(saves == 1)
@@ -488,7 +602,7 @@ struct SBJAIBackendTests {
         #expect(reasoning.requests.last?.conversation.turns.last?.status == .applied)
         #expect(reasoning.requests.last?.conversation.turns.last?.dispositionRevision == 2)
         #expect(reasoning.synthesisEvidence.last == "value: 8")
-        document = .init(id: "recipe-two", revision: 1, model: SBJStructureSampleModel(), allowsEditing: true)
+        document = .init(id: "recipe-two", revision: 1, content: SBJStructureSampleModel(), allowsEditing: true)
         coordinator.submit("How many servings?")
         try await complete(coordinator)
         #expect(reasoning.requests.last?.conversation.turns.isEmpty == true)
@@ -506,7 +620,7 @@ struct SBJAIBackendTests {
             .init(action: .readValue, path: ["Servings"], selectors: [], value: "", detail: "Read current servings")
         ])
         let backend = ScriptedBackend()
-        var document = SBJAssistantDocument(id: "same-recipe", revision: 1, model: SBJStructureSampleModel(), allowsEditing: true)
+        var document = SBJAssistantDocument(id: "same-recipe", revision: 1, content: SBJStructureSampleModel(), allowsEditing: true)
         let coordinator = SBJAIAssistantCoordinator(context: .init(
             snapshot: { document }, persist: { _, _, _, completion in
                 Issue.record("Unexpected persistence")
@@ -523,7 +637,7 @@ struct SBJAIBackendTests {
         try await complete(coordinator)
         #expect(coordinator.guidedConversation.turns.last?.status == .proposed)
         #expect(coordinator.pendingProposal != nil)
-        document = .init(id: "same-recipe", revision: 2, model: SBJStructureSampleModel(), allowsEditing: true)
+        document = .init(id: "same-recipe", revision: 2, content: SBJStructureSampleModel(), allowsEditing: true)
         coordinator.synchronize()
         #expect(coordinator.pendingProposal == nil)
         #expect(coordinator.guidedConversation.turns.last?.status == .discarded)
@@ -542,7 +656,7 @@ struct SBJAIBackendTests {
             .init(action: .readValue, path: path, selectors: [.init(position: 2, expression: "stock-002")], value: "", detail: "Read clarified member")
         ])
         let backend = ScriptedBackend()
-        let document = SBJAssistantDocument(id: "clarify", revision: 1, model: SBJStructureSampleModel(), allowsEditing: false)
+        let document = SBJAssistantDocument(id: "clarify", revision: 1, content: SBJStructureSampleModel(), allowsEditing: false)
         let coordinator = SBJAIAssistantCoordinator(context: .init(
             snapshot: { document }, persist: nil, configuration: .init(domainInstructions: "Recipe.", documentName: "recipe",
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
@@ -580,7 +694,7 @@ struct SBJAIBackendTests {
             creations += 1
             let reasoning = ScriptedGuidedReasoning(decisions: [.init(action: .readValue, path: ["Servings"], selectors: [], value: "", detail: "Read portions")])
             reasoning.scriptedAnswers = ["Evidence is insufficient."]
-            let document = SBJAssistantDocument(id: "matrix", revision: 0, model: SBJStructureSampleModel(), allowsEditing: false)
+            let document = SBJAssistantDocument(id: "matrix", revision: 0, content: SBJStructureSampleModel(), allowsEditing: false)
             return SBJAIAssistantCoordinator(context: .init(snapshot: { document }, persist: nil,
                 configuration: .init(domainInstructions: "Recipe.", documentName: "recipe",
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),
@@ -624,7 +738,7 @@ struct SBJAIBackendTests {
             .init(action: .mutateValue, path: ["Servings"], selectors: [], value: "6", detail: "Set servings")
         ])
         let backend = ScriptedBackend()
-        let document = SBJAssistantDocument(id: "guided-evaluation", revision: 1, model: SBJStructureSampleModel(), allowsEditing: true)
+        let document = SBJAssistantDocument(id: "guided-evaluation", revision: 1, content: SBJStructureSampleModel(), allowsEditing: true)
         let coordinator = SBJAIAssistantCoordinator(context: .init(
             snapshot: { document }, persist: { _, _, _, completion in
                 Issue.record("Evaluation must not persist")
@@ -650,7 +764,7 @@ struct SBJAIBackendTests {
         ])
         reasoning.suspendInterpretation = true
         let backend = ScriptedBackend()
-        var document = SBJAssistantDocument(id: "guided-stale", revision: 1, model: SBJStructureSampleModel(), allowsEditing: true)
+        var document = SBJAssistantDocument(id: "guided-stale", revision: 1, content: SBJStructureSampleModel(), allowsEditing: true)
         let coordinator = SBJAIAssistantCoordinator(context: .init(
             snapshot: { document }, persist: { _, _, _, completion in
                 Issue.record("Stale request must not persist")
@@ -667,7 +781,7 @@ struct SBJAIBackendTests {
         let deadline = ContinuousClock.now.advanced(by: .seconds(5))
         while !reasoning.isSuspended && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         try #require(reasoning.isSuspended)
-        document = .init(id: document.id, revision: 2, model: document.model, allowsEditing: true)
+        document = .init(id: document.id, revision: 2, content: document.content, allowsEditing: true)
         reasoning.resume()
         try await complete(coordinator)
         #expect(coordinator.pendingProposal == nil)
@@ -682,7 +796,7 @@ struct SBJAIBackendTests {
         ])
         reasoning.suspendInterpretation = true
         let backend = ScriptedBackend()
-        let document = SBJAssistantDocument(id: "guided-stop", revision: 1, model: SBJStructureSampleModel(), allowsEditing: false)
+        let document = SBJAssistantDocument(id: "guided-stop", revision: 1, content: SBJStructureSampleModel(), allowsEditing: false)
         let coordinator = SBJAIAssistantCoordinator(context: .init(
             snapshot: { document }, persist: nil, configuration: .init(domainInstructions: "Recipe.", documentName: "recipe",
                 structure: .init(traversalOptions: .all, encoding: SBJJSONSchemaStructuralEncoding()),

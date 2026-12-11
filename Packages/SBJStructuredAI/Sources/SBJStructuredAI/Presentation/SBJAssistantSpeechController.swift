@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SBJLocalization
 
 #if canImport(Speech) && canImport(AVFoundation) && !os(watchOS) && !os(tvOS)
 import Speech
@@ -9,15 +10,15 @@ import AVFoundation
 /// draft text; it never invokes semantic tools or approves a proposal automatically.
 @MainActor
 @Observable
-public final class SBJAssistantSpeechController {
-	public private(set) var isListening = false
-	public private(set) var transcript = ""
-	public private(set) var errorMessage: String?
-	public var speaksResponses = false {
+final class SBJAssistantSpeechController {
+	private(set) var isListening = false
+	private(set) var transcript = ""
+	private(set) var errorMessage: String?
+	var speaksResponses = false {
 		didSet { if !speaksResponses { synthesizer.stopSpeaking(at: .immediate) } }
 	}
 
-	public init() {}
+	init() {}
 
 	private let synthesizer = AVSpeechSynthesizer()
 	private var engine: AVAudioEngine?
@@ -25,7 +26,7 @@ public final class SBJAssistantSpeechController {
 	private var recognitionTask: SFSpeechRecognitionTask?
 	private var generation = 0
 
-	public func start() async {
+	func start() async {
 		guard !isListening else { return }
 		errorMessage = nil
 		generation += 1
@@ -35,7 +36,7 @@ public final class SBJAssistantSpeechController {
 		}
 		guard currentGeneration == generation else { return }
 		guard permission == .authorized else {
-			errorMessage = "Speech recognition permission was denied."
+			errorMessage = SBJAssistantNomenclature.speechPermissionDenied.title
 			return
 		}
 		let audioPermission = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
@@ -43,11 +44,11 @@ public final class SBJAssistantSpeechController {
 		}
 		guard currentGeneration == generation else { return }
 		guard audioPermission else {
-			errorMessage = "Microphone permission was denied."
+			errorMessage = SBJAssistantNomenclature.microphonePermissionDenied.title
 			return
 		}
 		guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else {
-			errorMessage = "Speech recognition is unavailable."
+			errorMessage = SBJAssistantNomenclature.speechUnavailable.title
 			return
 		}
 		transcript = ""
@@ -85,7 +86,7 @@ public final class SBJAssistantSpeechController {
 		}
 	}
 
-	public func stop() {
+	func stop() {
 		generation += 1
 		engine?.stop()
 		engine?.inputNode.removeTap(onBus: 0)
@@ -97,14 +98,14 @@ public final class SBJAssistantSpeechController {
 		isListening = false
 	}
 
-	public func reset() {
+	func reset() {
 		stop()
 		synthesizer.stopSpeaking(at: .immediate)
 		transcript = ""
 		errorMessage = nil
 	}
 
-	public func speak(_ text: String) {
+	func speak(_ text: String) {
 		guard speaksResponses, !text.isEmpty, !isListening else { return }
 		synthesizer.stopSpeaking(at: .immediate)
 		synthesizer.speak(AVSpeechUtterance(string: text))
@@ -115,17 +116,17 @@ public final class SBJAssistantSpeechController {
 
 @MainActor
 @Observable
-public final class SBJAssistantSpeechController {
-	public let isListening = false
-	public let transcript = ""
-	public let errorMessage: String? = "Unsupported"
-	public var speaksResponses = false
+final class SBJAssistantSpeechController {
+	let isListening = false
+	let transcript = ""
+	let errorMessage: String? = "Unsupported"
+	var speaksResponses = false
 
-	public init() {}
-	public func start() async {}
-	public func reset() {}
-	public func stop() {}
-	public func speak(_: String) {}
+	init() {}
+	func start() async {}
+	func reset() {}
+	func stop() {}
+	func speak(_: String) {}
 }
 
 #endif

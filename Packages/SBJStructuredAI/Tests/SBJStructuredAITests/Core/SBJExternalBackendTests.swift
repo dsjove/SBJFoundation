@@ -66,8 +66,8 @@ private final class ExternalSession: SBJAISession {
 @MainActor
 struct SBJExternalBackendTests {
     @Test func externalProviderUsesSharedToolsAndPublicFactory() async throws {
-        let document = SBJAssistantDocument(id: "external", revision: 1, model: 42, allowsEditing: false)
-        let result = SBJAIAvailability.makeAssistant(snapshot: { document }, configuration: .init(domainInstructions: "External test domain."), backend: ExternalBackend())
+        let document = SBJAssistantDocument(id: "external", revision: 1, content: 42, allowsEditing: false)
+        let result = try await SBJAIAvailability.makeAssistant(snapshot: { document }, configuration: .init(languageModel: .backend(ExternalBackend()), domainInstructions: "External test domain."))
         #if arch(x86_64)
         #expect(result == nil)
         #else

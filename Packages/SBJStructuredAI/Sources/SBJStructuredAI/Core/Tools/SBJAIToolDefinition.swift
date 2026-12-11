@@ -28,7 +28,7 @@ enum SBJAIToolID: String, CaseIterable, Sendable {
         case .readCollectionState:
             "Read collection count, member count, or optional state."
         case .findPaths:
-            "Find ranked declaration paths for an English field concept. Replace each * at memberPositions (one-based) with a discovered live member key. Scores are hints, not certainty."
+            "Find ranked semantic addresses for a field concept. A candidate includes a declaration path and may include a current address. Use the selected address when present; resolve remaining * slots at memberPositions (one-based). Scores are hints, not certainty."
         case .discoverStructure:
             "List immediate declaration paths under a template path (empty for root). Use offset 0 first, then returned nextOffset. No live member selection needed."
         case .findMembers:
@@ -82,7 +82,7 @@ enum SBJAIToolArgumentGuide {
     static let branchPath = "Exact declaration template components, including * for collection layers; empty array for root."
     static let discoveryOffset = "Zero-based page offset; start at 0, then use returned nextOffset."
     static let memberQuery = "Member name or key, or empty to enumerate addressable members."
-    static let semanticQuery = "English field concept with relevant parent context, excluding live member names and requested values."
+    static let semanticQuery = "Field concept with relevant parent context, including known member names when relevant."
     static let leafValue = "New value as text; enum case name; measurement amount in its current unit."
     static let operation = "count (optional presence), countMembers (contents), add, insert, remove, replace, move, duplicate, clear, put (dictionary), set/clearOptional (optional wrapper)."
     static let member = "Existing collection member key, @ordinal or content selector; raw new dictionary key for add/put; @1 for existing optional."

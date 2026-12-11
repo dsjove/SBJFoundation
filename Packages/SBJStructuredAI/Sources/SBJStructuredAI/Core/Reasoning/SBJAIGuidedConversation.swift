@@ -4,7 +4,7 @@ import Foundation
 public struct SBJAIGuidedConversation: Sendable, Equatable {
     public struct Turn: Codable, Sendable, Equatable {
         public enum Status: String, Codable, Sendable {
-            case read, clarification, response, proposed, applied, rejected, discarded, approvalFailed
+            case read, clarification, response, denied, proposed, applied, rejected, discarded, approvalFailed
         }
         public let id: UUID
         public let revision: Int
@@ -30,7 +30,7 @@ public struct SBJAIGuidedConversation: Sendable, Equatable {
                          decision: SBJAIReasoningDecision?, path: [String], evidence: String,
                          answer: String, status: Turn.Status) {
         let turn = Turn(id: id, revision: revision, expression: Self.short(expression, limit: 360),
-            action: decision?.action, declarationPath: decision?.path ?? [], resolvedPath: [.read, .proposed].contains(status) ? path : [],
+            action: decision?.action, declarationPath: decision?.path ?? [], resolvedPath: [.read, .proposed, .denied].contains(status) ? path : [],
             selectors: decision?.selectors ?? [], purpose: Self.short(decision?.detail ?? "", limit: 160),
             evidence: Self.short(evidence, limit: 300), answer: Self.short(answer, limit: 300),
             status: status, dispositionRevision: nil)
@@ -83,7 +83,20 @@ public struct SBJAIGuidedConversation: Sendable, Equatable {
         return context
     }
 
+    /// Interpretation retains the prior conversational answers, but not speculative plans.
+    var interpretationContext: Self {
+        var context = self
+        context.turns = turns.map { turn in
+            Turn(id: turn.id, revision: turn.revision, expression: turn.expression,
+                 action: turn.action, declarationPath: turn.declarationPath,
+                 resolvedPath: turn.resolvedPath, selectors: turn.selectors,
+                 purpose: "", evidence: turn.evidence, answer: turn.answer,
+                 status: turn.status, dispositionRevision: turn.dispositionRevision)
+        }
+        return context
+    }
+
     var preferredPaths: [[String]] {
-        Array(turns.reversed().filter { !$0.declarationPath.isEmpty }.prefix(2).map(\.declarationPath))
+        Array(turns.reversed().filter { !$0.declarationPath.isEmpty && !$0.resolvedPath.isEmpty }.prefix(2).map(\.declarationPath))
     }
 }

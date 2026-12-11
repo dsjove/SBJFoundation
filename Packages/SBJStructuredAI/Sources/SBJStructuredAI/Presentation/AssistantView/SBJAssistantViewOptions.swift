@@ -2,15 +2,15 @@ import Foundation
 
 /// Reusable presentation switches. A host can expose only the controls it wants.
 public struct SBJAssistantViewOptions: Sendable, Equatable {
-	public var hasSpeechToggle: Bool
-	public var hasMicrophoneToggle: Bool
-	public var hasDiagnostics: Bool
-	public var hasShareDialog: Bool
+	public let hasSpeechToggle: Bool
+	public let hasMicrophoneToggle: Bool
+	public let hasDiagnostics: Bool
+	public let hasShareDialog: Bool
 	/// Exposes the feedback button and sheet; does not enable diagnostic collection.
-	public var hasFeedbackDialog: Bool
-	public var simpleCommands: Bool
+	public let hasFeedbackDialog: Bool
+	public let simpleCommands: Bool
 	/// Exposes the destructive, confirmation-protected session reset control.
-	public var hasResetButton: Bool
+	public let hasResetButton: Bool
 
 	public init(
 		hasSpeechToggle: Bool = false,

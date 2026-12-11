@@ -74,23 +74,23 @@ struct SBJLeafMutationTests {
     }
 
     @Test @MainActor func candidateUsesExistingTransactionAndInvariant() throws {
-        let document = SBJAssistantDocument(id: "doc", revision: 1, model: SBJTransactionFixture(), allowsEditing: true)
-        let snapshot = try SBJSemanticReadSnapshot(instance: document.model)
+        let document = SBJAssistantDocument(id: "doc", revision: 1, content: SBJTransactionFixture(), allowsEditing: true)
+        let snapshot = try SBJSemanticReadSnapshot(instance: document.content)
         let path = [try fieldName(snapshot, [.field("level")])]
         var saved: SBJTransactionFixture?
         let transaction = SBJAssistantTransaction(snapshot: { document }, persist: { model, _, _, completion in
             saved = model
             completion(.success(()))
         })
-        let invalid = try SBJLeafMutation.prepare(document.model, snapshot: snapshot, keyPath: path, value: "21")
+        let invalid = try SBJLeafMutation.prepare(document.content, snapshot: snapshot, keyPath: path, value: "21")
         #expect(throws: (any Error).self) {
             try transaction.stage(document: document, location: invalid.location, replacement: invalid.replacement, changes: [invalid.change])
         }
         #expect(transaction.summary == nil)
-        let valid = try SBJLeafMutation.prepare(document.model, snapshot: snapshot, keyPath: path, value: "14")
+        let valid = try SBJLeafMutation.prepare(document.content, snapshot: snapshot, keyPath: path, value: "14")
         try transaction.stage(document: document, location: valid.location, replacement: valid.replacement, changes: [valid.change])
         #expect(saved == nil)
-        #expect(document.model.level == 9)
+        #expect(document.content.level == 9)
         transaction.approve { outcome in
             if case .applied = outcome {} else { Issue.record("Expected applied outcome") }
         }

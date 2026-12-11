@@ -22,16 +22,31 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
     private(set) var currentTurnID = UUID()
     /// Available for inspection without parsing the native session transcript.
     private(set) var structureContext: SBJSemanticReadSnapshot?
+    // Encoding diagnostics are properties of an immutable prepared snapshot.
+    // Do not re-encode the complete model when SwiftUI reads presentation state.
+    @ObservationIgnored private var snapshotDiagnosticCache: [String]?
     var frameworkDiagnostics: [String] {
-        guard let context = structureContext else { return executionDiagnostics }
-        return [
-            "Guided capabilities: runtime-member discovery, separate evidence, reference-only synthesis, full template nomenclature.",
+        guard let snapshot = structureContext else { return [SBJAIBuildIdentity.diagnostic] + executionDiagnostics }
+        let lines: [String]
+        if let cached = snapshotDiagnosticCache {
+            lines = cached
+        } else {
+            lines = snapshotDiagnostics(for: snapshot)
+            snapshotDiagnosticCache = lines
+        }
+        return lines + tokenDiagnostics + executionDiagnostics
+    }
+
+    private func snapshotDiagnostics(for context: SBJSemanticReadSnapshot) -> [String] {
+        [
+            SBJAIBuildIdentity.diagnostic,
+            "Guided capabilities: selectable semantic addresses, separate evidence, reference-only synthesis, full template nomenclature.",
             "Static structure: \(context.rootType), \(context.declarationCount) declarations, \(context.entries.count) snapshot nodes",
             "Structural encoding: \(structuralEncoding.name)",
             "Semantic index: \(context.semanticIndex.entries.count) entries, strategy: \(self.context.configuration.reasoning.semanticMatching.name)",
             "Encoded schema: \(structuralEncoding.encodeKeyPaths(context).utf8.count) UTF-8 bytes",
             "Encoded document (\(structuralEncoding.includeDocumentInInstructions ? "requested by encoding" : "not requested by encoding")): \(structuralEncoding.encodeDocument(context).utf8.count) UTF-8 bytes",
-        ] + tokenDiagnostics + executionDiagnostics
+        ]
     }
     private(set) var frameworkTranscript: String?
     var canSubmit: Bool { isActive && !isResponding && !isPersisting && pendingProposal == nil && hasDocument && availabilityState == .ready }
@@ -203,14 +218,14 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
     func requestLeafMutation(document: SBJAssistantDocument<Root>, context: SBJSemanticReadSnapshot,
                              path: [String], value: String) async throws -> String {
         guard !mutationAttempted else { throw SBJLeafMutationError.resolution(SBJSemanticReadResult.error(SBJAINativeToolGuidance.duplicateMutation)) }
-        let proposal = try SBJLeafMutation.prepare(document.model, snapshot: context, keyPath: path, value: value)
+        let proposal = try SBJLeafMutation.prepare(document.content, snapshot: context, keyPath: path, value: value)
         return try await requestMutation(document: document, proposal: proposal)
     }
 
     func requestCollectionMutation(document: SBJAssistantDocument<Root>, context: SBJSemanticReadSnapshot,
                                    request: SBJCollectionMutationRequest) async throws -> String {
         guard !mutationAttempted else { throw SBJLeafMutationError.resolution(SBJSemanticReadResult.error(SBJAINativeToolGuidance.duplicateMutation)) }
-        switch try SBJCollectionMutation.prepare(document.model, snapshot: context, request: request) {
+        switch try SBJCollectionMutation.prepare(document.content, snapshot: context, request: request) {
         case .count(let count): return "value: \(count)"
         case .proposal(let proposal): return try await requestMutation(document: document, proposal: proposal)
         }
@@ -299,7 +314,7 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
         bindGuidedConversation(to: version.id)
         if sessionDocument != version {
             clearDocumentContext()
-            structureContext = try SBJSemanticReadSnapshot(instance: document.model, traversalOptions: traversalOptions)
+            structureContext = try SBJSemanticReadSnapshot(instance: document.content, traversalOptions: traversalOptions)
             sessionDocument = version
         }
         if session != nil { return nil }
@@ -377,7 +392,7 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                   self.snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
             // Preview only: each guided inference constructs its own bounded projection.
             self.sessionInstructions = SBJAIInterpretationRequest(expression: "", domain: self.domainInstructions,
-                allowsMutation: self.allowsMutation(for: document), index: snapshot.semanticIndex,
+                allowsMutation: self.allowsMutation(for: document), index: snapshot.guidedSemanticIndex,
                 candidates: [], declarationLimit: 100).instructions
             self.tokenDiagnostics = ["Reasoning strategy: guided (bounded semantic conversation; no native session)."]
         }
@@ -459,11 +474,11 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
             if sessionDocument == DocumentVersion(document), let existing = structureContext {
                 context = existing
             } else {
-                context = try SBJSemanticReadSnapshot(instance: document.model, traversalOptions: traversalOptions)
+                context = try SBJSemanticReadSnapshot(instance: document.content, traversalOptions: traversalOptions)
             }
             if guidedReasoning != nil {
                 let preview = SBJAIInterpretationRequest(expression: "", domain: domainInstructions,
-                    allowsMutation: allowsMutation(for: document), index: context.semanticIndex,
+                    allowsMutation: allowsMutation(for: document), index: context.guidedSemanticIndex,
                     candidates: [], declarationLimit: 100)
                 messages.append(.init(speaker: .diagnostic, text: "Guided instruction preview (projection varies per request):\n" + preview.instructions))
                 return
@@ -759,44 +774,63 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
             guard generation == request, snapshot().map(DocumentVersion.init) == version,
                   let structure = structureContext else { throw CancellationError() }
             let started = ContinuousClock.now
+            let memberIndex = try await SBJAIRuntimeMemberIndex.build(snapshot: structure)
+            let matchedMembers = Array(memberIndex.matches(question).prefix(24))
+            let historyMatches = memberIndex.history(conversation: guidedConversation, snapshot: structure).matches
+            let addresses = memberIndex.addresses(matches: matchedMembers + historyMatches, index: structure.guidedSemanticIndex)
+            SBJAIGuidedRequestTrace.record("Unified semantic retrieval: \(structure.guidedSemanticIndex.entries.count) templates, \(addresses.count) realized addresses.")
             let candidates: [SBJAISemanticIndex.Candidate]
-            if let language = SBJAIAdaptiveContext.language(of: question), language != "en" {
-                candidates = []
-                SBJAIGuidedRequestTrace.record("Initial retrieval skipped: detected non-English input (\(language)).")
-            } else {
-                do {
-                    let result = try await structure.semanticIndex.search(question, limit: 8, strategy: context.configuration.reasoning.semanticMatching)
-                    candidates = result.candidates
-                    SBJAIGuidedRequestTrace.record("Initial retrieval: \(result.strategy), top 8 requested.")
-                } catch is CancellationError { throw CancellationError() }
-                catch {
-                    SBJAIGuidedRequestTrace.record("Initial retrieval failed; lexical fallback: \(String(describing: error))")
-                    let result = try await structure.semanticIndex.search(question, limit: 8, strategy: SBJAILexicalSemanticMatching())
-                    candidates = result.candidates
-                    SBJAIGuidedRequestTrace.record("Fallback retrieval: \(result.strategy), top 8 requested.")
-                }
+            do {
+                let result = try await structure.guidedSemanticIndex.search(question, limit: 8, strategy: context.configuration.reasoning.semanticMatching, addresses: addresses)
+                candidates = result.candidates
+                SBJAIGuidedRequestTrace.record("Initial retrieval: \(result.strategy), top 8 requested.")
+            } catch is CancellationError { throw CancellationError() }
+            catch {
+                SBJAIGuidedRequestTrace.record("Initial retrieval failed; lexical fallback: \(String(describing: error))")
+                let result = try await structure.guidedSemanticIndex.search(question, limit: 8, strategy: SBJAILexicalSemanticMatching(), addresses: addresses)
+                candidates = result.candidates
+                SBJAIGuidedRequestTrace.record("Fallback retrieval: \(result.strategy), top 8 requested.")
             }
             try SBJAIGuidedDeadline.check()
             guard generation == request, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
             evaluationMetrics.retrievalSeconds = SBJAIEvaluation.seconds(started.duration(to: .now))
             evaluationMetrics.retrievalCandidates = candidates
             let writable = allowsMutation(for: document)
+            SBJAIGuidedRequestTrace.record("Editing authority: allowed=\(writable); documentAllowsEditing=\(document.allowsEditing); persistenceConfigured=\(context.persist != nil); mutableRoot=\(Root.self is any SBJMutableStructure.Type).")
             let stage: (@MainActor ([String], String) throws -> SBJStructuralChangeSummary)?
             if writable {
                 stage = { [self] path, value in
                     try SBJAIGuidedDeadline.check()
                     guard generation == request, isActive, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
-                    let proposal = try SBJLeafMutation.prepare(document.model, snapshot: structure, keyPath: path, value: value)
+                    let proposal = try SBJLeafMutation.prepare(document.content, snapshot: structure, keyPath: path, value: value)
                     return try stageMutation(document: document, location: proposal.location, replacement: proposal.replacement, changes: [proposal.change])
                 }
             } else { stage = nil }
+            let authorization = context.configuration.reasoning.methodAuthorization
+            var methodIntents: [[String]: [SBJAIMethodIntent]] = [:]
+            for entry in structure.guidedSemanticIndex.entries where entry.kind == "method" {
+                guard let method = structure.guidedSemanticIndex.method(for: entry.path) else { continue }
+                methodIntents[entry.path] = SBJAIMethodIntent.allCases.filter {
+                    SBJAIMethodSemantics.compatible(method, intent: $0, allowsMutation: writable) && authorization(method, $0)
+                }
+            }
+            SBJAIGuidedRequestTrace.record("Semantic methods: \(structure.guidedSemanticIndex.methodCount); with authorized execution modes: \(methodIntents.values.filter { !$0.isEmpty }.count).")
             let execution = SBJAIGuidedExecution(snapshot: structure, strategy: strategy, matching: context.configuration.reasoning.semanticMatching,
                 encoding: structuralEncoding, isCurrent: { [self] in
                     generation == request && isActive && !Task.isCancelled && snapshot().map(DocumentVersion.init) == version
-                }, stageMutation: stage, maxAttempts: 3)
+                }, stageMutation: stage, methodIntents: methodIntents, executeMethod: { [self] path, decision, intent in
+                    try SBJAIGuidedDeadline.check()
+                    guard generation == request, isActive, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
+                    return try SBJAIMethodExecution.invoke(root: document.content, snapshot: structure, decision: decision,
+                        resolvedPath: path, intent: intent, allowsMutation: writable, authorization: authorization,
+                        encoding: structuralEncoding) { candidate, changes in
+                            guard generation == request, isActive, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
+                            _ = try transaction.stageCandidate(document: document, candidate: candidate, changes: changes)
+                        }
+                }, maxAttempts: 3)
             let conversation = guidedConversation
             let executionStarted = ContinuousClock.now
-            let outcome = try await execution.run(expression: question, domain: domainInstructions, allowsMutation: writable, candidates: candidates, conversation: conversation)
+            let outcome = try await execution.run(expression: question, domain: domainInstructions, allowsMutation: writable, candidates: candidates, conversation: conversation, memberIndex: memberIndex)
             try SBJAIGuidedDeadline.check()
             guard generation == request, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
             executionDiagnostics += outcome.attempts.enumerated().map { index, attempt in
@@ -810,14 +844,14 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
             func observe(answer: String?, synthesisSeconds: Double?) {
                 evaluationMetrics.guided = .init(status: outcome.status.rawValue,
                     decision: outcome.attempts.last?.decision, resolvedPath: outcome.path,
-                    evidence: outcome.status == .response ? "" : outcome.evidence, attempts: outcome.attempts.count, answer: answer,
+                    evidence: [.response, .denied].contains(outcome.status) ? "" : outcome.evidence, attempts: outcome.attempts.count, answer: answer,
                     executionSeconds: executionSeconds, synthesisSeconds: synthesisSeconds)
             }
             observe(answer: nil, synthesisSeconds: nil)
             @MainActor
             func record(_ status: SBJAIGuidedConversation.Turn.Status, answer: String) {
                 guidedConversation.append(id: currentTurnID, revision: version.revision, expression: question,
-                    decision: outcome.attempts.last?.decision, path: outcome.path, evidence: status == .response ? "" : outcome.evidence,
+                    decision: outcome.attempts.last?.decision, path: outcome.path, evidence: [.response, .denied].contains(status) ? "" : outcome.evidence,
                     answer: answer, status: status)
             }
             switch outcome.status {
@@ -849,12 +883,15 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                     }
                     try SBJAIGuidedDeadline.check()
                     guard generation == request, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
-                    observe(answer: synthesized, synthesisSeconds: SBJAIEvaluation.seconds(synthesisStarted.duration(to: .now)))
+                    // Host-owned execution result is always visible. The separate
+                    // generated explanation is not a receipt for a state change.
                     answer = synthesized
+                    observe(answer: synthesized, synthesisSeconds: SBJAIEvaluation.seconds(synthesisStarted.duration(to: .now)))
                 }
                 try SBJAIGuidedDeadline.check()
                 guard generation == request, snapshot().map(DocumentVersion.init) == version else { throw CancellationError() }
-                messages.append(.init(speaker: .assistant, text: answer, evidence: outcome.evidencePresentation ?? outcome.evidence))
+                let executionResult = outcome.directAnswer == nil ? "Read result (no changes applied): \(outcome.path.joined(separator: " / ")): \(outcome.evidence)" : nil
+                messages.append(.init(speaker: .assistant, text: answer, evidence: outcome.evidencePresentation ?? outcome.evidence, executionResult: executionResult))
                 record(.read, answer: answer)
             case .clarification:
                 messages.append(.init(speaker: .assistant, text: outcome.evidence))
@@ -866,6 +903,12 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
                 messages.append(.init(speaker: .assistant, text: answer))
                 observe(answer: outcome.evidence, synthesisSeconds: nil)
                 record(.response, answer: answer)
+            case .denied:
+                let answer = outcome.evidence
+                executionDiagnostics.append("Execution authorization denied; no changes applied.")
+                messages.append(.init(speaker: .assistant, text: answer))
+                observe(answer: answer, synthesisSeconds: nil)
+                record(.denied, answer: answer)
             case .unresolved:
                 messages.append(.init(speaker: .error, text: "Unable to resolve the request.\n" + outcome.evidence))
             case .stale:
@@ -881,17 +924,13 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
         let language = SBJAIAdaptiveContext.language(of: question)
         tokenDiagnostics.append("Latest input language: \(language ?? "undetermined")")
         guard let snapshot = structureContext, question.utf8.count <= 4096 else { return question }
-        // The first embedding implementation is English. Preserve non-English
-        // input and let the model formulate an English findPaths query itself.
-        guard language == nil || language == "en" else {
-            tokenDiagnostics.append("Latest automatic retrieval: deferred to model for non-English input.")
-            return question
-        }
         let retrievalStarted = ContinuousClock.now
+        let members = try await SBJAIRuntimeMemberIndex.build(snapshot: snapshot)
+        let addresses = members.addresses(matches: Array(members.matches(question).prefix(24)), index: snapshot.semanticIndex)
         let result: SBJAISemanticIndex.Result
-        do { result = try await snapshot.semanticIndex.search(question, limit: 3, strategy: context.configuration.reasoning.semanticMatching) }
+        do { result = try await snapshot.semanticIndex.search(question, limit: 3, strategy: context.configuration.reasoning.semanticMatching, addresses: addresses) }
         catch is CancellationError { throw CancellationError() }
-        catch { result = try await snapshot.semanticIndex.search(question, limit: 3, strategy: SBJAILexicalSemanticMatching()) }
+        catch { result = try await snapshot.semanticIndex.search(question, limit: 3, strategy: SBJAILexicalSemanticMatching(), addresses: addresses) }
         try Task.checkCancellation()
         guard generation == request else { throw CancellationError() }
         evaluationMetrics.retrievalSeconds = SBJAIEvaluation.seconds(retrievalStarted.duration(to: .now))
@@ -961,6 +1000,7 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistantCoordinating, SBJAssist
         preparationTask = nil
         preparationID = nil
         structureContext = nil
+        snapshotDiagnosticCache = nil
         sessionInstructions = nil
         tokenDiagnostics = []
         completedTranscript = nil

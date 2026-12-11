@@ -1,10 +1,12 @@
 # Public interfaces
 
-Use `SBJAIAvailability.state` and `.isVisible` to decide whether to offer the assistant. `makeAssistant(snapshot:persist:configuration:model:callbacks:)` is main-actor isolated and returns an optional `any SBJAssistantCoordinating & SBJAssistantPresenting`. It returns nil on unsupported platforms; disabled or preparing models still have a presentation state. The native adapter requires FoundationModels, excludes watchOS/tvOS and x86_64, and checks iOS/macOS/Mac Catalyst/visionOS 27 availability. The package declares earlier deployment targets so the host can build without native AI on those systems.
+The normative [Design principles](DesignPrinciples.md) govern this implementation. Where current behavior deviates, see the [Architectural conformance audit](ArchitecturalConformance.md). Descriptions of existing behavior do not supersede that contract.
+
+Use `SBJAIAvailability.state` and `.isVisible` to decide whether to offer the assistant. `makeAssistant(snapshot:persist:configuration:callbacks:)` is main-actor isolated and returns an optional `any SBJAssistantCoordinating & SBJAssistantPresenting`. It returns nil on unsupported platforms; disabled or preparing models still have a presentation state. The native adapter requires FoundationModels, excludes watchOS/tvOS and x86_64, and checks iOS/macOS/Mac Catalyst/visionOS 27 availability. The package declares earlier deployment targets so the host can build without native AI on those systems.
 
 ## Factory configuration
 
-All three factory overloads take a required `SBJAIConfiguration` and optional `SBJAICallbacks`. Keep the document's live `snapshot` and optional `persist: SBJAIPersistence<Root>` as direct arguments: they establish access and mutation authority, not model policy. The explicit `model:` overload remains async/throwing and prepares the model; the no-model overload lazily uses the native system model, and `backend:` supplies an already constructed provider. All three capture a copy of configuration on construction.
+The single async, throwing factory takes an immutable `SBJAIConfiguration` and optional `SBJAICallbacks`. Select the language model or external provider in `configuration.languageModel`. Keep the live `snapshot` and optional `persist: SBJAIPersistence<Root>` as direct arguments: they establish document access and mutation authority, not language-model policy. System and external providers prepare lazily; other native selections prepare before construction returns.
 
 ```swift
 let configuration = SBJAIConfiguration(
@@ -23,12 +25,11 @@ let assistant = try await SBJAIAvailability.makeAssistant(
     snapshot: snapshot,
     persist: persist,
     configuration: configuration,
-    model: model,
     callbacks: .init(displayError: { "Host: " + $0 })
 )
 ```
 
-`domainInstructions` is required (an empty string is permitted). Defaults are document name `"document"`, traversal `.all`, JSON Schema encoding, autonomous tools, standard hybrid semantic matching (lexical fallback), no diagnostic callback and identity error formatting. `Structure` and `Reasoning` are independent nested value types; hosts can override just the relevant settings. No model or document closure is stored in reusable policy. Change configuration for the next assistant rather than trying to change an existing assistant's strategy. The optional callbacks let the host record structured diagnostic events or customize displayed errors without changing the model’s instructions.
+`domainInstructions` is required (an empty string is permitted). Defaults are document name `"document"`, traversal `.all`, JSON Schema encoding, autonomous tools, standard hybrid semantic matching (lexical fallback), deny-all method authorization, no diagnostic callback and identity error formatting. `Structure` and `Reasoning` are independent nested value types; hosts can override just the relevant settings. Language-model selection is part of reusable policy; document access and persistence closures are not. Change configuration for the next assistant rather than trying to change an existing assistant's strategy. The optional callbacks let the host record structured diagnostic events or customize displayed errors without changing the model’s instructions.
 
 ## Host contract
 
@@ -39,16 +40,15 @@ let assistant = try await SBJAIAvailability.makeAssistant(
     snapshot: { [weak workspace] () -> SBJAssistantDocument<Character>? in
         guard let workspace, let document = workspace.current else { return nil }
         return .init(id: document.id, revision: workspace.contentRevision,
-                     model: document.character, allowsEditing: document.allowsEditing)
+                     content: document.character, allowsEditing: document.allowsEditing)
     },
-    configuration: configuration,
-    model: model
+    configuration: configuration
 )
 ```
 
 Here `workspace` and `Character` are application-defined types. The explicit closure return type anchors the generic root type. Notify the assistant with `synchronize()` after host document changes. A snapshot is not a persistence mechanism.
 
-`SBJAssistantDocument(id:revision:model:allowsEditing:)` identifies the host snapshot. Supply a closure that returns the current document or nil. Domain instructions are host-provided. The optional persistence callback accepts the candidate root, identity, revision and completion. Without this callback, the assistant is read-only. On successful persistence, atomically validate the expected identity/revision and advance the revision. The default session uses Apple Intelligence on-device; `.privateCloudCompute` remains optional and requires an eligible model and access.
+`SBJAssistantDocument(id:revision:content:allowsEditing:)` identifies the host snapshot. Supply a closure that returns the current document or nil. Domain instructions are host-provided. The optional persistence callback accepts the candidate root, identity, revision and completion. Without this callback, the assistant is read-only. Guided interpretation still identifies requested edits normally; the host reports a terminal authorization denial without staging changes. Editing also requires a mutable structural root and `allowsEditing == true` on the current document. Guided diagnostics report all three prerequisites; an editing-disabled decision terminates with a read-only response rather than repeating interpretation. On successful persistence, atomically validate the expected identity/revision and advance the revision. The default session uses Apple Intelligence on-device; `.privateCloudCompute` remains optional and requires an eligible model and access.
 
 `SBJAssistantCoordinating`: `activate()` and `deactivate()` delimit presentation; `synchronize()` invalidates stale document context; `prewarm()` optionally prepares an idle backend, even before activation; hosts should supply a live snapshot callback and invoke prewarm when the document becomes available; `hasDocument` reports document availability.
 
@@ -60,7 +60,7 @@ Here `workspace` and `Character` are application-defined types. The explicit clo
 
 An autonomous session receives the complete declared schema in the selected `SBJStructuralEncoding` when it fits, or an explicitly partial outline with structural discovery tools. The complete domain instructions are retained. The default is `SBJJSONSchemaStructuralEncoding()`; alternatively pass `SBJJSONSchemaStructuralEncoding(useReferences: false)`, `SBJYAMLStructuralEncoding()` (anchors enabled), `SBJExpandedKeyPathEncoding()` or `SBJYAMLStructuralEncoding(useAnchors: false)` as `configuration.structure.encoding`. Each supports `includeDocumentInInstructions: true` to append a separate snapshot data section; the default is false. Tools remain authoritative. `SBJSemanticReadSnapshot.structuralDescription()` returns the expanded listing as a compatibility convenience independently of instance contents. In the expanded representation each row contains a comma-separated key path, optional trailing container tag and comment aliases. The model selects relevant paths by meaning; Swift validates concrete tool arguments. The artificial root word is not a path component or a factory parameter. Native paths are arrays of strings. `*` is an unspecified array/dictionary member; `@n` is a one-based array ordinal. The complete schema is measured against the selected model’s context budget when metrics are available; it is not silently truncated. See [Adaptive context](AdaptiveContext.md) for the reduced mode and discovery contracts.
 
-Autonomous sessions enable `readValue`, `readKeys`, `readDescription`, `readCollectionState`, `findPaths`, `discoverStructure` and `findMembers`. `mutateValue` and `mutateCollection` are enabled for editable structurally mutable documents with persistence. Changes require explicit review, typed validation and successful host persistence. Guided reasoning uses the same transaction for scalar edits; it does not expose the full collection mutation tool. See [Architecture](Architecture.md) for details.
+Autonomous sessions enable `readValue`, `readKeys`, `readDescription`, `readCollectionState`, `findPaths`, `discoverStructure` and `findMembers`. `mutateValue` and `mutateCollection` are enabled for editable structurally mutable documents with persistence. Changes require explicit review, typed validation and successful host persistence. Guided reasoning uses the same transaction for scalar edits and authorized semantic-method proposals; it does not expose the full collection mutation tool. Semantic methods are discoverable in guided reasoning but cannot execute without an explicit `configuration.reasoning.methodAuthorization` policy. See [Semantic methods](SemanticMethods.md) for the host contract. See [Architecture](Architecture.md) for details.
 
 ## Model selection and availability
 
@@ -69,13 +69,13 @@ Autonomous sessions enable `readValue`, `readKeys`, `readDescription`, `readColl
 | `.noAI` | Deliberately disable the native assistant; returns nil. Available on all builds. |
 | `.system` | Apple's on-device system language model. A good starting point without a separately installed model. |
 | `.privateCloudCompute` | Apple's cloud-backed model, when available and appropriate for the application's data policy. This is not an on-device-only choice. |
-| `.model(instance, availability: ...)` | A host-created Foundation Models `LanguageModel`; the host owns resource loading and can provide a custom availability callback (default `.ready`). |
+| `.native(instance, availability: ...)` | A host-created Foundation Models `LanguageModel`; the host owns resource loading and can provide a custom availability callback (default `.ready`). |
 | `.url(URL)` | Reserved resource-directory selection. The loader is not implemented and the factory throws; use an injected model instead. |
-| `backend:` factory overload | A host-supplied `SBJAIBackend`, for a provider that does not use the native model enum. |
+| `.backend(backend)` | A host-supplied `SBJAIBackend`, for a provider that implements the shared backend contract. |
 
-The factory without `model:` or `backend:` uses the system model and prepares lazily. The explicit model factory is asynchronous and prepares the chosen model before returning the assistant. Neither factory needs to read the document during construction. On unsupported runtimes, native factories return nil. Native model injection requires OS 27. Builds without native model support expose only `.noAI` in `SBJAIModel`; Intel builds also disable the external-backend factory. `SBJAIModel.enabled` describes the selection, not actual runtime availability.
+The default `.system` selection prepares lazily. Native injection requires OS 27 and compatible SDK/architecture support; the other selection cases can be expressed on all builds. Native selections return nil on unsupported runtimes. Intel distributions currently disable all assistant construction, including external providers. `SBJLanguageModelSelection.enabled` describes whether AI was requested, not provider readiness.
 
-Use `SBJAIAvailability.state(for:)` and `.isVisible(for:)` for a selected native model. `supportsBackend` checks native SDK/runtime support independently of the selected model's availability. The static `state` and `isVisible` properties refer to the system model. The returned assistant's `availabilityState` also reflects whether the selected backend can supply the requested reasoning capability.
+Use `SBJAIAvailability.state(for: configuration.languageModel)` and `.isVisible(for:)` for the selected provider. `supportsNativeBackend` checks Apple adapter SDK/runtime support independently of readiness. The static `state` and `isVisible` properties refer to the system model. The assistant's `availabilityState` also reflects reasoning capability.
 
 | State | UI behavior |
 | --- | --- |
@@ -85,12 +85,12 @@ Use `SBJAIAvailability.state(for:)` and `.isVisible(for:)` for a selected native
 | `.preparing` | Show preparation progress state. |
 | `.unknown` | Provider readiness is not established; do not submit chat requests. |
 
-Injected native providers can implement `SBJAIModelPreparing` and `SBJAIModelMetrics` for preparation and measurements. Missing provider metrics are not substituted with system-model measurements.
+Injected native providers can implement `SBJLanguageModelPreparing` and `SBJLanguageModelMetrics` for preparation and measurements. Missing provider metrics are not substituted with system-model measurements.
 
 ## Application instructions and diagnostics
 
 
-Ordinary conversation policy is host-owned and belongs in domain instructions. For example, supply “Respond naturally to general conversation” if the application wants social exchanges, or constrain discussion to its domain. A guided `respond` decision does not require a document lookup: it uses an empty path and selectors, an empty replacement value, and response text in `detail` (Apple numbered declaration ID 0). The UI displays that response directly, without a document-evidence annotation. These instructions express policy, not a guarantee that the model will comply. The framework applies key-path output rules only to explicit key-path requests. Built-in instructions contain no illustrative schema examples. Mutation guidance is included only when the document is editable, its root supports mutation, and a persistence callback is supplied (the same policy as mutation tool registration). Public instruction inspection conveniences default to read-only guidance; pass `allowsMutation: true` to inspect editable-session instructions.
+Ordinary conversation policy is host-owned and belongs in domain instructions. For example, supply “Respond naturally to general conversation” if the application wants social exchanges, or constrain discussion to its domain. A guided `respond` decision does not require a document lookup: it uses an empty path and selectors, an empty replacement value, and response text in `detail` (Apple numbered declaration ID 0). The UI displays that response directly, without a document-evidence annotation. These instructions express policy, not a guarantee that the model will comply. The framework applies key-path output rules only to explicit key-path requests. Built-in instructions contain no illustrative schema examples. Autonomous mutation tool registration requires an editable, structurally mutable document and persistence. Guided interpretation describes intent independently of permission; the host denies unauthorized execution. Public instruction inspection conveniences default to read-only guidance; pass `allowsMutation: true` to inspect editable-session instructions.
 
 `SBJAssistantMessage` separates conversational `text` from optional host-retrieved `evidence`. The built-in `SBJAssistantView` shows evidence in italics on a separate line when `SBJAssistantViewOptions.hasDiagnostics` is true. The default initializer leaves evidence nil, so existing user, diagnostic and error messages remain valid. Custom views can display or hide evidence independently; explicit `exportText` includes it even when hidden.
 
@@ -99,7 +99,7 @@ The assistant diagnostic interface exposes native tool definitions and execution
 
 ## External AI providers
 
-Implement `SBJAIBackend`, `SBJAISessionTools`, `SBJAISession` and `SBJAIHistory` on the main actor. Pass the backend through the `backend:` factory overload instead of `model:`. Use the supplied backend's availability or the returned assistant's availability for external providers; the static native model availability APIs do not describe an external backend. Intel distributions remain disabled.
+Implement `SBJAIBackend`, `SBJAISessionTools`, `SBJAISession` and `SBJAIHistory` on the main actor. Pass the backend through the `.backend(backend)` instead of `model:`. Use the supplied backend's availability or the returned assistant's availability for external providers; the static native model availability APIs do not describe an external backend. Intel distributions remain disabled.
 
 The backend's `makeTools(_:)` receives a session request. Call `try request.portableTools(tokenCount:contextCapacity:)` to obtain the ordered permitted tools. Each `SBJAIProviderTool` provides `descriptor`, `argumentSchema` (JSON Schema data), and `call(arguments:)`. Register those definitions with the chosen provider and forward its JSON arguments to `call`. Unknown metrics should return nil. The external provider must retain errors from tool registration and propagate them during session use, rather than inventing tools. Session history and recovery checkpoints remain provider-owned. Mutation approval, document revision checks and persistence remain coordinator-owned. The test `SBJExternalBackendTests.swift` imports only the public module and shows the complete adapter pattern.
 
@@ -107,4 +107,4 @@ The backend's `makeTools(_:)` receives a session request. Call `try request.port
 
 ## Semantic retrieval
 
-All assistant factories accept `configuration.reasoning.semanticMatching` independently of model/backend and structural encoding. The default combines Apple English sentence embeddings and lexical matching on supported Apple silicon platforms. See [Semantic retrieval](SemanticRetrieval.md) for the strategy, index, tool contract, ranking policy and limitations.
+The assistant factory accept `configuration.reasoning.semanticMatching` independently of model/backend and structural encoding. The default combines Apple English sentence embeddings and lexical matching on supported Apple silicon platforms. See [Semantic retrieval](SemanticRetrieval.md) for the strategy, index, tool contract, ranking policy and limitations.
