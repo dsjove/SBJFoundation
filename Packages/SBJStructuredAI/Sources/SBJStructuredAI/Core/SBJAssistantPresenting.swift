@@ -18,13 +18,15 @@ public protocol SBJAssistantPresenting: AnyObject {
 	/// Optional host-owned external command review, independent of document approval.
 	var commands: SBJAICommandExecution? { get }
 	var isResponding: Bool { get }
-	var isPersisting: Bool { get }
+	var isCommitting: Bool { get }
 	var isActive: Bool { get }
 	var canSubmit: Bool { get }
 	var canApprove: Bool { get }
 	/// Framework tool calls, arguments, results and failures supplied by the host.
 	/// May contain document values. Shown only when diagnostics are expanded.
 	var frameworkDiagnostics: [String] { get }
+	/// Retained host-visible communication records for this document conversation.
+	var communicationAudit: [SBJAssistantAuditTurn] { get }
 	/// Optional raw backend transcript supplied by the host, for export.
 	var frameworkTranscript: String? { get }
 	/// Explicit local diagnostic action; never submits a model request.
@@ -48,8 +50,9 @@ public protocol SBJAssistantPresenting: AnyObject {
 public extension SBJAssistantPresenting {
 	var availabilityProviderName: String? { nil }
 	func availabilityMessage(for state: SBJAssistantState) -> String? { nil }
-	var isPersisting: Bool { false }
+	var isCommitting: Bool { false }
 	var frameworkDiagnostics: [String] { [] }
+	var communicationAudit: [SBJAssistantAuditTurn] { [] }
 	var frameworkTranscript: String? { nil }
 	var canPrintInstructions: Bool { false }
 	func printInstructions() {}
@@ -68,6 +71,17 @@ public extension SBJAssistantPresenting {
 			if let evidence = message.evidence { lines.append("\n" + vocabulary.documentEvidence.title + ": " + evidence) }
 			lines.append("")
 		}
+        let audit = communicationAudit
+        if !audit.isEmpty {
+            lines.append("\n--- " + vocabulary.communicationAudit.title + " ---\n")
+            lines.append(vocabulary.auditPrivacy.title)
+            for turn in audit {
+                lines.append("\n--- " + turn.exportText + "\n")
+            }
+            // Completed records already include their diagnostic details.
+            // During inference, the current diagnostics may contain additional live data.
+            if !isResponding { return lines.joined(separator: "\n") }
+        }
 		let diagnostics = frameworkDiagnostics
 		if !diagnostics.isEmpty {
 			lines.append("\n--- " + vocabulary.toolDiagnostics.title + " ---\n")

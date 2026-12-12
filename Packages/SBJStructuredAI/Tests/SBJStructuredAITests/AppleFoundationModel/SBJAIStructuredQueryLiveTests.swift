@@ -11,9 +11,9 @@ struct SBJAIStructuredQueryLiveTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["SBJ_RUN_LIVE_QUERY_TESTS"] == "1"))
     func discoversDeclaredPath() async throws {
         try #require(SBJAIAvailability.state == .ready)
-        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(snapshot: {
+        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(document: .readOnly(read: {
             .init(id: "query-test", revision: 0, content: .init(), isolation: .valueSemantic, allowsEditing: false)
-        }, domainInstructions: "Test document.")
+        }), domainInstructions: "Test document.")
         defer { coordinator.deactivate() }
         coordinator.activate()
         coordinator.submit("What is the key path for Servings? Reply with the path only.")

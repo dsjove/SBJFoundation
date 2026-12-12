@@ -35,7 +35,7 @@ struct SBJAIUnsupportedRuntimeTests {
     func unsupportedRuntime() async throws {
         #expect(SBJAIAvailability.state == .unsupported)
         #expect(!SBJAIAvailability.isVisible)
-        let assistant = try await SBJAIAvailability.makeAssistant(snapshot: { nil as SBJAssistantDocument<SBJStructureSampleModel>? }, configuration: .init(domainInstructions: "Test document."))
+        let assistant = try await SBJAIAvailability.makeAssistant(document: .readOnly(read: { nil as SBJAssistantDocument<SBJStructureSampleModel>? }), configuration: .init(domainInstructions: "Test document."))
         #expect(assistant == nil)
     }
 }

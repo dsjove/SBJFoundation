@@ -42,8 +42,8 @@ public struct SBJAISessionToolsRequest {
     let isCurrent: @MainActor @Sendable () -> Bool
     let structuralEncoding: any SBJStructuralEncoding
     let trace: SBJAIToolTrace
-    let leafMutation: (@MainActor @Sendable ([String], String) async throws -> String)?
-    let collectionMutation: (@MainActor @Sendable (SBJCollectionMutationRequest) async throws -> String)?
+    let leafMutation: @MainActor @Sendable ([String], String) async throws -> String
+    let collectionMutation: @MainActor @Sendable (SBJCollectionMutationRequest) async throws -> String
 }
 
 @MainActor

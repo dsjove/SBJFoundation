@@ -26,7 +26,7 @@ struct SBJAppleAIBackend: SBJAIGuidedReasoningBackend {
         let executor = request.executor(tokenCount: { try await model.tokenCount(for: $0) },
                                         contextCapacity: { try await model.contextCapacity() })
         let context = executor.context
-        let tools: [any Tool] = request.toolIDs.compactMap { id -> (any Tool)? in
+        let tools: [any Tool] = request.toolIDs.map { id -> any Tool in
             switch id {
             case .readValue: return SBJAIReadValueTool(context: context)
             case .readKeys: return SBJAIReadKeysTool(context: context)
@@ -36,9 +36,9 @@ struct SBJAppleAIBackend: SBJAIGuidedReasoningBackend {
             case .discoverStructure: return SBJAIDiscoverStructureTool(context: context)
             case .findMembers: return SBJAIFindMembersTool(context: context)
             case .mutateValue:
-                return executor.leafMutation.map { SBJAIMutateValueTool(context: context, propose: $0) }
+                return SBJAIMutateValueTool(context: context, propose: request.leafMutation)
             case .mutateCollection:
-                return executor.collectionMutation.map { SBJAIMutateCollectionTool(context: context, propose: $0) }
+                return SBJAIMutateCollectionTool(context: context, propose: request.collectionMutation)
             }
         }
         return SBJAppleAISessionTools(model: model, tools: tools)

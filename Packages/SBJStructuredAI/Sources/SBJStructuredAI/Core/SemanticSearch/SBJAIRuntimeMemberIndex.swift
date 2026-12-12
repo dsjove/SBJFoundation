@@ -93,7 +93,7 @@ struct SBJAIRuntimeMemberIndex: Sendable {
     /// Retrieve name/key candidates using the same bounded phrase similarity as
     /// declared keys. This is a retrieval prefilter, not member resolution.
     func matches(_ expression: String) -> [Match] {
-        let words = Array(SBJAILexicalSemanticMatching.words(expression).prefix(256))
+        let words = Array(SBJAILexicalSemanticMatching.queryWords(expression).prefix(256))
         let ranked = identities.enumerated().compactMap { offset, identity -> (Int, Double, Match)? in
             let ordinal = identity.isArray && identity.key.hasPrefix("@") && Int(identity.key.dropFirst()) != nil
             let keyScore = ordinal ? (SBJAILexicalSemanticMatching.containsLiteralOrdinal(expression, key: identity.key) ? 1.0 : 0.0) : SBJAILexicalSemanticMatching.phraseSimilarity(words, identity.key)
@@ -101,7 +101,7 @@ struct SBJAIRuntimeMemberIndex: Sendable {
                 ordinal && title == "Item " + String(identity.key.dropFirst()) ? 0 : SBJAILexicalSemanticMatching.phraseSimilarity(words, title)
             } ?? 0
             let score = max(keyScore, titleScore)
-            guard score >= 0.75 else { return nil }
+            guard score > 0 else { return nil }
             return (offset, score, .init(collectionPath: identity.collectionPath, resolvedCollectionPath: identity.resolvedCollectionPath,
                 key: identity.key, title: identity.title, matchesKey: keyScore == 1, matchesTitle: titleScore == 1))
         }
@@ -166,7 +166,7 @@ struct SBJAIRuntimeMemberIndex: Sendable {
                 guard let path = match.realizing(template.path), seen.insert(path).inserted else { continue }
                 let bound = template.memberPositions.filter { $0 <= match.collectionPath.count + 1 }
                 let remaining = template.memberPositions.filter { !bound.contains($0) }
-                var ancestors: [String] = []
+                var ancestors: [SBJAISemanticIndex.Component] = []
                 var primary = template.primaryName
                 var aliases = template.aliases
                 var source = template.sourceName
@@ -182,18 +182,17 @@ struct SBJAIRuntimeMemberIndex: Sendable {
                             aliases = [title].compactMap { $0 }.filter { $0 != component }
                             source = nil
                         } else {
-                            ancestors.append(component)
-                            if let title, title != component { ancestors.append(title) }
+                            ancestors.append(.init(primaryName: component, aliases: [title].compactMap { $0 }.filter { $0 != component }, sourceName: nil))
                         }
                     } else if position < path.count && !remaining.contains(position) {
                         let prefix = Array(template.path.prefix(position))
                         if let parent = entriesByPath[prefix]?.first {
-                            ancestors += [parent.primaryName] + parent.aliases
-                        } else { ancestors.append(component) }
+                            ancestors.append(.init(primaryName: parent.primaryName, aliases: parent.aliases, sourceName: parent.sourceName))
+                        } else { ancestors.append(.init(primaryName: component, aliases: [], sourceName: nil)) }
                     }
                 }
                 let entry = SBJAISemanticIndex.Entry(path: path, memberPositions: remaining, primaryName: primary,
-                    aliases: aliases, sourceName: source, ancestorNames: ancestors,
+                    aliases: aliases, sourceName: source, ancestorComponents: ancestors,
                     descriptions: template.descriptions, kind: template.kind, declaration: template.declaration)
                 result.append(.init(template: template, entry: entry))
             }

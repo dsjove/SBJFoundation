@@ -1,0 +1,51 @@
+# Implementation adherence review
+
+Scope: static review of the retrieval-redesign archive of SBJStructuredAI, including the guided executor and Apple adapter, native instruction preparation and discovery tools, coordinator, matching strategy and conversation records. The [Design principles](DesignPrinciples.md) are normative. This review distinguishes confirmed code behavior from required changes and model evaluation. It does not change Swift sources or assert that the package builds or that a model follows its instructions.
+
+## Findings
+
+| ID | Status | Responsibility / finding | Source |
+| --- | --- | --- | --- |
+| A1 | Conforms in reviewed paths | Guided decisions originate in the reasoning strategy; the actor maps numbered rows and bound keys, resolves selectors, checks structure and dispatches typed operations. No pronoun binding or semantic target substitution in the reviewed orchestration. | `SBJAIGuidedInterpretation.swift`: `numberedDecision`, `validate`; `SBJAIGuidedExecution.swift`: `execute`, `resolve` |
+| A2 | Conforms in reviewed paths | Guided discovery is model-directed via `searchStructure`, `inspectStructure`, `discoverMembers`. Native discovery exposes paged structure and members; retrieval is not required for these calls. | `SBJAIGuidedExecution.swift`: action switch; `SBJAIDiscoveryExecutor.swift`: `structure`, `members` |
+| A3 | Confirmed gap | Revalidated historical addresses can be displaced by fresh rankings and recovery expansions in host projection, then lost in Apple suffix trimming. Availability metadata remains even when no selectable row survives. | `SBJAIGuidedInterpretation.swift`: initializer and `prompt`; `SBJAppleGuidedInterpretation.swift`: `observe` |
+| A4 | Advisory heuristic / improvement | Autonomous automatic hints still require score >= 0.55. This does not gate explicit `findPaths` or structural execution, but is an arbitrary delivery cutoff. Matching strategy is replaceable; no dedicated public off switch was identified. | `SBJAIAssistantCoordinator.swift`: `augmentedPrompt`; `SBJAISemanticMatching.swift`: strategy protocol |
+| A5 | Instruction gap | Guided instructions describe operations and history but do not introduce a coherent actor dialogue. Native full and reduced prompts independently express policy and omit an explicit shared history/interpretation responsibility statement. | `SBJAIGuidedInterpretation.swift`: `instructions`; `SBJSessionInstructions.swift`: `sections`, `reduced` |
+| A6 | Instruction gap | Apple member-generation schema says “from the question”; the member prompt permits conversational references. Guided main instructions already delegate pronoun resolution. Align the specialized schema with that rule; do not implement a host language heuristic. | `SBJAppleGuidedInterpretation.swift`: `SBJAppleMemberExpression`, `observe` |
+| A7 | Capability limitation | Guided inspection supplies at most 40 immediate paths and member feedback is truncated to 1200 bytes; repeated decisions stop and ordinary reads terminate the turn. Native discovery supports paging. Guided mode is not a general multi-read dialogue and has no equivalent explicit inspection paging in the reviewed decision protocol. | `SBJAIGuidedExecution.swift`: action switch, `seen`; `SBJAIDiscoveryExecutor.swift`: paging |
+| A8 | Corrected in document-access revision | Guided interpretation exposes writable properties and compatible method intents independently of permission, then checks authority during execution. Both strategies expose mutation requests independent of editing authority; guided interpretation requests no longer carry authority. The actor checks current permission and commit capability during execution. | `SBJAIGuidedInterpretation.swift`: method signatures and instructions; `SBJAIGuidedExecution.swift`: mutation and method dispatch; `SBJSessionInstructions.swift`: mutation guidance |
+| A9 | Conforms in reviewed paths | Historical records are bounded, revalidated, and reference-only synthesis excludes prior values and generated answers. Actor evidence is separated from generated prose; proposals are terminal and approval is not another inference. | `SBJAIGuidedConversation.swift`; `SBJAIGuidedExecution.swift`; `SBJAIAssistantCoordinator.swift`: `runGuidedTurn` |
+
+## Current incident: explicit selection followed by a reference
+
+The supplied trace reports a correct read of Pebble's Hit Points, followed by a request to change that value to 7. Attempt 1 delivers the correct concrete historical address as row 9 of 15, yet the model chooses row 15 (`Capabilities`). The actor rejects the incompatible operation. This is a model interpretation error followed by appropriate structural validation, not justification for host-side pronoun resolution.
+
+Attempt 2 inserts recovery children ahead of ranked candidates. The correct concrete address moves to host row 14, but only 12 rows reach the model. The model selects a different declaration, then supplies invalid member names. The missing concrete row is a framework context-delivery gap; the subsequent language errors remain model errors. The historical availability record still says `current`. Editing is independently disabled in this trace, so a correctly interpreted mutation would not be applied.
+
+## Original required follow-up (before implementation)
+
+1. Preserve access to revalidated historical addresses across host and provider budgets independently of expression, score and recovery feedback. Do not automatically select one. If a finite budget cannot carry them, expose the limitation and an explicit discovery route or fail preflight. Consider mechanically associating historical records with final visible row IDs, without binding a pronoun. Test post-budget visibility and invalid-selector recovery, including multiple historical addresses on the same template.
+2. Establish one model-independent workflow instruction foundation per the normative contract; reuse it in full/reduced native and guided instruction composition. Specialized schemas and stages must reinforce rather than contradict it. Distinguish missing structure from uncertainty about human meaning. Keep operation-specific and provider-specific mechanics separate. Do not introduce business-domain or sentence-specific examples as execution rules.
+3. Evaluate statistical hint delivery with and without automatic hints. Keep explicit discovery usable; review the autonomous 0.55 cutoff separately from scoring math. Do not introduce score thresholds to infer whether the user is referring to history. Any disabled-hint configuration must state whether explicit semantic search remains available.
+4. Review guided discovery completeness and continuation as a protocol capability, not a language workaround. Expose truncation and a supported continuation where necessary; document the current terminal-read restriction. Preserve bounded execution and authorization guarantees.
+
+## Verification policy
+
+Scripted decisions verify deterministic contracts; live evaluations verify LLM comprehension. A model can choose a wrong but structurally valid address, and the actor must not silently reinterpret it. Review actual submitted instructions and visible rows in live traces. An authorization denial is a valid outcome, not a reason to retry interpretation. See [Evaluation](Evaluation.md) for regression criteria.
+
+This was a source-level review of the relevant paths, not an exhaustive audit of every provider, domain method, external command or transaction implementation. The original review did not change source or tests. The implementation follow-up below records subsequent changes.
+
+
+## Implementation follow-up
+
+- A3: protected current historical rows across host projection, recovery and Apple budgeting, with post-budget row IDs and explicit context failure. Protection is independent of the human expression; no historical target is selected by the actor.
+- A4: removed the autonomous 0.55 delivery cutoff; introduced immutable `Reasoning.automaticRetrievalHints` (default true). Explicit discovery remains available when automatic hints are off. Matching preparation may still occur for explicit discovery.
+- A5/A6/A8: introduced a shared workflow foundation for guided, full native and reduced native instructions. Aligned member extraction schema with conversational reference responsibility, and aligned native operation guidance with the responsibility boundary.
+- A7: guided inspection and member discovery now support explicit offsets and bounded pages, with protected inspection rows and untruncated member-page feedback. Ordinary reads remain terminal; general multi-read dialogue is not implemented. The finite attempt and token budgets may still prevent completing a large discovery sequence.
+- A1/A2/A9: no change to semantic ownership, resolution, authorization, transaction or evidence contracts.
+
+Added deterministic regression cases for required reference protection (including multiple concrete addresses sharing a template), projection-local IDs, shared instruction inclusion and paged discovery without automatic hints. Source syntax parsing and archive integrity were verified with Swift 6.2.1 on Linux; the package requires Swift 6.4 and local dependencies including SBJLocalization, which was not supplied for that earlier verification. Full type checking, package tests and Apple live inference remain unverified. The implementation must be evaluated with actual provider-visible prompts and live model behavior before claiming comprehension improvements.
+
+Document access review: the adaptor consolidates live reads and atomic commits. The transaction retains invariant validation, actual differences, stale-state protection and mandatory human confirmation. Native operation registration and instructions are authority-independent; denial stops further tool execution for that turn. Storage belongs to the application.
+
+The document-access revision was syntax-parsed with Swift 6.2.1. An isolated executable using the actual adaptor and transaction sources with stubbed structural dependencies exercised staging, explicit approval, duplicate approval, rejection, invariant failure, stale proposals, commit failure and read-only access. The full package and Apple application still require Swift 6.4 / Xcode verification.

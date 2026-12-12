@@ -31,30 +31,40 @@ public struct SBJAILexicalSemanticMatching: SBJAISemanticMatchingStrategy {
             .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
     }
 
-    /// Bounded edit-distance similarity for literal identifier phrases; ranking only.
+    // Normalize possessive syntax only in expressions, never in declared keys.
+    static func queryWords(_ text: String) -> [String] {
+        words(text.replacingOccurrences(of: #"(?i)[’']s\b"#, with: "", options: .regularExpression))
+    }
+
+    /// Bounded typo matching: at most one edit per four characters, at most two
+    /// edits overall. Short identifiers must match literally. These are edit
+    /// budgets, not score floors or overrides.
+    static func wordSimilarity(_ a: String, _ b: String) -> Double {
+        if a == b { return 1 }
+        let x = Array(a), y = Array(b)
+        let length = max(x.count, y.count)
+        let budget = min(2, min(x.count, y.count) / 4)
+        guard budget > 0, length <= 64, abs(x.count - y.count) <= budget else { return 0 }
+        var previous = Array(0...y.count)
+        for (i, c) in x.enumerated() {
+            var row = [i + 1]
+            for (j, d) in y.enumerated() {
+                row.append(min(row[j] + 1, previous[j + 1] + 1, previous[j] + (c == d ? 0 : 1)))
+            }
+            previous = row
+        }
+        let distance = previous[y.count]
+        return distance <= budget ? 1 - Double(distance) / Double(length) : 0
+    }
+
+    /// Literal identifier phrases for bounded runtime candidate discovery.
     static func phraseSimilarity(_ query: [String], _ name: String) -> Double {
         let target = words(name)
         guard !target.isEmpty, target.count <= query.count else { return 0 }
-        func similarity(_ a: String, _ b: String) -> Double {
-            if a == b { return 1 }
-            let x = Array(a), y = Array(b)
-            guard min(x.count, y.count) >= 4, max(x.count, y.count) <= 64,
-                  abs(x.count - y.count) <= 2 else { return 0 }
-            var previous = Array(0...y.count)
-            for (i, c) in x.enumerated() {
-                var row = [i + 1]
-                for (j, d) in y.enumerated() {
-                    row.append(min(row[j] + 1, previous[j + 1] + 1, previous[j] + (c == d ? 0 : 1)))
-                }
-                previous = row
-            }
-            let distance = previous[y.count]
-            return distance <= 2 ? 1 - Double(distance) / Double(max(x.count, y.count)) : 0
-        }
         var best = 0.0
         for offset in 0...(query.count - target.count) {
-            let scores = zip(query[offset..<(offset + target.count)], target).map(similarity)
-            if scores.allSatisfy({ $0 >= 0.75 }) { best = max(best, scores.reduce(0, +) / Double(scores.count)) }
+            let scores = zip(query[offset..<(offset + target.count)], target).map { wordSimilarity($0, $1) }
+            if scores.allSatisfy({ $0 > 0 }) { best = max(best, scores.reduce(0, +) / Double(scores.count)) }
         }
         return best
     }
@@ -64,83 +74,108 @@ public struct SBJAILexicalSemanticMatching: SBJAISemanticMatchingStrategy {
         return text.range(of: escaped + #"(?![0-9])"#, options: .regularExpression) != nil
     }
 
-    private static let stopWords: Set<String> = ["a", "an", "the", "of", "for", "to", "is", "are", "was", "what", "which", "how", "many", "much", "does", "do", "did", "can", "could", "please", "show", "tell", "me", "s", "and", "in", "on", "with", "has", "have"]
+    private static let stopWords: Set<String> = ["a", "an", "the", "of", "for", "to", "is", "are", "was", "what", "which", "how", "many", "much", "does", "do", "did", "can", "could", "please", "show", "tell", "me", "and", "in", "on", "with", "has", "have"]
 
     static func terms(_ text: String) -> Set<String> { Set(words(text)).subtracting(stopWords) }
 
-    // Strip conversational possessives from the query, not from declaration names.
-    // A request for "my name" should match Name; qualifiers such as max,
-    // current, optional and member names must remain available to ranking.
     static func queryTerms(_ text: String) -> Set<String> {
-        terms(text).subtracting(["my", "your", "our"])
+        Set(queryWords(text)).subtracting(stopWords).subtracting(["my", "your", "our"])
     }
 
-    static func exactLocalMatch(_ requested: Set<String>, entry: SBJAISemanticIndex.Entry) -> Bool {
-        !requested.isEmpty && ([entry.primaryName] + entry.aliases).contains { terms($0) == requested }
+    private struct Alignment {
+        let consumed: Set<String>
+        let mass: Double
+        let length: Int
     }
 
+    /// Match each query token at most once, preferring exact matches. Sorting
+    /// makes the bounded greedy typo alignment deterministic.
+    private static func align(_ query: Set<String>, _ phrase: Set<String>) -> Alignment {
+        let exact = query.intersection(phrase)
+        var remaining = query.subtracting(exact)
+        var targets = phrase.subtracting(exact)
+        var consumed = exact
+        var mass = Double(exact.count)
+        let pairs = remaining.sorted().flatMap { q in
+            targets.sorted().compactMap { t -> (String, String, Double)? in
+                let similarity = wordSimilarity(q, t)
+                return similarity > 0 ? (q, t, similarity) : nil
+            }
+        }.sorted { a, b in
+            if a.2 != b.2 { return a.2 > b.2 }
+            if a.0 != b.0 { return a.0 < b.0 }
+            return a.1 < b.1
+        }
+        for (q, t, similarity) in pairs where remaining.contains(q) && targets.contains(t) {
+            remaining.remove(q); targets.remove(t); consumed.insert(q); mass += similarity
+        }
+        return .init(consumed: consumed, mass: mass, length: phrase.count)
+    }
+
+    /// Choose one expression for each component. Ancestors are optional, and
+    /// only an alignment that improves the similarity contributes. Unmatched
+    /// local qualifiers remain in the denominator even for qualified queries.
     static func score(_ requested: Set<String>, entry: SBJAISemanticIndex.Entry) -> Double {
         guard !requested.isEmpty else { return 0 }
-        let primary = terms(entry.primaryName)
-        let alternatives = entry.aliases.map(terms)
-        if requested == primary || alternatives.contains(requested) {
-            return entry.memberPositions.isEmpty ? 1 : 0.94
+        let local = ([entry.primaryName] + entry.aliases + [entry.sourceName].compactMap { $0 }).map(terms).filter { !$0.isEmpty }
+        let ancestors = entry.ancestorComponents.map { $0.names.map(terms).filter { !$0.isEmpty } }
+        // Address incompleteness is the fraction of path positions still open.
+        let openFraction = Double(entry.memberPositions.count) / Double(max(1, entry.path.count))
+        func similarity(_ mass: Double, _ length: Int) -> Double {
+            2 * mass / (Double(requested.count + length) + openFraction)
         }
-        let local = alternatives.reduce(primary) { $0.union($1) }
-        let source = terms(entry.sourceName ?? "")
-        let inherited = terms(entry.ancestorNames.joined(separator: " "))
-        let descriptions = terms(entry.descriptions.joined(separator: " "))
-        let denominator = Double(requested.count)
-        let localHits = requested.intersection(local)
-        let sourceHits = requested.intersection(source).subtracting(localHits)
-        let ancestorHits = requested.intersection(inherited).subtracting(localHits).subtracting(sourceHits)
-        let descriptionHits = requested.intersection(descriptions).subtracting(localHits).subtracting(sourceHits).subtracting(ancestorHits)
-        let weighted = Double(localHits.count) + 0.8 * Double(sourceHits.count) + 0.35 * Double(ancestorHits.count) + 0.12 * Double(descriptionHits.count)
-        guard weighted > 0 else { return 0 }
-        let localCoverage = Double(localHits.count + sourceHits.count) / Double(max(1, min(requested.count, primary.count)))
-        var score = min(0.99, 0.72 * weighted / denominator + 0.28 * min(1, localCoverage))
-        // A full local name/alias occurring in a longer request (e.g. a
-        // named receiver) outranks incidental words in descriptive prose.
-        if ([primary] + alternatives).contains(where: { !$0.isEmpty && $0.isSubset(of: requested) }) {
-            score = max(score, 0.80 + 0.08 * min(1, Double(localHits.count) / denominator) + 0.08 * Double(ancestorHits.count) / denominator)
-        } else if localHits.isEmpty && sourceHits.isEmpty {
-            score = min(score, 0.30)
+        var best = 0.0
+        for phrase in local {
+            let initial = align(requested, phrase)
+            var remaining = requested.subtracting(initial.consumed)
+            var mass = initial.mass
+            var length = initial.length
+            var available = Array(ancestors.indices)
+            while !remaining.isEmpty {
+                var choice: (Int, Alignment)?
+                var improvement = similarity(mass, length)
+                for index in available {
+                    for alternative in ancestors[index] {
+                        let match = align(remaining, alternative)
+                        let candidate = similarity(mass + match.mass, length + match.length)
+                        if candidate > improvement {
+                            improvement = candidate
+                            choice = (index, match)
+                        }
+                    }
+                }
+                guard let (index, match) = choice else { break }
+                available.removeAll { $0 == index }
+                remaining.subtract(match.consumed)
+                mass += match.mass
+                length += match.length
+            }
+            best = max(best, similarity(mass, length))
         }
-        // A qualified request that is fully explained by the local declaration
-        // (including its source identifier) and ancestry should outrank a parent
-        // matching only the qualifier. Descriptions alone cannot earn this boost.
-        if !ancestorHits.isEmpty, !localHits.union(sourceHits).isEmpty,
-           localHits.union(sourceHits).union(ancestorHits) == requested {
-            score = max(score, 0.93)
+        // Descriptions are a separate, diffuse evidence channel, not extra
+        // aliases. Normalize exact token overlap by both vocabulary sizes,
+        // including local nomenclature as context. No prose-derived score floor.
+        let description = terms(entry.descriptions.joined(separator: " "))
+        let localVocabulary = local.reduce(into: Set<String>()) { $0.formUnion($1) }
+        let context = description.union(localVocabulary)
+        if !context.isEmpty {
+            let prose = Double(requested.intersection(description).count) / Double(requested.count) / Double(context.count)
+            best = max(best, prose)
         }
-        // Matching an unqualified name within a qualified name is useful but not an
-        // exact match. Do not let a qualified name outrank an exact alias.
-        if ([primary] + alternatives).contains(where: { requested.isStrictSubset(of: $0) }) {
-            score = min(score, 0.90)
-        }
-        // An unresolved wildcard is not a discovered key. Prefer a fully
-        // addressed field for otherwise similar unqualified matches. Realized
-        // member addresses have no such penalty.
-        if !entry.memberPositions.isEmpty && requested.intersection(inherited.subtracting(local)).isEmpty {
-            score *= 0.97
-        }
-        return score
+        return best
     }
 
     @concurrent
     public func scores(query: String, entries: [SBJAISemanticIndex.Entry]) async throws -> [SBJAISemanticScore] {
         try Task.checkCancellation()
         let requested = Self.queryTerms(query)
-        let literalWords = Array(Self.words(query).prefix(256))
         return try entries.map { entry in
             try Task.checkCancellation()
-            let exact = Self.score(requested, entry: entry)
-            let local = ([entry.primaryName] + entry.aliases).map { Self.phraseSimilarity(literalWords, $0) }.max() ?? 0
-            let ancestry = entry.ancestorNames.map { Self.phraseSimilarity(literalWords, $0) }.max() ?? 0
-            let score = max(exact, (0.76 * local + 0.17 * ancestry) * (entry.memberPositions.isEmpty ? 1 : 0.97))
+            let score = Self.score(requested, entry: entry)
             return .init(total: score, lexical: score, embedding: nil)
         }
     }
+
 }
 
 /// Embedding implementations must return comparable similarities in [0, 1],
@@ -186,10 +221,10 @@ public struct SBJAIHybridSemanticMatching: SBJAISemanticMatchingStrategy {
         guard similarities.count == lexical.count else { return lexical }
         return zip(lexical, similarities).map { baseline, similarity in
             guard let similarity, similarity.isFinite, (0...1).contains(similarity) else { return baseline }
-            // Preserve exact names/aliases and strong lexical matches. A low
-            // similarity alone must not manufacture a candidate.
-            let boost = similarity >= 0.50 ? (1 - baseline.lexical) * 0.65 * similarity : 0
-            return .init(total: baseline.lexical + boost, lexical: baseline.lexical, embedding: similarity)
+            // Bounded complementary evidence: continuous, monotonic, and
+            // preserving exact lexical matches without a similarity cutoff.
+            let total = baseline.lexical + (1 - baseline.lexical) * similarity
+            return .init(total: total, lexical: baseline.lexical, embedding: similarity)
         }
     }
 }

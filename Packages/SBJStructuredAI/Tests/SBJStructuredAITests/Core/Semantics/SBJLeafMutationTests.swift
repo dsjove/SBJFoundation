@@ -77,10 +77,9 @@ struct SBJLeafMutationTests {
         let snapshot = try SBJSemanticReadSnapshot(instance: document.content)
         let path = [try fieldName(snapshot, [.field("level")])]
         var saved: SBJTransactionFixture?
-        let transaction = SBJAssistantTransaction(snapshot: { document }, persist: { model, _, _, completion in
+        let transaction = SBJAssistantTransaction(document: .init(read: { document }, commit: { model, _ in
             saved = model
-            completion(.success(()))
-        })
+        }))
         let invalid = try SBJLeafMutation.prepare(document.content, snapshot: snapshot, keyPath: path, value: "21")
         #expect(throws: (any Error).self) {
             try transaction.stage(document: document, location: invalid.location, replacement: invalid.replacement, options: .all, encoding: SBJJSONSchemaStructuralEncoding())

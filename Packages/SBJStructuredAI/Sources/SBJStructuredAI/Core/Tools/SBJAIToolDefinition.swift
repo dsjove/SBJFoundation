@@ -15,7 +15,7 @@ enum SBJAIToolID: String, CaseIterable, Sendable {
     var description: String {
         switch self {
         case .readValue:
-            "Read a current value. Status is not a value."
+            "Read a current value at a live address. Status is not a value. Never use a read to request a change."
         case .readKeys:
             """
                 List collection member keys.
@@ -34,11 +34,10 @@ enum SBJAIToolID: String, CaseIterable, Sendable {
         case .findMembers:
             "Find addressable live collection members by semantic name or key. Empty query lists a page. Use offset 0 first, then returned nextOffset; copy returned keys unchanged. Unaddressable counts members lacking unique keys."
         case .mutateValue:
-            "Propose a leaf value change."
+            "Request a proposed leaf replacement. The actor checks authority and validates actual differences for mandatory human confirmation; the result reports the actual outcome."
         case .mutateCollection:
             """
-                Count or propose a collection edit.
-                Omit value to create a default member.
+                Count a collection or request a proposed collection or optional-wrapper edit. Counts do not change content. Edits require human confirmation.
                 """
         }
     }
@@ -83,11 +82,20 @@ enum SBJAIToolArgumentGuide {
     static let discoveryOffset = "Zero-based page offset; start at 0, then use returned nextOffset."
     static let memberQuery = "Member name or key, or empty to enumerate addressable members."
     static let semanticQuery = "Field concept with relevant parent context, including known member names when relevant."
-    static let leafValue = "New value as text; enum case name; measurement amount in its current unit."
-    static let operation = "count (optional presence), countMembers (contents), add, insert, remove, replace, move, duplicate, clear, put (dictionary), set/clearOptional (optional wrapper)."
+    static let leafValue = "Proposed replacement as text; digits for numbers, enum case name, measurement amount in its current unit. Not an applied value."
+    static let operation = """
+        Select one supported operation for the collection type:
+        count: count or optional presence; countMembers: count contained members. Neither changes content.
+        add: append array element, insert set member or add dictionary key; value, plus member for dictionary key.
+        insert: insert array element at position; value and position.
+        remove: member; replace: member and value; move: member and final position (array); duplicate: member.
+        clear: no member, position or value. put: dictionary member (raw key) and value.
+        set: initialize optional wrapper with value; clearOptional: no member, position or value.
+        Omit unused arguments. Use only operations supported by the target. All changes are proposals for human confirmation.
+        """
     static let member = "Existing collection member key, @ordinal or content selector; raw new dictionary key for add/put; @1 for existing optional."
     static let position = "One-based insertion or final move position."
-    static let collectionValue = "Scalar text. Omit for default initialization; edit fields in later turns."
+    static let collectionValue = "Proposed scalar text. For creation or replacement, omit only when default initialization is intended and supported. Edit individual fields in later turns. Omit for counts, removal, movement, duplication and clearing."
 }
 
 extension SBJAIToolID {

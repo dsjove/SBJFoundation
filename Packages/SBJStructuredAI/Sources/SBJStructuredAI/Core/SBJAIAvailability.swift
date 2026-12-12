@@ -22,8 +22,7 @@ public enum SBJAIAvailability {
     /// external providers prepare lazily; other native selections prepare before return.
     /// Disabled selections and unsupported runtimes return nil; preparation can throw.
     public static func makeAssistant<Root>(
-        snapshot: @escaping @MainActor () -> SBJAssistantDocument<Root>?,
-        persist: SBJAIPersistence<Root>? = nil,
+        document: SBJAssistantDocumentAccess<Root>,
         configuration: SBJAIConfiguration,
         callbacks: SBJAICallbacks = .init(),
         commands: SBJAICommandExecution? = nil
@@ -31,7 +30,7 @@ public enum SBJAIAvailability {
         guard configuration.isEnabled, let prepared = try await resolve(configuration.languageModel) else { return nil }
         try Task.checkCancellation()
         return SBJAIAssistantCoordinator(context: .init(
-            snapshot: snapshot, persist: persist, configuration: configuration,
+            document: document, configuration: configuration,
             backend: prepared.backend, modelIsPrepared: prepared.isPrepared, callbacks: callbacks, commands: commands
         ))
     }

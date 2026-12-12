@@ -49,7 +49,7 @@ struct SBJAIMethodTests {
         #expect(!encoding.encodeKeyPaths(snapshot).contains("scaleRecipe"))
         let ranked = try await snapshot.guidedSemanticIndex.search("resize recipe", limit: 8, strategy: SBJAILexicalSemanticMatching())
         #expect(ranked.candidates.contains { $0.path == methodPath && $0.kind == "method" })
-        let request = SBJAIInterpretationRequest(expression: "Resize recipe", domain: "Recipe", allowsMutation: true,
+        let request = SBJAIInterpretationRequest(expression: "Resize recipe", domain: "Recipe",
             index: snapshot.guidedSemanticIndex, candidates: ranked.candidates, declarationLimit: 100)
         let method = try #require(request.declarations.first { $0.path == methodPath }?.method)
         #expect(method.parameters.first?.name == "count")

@@ -32,14 +32,13 @@ struct SBJAIMutateValueToolTests {
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-    @Test @MainActor func reviewWaitsForHostPersistence() async throws {
+    @Test @MainActor func reviewRequiresHumanApprovalBeforeCommit() async throws {
         var document: SBJAssistantDocument<SBJTransactionFixture>?
-        var finish: (@MainActor (Result<Void, Error>) -> Void)?
         var candidate: SBJTransactionFixture?
-        let coordinator = SBJAIAssistantCoordinator(snapshot: { document }, persist: { model, _, _, completion in
+        let coordinator = SBJAIAssistantCoordinator(document: .init(read: { document }, commit: { model, expected in
             candidate = model
-            finish = completion
-        }, domainInstructions: "Test document.")
+            document = .init(id: expected.id, revision: expected.revision + 1, content: model, allowsEditing: true)
+        }), domainInstructions: "Test document.")
         coordinator.activate() // No document at activation; no native inference needed.
         let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJTransactionFixture(), isolation: .valueSemantic, allowsEditing: true)
         document = original
@@ -54,14 +53,9 @@ struct SBJAIMutateValueToolTests {
         #expect(candidate == nil)
         #expect(coordinator.canApprove)
         coordinator.approve()
-        #expect(coordinator.isPersisting)
         #expect(candidate?.level == 12)
-        #expect(document?.content.level == 9)
-        document = .init(id: "doc", revision: 2, content: try #require(candidate), isolation: .valueSemantic, allowsEditing: true)
-        let completion = try #require(finish)
-        completion(.success(()))
         #expect(try await call.value == "status: applied")
-        #expect(!coordinator.isPersisting)
+        #expect(!coordinator.isCommitting)
         #expect(document?.content.level == 12)
     }
 
@@ -69,7 +63,7 @@ struct SBJAIMutateValueToolTests {
     @Test @MainActor func rejectionAndCancellationDoNotPersist() async throws {
         var document: SBJAssistantDocument<SBJTransactionFixture>?
         var persistCalls = 0
-        let coordinator = SBJAIAssistantCoordinator(snapshot: { document }, persist: { _, _, _, _ in persistCalls += 1 }, domainInstructions: "Test document.")
+        let coordinator = SBJAIAssistantCoordinator(document: .init(read: { document }, commit: { _, _ in persistCalls += 1 }), domainInstructions: "Test document.")
         coordinator.activate()
         let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJTransactionFixture(), isolation: .valueSemantic, allowsEditing: true)
         document = original
@@ -105,7 +99,7 @@ struct SBJAIMutateValueToolTests {
     @Test @MainActor func resetCancelsPendingMutationWithoutPersistence() async throws {
         var document: SBJAssistantDocument<SBJTransactionFixture>?
         var persistCalls = 0
-        let coordinator = SBJAIAssistantCoordinator(snapshot: { document }, persist: { _, _, _, _ in persistCalls += 1 }, domainInstructions: "Test document.")
+        let coordinator = SBJAIAssistantCoordinator(document: .init(read: { document }, commit: { _, _ in persistCalls += 1 }), domainInstructions: "Test document.")
         coordinator.activate()
         let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJTransactionFixture(), isolation: .valueSemantic, allowsEditing: true)
         document = original

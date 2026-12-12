@@ -75,17 +75,17 @@ struct SBJExternalBackendTests {
         #expect(SBJAIAvailability.state(for: disabled) == .unsupported)
         #expect(!SBJAIAvailability.isVisible(for: disabled))
         var reads = 0
-        let assistant = try await SBJAIAvailability.makeAssistant(snapshot: {
+        let assistant = try await SBJAIAvailability.makeAssistant(document: .readOnly(read: {
             reads += 1
             return nil as SBJAssistantDocument<SBJStructureSampleModel>?
-        }, configuration: disabled)
+        }), configuration: disabled)
         #expect(assistant == nil)
         #expect(reads == 0)
     }
 
     @Test func externalProviderUsesSharedToolsAndPublicFactory() async throws {
         let document = SBJAssistantDocument(id: "external", revision: 1, content: SBJStructureSampleModel(), isolation: .valueSemantic, allowsEditing: false)
-        let result = try await SBJAIAvailability.makeAssistant(snapshot: { document }, configuration: .init(languageModel: .backend(ExternalBackend()), domainInstructions: "External test domain.",
+        let result = try await SBJAIAvailability.makeAssistant(document: .readOnly(read: { document }), configuration: .init(languageModel: .backend(ExternalBackend()), domainInstructions: "External test domain.",
             reasoning: .init(semanticMatching: SBJAILexicalSemanticMatching())))
         let assistant = try #require(result)
         assistant.activate()

@@ -39,7 +39,7 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
 
     private var canReset: Bool {
         options.hasResetButton && availability.canChat && assistant.availabilityState.canChat &&
-        assistant.isActive && !assistant.isPersisting
+        assistant.isActive && !assistant.isCommitting
     }
 
     public var body: some View {
@@ -95,7 +95,9 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
         VStack(spacing: 0) {
             header
             SBJAssistantTranscriptView(messages: assistant.messages,
+                                       pendingProposal: assistant.pendingProposal,
                                        diagnostics: options.hasDiagnostics ? assistant.frameworkDiagnostics : [],
+                                       audit: options.hasDiagnostics ? assistant.communicationAudit : [],
                                        showsDiagnostics: options.hasDiagnostics,
                                        canPrintInstructions: assistant.canPrintInstructions,
                                        printInstructions: assistant.printInstructions,
@@ -109,13 +111,13 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
                 approvalView(proposal)
             }
             commandStatus
-            if assistant.isPersisting { ProgressView() }
+            if assistant.isCommitting { ProgressView() }
             Divider()
             SBJAssistantComposer(draft: draft, inputFocused: $inputFocused, speech: speech,
                                  options: options,
                                  showFeedback: { showFeedback = true },
                                  transcript: options.hasShareDialog ? assistant.exportText(vocabulary: N) : "",
-                                 canShare: options.hasShareDialog && (!assistant.messages.isEmpty || !assistant.frameworkDiagnostics.isEmpty),
+                                 canShare: options.hasShareDialog && (!assistant.messages.isEmpty || !assistant.communicationAudit.isEmpty || !assistant.frameworkDiagnostics.isEmpty),
                                  canEdit: assistant.isActive && assistant.canSubmit && !assistant.isResponding,
                                  canStartNewSession: canReset,
                                  startNewSession: { if canReset { showResetConfirmation = true } },
@@ -136,7 +138,7 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
         }
         .onChange(of: assistant.messages.count) { _, _ in
             guard let message = assistant.messages.last else { return }
-            if message.speaker == .assistant { speech.speak(message.text) }
+            if message.speaker == .assistant { speech.speak(SBJAssistantChangePresentation.messageText(message, pending: assistant.pendingProposal)) }
             if message.speaker == .error { speech.speak(assistant.displayError(message.text)) }
         }
     }
@@ -156,7 +158,7 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
     private var commandStatus: some View {
         if let commands = assistant.commands {
             SBJAICommandStatusView(execution: commands, reviewOwner: assistant.currentTurnID,
-                canDispatch: availability.canChat && assistant.isActive && !assistant.isResponding && !assistant.isPersisting && assistant.pendingProposal == nil,
+                canDispatch: availability.canChat && assistant.isActive && !assistant.isResponding && !assistant.isCommitting && assistant.pendingProposal == nil,
                 displayError: assistant.displayError)
         }
     }
@@ -165,43 +167,17 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             Label(N.approveTitle)
                 .font(.headline)
-            ScrollView {
-                ForEach(Array(proposal.changes.enumerated()), id: \.offset) { _, change in
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(change.field)
-                            .font(.subheadline.weight(.semibold))
-#if !os(watchOS) && !os(tvOS)
-                            .textSelection(.enabled)
-#endif
-                            .accessibility(label: "\(N.resolvedField.title): \(change.field)")
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(N.currentValue.title).font(.caption).foregroundStyle(.secondary)
-                                Text(change.oldValue).monospacedDigit()
-                            }
-                            Image(systemName: "arrow.right")
-                                .foregroundStyle(.secondary)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(N.proposedValue.title).font(.caption).foregroundStyle(.secondary)
-                                Text(change.proposedValue).monospacedDigit()
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-            }
-            .frame(maxHeight: 220)
+            SBJAssistantChangeReviewView(proposal: proposal)
             HStack(spacing: 10) {
                 Spacer()
                 Button(N.reject.title, role: .cancel) { assistant.reject() }
                     .accessibility(N.reject)
                     .buttonStyle(.bordered)
-                    .disabled(assistant.isPersisting)
+                    .disabled(assistant.isCommitting)
                 Button(N.approve.title) { assistant.approve() }
                     .accessibility(N.approve)
                     .buttonStyle(.borderedProminent)
-                    .disabled(!assistant.isActive || !assistant.canApprove || assistant.isPersisting)
+                    .disabled(!assistant.isActive || !assistant.canApprove || assistant.isCommitting)
             }
             if !assistant.canApprove {
                 Text(N.readOnly.title).font(.caption).foregroundStyle(.secondary)

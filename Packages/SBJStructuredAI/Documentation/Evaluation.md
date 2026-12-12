@@ -36,7 +36,7 @@ Without filters the suite runs the full comparison. The 90-second per-turn infer
 
 ## Use from another application
 
-Construct a disposable assistant with the normal `SBJAIAvailability.makeAssistant` overload, a fixture snapshot, the real domain instructions and the provider/matching/encoding under evaluation. Do not reuse an active UI assistant or point the evaluation at a production document. For mutation cases enable editing and supply a persistence callback that fails if invoked. The harness records proposals and rejects them; it never calls approve.
+Construct a disposable assistant with the normal `SBJAIAvailability.makeAssistant` overload, a fixture snapshot, the real domain instructions and the provider/matching/encoding under evaluation. Do not reuse an active UI assistant or point the evaluation at a production document. For mutation cases enable editing and supply a commit operation that fails if invoked. The harness records proposals and rejects them; it never calls approve.
 
 ```swift
 let item = SBJAIEvaluationCase(
@@ -62,7 +62,7 @@ let data = try JSONEncoder().encode(report)
 - Retrieval: rank, candidate scores, hit@1/3/5, reciprocal rank, correct rejections and embedding evidence. A hybrid strategy name alone does not establish that embedding assets were available; candidate embedding values provide positive evidence, not a comprehensive asset check.
 - Tool observations: attempt number, exact submitted key-path components (not a verified canonical location), arguments, outcome and latency. A `toolMatched` flag is a check of the requested tool and exact submitted path, not proof of a correct read or successful mutation. Alternative valid alias paths can fail exact matching. Review outcomes and final responses separately. A provider that does not expose observations is unmeasured, not zero calls.
 - Answer checks are case-insensitive substrings only; they can accept incorrect prose or numbers. Nil means manual evaluation. Ambiguity, optional presence, nested counts, and language appropriateness should be manually reviewed when running these checks; model replies are not deterministic. No LLM judge is used.
-- Proposal checks compare presence and, when supplied, the complete expected change receipt. Rejected proposals do not test approval/persistence success. Existing transaction tests cover those separately. Do not interpret a rejection message as a successful write.
+- Proposal checks compare presence and, when supplied, the complete expected change receipt. Rejected proposals do not test approval/commit success. Existing transaction tests cover those separately. Do not interpret a rejection message as a successful write.
 - Turn metrics capture question/prompt/retry token estimates when the provider reports them, pre-inference retrieval latency, candidates and actually injected hints. Existing diagnostics include context mode, model capacity and inference attempt durations. These are not total token usage or billing counts. Output and tool-token totals are not standardized by the backend interface.
 - Summaries report the number of observed turns and measured prompt turns separately from the number of cases. A timeout, unavailable provider, or error is not a successful evaluation. Inspect tool counts per case to identify unnecessary calls; the harness does not attempt to decide the optimal plan automatically.
 - JSON and diagnostics may include private document values, raw tool arguments, and prompts. Reports are local and should be exported only intentionally.
@@ -105,7 +105,7 @@ Both run in `SBJAIGuidedInterpretationLiveTests`. `SBJ_GUIDED_CASE` selects a si
 `SBJAIEvaluation.matrix(configurations:scenarios:repetitions:timeoutPerTurn:progress:checkpoint:)`
 compares independently labeled model, reasoning, and matching configurations. A configuration
 supplies a main-actor assistant factory; a scenario contains one or more turns. Supply a fresh
-assistant and disposable document per scenario, with a persistence callback that rejects every
+assistant and disposable document per scenario, with a commit operation that rejects every
 attempt to persist. Turns in one scenario share the assistant. Proposals are captured and rejected,
 never approved. The report includes planned and observed denominators, per-turn evidence and
 checks, and configuration summaries. Configuration order reverses on even repetitions. Reports
@@ -146,3 +146,18 @@ runner, denominators and separation of actual evidence from synthesis.
 Provider-independent regression tests use the canonical recipe sample to exercise discovery, typed argument decoding, nested receiver selection, authorization, previews and proposal approval. Use `guidedSemanticIndex` for method retrieval experiments; the ordinary property index and existing autonomous benchmarks do not invoke methods. Method execution is denied by default. A live method evaluation must explicitly authorize only isolated, deterministic, reviewable sample operations. Do not grant broad invocation permission to an arbitrary document model merely to run a benchmark. Compare actual returned evidence and staged changes separately from model interpretation.
 
 Evaluate interpretation accuracy separately from host conformance. A structurally valid but semantically wrong selection is a model/representation evaluation finding. A generated explanation is not proof of execution; compare it with the host result, resolved address and disposition.
+
+## Responsibility-boundary regression criteria
+
+Keep actor contract tests separate from live model comprehension. For scripted decisions, verify empty retrieval permits root discovery; an unrelated but structurally valid model selection is executed or denied under the ordinary contract; incompatible operations receive structural diagnostics; and historical addresses remain selectable after fresh hints and recovery expansion under a constrained projection. Verify actual provider-visible rows, not merely host candidates. Exercise full and reduced native instructions and guided/member instruction representations for the common workflow contract. These are required regression criteria, not a claim that all such tests currently exist or pass.
+
+For live evaluation, compare explicit references and follow-ups across providers and with automatic hints omitted where the harness supports it. Record whether the model had the necessary address, whether it requested discovery, its selected operation and address, and the actor outcome separately. Do not treat denial as incorrect intent or a correct typed read as proof of semantic comprehension. Do not repair a live inference failure with host-side pronoun binding or domain-specific heuristics. See [Adherence review](AdherenceReview.md).
+
+## Instruction regression evaluation
+
+The instruction contract tests check composition and operation coverage; they do not establish model comprehension. Compare repeated live runs of the same conversation with the previous source fingerprint and the revised instructions, with retrieval configuration, provider and document held fixed. Record raw action, row ID, arguments, resolved path and actual outcome. Include explicit scalar reads and edits, follow-up edits, descriptions, optional presence, collection counts and lists, discovery pagination, hypothetical computations, each available method intent, denial and clarification. Test native collection operations separately. Confirm proposals using the existing human workflow; automated evaluations reject staged candidates. A read with a supplied replacement is a protocol inconsistency; record the raw output even if a provider adapter currently discards the argument. Do not treat a successful read as evidence that an edit was proposed. Check actual prompt and schema token budget before claiming an instruction improvement.
+
+
+## Comparing communication across model releases
+
+Use the retained communication audit rather than only failed-turn logs or the final answer. Export one comparable conversation for each provider/model release with identical application inputs, structure, matching strategy, reasoning strategy and resource limits. Record the actual model identity externally when the provider does not expose it. Review successful and unsuccessful turns: actual submitted instructions and prompts, visible declarations, model decisions, actor corrections, attempt counts, execution evidence and review/commit dispositions. Keep timing and reported token estimates distinct from exact token usage. Compare interpretation success separately from protocol validity, actor correctness, human approval and final execution. A successful commit is not evidence that the earlier model selected the right semantic target. Never replay a captured mutation as part of diagnosis. See [Communication and auditing](CommunicationAudit.md).

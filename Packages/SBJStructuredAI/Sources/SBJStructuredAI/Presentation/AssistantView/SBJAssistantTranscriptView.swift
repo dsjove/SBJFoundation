@@ -5,7 +5,9 @@ import SBJLocalization
 struct SBJAssistantTranscriptView: View {
     @Environment(\.assistantVocabulary) private var N
     let messages: [SBJAssistantMessage]
+    let pendingProposal: SBJStructuralChangeSummary?
     let diagnostics: [String]
+    let audit: [SBJAssistantAuditTurn]
     let showsDiagnostics: Bool
     let canPrintInstructions: Bool
     let printInstructions: () -> Void
@@ -30,10 +32,10 @@ struct SBJAssistantTranscriptView: View {
                             .frame(maxWidth: .infinity, minHeight: max(0, viewport.size.height - 32))
                         }
                         ForEach(messages) { message in
-                            SBJAssistantMessageView(message: message, showsDiagnostics: showsDiagnostics, displayError: displayError).id(message.id)
+                            SBJAssistantMessageView(message: message, pendingProposal: message.id == messages.last?.id ? pendingProposal : nil, showsDiagnostics: showsDiagnostics, displayError: displayError).id(message.id)
                         }
-                        if showsDiagnostics && (!diagnostics.isEmpty || canPrintInstructions) {
-                            SBJAssistantDiagnosticsView(lines: diagnostics,
+                        if showsDiagnostics && (!diagnostics.isEmpty || !audit.isEmpty || canPrintInstructions) {
+                            SBJAssistantDiagnosticsView(lines: diagnostics, audit: audit, isResponding: isResponding,
                                                         canPrintInstructions: canPrintInstructions,
                                                         printInstructions: printInstructions)
                         }

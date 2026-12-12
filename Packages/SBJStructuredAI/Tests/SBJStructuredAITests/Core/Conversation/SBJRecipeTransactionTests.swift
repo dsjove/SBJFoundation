@@ -8,10 +8,9 @@ struct SBJRecipeTransactionTests {
     @Test func computedScheduleReportsActualResultsAndApprovalPersistsCandidate() throws {
         let document = SBJAssistantDocument(id: "recipe", revision: 1, content: SBJStructureSampleModel(), isolation: .valueSemantic, allowsEditing: true)
         var saved: SBJStructureSampleModel?
-        let transaction = SBJAssistantTransaction(snapshot: { document }, persist: { candidate, _, _, finish in
+        let transaction = SBJAssistantTransaction(document: .init(read: { document }, commit: { candidate, _ in
             saved = candidate
-            finish(.success(()))
-        })
+        }))
         let ordinal = try #require(SBJStructureSampleModel.sbjProperties.firstIndex { $0.sourceName == "totalMinutes" })
         let summary = try transaction.stage(document: document, location: ["field:\(ordinal)"], replacement: -5,
             options: .all, encoding: SBJJSONSchemaStructuralEncoding())
@@ -32,9 +31,9 @@ struct SBJRecipeTransactionTests {
         struct CopyFailure: Error {}
         let document = SBJAssistantDocument(id: "recipe", revision: 1, content: SBJStructureSampleModel(),
             isolation: .init { _ in throw CopyFailure() }, allowsEditing: true)
-        let transaction = SBJAssistantTransaction(snapshot: { document }, persist: { _, _, _, _ in
+        let transaction = SBJAssistantTransaction(document: .init(read: { document }, commit: { _, _ in
             Issue.record("Invalid candidate must not persist")
-        })
+        }))
         let ordinal = try #require(SBJStructureSampleModel.sbjProperties.firstIndex { $0.sourceName == "servings" })
         #expect(throws: CopyFailure.self) {
             try transaction.stage(document: document, location: ["field:\(ordinal)"], replacement: 8,

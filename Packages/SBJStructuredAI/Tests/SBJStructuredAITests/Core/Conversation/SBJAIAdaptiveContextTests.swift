@@ -31,7 +31,7 @@ struct SBJAIAdaptiveContextTests {
     @Test func memberSearchRetainsAmbiguityAndExactKeys() async throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJSemanticReadFixture())
         let items = try #require(snapshot.declaredName(for: [.field("items")]))
-        let request = SBJAISessionToolsRequest(snapshot: snapshot, semanticMatching: SBJAILexicalSemanticMatching(), isCurrent: { true }, structuralEncoding: SBJExpandedKeyPathEncoding(), trace: SBJAIToolTrace(), leafMutation: nil, collectionMutation: nil)
+        let request = SBJAISessionToolsRequest(snapshot: snapshot, semanticMatching: SBJAILexicalSemanticMatching(), isCurrent: { true }, structuralEncoding: SBJExpandedKeyPathEncoding(), trace: SBJAIToolTrace(), leafMutation: { _, _ in "status: denied" }, collectionMutation: { _ in "status: denied" })
         let tools = try request.portableTools(tokenCount: { _ in nil }, contextCapacity: { nil })
         let tool = try #require(tools.first { $0.descriptor.name == "findMembers" })
         let arguments = try JSONSerialization.data(withJSONObject: ["keyPath": [items], "query": "same", "offset": 0])

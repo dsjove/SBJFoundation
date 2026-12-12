@@ -77,23 +77,15 @@ struct SBJAIToolExecutor: Sendable {
 }
 
 extension SBJAISessionToolsRequest {
-    /// Retains the existing policy: mutation tools are registered together.
-    var toolIDs: [SBJAIToolID] {
-        SBJAIToolID.allCases.filter {
-            switch $0 {
-            case .mutateValue, .mutateCollection: leafMutation != nil && collectionMutation != nil
-            default: true
-            }
-        }
-    }
+    /// All operation requests are exposed independently of execution authority.
+    var toolIDs: [SBJAIToolID] { SBJAIToolID.allCases }
 
     func executor(tokenCount: @escaping @Sendable (String) async throws -> Int?,
                   contextCapacity: @escaping @Sendable () async throws -> Int?) -> SBJAIToolExecutor {
-        let allowsMutation = leafMutation != nil && collectionMutation != nil
         return .init(context: .init(snapshot: snapshot, semanticMatching: semanticMatching, isCurrent: isCurrent, structuralEncoding: structuralEncoding,
                                     trace: trace, tokenCount: tokenCount, contextCapacity: contextCapacity),
-                     leafMutation: allowsMutation ? leafMutation : nil,
-                     collectionMutation: allowsMutation ? collectionMutation : nil)
+                     leafMutation: leafMutation,
+                     collectionMutation: collectionMutation)
     }
 }
 

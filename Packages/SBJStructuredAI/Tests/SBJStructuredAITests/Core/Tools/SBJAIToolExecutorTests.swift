@@ -10,14 +10,14 @@ struct SBJAIToolExecutorTests {
         let trace = SBJAIToolTrace()
         let request = SBJAISessionToolsRequest(snapshot: snapshot, semanticMatching: SBJAILexicalSemanticMatching(), isCurrent: { true },
                                               structuralEncoding: SBJExpandedKeyPathEncoding(), trace: trace,
-                                              leafMutation: nil, collectionMutation: nil)
-        #expect(request.toolIDs.map(\.rawValue) == ["readValue", "readKeys", "readDescription", "readCollectionState", "findPaths", "discoverStructure", "findMembers"])
+                                              leafMutation: { _, _ in "status: denied" }, collectionMutation: { _ in "status: denied" })
+        #expect(request.toolIDs.map(\.rawValue) == ["readValue", "readKeys", "readDescription", "readCollectionState", "findPaths", "discoverStructure", "findMembers", "mutateValue", "mutateCollection"])
         let executor = request.executor(tokenCount: { _ in nil }, contextCapacity: { nil })
         let result = try await executor.execute(.readValue([level]), diagnosticArguments: level)
         #expect(result == "value: 9")
         #expect(trace.count == 1)
         let rejected = try await executor.execute(.mutateValue([level], "12"), diagnosticArguments: level)
-        #expect(rejected.contains("Mutation is unavailable."))
+        #expect(rejected == "status: denied")
     }
 
     @Test func portableToolRegistrationAndInvocation() async throws {
@@ -25,9 +25,9 @@ struct SBJAIToolExecutorTests {
         let level = String(try #require(snapshot.declaredName(for: [.field("level")])))
         let trace = SBJAIToolTrace()
         let request = SBJAISessionToolsRequest(snapshot: snapshot, semanticMatching: SBJAILexicalSemanticMatching(), isCurrent: { true },
-            structuralEncoding: SBJExpandedKeyPathEncoding(), trace: trace, leafMutation: nil, collectionMutation: nil)
+            structuralEncoding: SBJExpandedKeyPathEncoding(), trace: trace, leafMutation: { _, _ in "status: denied" }, collectionMutation: { _ in "status: denied" })
         let tools = try request.portableTools(tokenCount: { _ in nil }, contextCapacity: { nil })
-        #expect(tools.map { $0.descriptor.name } == ["readValue", "readKeys", "readDescription", "readCollectionState", "findPaths", "discoverStructure", "findMembers"])
+        #expect(tools.map { $0.descriptor.name } == ["readValue", "readKeys", "readDescription", "readCollectionState", "findPaths", "discoverStructure", "findMembers", "mutateValue", "mutateCollection"])
         let read = try #require(tools.first)
         let arguments = try JSONSerialization.data(withJSONObject: ["keyPath": [level]])
         #expect(try await read.call(arguments: arguments) == "value: 9")

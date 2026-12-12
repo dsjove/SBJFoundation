@@ -8,7 +8,8 @@ This is a source-linked guide to the main public interfaces, rather than a gener
 
 - [SBJAIAvailability](../Sources/SBJStructuredAI/Core/SBJAIAvailability.swift): Assistant construction, language-model selection, availability.
 - [SBJLanguageModelSelection](../Sources/SBJStructuredAI/Core/SBJLanguageModelSelection.swift): Native and external provider selection.
-- [SBJAIConfiguration](../Sources/SBJStructuredAI/Core/SBJAIConfiguration.swift): Reusable policy, nested structure/reasoning settings, callbacks and persistence.
+- [SBJAssistantDocumentAccess](../Sources/SBJStructuredAI/Core/Conversation/SBJAssistantDocument.swift): Live read and atomic content commit, or explicitly read-only access.
+- [SBJAIConfiguration](../Sources/SBJStructuredAI/Core/SBJAIConfiguration.swift): Reusable policy, nested structure/reasoning settings, and callbacks.
 - [SBJAssistantDocument](../Sources/SBJStructuredAI/Core/Conversation/SBJAssistantDocument.swift): Document identity, revision, root value and editability.
 - [SBJAssistant](../Sources/SBJStructuredAI/Core/SBJAssistant.swift): Complete application-facing assistant protocol.
 - [SBJAICommandExecution](../Sources/SBJStructuredAI/Core/Commands/SBJAICommandExecution.swift): External command selection, host resolution, review, dispatch and acknowledgment. See [External commands](ExternalCommands.md).
@@ -18,6 +19,7 @@ This is a source-linked guide to the main public interfaces, rather than a gener
 - [SBJAssistantView](../Sources/SBJStructuredAI/Presentation/AssistantView/SBJAssistantView.swift): Reusable SwiftUI conversation view.
 - [SBJAssistantViewOptions](../Sources/SBJStructuredAI/Presentation/AssistantView/SBJAssistantViewOptions.swift): Presentation features.
 - [SBJAssistantNomenclature](../Sources/SBJStructuredAI/Core/Conversation/SBJAssistantNomenclature.swift): Shared presentation terminology, symbols and accessibility metadata.
+- [SBJAssistantAuditTurn](../Sources/SBJStructuredAI/Core/Conversation/SBJAssistantAuditTurn.swift): Session-local, Codable communication evidence per turn, exposed through `SBJAssistantPresenting.communicationAudit`.
 - [SBJAssistantFeedback](../Sources/SBJStructuredAI/Core/Conversation/SBJAssistantFeedback.swift): Feedback and diagnostic events.
 - [SBJAssistantMessage](../Sources/SBJStructuredAI/Core/Conversation/SBJAssistantMessage.swift): Conversation message with separate answer text and optional retrieved evidence.
 - [SBJAssistantShortcut](../Sources/SBJStructuredAI/Core/Conversation/SBJAssistantShortcut.swift): Structured reply choices.

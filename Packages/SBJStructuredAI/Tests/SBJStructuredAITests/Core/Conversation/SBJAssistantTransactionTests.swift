@@ -20,15 +20,16 @@ struct SBJAssistantTransactionTests {
         var document: SBJAssistantDocument<SBJTransactionFixture>? = .init(id: "doc", revision: 1, content: .init(), isolation: .valueSemantic, allowsEditing: true)
         var calls = 0
         var candidate: SBJTransactionFixture?
-        var finish: (@MainActor (Result<Void, Error>) -> Void)?
+        var failCommit = false
         func transaction() -> Transaction {
-            Transaction(snapshot: { self.document }, persist: { model, id, revision, completion in
+            Transaction(document: .init(read: { self.document }, commit: { model, expected in
                 self.calls += 1
-                #expect(id == self.document?.id)
-                #expect(revision == self.document?.revision)
+                #expect(expected.id == self.document?.id)
+                #expect(expected.revision == self.document?.revision)
                 self.candidate = model
-                self.finish = completion
-            })
+                if self.failCommit { throw Transaction.Failure.invalidProposal }
+                self.document = .init(id: expected.id, revision: expected.revision + 1, content: model, allowsEditing: true)
+            }))
         }
     }
     private func location(_ name: String = "level") throws -> [String] {
@@ -40,7 +41,7 @@ struct SBJAssistantTransactionTests {
                               options: .all, encoding: SBJJSONSchemaStructuralEncoding())
     }
 
-    @Test func approvalWaitsForPersistenceAndIsSingleUse() throws {
+    @Test func approvalCommitsExactlyOnce() throws {
         let host = Host(), transaction = host.transaction()
         let summary = try stage(transaction, host: host)
         #expect(transaction.summary == summary)
@@ -49,18 +50,15 @@ struct SBJAssistantTransactionTests {
         #expect(host.calls == 0)
         var applied = 0
         transaction.approve { if case .applied = $0 { applied += 1 } }
-        #expect(transaction.isPersisting)
+        #expect(!transaction.isCommitting)
         #expect(transaction.summary == nil)
         #expect(host.candidate?.level == 12)
-        #expect(applied == 0)
+        #expect(applied == 1)
         transaction.approve { _ in Issue.record("Duplicate approval") }
         #expect(host.calls == 1)
-        #expect(throws: Transaction.Failure.self) { try stage(transaction, host: host) }
-        host.document = .init(id: "doc", revision: 2, content: try #require(host.candidate), isolation: .valueSemantic, allowsEditing: true)
-        host.finish?(.success(()))
-        host.finish?(.success(()))
+        #expect(host.document?.content.level == 12)
         #expect(applied == 1)
-        #expect(!transaction.isPersisting)
+        #expect(!transaction.isCommitting)
     }
 
     @Test func rejectsInvalidImmutableUnchangedAndDuplicateProposals() throws {
@@ -95,9 +93,9 @@ struct SBJAssistantTransactionTests {
         }
     }
 
-    @Test func readOnlyAndMissingPersistenceCannotStage() throws {
+    @Test func explicitReadOnlyAndEditingDenialCannotStage() throws {
         let host = Host()
-        let readOnly = Transaction(snapshot: { host.document }, persist: nil)
+        let readOnly = Transaction(document: .readOnly(read: { host.document }))
         #expect(throws: Transaction.Failure.self) { try stage(readOnly, host: host) }
         let transaction = host.transaction()
         try stage(transaction, host: host)
@@ -108,15 +106,14 @@ struct SBJAssistantTransactionTests {
         #expect(host.calls == 0)
     }
 
-    @Test func saveFailureIsNotAnAppliedChange() throws {
-        struct SaveFailure: Error {}
+    @Test func commitFailureIsNotAnAppliedChange() throws {
         let host = Host(), transaction = host.transaction()
         try stage(transaction, host: host)
+        host.failCommit = true
         var failed = false
         transaction.approve { if case .failed = $0 { failed = true } }
-        host.finish?(.failure(SaveFailure()))
         #expect(failed)
-        #expect(!transaction.isPersisting)
+        #expect(!transaction.isCommitting)
         #expect(transaction.summary == nil)
         #expect(host.document?.content.level == 9)
         try stage(transaction, host: host)

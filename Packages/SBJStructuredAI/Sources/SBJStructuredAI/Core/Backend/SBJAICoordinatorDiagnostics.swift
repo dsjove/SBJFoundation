@@ -17,7 +17,7 @@ final class SBJAICoordinatorDiagnostics {
     var frameworkTranscript: String?
 
     func lines(snapshot: SBJSemanticReadSnapshot?, encoding: any SBJStructuralEncoding, matchingName: String) -> [String] {
-        guard let snapshot else { return [SBJAIBuildIdentity.diagnostic] + executionDiagnostics }
+        guard let snapshot else { return [SBJAIBuildIdentity.diagnostic] + tokenDiagnostics + executionDiagnostics }
         let lines: [String]
         if let cached = snapshotDiagnosticCache { lines = cached }
         else {
@@ -30,7 +30,6 @@ final class SBJAICoordinatorDiagnostics {
     private func snapshotDiagnostics(for context: SBJSemanticReadSnapshot, structuralEncoding: any SBJStructuralEncoding, matchingName: String) -> [String] {
         [
             SBJAIBuildIdentity.diagnostic,
-            "Guided capabilities: selectable semantic addresses, separate evidence, reference-only synthesis, full template nomenclature.",
             "Static structure: \(context.rootType), \(context.declarationCount) declarations, \(context.entries.count) snapshot nodes",
             "Structural encoding: \(structuralEncoding.name)",
             "Semantic index: \(context.semanticIndex.entries.count) entries, strategy: \(matchingName)",
@@ -49,6 +48,9 @@ final class SBJAICoordinatorDiagnostics {
 
     func beginTurn(guidedTrace: SBJAIGuidedRequestTrace?) {
         executionDiagnostics = []
+        tokenDiagnostics.removeAll { $0.hasPrefix("Latest ") || $0.hasPrefix("Context recovery:") || $0.hasPrefix("Native transcript may omit") }
+        frameworkTranscript = nil
+        activeTraceAttempt = nil
         activeGuidedTrace = guidedTrace
         evaluationToolCalls = []
         evaluationMetrics = .init()

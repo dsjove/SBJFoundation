@@ -30,6 +30,8 @@ final class SBJAIGuidedRequestTrace {
         record("Host projection before provider budgeting: \(request.declarations.count) address rows from \(request.catalogCount) templates. IDs are 1-based.")
         recordJSON("Ranked retrieval candidates in order (score, lexical, embedding when available)", candidates)
         recordJSON("Host projection paths in ID order (not proof of provider delivery)", request.declarations.map(\.address))
+        if !request.feedback.isEmpty { record("Actor feedback supplied to strategy:\n" + request.feedback) }
+        record("Host strategy instructions (before provider-specific adaptation):\n" + request.instructions)
     }
 
     /// Capture exactly the strings submitted by this adapter, while preserving

@@ -6,13 +6,18 @@ import SBJLocalization
 struct SBJAssistantMessageView: View {
     @Environment(\.assistantVocabulary) private var N
     let message: SBJAssistantMessage
+    var pendingProposal: SBJStructuralChangeSummary? = nil
     let showsDiagnostics: Bool
     let displayError: (String) -> String
+
+    private var displayedText: String {
+        SBJAssistantChangePresentation.messageText(message, pending: pendingProposal)
+    }
 
     private var messageText: Text {
         switch message.speaker {
         case .assistant:
-            Text((try? AttributedString(markdown: message.text)) ?? AttributedString(message.text))
+            Text((try? AttributedString(markdown: displayedText)) ?? AttributedString(displayedText))
         case .diagnostic:
             Text(message.text).font(.system(.caption, design: .monospaced))
         case .error:
@@ -47,7 +52,8 @@ struct SBJAssistantMessageView: View {
 #if !os(watchOS) && !os(tvOS)
                     .textSelection(.enabled)
 #endif
-                if showsDiagnostics, let evidence = message.evidence {
+                if showsDiagnostics, let evidence = message.evidence,
+                   evidence != message.text, evidence != message.executionResult {
                     Text(N.documentEvidence.title + ": " + evidence)
                         .font(.caption).italic().foregroundStyle(.secondary)
 #if !os(watchOS) && !os(tvOS)

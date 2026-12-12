@@ -92,11 +92,11 @@ struct SBJAIEvaluationMatrixLiveTests {
                 for matcher in matching {
                     configs.append(.init(model: modelName, reasoning: policyName, matching: matcher.name) { scenario in
                         let document = SBJAssistantDocument(id: scenario.id, revision: 0, content: fixture, isolation: .valueSemantic, allowsEditing: scenario.turns.contains(where: \.expectsProposal))
-                        let persist: @MainActor (SBJStructureSampleModel, String, Int, @escaping @MainActor (Result<Void, Error>) -> Void) -> Void = { _, _, _, completion in
+                        let commit: SBJAssistantDocumentAccess<SBJStructureSampleModel>.Commit = { _, _ in
                             Issue.record("Comparative evaluation must never persist a mutation")
-                            completion(.failure(CancellationError()))
+                            throw CancellationError()
                         }
-                        return try await SBJAIAvailability.makeAssistant(snapshot: { document }, persist: persist,
+                        return try await SBJAIAvailability.makeAssistant(document: .init(read: { document }, commit: commit),
                             configuration: .init(languageModel: model, domainInstructions: domain, reasoning: .init(strategy: policy, semanticMatching: UnrankedControl(base: matcher))))
                     })
                 }

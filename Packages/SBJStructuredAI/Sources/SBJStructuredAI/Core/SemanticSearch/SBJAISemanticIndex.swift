@@ -4,6 +4,14 @@ import SBJStructure
 /// A searchable projection of the authoritative SBJStructure declaration catalog.
 /// Static templates are reusable; concrete addresses are request-local projections.
 public struct SBJAISemanticIndex: Sendable {
+    /// Alternative nomenclature for one semantic address component.
+    public struct Component: Sendable {
+        public let primaryName: String
+        public let aliases: [String]
+        public let sourceName: String?
+        public var names: [String] { [primaryName] + aliases + [sourceName].compactMap { $0 } }
+    }
+
     public struct Entry: Sendable {
         public let path: [String]
         /// One-based positions requiring live member selection (including sets).
@@ -11,7 +19,8 @@ public struct SBJAISemanticIndex: Sendable {
         public let primaryName: String
         public let aliases: [String]
         public let sourceName: String?
-        public let ancestorNames: [String]
+        public let ancestorComponents: [Component]
+        public var ancestorNames: [String] { ancestorComponents.flatMap { [$0.primaryName] + $0.aliases } }
         public let descriptions: [String]
         public let kind: String
         /// Representative canonical declaration (nil for synthetic member metadata).
@@ -19,7 +28,7 @@ public struct SBJAISemanticIndex: Sendable {
         /// Semantic text for embeddings. No document values are included.
         public var searchText: String {
             var seen = Set<String>()
-            return (ancestorNames + [primaryName] + aliases + descriptions + (declaration?.vocabulary ?? []))
+            return (ancestorComponents.flatMap(\.names) + [primaryName] + aliases + [sourceName].compactMap { $0 } + descriptions + (declaration?.vocabulary ?? []))
                 .filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: "; ")
         }
     }
@@ -100,7 +109,7 @@ public struct SBJAISemanticIndex: Sendable {
             let descriptions = [definition.nomenclature.summary, definition.nomenclature.details].compactMap { $0 } + terms
             candidates.append((Entry(path: path, memberPositions: owner?.memberPositions ?? [], primaryName: definition.displayName,
                 aliases: definition.aliases, sourceName: definition.sourceName,
-                ancestorNames: (owner?.ancestorNames ?? []) + [owner?.primaryName].compactMap { $0 } + (owner?.aliases ?? []),
+                ancestorComponents: (owner?.ancestorComponents ?? []) + (owner.map { [Component(primaryName: $0.primaryName, aliases: $0.aliases, sourceName: $0.sourceName)] } ?? []),
                 descriptions: descriptions, kind: "method", declaration: nil), method))
         }
         let grouped = Dictionary(grouping: candidates, by: { $0.0.path })
@@ -130,7 +139,7 @@ public struct SBJAISemanticIndex: Sendable {
             var prefix: [Step] = []
             var path: [String] = []
             var slots: [Int] = []
-            var ancestors: [String] = []
+            var ancestors: [Component] = []
             var names: [String] = []
             var localAliases: [String] = []
             var source: String?
@@ -149,7 +158,7 @@ public struct SBJAISemanticIndex: Sendable {
                 default:
                     guard let current = byPath[prefix]?.first else { return nil }
                     path.append(current.title)
-                    ancestors += names + localAliases
+                    if let name = names.first { ancestors.append(.init(primaryName: name, aliases: localAliases, sourceName: source)) }
                     names = [current.title]
                     localAliases = current.info?.aliases ?? []
                     if case .field(let name) = step { source = name } else { source = nil }
@@ -171,7 +180,7 @@ public struct SBJAISemanticIndex: Sendable {
             }
             if metadata[path] == nil { metadata[path] = declaration.metadata }
             return Entry(path: path, memberPositions: slots, primaryName: primary,
-                         aliases: localAliases, sourceName: source, ancestorNames: ancestors,
+                         aliases: localAliases, sourceName: source, ancestorComponents: ancestors,
                          descriptions: descriptions, kind: kind, declaration: declaration.semanticDeclaration)
         }
         metadataByPath = metadata
@@ -203,7 +212,7 @@ public struct SBJAISemanticIndex: Sendable {
             let (address, score) = pair
             let template = address.template
             guard score.total.isFinite, score.lexical.isFinite, score.total > 0 else { return nil }
-            func normalized(_ x: Double) -> Double { (max(0, min(1, x)) * 1000).rounded() / 1000 }
+            func normalized(_ x: Double) -> Double { max(0, min(1, x)) }
             return (offset, .init(path: template.path, memberPositions: template.memberPositions, kind: template.kind,
                                  optionalDepth: template.declaration.flatMap { $0.optionalDepth > 0 ? $0.optionalDepth : nil },
                                  writable: template.declaration?.isWritable,

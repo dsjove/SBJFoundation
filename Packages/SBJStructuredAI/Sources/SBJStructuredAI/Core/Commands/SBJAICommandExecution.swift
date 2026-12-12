@@ -107,7 +107,49 @@ public final class SBJAICommandExecution {
         }
     }
 
-    public private(set) var state: State = .idle
+    public private(set) var state: State = .idle {
+        didSet { recordAuditState() }
+    }
+    @ObservationIgnored private var auditObserver: (id: UUID, record: @MainActor (String, String) -> Void)?
+
+    /// Diagnostic observation only. A late acknowledgment is recorded against the
+    /// original turn, never against a newer request or as a model-generated fact.
+    func observeAudit(id: UUID, record: @escaping @MainActor (String, String) -> Void) {
+        auditObserver = (id, record)
+        recordAuditState()
+    }
+
+    private func recordAuditState() {
+        guard let observer = auditObserver else { return }
+        let request: SBJAICommandRequest
+        let text: String
+        let status: String
+        switch state {
+        case .idle: return
+        case .awaitingApproval(let value):
+            request = value
+            text = "Actor prepared external command for human review. No dispatch.\nDestination: \(value.destination.name) / \(value.destination.target)\nResolved path: \(value.selection.resolvedPath)\nArguments: \(String(decoding: value.selection.arguments, as: UTF8.self))\nAcknowledgment timeout after dispatch: \(timeout)"
+            status = "commandProposal"
+        case .awaitingAcknowledgment(let value):
+            request = value
+            text = "Command approval accepted; entering dispatch and acknowledgment state. Execution is not yet established."
+            status = "command awaiting acknowledgment"
+        case .uncertain(let value, let reason):
+            request = value
+            text = "Device execution unknown: " + reason
+            status = "command uncertain"
+        case .completed(let value, let acknowledgment):
+            request = value
+            text = "Authoritative equipment acknowledgment: \(String(describing: acknowledgment))"
+            status = "command acknowledged"
+        case .rejected(let value):
+            request = value
+            text = "Command review rejected or invalidated; no dispatch."
+            status = "command rejected"
+        }
+        guard request.id == observer.id else { return }
+        observer.record(text, status)
+    }
     private let handler: SBJAICommandHandler
     private let timeout: Duration
     private var reviewedIDs: Set<UUID> = []
@@ -167,6 +209,7 @@ public final class SBJAICommandExecution {
         } catch {
             approvalCheck = nil
             state = .rejected(request)
+            if auditObserver?.id == request.id { auditObserver?.record("Command approval failed: \(String(reflecting: error))", "command approval failed") }
             throw error
         }
         approvalCheck = nil
@@ -176,6 +219,7 @@ public final class SBJAICommandExecution {
             do { try await Task.sleep(for: timeout) } catch { return }
             self?.markUncertain(id: id, reason: "Acknowledgment timed out; execution is unknown.")
         }
+        if auditObserver?.id == request.id { auditObserver?.record("Calling the host dispatch handler.", "command awaiting acknowledgment") }
         handler.dispatch(request) { [weak self] acknowledgment in
             self?.receive(id: id, acknowledgment: acknowledgment)
         }

@@ -65,13 +65,33 @@ struct SBJAIGuidedExecutionTests {
         #expect(script.requests.count == 2)
         #expect(script.requests[1].declarations.prefix(5).contains { $0.path == ["Finishing ingredient", "Name"] })
     }
+    @Test func discoveryPagesContinueWithoutAutomaticHints() async throws {
+        let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
+        let script = Script([
+            .init(action: .inspectStructure, path: [], selectors: [], value: "", detail: "0"),
+            .init(action: .inspectStructure, path: [], selectors: [], value: "", detail: "4"),
+            .init(action: .respond, path: [], selectors: [], value: "", detail: "Done")
+        ])
+        let members = try await SBJAIRuntimeMemberIndex.build(snapshot: snapshot)
+        let outcome = try await workflow(snapshot, script, current: { true }, stage: nil)
+            .run(expression: "stock-001", domain: "Recipe", allowsMutation: false, candidates: [],
+                 conversation: .init(), memberIndex: members, automaticHints: false)
+        #expect(outcome.status == .response)
+        #expect(script.requests.count == 3)
+        #expect(script.requests[0].runtimeMemberMatches.isEmpty)
+        #expect(script.requests[0].rankedAddresses.isEmpty)
+        #expect(script.requests[1].feedback.contains("nextOffset: 4"))
+        #expect(script.requests[2].feedback.contains("offset 4"))
+        #expect(script.requests[1].declarations.filter { script.requests[1].isRequired($0) }.count == 4)
+    }
+
     @Test func mutationStagesExistingTransactionWithoutPersistence() async throws {
         let document = SBJAssistantDocument(id: "recipe", revision: 1, content: SBJStructureSampleModel(), isolation: .valueSemantic, allowsEditing: true)
         let snapshot = try SBJSemanticReadSnapshot(instance: document.content)
-        let transaction = SBJAssistantTransaction(snapshot: { document }, persist: { _, _, _, completion in
+        let transaction = SBJAssistantTransaction(document: .init(read: { document }, commit: { _, _ in
             Issue.record("Unexpected persistence")
-            completion(.failure(CancellationError()))
-        })
+            throw CancellationError()
+        }))
         let script = Script([.init(action: .mutateValue, path: ["Servings"], selectors: [], value: "8", detail: "")])
         let outcome = try await workflow(snapshot, script, current: { true }, stage: { path, value in
             let proposal = try SBJLeafMutation.prepare(document.content, snapshot: snapshot, keyPath: path, value: value)
@@ -186,7 +206,7 @@ struct SBJAIGuidedExecutionTests {
         #expect(concrete.entry.ancestorNames.contains("stock-002"))
         #expect(concrete.entry.ancestorNames.contains("Olive oil"))
         let equivalent = SBJAISemanticIndex.Entry(path: path, memberPositions: [], primaryName: concrete.entry.primaryName,
-            aliases: concrete.entry.aliases, sourceName: concrete.entry.sourceName, ancestorNames: concrete.entry.ancestorNames,
+            aliases: concrete.entry.aliases, sourceName: concrete.entry.sourceName, ancestorComponents: concrete.entry.ancestorComponents,
             descriptions: concrete.entry.descriptions, kind: concrete.entry.kind, declaration: concrete.entry.declaration)
         let matching = SBJAILexicalSemanticMatching()
         let scores = try await matching.scores(query: expression, entries: [concrete.entry, equivalent, concrete.template])
@@ -276,7 +296,7 @@ struct SBJAIGuidedExecutionTests {
         #expect(result.status == .read)
         #expect(result.evidence.contains("nomenclature"))
         #expect(result.path == path)
-        let request = SBJAIInterpretationRequest(expression: "Explain portions", domain: "Recipe", allowsMutation: false,
+        let request = SBJAIInterpretationRequest(expression: "Explain portions", domain: "Recipe",
             index: snapshot.semanticIndex, candidates: [try candidate(servings, in: snapshot)], declarationLimit: 1)
         let declaration = try #require(request.declarations.first)
         #expect(declaration.path == servings)
@@ -332,12 +352,12 @@ struct SBJAIGuidedExecutionTests {
         let result = try await workflow(snapshot, script, current: { true }, stage: nil)
             .run(expression: "Change that to 7", domain: "Recipe", allowsMutation: false, candidates: [], conversation: quantityHistory())
         #expect(result.status == .denied)
-        #expect(result.evidence == "This document is currently read-only.")
+        #expect(result.evidence == "Editing is not authorized for this document.")
         #expect(result.attempts.count == 1)
         #expect(script.requests.count == 1)
         #expect(result.evidencePresentation == nil)
         let request = try #require(script.requests.first)
-        #expect(request.instructions.contains("uses mutateValue"))
+        #expect(request.instructions.contains("mutateValue: propose a requested scalar replacement"))
         #expect(!request.instructions.contains("Do not select mutateValue or proposeMethod"))
         #expect(result.path == address)
         #expect(try request.prompt(declarations: request.declarations).contains(#"["Pantry By ID","stock-002","Quantity"]"#))
@@ -390,7 +410,7 @@ struct SBJAIGuidedExecutionTests {
         #expect(result.status == .denied)
         #expect(result.attempts.count == 1)
         #expect(strategy.calls == 1)
-        #expect(result.evidence == "This document is currently read-only.")
+        #expect(result.evidence == "Editing is not authorized for this document.")
     }
 
     @Test func historicalUnavailableSelectionCannotExecute() async throws {

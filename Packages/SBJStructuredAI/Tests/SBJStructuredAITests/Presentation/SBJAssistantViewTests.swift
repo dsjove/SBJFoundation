@@ -55,6 +55,14 @@ struct SBJAssistantViewTests {
         host(feedback)
     }
 
+    @Test func changeReceiptBuildsWithoutFoundationModels() {
+        let proposal = SBJStructuralChangeSummary(id: "review", changes: [
+            .init(field: "Creature / Pebble / Health / Hit Points [item: 1]", oldValue: "5", proposedValue: "7"),
+            .init(field: "Creature / Pebble / Health / Health Remaining (%) [item: 1]", oldValue: "71.42857142857143", proposedValue: "100.0")
+        ])
+        host(SBJAssistantChangeReviewView(proposal: proposal))
+    }
+
     @Test func feedbackIsOptInWithoutEnablingCollection() {
         let assistant: any SBJAssistantPresenting = TestAssistant()
         #expect(!SBJAssistantViewOptions().hasFeedbackDialog)

@@ -13,12 +13,11 @@ func testToolContext(_ snapshot: SBJSemanticReadSnapshot, isCurrent: @escaping @
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 extension SBJAIAssistantCoordinator {
     convenience init(
-        snapshot: @escaping @MainActor () -> SBJAssistantDocument<Root>?,
-        persist: SBJAssistantTransaction<Root>.Persist? = nil,
+        document: SBJAssistantDocumentAccess<Root>,
         domainInstructions: String,
         structuralEncoding: any SBJStructuralEncoding = SBJJSONSchemaStructuralEncoding()
     ) {
-        self.init(context: .init(snapshot: snapshot, persist: persist, configuration: .init(domainInstructions: domainInstructions, documentName: "document",
+        self.init(context: .init(document: document, configuration: .init(domainInstructions: domainInstructions, documentName: "document",
                 structure: .init(traversalOptions: .all, encoding: structuralEncoding),
                 reasoning: .init(strategy: .autonomousTools, semanticMatching: SBJAILexicalSemanticMatching())),
             backend: SBJAppleAIBackend(model: SystemLanguageModel.default, availability: { .ready }), modelIsPrepared: false,

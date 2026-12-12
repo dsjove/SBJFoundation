@@ -21,7 +21,7 @@ public struct SBJJSONSchemaStructuralEncoding: SBJStructuralEncoding {
         Resolve $ref to the corresponding schema in $defs, including nested references. Neither schema keywords nor definition names are path components.
         """
     public let keyPathInstructions = """
-        Match field names and aliases; return all matching schema key paths, one per line in document order.
+        For schema key path questions only: match field names and aliases; return matching schema key paths, one per line in document order.
         Separate field names with periods, starting at the root properties.
         Use * for each array or dictionary member before a child field; omit set and optional components.
         Use canonical field names, not aliases. Quote components containing periods or other delimiters.

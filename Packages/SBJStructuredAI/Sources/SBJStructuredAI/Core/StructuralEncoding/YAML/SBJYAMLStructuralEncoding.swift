@@ -26,7 +26,7 @@ public struct SBJYAMLStructuralEncoding: SBJStructuralEncoding {
     }
 
     public let keyPathInstructions = """
-        Match field names and field aliases; return all matching schema key paths, one per line in document order.
+        For schema key path questions only: match field names and field aliases; return matching schema key paths, one per line in document order.
         Separate field names with periods, starting below document.
         Use * for each array or dictionary member before a child field; omit set and optional components.
         Use field names, not field aliases or tags.

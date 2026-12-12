@@ -11,9 +11,9 @@ struct SBJAIConversationContinuityLiveTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["SBJ_RUN_LIVE_CONTINUITY_TESTS"] == "1"))
     func remembersEarlierTurn() async throws {
         try #require(SBJAIAvailability.state == .ready)
-        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(snapshot: {
+        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(document: .readOnly(read: {
             .init(id: "test", revision: 0, content: SBJStructureSampleModel(), isolation: .valueSemantic, allowsEditing: false)
-        }, domainInstructions: "Test document.")
+        }), domainInstructions: "Test document.")
         defer { coordinator.deactivate() }
         coordinator.activate()
         #expect(coordinator.messages.isEmpty)

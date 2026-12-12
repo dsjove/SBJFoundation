@@ -28,7 +28,7 @@ struct SBJAIMutateCollectionToolTests {
     @Test @MainActor func countDoesNotStageAndCollectionReviewUsesSharedWaiter() async throws {
         var document: SBJAssistantDocument<SBJSemanticReadFixture>?
         var persistCalls = 0
-        let coordinator = SBJAIAssistantCoordinator(snapshot: { document }, persist: { _, _, _, _ in persistCalls += 1 }, domainInstructions: "Test document.")
+        let coordinator = SBJAIAssistantCoordinator(document: .init(read: { document }, commit: { _, _ in persistCalls += 1 }), domainInstructions: "Test document.")
         coordinator.activate()
         let original = SBJAssistantDocument(id: "doc", revision: 1, content: SBJSemanticReadFixture(), isolation: .valueSemantic, allowsEditing: true)
         document = original

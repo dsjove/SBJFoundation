@@ -8,7 +8,7 @@ struct SBJAIInterpretationTests {
     @Test func independentStructureIsNotRestrictedToRanking() async throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
         let vegetarian = try #require(snapshot.declaredName(for: [.field("vegetarian")]))
-        let request = SBJAIInterpretationRequest(expression: "Is this dish meat-free?", domain: "Recipe", allowsMutation: false,
+        let request = SBJAIInterpretationRequest(expression: "Is this dish meat-free?", domain: "Recipe",
             index: snapshot.semanticIndex, candidates: [], declarationLimit: 100)
         #expect(request.rankedPaths.isEmpty)
         #expect(request.declarations.contains { $0.path == [vegetarian] })
@@ -20,10 +20,90 @@ struct SBJAIInterpretationTests {
         #expect(request.instructions.contains("Recipe"))
     }
 
+    @Test func historicalReferenceSurvivesBudgetIndependentlyOfRanking() async throws {
+        let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
+        let index = snapshot.semanticIndex
+        let ranked = try await index.search("Name", limit: 1, strategy: SBJAILexicalSemanticMatching())
+        let history = SBJAIInterpretationRequest.HistoricalAddress(turnID: UUID(), path: ["Servings"], address: ["Servings"], availability: .current)
+        let request = SBJAIInterpretationRequest(expression: "Name", domain: "Recipe",
+            index: index, candidates: ranked.candidates, declarationLimit: 2, feedback: "", preferredPaths: [],
+            conversation: .init(), runtimeMemberMatches: [], deprioritizedPaths: [], historicalMemberMatches: [], historicalAddresses: [history], discoveryPaths: [])
+        #expect(request.declarations.first?.path == ["Servings"])
+        #expect(request.declarations.contains { $0.path == ["Servings"] })
+        let prompt = try request.prompt(declarations: request.declarations)
+        #expect(prompt.contains("\"retrievalRank\":1"))
+        #expect(prompt.contains("Historical address availability"))
+        #expect(prompt.contains("\"declarationID\":1"))
+        let retained = request.declarations.filter { request.isRequired($0) }
+        #expect(retained.count == 1)
+        #expect(request.preservesRequiredAddresses(retained))
+        #expect(throws: SBJAIInterpretationError.contextTooSmall) {
+            try request.prompt(declarations: request.declarations.filter { !request.isRequired($0) })
+        }
+    }
+
+    @Test func multipleConcreteReferencesSurviveRecovery() throws {
+        let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
+        let path = ["Pantry By ID", "*", "Quantity"]
+        let references = ["stock-001", "stock-002"].map { key in
+            SBJAIInterpretationRequest.HistoricalAddress(turnID: UUID(), path: path,
+                address: ["Pantry By ID", key, "Quantity"], availability: .current)
+        }
+        let request = SBJAIInterpretationRequest(expression: "Unrelated expression", domain: "Recipe",
+            index: snapshot.semanticIndex, candidates: [], declarationLimit: 2, feedback: "Recovery",
+            preferredPaths: [["Name"]], conversation: .init(), runtimeMemberMatches: [], deprioritizedPaths: [path],
+            historicalMemberMatches: [], historicalAddresses: references, discoveryPaths: [])
+        #expect(request.declarations.map(\.address) == references.map(\.address))
+        #expect(request.preservesRequiredAddresses(request.declarations))
+        #expect(!request.preservesRequiredAddresses(Array(request.declarations.prefix(1))))
+        let reversed = Array(request.declarations.reversed())
+        let prompt = try request.prompt(declarations: reversed)
+        #expect(prompt.contains("\"declarationID\":2"))
+        #expect(prompt.contains("\"declarationID\":1"))
+    }
+
+    @Test func commonWorkflowIsPresentInAllMainInstructionRepresentations() throws {
+        let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
+        let native = SBJSessionInstructions(domain: "Recipe", documentName: "Recipe", encoding: SBJJSONSchemaStructuralEncoding())
+        let guided = SBJAIInterpretationRequest(expression: "Any request", domain: "Recipe",
+            index: snapshot.semanticIndex, candidates: [], declarationLimit: 2)
+        #expect(native.base.contains(SBJAIWorkflowInstructions.foundation))
+        #expect(native.reduced(snapshot: snapshot, rootLimit: 2).contains(SBJAIWorkflowInstructions.foundation))
+        #expect(guided.instructions.contains(SBJAIWorkflowInstructions.foundation))
+    }
+
+    @Test func instructionContractCoversAvailableOperations() throws {
+        let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
+        let guided = SBJAIInterpretationRequest(expression: "Change that to 7", domain: "Recipe",
+            index: snapshot.guidedSemanticIndex, candidates: [], declarationLimit: 100)
+        let ordinary: [SBJAIReasoningDecision.Action] = [.respond, .requestClarification, .searchStructure,
+            .inspectStructure, .discoverMembers, .readValue, .readDescription, .count, .presence, .list, .mutateValue]
+        let methods: [SBJAIReasoningDecision.Action] = [.invokeMethod, .previewMethod, .proposeMethod, .proposeCommand]
+        for action in ordinary + methods {
+            #expect(guided.instructions.contains("- \(action.rawValue):"))
+        }
+        #expect(guided.instructions.contains("A read has no replacement argument."))
+        #expect(guided.instructions.contains("mandatory human confirmation"))
+        #expect(guided.instructions.contains("Historical declarationID links"))
+        #expect(guided.instructions.contains("ordinary reads terminate operation selection"))
+        let native = SBJSessionInstructions(domain: "Recipe", documentName: "Recipe", encoding: SBJJSONSchemaStructuralEncoding())
+        for representation in [native.base, native.reduced(snapshot: snapshot, rootLimit: 0)] {
+            for operation in SBJAIToolID.allCases {
+                #expect(representation.contains(operation.rawValue))
+            }
+            #expect(representation.contains("after explicit human approval and successful commit"))
+            #expect(representation.contains("Only one reviewed change is allowed per turn"))
+            #expect(!representation.contains("- proposeCommand:"))
+        }
+        #expect(SBJAIWorkflowInstructions.member.contains("current request in conversation"))
+        #expect(SBJAIWorkflowInstructions.replacement.contains("only current evidence"))
+        #expect(SBJAIWorkflowInstructions.synthesis.contains("resolved path"))
+    }
+
     @Test func validatesStructureWithoutReinterpretingAuthorization() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
         let servings = try #require(snapshot.declaredName(for: [.field("servings")]))
-        let request = SBJAIInterpretationRequest(expression: "Change servings", domain: "Recipe", allowsMutation: false,
+        let request = SBJAIInterpretationRequest(expression: "Change servings", domain: "Recipe",
             index: snapshot.semanticIndex, candidates: [], declarationLimit: 100)
         for decision in [
             SBJAIReasoningDecision(action: .readValue, path: ["Invented"], selectors: [], value: "", detail: ""),
@@ -40,9 +120,9 @@ struct SBJAIInterpretationTests {
 
     @Test func pathIndependentResponseRequiresNoDeclaration() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
-        let request = SBJAIInterpretationRequest(expression: "Hello", domain: "Allow ordinary conversation.", allowsMutation: false,
+        let request = SBJAIInterpretationRequest(expression: "Hello", domain: "Allow ordinary conversation.",
             index: snapshot.semanticIndex, candidates: [], declarationLimit: 0)
-        #expect(request.instructions.contains("choose respond with declarationID 0"))
+        #expect(request.instructions.contains("respond: no document access needed; declarationID 0"))
         let decision = try request.numberedDecision(action: .respond, declarationID: 0,
             members: [], value: "", detail: "Hello!", visible: [])
         #expect(try request.selectionPositions(action: .respond, declarationID: 0, visible: []).isEmpty)
@@ -63,7 +143,7 @@ struct SBJAIInterpretationTests {
 
     @Test func numberedDeclarationsPreservePathsAndMemberPositions() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
-        let request = SBJAIInterpretationRequest(expression: "Name of olive oil in pantry", domain: "Recipe", allowsMutation: false,
+        let request = SBJAIInterpretationRequest(expression: "Name of olive oil in pantry", domain: "Recipe",
             index: snapshot.semanticIndex, candidates: [], declarationLimit: 1000)
         let root = try #require(request.declarations.firstIndex { $0.path == ["Name"] })
         let member = try #require(request.declarations.firstIndex { $0.path == ["Pantry By ID", "*", "Name"] })
@@ -82,7 +162,7 @@ struct SBJAIInterpretationTests {
 
     @Test func memberGenerationRequirementsDependOnlyOnSelectedDeclaration() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
-        let request = SBJAIInterpretationRequest(expression: "Recipe", domain: "Recipe", allowsMutation: true,
+        let request = SBJAIInterpretationRequest(expression: "Recipe", domain: "Recipe",
             index: snapshot.semanticIndex, candidates: [], declarationLimit: 1000)
         let visible = request.declarations
         let leaf = try #require(visible.firstIndex { $0.path == ["Finishing ingredient", "Name"] }) + 1
@@ -101,7 +181,7 @@ struct SBJAIInterpretationTests {
 
     @Test func operationFilteringPreservesIndependentAndNestedDeclarations() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
-        let request = SBJAIInterpretationRequest(expression: "Recipe", domain: "Recipe", allowsMutation: true,
+        let request = SBJAIInterpretationRequest(expression: "Recipe", domain: "Recipe",
             index: snapshot.semanticIndex, candidates: [], declarationLimit: 100)
         let reads = request.compatibleDeclarations(for: .readValue)
         #expect(reads.allSatisfy { $0.kind == "value" })
@@ -115,18 +195,14 @@ struct SBJAIInterpretationTests {
         let edits = request.compatibleDeclarations(for: .mutateValue)
         #expect(edits.allSatisfy { $0.kind == "value" })
         #expect(edits.contains { $0.path == ["Servings"] && $0.scalarType == "Int" })
-        let readOnly = SBJAIInterpretationRequest(expression: "Recipe", domain: "Recipe", allowsMutation: false,
-            index: snapshot.semanticIndex, candidates: [], declarationLimit: 100)
-        #expect(readOnly.compatibleDeclarations(for: .mutateValue) == edits)
-        #expect(readOnly.instructions == request.instructions)
-        try readOnly.validate(.init(action: .mutateValue, path: ["Servings"], selectors: [], value: "7", detail: ""), visible: readOnly.declarations)
+        try request.validate(.init(action: .mutateValue, path: ["Servings"], selectors: [], value: "7", detail: ""), visible: request.declarations)
     }
 
     @Test func memberSelectorsAreValidated() throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
         let pantry = try #require(snapshot.declaredName(for: [.field("pantryByID")]))
         let name = try #require(snapshot.declaredName(for: [.field("pantryByID"), .member, .field("value"), .field("name")]))
-        let request = SBJAIInterpretationRequest(expression: "Name of olive oil in pantry", domain: "Recipe", allowsMutation: false,
+        let request = SBJAIInterpretationRequest(expression: "Name of olive oil in pantry", domain: "Recipe",
             index: snapshot.semanticIndex, candidates: [], declarationLimit: 1000)
         let path = [pantry, "*", name]
         let valid = SBJAIReasoningDecision(action: .readValue, path: path, selectors: [.init(position: 2, expression: "Olive oil")], value: "", detail: "")

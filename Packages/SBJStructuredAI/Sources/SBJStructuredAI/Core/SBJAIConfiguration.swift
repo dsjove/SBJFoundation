@@ -2,7 +2,7 @@ import Foundation
 import SBJStructure
 
 /// Immutable assistant policy, including language-model/provider selection.
-/// Live document access and persistence remain at the factory boundary.
+/// Live document access remains at the factory boundary.
 /// The coordinator captures this value at construction; create a new assistant to change policy.
 public struct SBJAIConfiguration {
     public struct Structure {
@@ -22,15 +22,18 @@ public struct SBJAIConfiguration {
     public struct Reasoning {
         public let strategy: SBJAIReasoningStrategy
         public let semanticMatching: any SBJAISemanticMatchingStrategy
+        public let automaticRetrievalHints: Bool
         public let methodAuthorization: SBJAIMethodAuthorization
 
         public init(
             strategy: SBJAIReasoningStrategy = .autonomousTools,
             semanticMatching: any SBJAISemanticMatchingStrategy = SBJAIHybridSemanticMatching.standard,
+            automaticRetrievalHints: Bool = true,
             methodAuthorization: @escaping SBJAIMethodAuthorization = { _, _ in false }
         ) {
             self.strategy = strategy
             self.semanticMatching = semanticMatching
+            self.automaticRetrievalHints = automaticRetrievalHints
             self.methodAuthorization = methodAuthorization
         }
     }
@@ -60,12 +63,7 @@ public struct SBJAIConfiguration {
     }
 }
 
-/// A reviewed edit is persisted only after validating the expected document identity and revision.
-public typealias SBJAIPersistence<Root> = @MainActor (
-    Root, String, Int, @escaping @MainActor (Result<Void, Error>) -> Void
-) -> Void
-
-/// Optional host integrations, separate from model policy and the document's persistence contract.
+/// Optional host integrations, separate from model policy and the document access contract.
 public struct SBJAICallbacks {
     public typealias Diagnostic = @MainActor (SBJAssistantDiagnostic, UUID, Int) -> Void
     public typealias ErrorFormatter = @MainActor (String) -> String

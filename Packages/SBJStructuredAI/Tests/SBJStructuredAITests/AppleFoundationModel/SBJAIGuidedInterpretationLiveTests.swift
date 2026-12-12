@@ -84,7 +84,7 @@ struct SBJAIGuidedInterpretationLiveTests {
             let candidates = item.retrieval ? try await snapshot.semanticIndex.search(item.expression, limit: 8, strategy: SBJAILexicalSemanticMatching()).candidates : []
             let request = SBJAIInterpretationRequest(expression: item.expression,
                 domain: "A recipe describes ingredients and portions. Doubling a recipe doubles its servings and ingredient quantities.",
-                allowsMutation: item.id == "mutation", index: snapshot.semanticIndex, candidates: candidates, declarationLimit: 100)
+                index: snapshot.semanticIndex, candidates: candidates, declarationLimit: 100)
             do {
                 let observation = try await adapter.observe(request)
                 let decision = observation.decision
@@ -159,10 +159,10 @@ struct SBJAIGuidedInterpretationLiveTests {
             let start = Date()
             let deadline = ContinuousClock.now.advanced(by: .seconds(60))
             let document = SBJAssistantDocument(id: "recipe", revision: 1, content: root, isolation: .valueSemantic, allowsEditing: item.action == .mutateValue)
-            let transaction = SBJAssistantTransaction(snapshot: { document }, persist: { _, _, _, completion in
+            let transaction = SBJAssistantTransaction(document: .init(read: { document }, commit: { _, _ in
                 Issue.record("Evaluation must never persist")
-                completion(.failure(CancellationError()))
-            })
+                throw CancellationError()
+            }))
             defer { transaction.discardPending() }
             let expectedStatus: SBJAIGuidedExecution.Outcome.Status = item.id == "member" ? .clarification : (item.action == .mutateValue ? .proposal : .read)
             let candidates = item.retrieval ? try await snapshot.semanticIndex.search(item.expression, limit: 8, strategy: matching).candidates : []

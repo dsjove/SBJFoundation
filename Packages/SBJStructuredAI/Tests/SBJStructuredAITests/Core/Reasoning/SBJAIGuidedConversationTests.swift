@@ -19,7 +19,7 @@ struct SBJAIGuidedConversationTests {
         #expect(history.promptData.utf8.count < 2500)
         #expect(!history.promptData.contains("Turn 1\""))
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
-        let request = SBJAIInterpretationRequest(expression: "What about now?", domain: "Recipe", allowsMutation: false,
+        let request = SBJAIInterpretationRequest(expression: "What about now?", domain: "Recipe",
             index: snapshot.semanticIndex, candidates: [], declarationLimit: 1, conversation: history)
         #expect(request.declarations.first?.path == ["Servings"])
         #expect(request.expression == "What about now?")

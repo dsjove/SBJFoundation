@@ -13,46 +13,46 @@ struct SBJAIAssistantCoordinatorTests {
         let document = SBJAssistantDocument(id: "test", revision: 1, content: SBJStructureSampleModel(), isolation: .valueSemantic, allowsEditing: false)
         let snapshot = try SBJSemanticReadSnapshot(instance: document.content)
         let expected = SBJJSONSchemaStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: snapshot)
-        let firstResult = try await SBJAIAvailability.makeAssistant(snapshot: { document }, configuration: .init(domainInstructions: "Test document."))
+        let firstResult = try await SBJAIAvailability.makeAssistant(document: .readOnly(read: { document }), configuration: .init(domainInstructions: "Test document."))
         let first = try #require(firstResult)
         first.printInstructions()
         #expect(first.messages.last?.text == expected)
-        let secondResult = try await SBJAIAvailability.makeAssistant(snapshot: { document }, configuration: .init(languageModel: .native(SystemLanguageModel.default), domainInstructions: "Test document."))
+        let secondResult = try await SBJAIAvailability.makeAssistant(document: .readOnly(read: { document }), configuration: .init(languageModel: .native(SystemLanguageModel.default), domainInstructions: "Test document."))
         let second = try #require(secondResult)
         second.printInstructions()
         #expect(second.messages.last?.text == expected)
-        let explicitResult = try await SBJAIAvailability.makeAssistant(snapshot: { document }, configuration: .init(domainInstructions: "Test document.", structure: .init(encoding: SBJExpandedKeyPathEncoding())))
+        let explicitResult = try await SBJAIAvailability.makeAssistant(document: .readOnly(read: { document }), configuration: .init(domainInstructions: "Test document.", structure: .init(encoding: SBJExpandedKeyPathEncoding())))
         let explicit = try #require(explicitResult)
         explicit.printInstructions()
         #expect(explicit.messages.last?.text == SBJExpandedKeyPathEncoding().completeInstructions(domain: "Test document.", snapshot: snapshot))
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-    @Test func toolRegistrationRespectsEditingAndPersistence() throws {
+    @Test func operationProtocolIsIndependentOfEditingAuthority() throws {
         let editable = SBJAssistantDocument(id: "test", revision: 1, content: SBJStructureSampleModel(), isolation: .valueSemantic, allowsEditing: true)
         let readOnly = SBJAssistantDocument(id: "test", revision: 1, content: SBJStructureSampleModel(), isolation: .valueSemantic, allowsEditing: false)
         let context = try SBJSemanticReadSnapshot(instance: editable.content)
-        let coordinator = SBJAIAssistantCoordinator(snapshot: { editable }, persist: { _, _, _, _ in }, domainInstructions: "Test document.")
+        let coordinator = SBJAIAssistantCoordinator(document: .init(read: { editable }, commit: { _, _ in }), domainInstructions: "Test document.")
         let readers = ["readValue", "readKeys", "readDescription", "readCollectionState", "findPaths", "discoverStructure", "findMembers"]
         #expect(coordinator.sessionTools(context, document: editable, id: UUID()).descriptors.map(\.name) == readers + ["mutateValue", "mutateCollection"])
-        #expect(coordinator.sessionTools(context, document: readOnly, id: UUID()).descriptors.map(\.name) == readers)
-        let noPersistence = SBJAIAssistantCoordinator(snapshot: { editable }, domainInstructions: "Test document.")
-        #expect(noPersistence.sessionTools(context, document: editable, id: UUID()).descriptors.map(\.name) == readers)
+        #expect(coordinator.sessionTools(context, document: readOnly, id: UUID()).descriptors.map(\.name) == readers + ["mutateValue", "mutateCollection"])
+        let readOnlyAccess = SBJAIAssistantCoordinator(document: .readOnly(read: { editable }), domainInstructions: "Test document.")
+        #expect(readOnlyAccess.sessionTools(context, document: editable, id: UUID()).descriptors.map(\.name) == readers + ["mutateValue", "mutateCollection"])
         #expect(coordinator.instructions.contains("Propose edits"))
-        #expect(!noPersistence.instructions.contains("Propose edits"))
-        let readOnlyCoordinator = SBJAIAssistantCoordinator(snapshot: { readOnly }, persist: { _, _, _, _ in }, domainInstructions: "Test document.")
-        #expect(!readOnlyCoordinator.instructions.contains("Propose edits"))
+        #expect(readOnlyAccess.instructions.contains("Propose edits"))
+        let readOnlyCoordinator = SBJAIAssistantCoordinator(document: .init(read: { readOnly }, commit: { _, _ in }), domainInstructions: "Test document.")
+        #expect(readOnlyCoordinator.instructions.contains("Propose edits"))
         readOnlyCoordinator.printInstructions()
         #expect(readOnlyCoordinator.messages.last?.text == SBJJSONSchemaStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: context))
         coordinator.printInstructions()
-        #expect(coordinator.messages.last?.text == SBJJSONSchemaStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: context, allowsMutation: true))
+        #expect(coordinator.messages.last?.text == SBJJSONSchemaStructuralEncoding().completeInstructions(domain: "Test document.", snapshot: context))
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func printInstructionsWithoutNativeSession() throws {
-        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(snapshot: {
+        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(document: .readOnly(read: {
             .init(id: "test", revision: 1, content: SBJStructureSampleModel(), isolation: .valueSemantic, allowsEditing: false)
-        }, domainInstructions: "Test document.")
+        }), domainInstructions: "Test document.")
         let context = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
         coordinator.feedback.isEnabled = true
         #expect(coordinator.canPrintInstructions)
@@ -70,7 +70,7 @@ struct SBJAIAssistantCoordinatorTests {
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func instructionsStartWithDomain() {
-        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(snapshot: { nil }, domainInstructions: "The business domain is Inventory Record.")
+        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(document: .readOnly(read: { nil }), domainInstructions: "The business domain is Inventory Record.")
         #expect(coordinator.instructions == SBJJSONSchemaStructuralEncoding().baseInstructions(domain: "The business domain is Inventory Record."))
         #expect(coordinator.instructions.contains("readKeys"))
         #expect(coordinator.instructions.contains("nextOffset"))
@@ -107,7 +107,7 @@ struct SBJAIAssistantCoordinatorTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test("Initial and reset lifecycle requires no inference")
     func initialSessionStateRequiresNoInference() {
-        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(snapshot: { nil }, domainInstructions: "Test document.")
+        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(document: .readOnly(read: { nil }), domainInstructions: "Test document.")
         #expect(!coordinator.isActive)
         #expect(!coordinator.isResponding)
         #expect(coordinator.frameworkTranscript == nil)
@@ -125,7 +125,7 @@ struct SBJAIAssistantCoordinatorTests {
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func newSessionClearsConversationWithoutDeactivating() {
-        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(snapshot: { nil }, domainInstructions: "Test document.")
+        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(document: .readOnly(read: { nil }), domainInstructions: "Test document.")
         coordinator.activate()
         let assistant: any SBJAssistantPresenting = coordinator
         coordinator.printInstructions()
@@ -149,16 +149,16 @@ struct SBJAIAssistantCoordinatorTests {
     func inertMutationAPI() {
         struct Root { let name: String }
         var persistCalls = 0
-        let coordinator = SBJAIAssistantCoordinator<Root>(snapshot: {
+        let coordinator = SBJAIAssistantCoordinator<Root>(document: .init(read: {
             .init(id: "test", revision: 1, content: .init(name: "Test"), isolation: .valueSemantic, allowsEditing: true)
-        }, persist: { _, _, _, _ in persistCalls += 1 }, domainInstructions: "Test document.")
+        }, commit: { _, _ in persistCalls += 1 }), domainInstructions: "Test document.")
         coordinator.activate()
         coordinator.approve()
         coordinator.reject()
         coordinator.synchronize()
         #expect(coordinator.pendingProposal == nil)
         #expect(!coordinator.canApprove)
-        #expect(!coordinator.isPersisting)
+        #expect(!coordinator.isCommitting)
         #expect(persistCalls == 0)
         #expect(coordinator.hasDocument)
         #expect(coordinator.messages.isEmpty)
@@ -171,7 +171,7 @@ struct SBJAIAssistantCoordinatorTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test("Prewarm does not activate the coordinator or create messages")
     func prewarmIsConversationNeutral() {
-        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(snapshot: { nil }, domainInstructions: "Test document.")
+        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(document: .readOnly(read: { nil }), domainInstructions: "Test document.")
         // No real inference, and no model loading in routine unit tests when ready.
         guard SBJAIAvailability.state != .ready else { return }
         coordinator.prewarm()
@@ -185,7 +185,7 @@ struct SBJAIAssistantCoordinatorTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test("An empty draft or missing document cannot start a turn")
     func submissionGuards() {
-        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(snapshot: { nil }, persist: { _, _, _, _ in }, domainInstructions: "Test document.")
+        let coordinator = SBJAIAssistantCoordinator<SBJStructureSampleModel>(document: .init(read: { nil }, commit: { _, _ in }), domainInstructions: "Test document.")
         coordinator.activate()
         coordinator.submit("   ")
         coordinator.submit("Hello")

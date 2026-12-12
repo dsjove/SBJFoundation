@@ -10,8 +10,8 @@ struct SBJAIInstructionPreparation<Root> {
     private var structuralEncoding: any SBJStructuralEncoding { contextProvider.configuration.structure.encoding }
 
     /// Measure the complete schema before prewarming. Never silently truncate it.
-    func prepare(_ context: SBJSemanticReadSnapshot, tools: any SBJAISessionTools, allowsMutation: Bool) async throws -> (text: String, diagnostics: [String]) {
-        let composition = contextProvider.instructions(allowsMutation: allowsMutation)
+    func prepare(_ context: SBJSemanticReadSnapshot, tools: any SBJAISessionTools) async throws -> (text: String, diagnostics: [String]) {
+        let composition = contextProvider.instructions()
         let full = composition.complete(snapshot: context)
         let toolTokens = try await sbjAIOptionalMetric { try await tools.tokenCount() }
         let fullTokens = try await sbjAIOptionalMetric { try await backend.instructionTokenCount(for: full) }

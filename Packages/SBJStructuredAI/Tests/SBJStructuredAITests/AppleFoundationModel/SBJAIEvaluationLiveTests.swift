@@ -117,10 +117,10 @@ struct SBJAIEvaluationLiveTests {
                         let stage = "inference / \(strategy.name) / \(label) / \(item.id)"
                         progress("Starting \(stage); constructing assistant")
                         let document = SBJAssistantDocument(id: item.id, revision: 0, content: fixture, isolation: .valueSemantic, allowsEditing: item.expectsProposal)
-                        let candidate = try await SBJAIAvailability.makeAssistant(snapshot: { document }, persist: { _, _, _, completion in
+                        let candidate = try await SBJAIAvailability.makeAssistant(document: .init(read: { document }, commit: { _, _ in
                             Issue.record("Evaluation must never persist a mutation")
-                            completion(.failure(CancellationError()))
-                        }, configuration: .init(domainInstructions: "A recipe describes ingredients and portions. Doubling a recipe doubles its servings and ingredient quantities. Use current document values.", reasoning: .init(semanticMatching: strategy)))
+                            throw CancellationError()
+                        }), configuration: .init(domainInstructions: "A recipe describes ingredients and portions. Doubling a recipe doubles its servings and ingredient quantities. Use current document values.", reasoning: .init(semanticMatching: strategy)))
                         let assistant = try #require(candidate)
                         progress("Submitting \(stage)")
                         let monitor = heartbeat(stage, assistant: assistant)
@@ -137,7 +137,7 @@ struct SBJAIEvaluationLiveTests {
                     }
                     if selectedCase == nil || selectedCase == "followup" {
                         let followupDocument = SBJAssistantDocument(id: "followup", revision: 0, content: fixture, isolation: .valueSemantic, allowsEditing: false)
-                        let followupCandidate = try await SBJAIAvailability.makeAssistant(snapshot: { followupDocument }, configuration: .init(domainInstructions: "A recipe describes ingredients and portions. Use current document values.", reasoning: .init(semanticMatching: strategy)))
+                        let followupCandidate = try await SBJAIAvailability.makeAssistant(document: .readOnly(read: { followupDocument }), configuration: .init(domainInstructions: "A recipe describes ingredients and portions. Use current document values.", reasoning: .init(semanticMatching: strategy)))
                         let followup = try #require(followupCandidate)
                         let continuation: [SBJAIEvaluationCase] = [
                             .init(id: "followup-1", prompt: "What is the name of the topping?", expectedTool: nil, expectedPath: nil, expectedAnswer: "Parsley", expectsProposal: false),

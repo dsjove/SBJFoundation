@@ -68,7 +68,7 @@ struct SBJAssistantPresentingTests {
         let assistant = TestAssistant()
         assistant.selectShortcut(.init(id: "choice", title: "Choice", reply: "Reply"))
         #expect(assistant.messages.map(\.text) == ["Reply"])
-        #expect(!assistant.isPersisting)
+        #expect(!assistant.isCommitting)
         #expect(assistant.availabilityProviderName == nil)
         #expect(assistant.availabilityMessage(for: .disabled) == nil)
         #expect(assistant.displayError("Example") == "Example")

@@ -25,7 +25,7 @@ let commands = SBJAICommandExecution(
     timeout: .seconds(10)
 )
 let assistant = try await SBJAIAvailability.makeAssistant(
-    snapshot: snapshot,
+    document: documentAccess,
     configuration: configuration,
     commands: commands
 )
