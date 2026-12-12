@@ -11,7 +11,10 @@ let package = Package(
         .visionOS(.v1),
         .tvOS(.v17),
     ],
-    products: [.library(name: "SBJStructuredAI", targets: ["SBJStructuredAI"])],
+    products: [
+        .library(name: "SBJStructuredAI", targets: ["SBJStructuredAI"]),
+        .library(name: "SBJStructuredAIPlaygrounds", targets: ["SBJStructuredAIPlaygrounds"]),
+    ],
     dependencies: [
         .package(path: "../SBJLocalization"),
         .package(path: "../SBJStructure"),
@@ -21,6 +24,14 @@ let package = Package(
             .product(name: "SBJLocalization", package: "SBJLocalization"),
             .product(name: "SBJStructure", package: "SBJStructure"),
         ]),
+        .target(
+            name: "SBJStructuredAIPlaygrounds",
+            dependencies: [
+                "SBJStructuredAI",
+                .product(name: "SBJStructure", package: "SBJStructure"),
+            ],
+            path: "Playgrounds"
+        ),
         .testTarget(name: "SBJStructuredAITests", dependencies: ["SBJStructuredAI", "SBJLocalization", "SBJStructure"])
     ]
 )

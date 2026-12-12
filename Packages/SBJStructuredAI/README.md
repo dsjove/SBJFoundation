@@ -114,6 +114,15 @@ This is an example, not a claim that any strategy is universally most accurate. 
 - [API reference](Documentation/APIReference.md): source-linked public interfaces.
 
 
+## Playgrounds
+
+Open `Package.swift` directly in Xcode and expand the `SBJStructuredAIPlaygrounds` target. It is a separate development target, not a library product. Both examples reuse `SBJStructureSampleModel` from the sibling package, just like the recipe tests.
+
+- `RecipePlayground.swift`: run `#Playground` in the canvas to inspect the sample document, key paths and assembled model instructions without inference.
+- `RecipeAssistantPreview.swift`: select the **Recipe Assistant** SwiftUI preview on macOS to interact with the guided system-model assistant. Try “How many servings does this make?”, “Change the servings to 8”, or “Set the total preparation and cooking time to zero.” Approve or reject changes and inspect the retained communication audit. Approved changes update a revision-checked, in-memory document only; restarting the preview restores the sample.
+
+The examples are Debug-only. The interactive preview requires a supported native model runtime; the structural playground does not. No separate playground workspace is needed.
+
 ## Validation
 
 Open the package in Xcode with its sibling dependencies and run the shared test plan. Ordinary tests exercise structural resolution, encodings, transactions and scripted reasoning without requiring a live language model. Live inference benchmarks are opt-in; see the evaluation guide. A successful test run does not establish that a language model will correctly interpret every expression.
