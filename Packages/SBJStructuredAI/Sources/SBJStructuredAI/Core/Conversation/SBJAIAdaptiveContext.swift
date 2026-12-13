@@ -1,9 +1,8 @@
 import Foundation
-#if canImport(NaturalLanguage)
-import NaturalLanguage
-#endif
 
 /// Context policy is provider independent; token measurement remains provider owned.
+/// Architecture: Resource policy may measure and bound representations, preserve
+/// navigation and disclose omissions; it may not interpret language.
 struct SBJAIAdaptiveContext {
     static func reserve(capacity: Int) -> Int { max(1, capacity <= 4096 ? capacity * 2 / 5 : capacity / 4) }
 
@@ -14,24 +13,19 @@ struct SBJAIAdaptiveContext {
     }
 
     static func outline(_ snapshot: SBJSemanticReadSnapshot, limit: Int) -> String {
-        let roots = snapshot.semanticIndex.entries.filter { $0.path.count == 1 }
-        let lines = roots.prefix(max(0, limit)).map { entry in
+        let index = snapshot.semanticIndex
+        let roots = index.children(of: [])
+        // Structural branches provide navigation to more declarations. Preserve
+        // their original relative order; no linguistic ranking is performed.
+        let branches = roots.filter { !index.children(of: $0.path).isEmpty }
+        let leaves = roots.filter { index.children(of: $0.path).isEmpty }
+        let selected = (branches + leaves).prefix(max(0, limit))
+        let lines = selected.map { entry in
             let name = SBJSemanticReadResult.render(.text(entry.path[0]))
-            return "\(name): \(entry.kind)"
+            let childCount = index.children(of: entry.path).count
+            return childCount == 0 ? "\(name): \(entry.kind)" : "\(name): \(entry.kind) (\(childCount) immediate declarations)"
         }
         return (["Root declaration outline (\(min(max(0, limit), roots.count)) of \(roots.count) immediate paths):"] + lines).joined(separator: "\n")
-    }
-
-    static func language(of text: String) -> String? {
-        #if canImport(NaturalLanguage)
-        let recognizer = NLLanguageRecognizer()
-        recognizer.processString(text)
-        guard let language = recognizer.dominantLanguage,
-              let confidence = recognizer.languageHypotheses(withMaximum: 1)[language], confidence >= 0.7 else { return nil }
-        return language.rawValue
-        #else
-        return nil
-        #endif
     }
 
     /// A retrieval hint is data, not a restriction on tool exploration. Keep the

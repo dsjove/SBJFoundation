@@ -15,19 +15,19 @@ struct SBJAssistantFactoryTests {
         #expect(defaults.documentName == "document")
         #expect(defaults.structure.traversalOptions == .all)
         #expect(defaults.structure.encoding is SBJJSONSchemaStructuralEncoding)
-        #expect(defaults.reasoning.semanticMatching.name == SBJAIHybridSemanticMatching.standard.name)
+        #expect(defaults.reasoning.semanticMatching is SBJAINoSemanticMatching)
         if case .autonomousTools = defaults.reasoning.strategy {} else {
             Issue.record("Default reasoning must remain autonomous")
         }
         if case .system = defaults.languageModel {} else { Issue.record("Expected system model") }
         let custom = SBJAIConfiguration(languageModel: .noAI, domainInstructions: "Host policy.", documentName: "Character",
             structure: .init(traversalOptions: .editor, encoding: SBJExpandedKeyPathEncoding()),
-            reasoning: .init(strategy: .guided, semanticMatching: SBJAILexicalSemanticMatching()))
+            reasoning: .init(strategy: .guided, semanticMatching: SBJAINoSemanticMatching()))
         #expect(!custom.languageModel.enabled)
         #expect(custom.documentName == "Character")
         #expect(custom.structure.traversalOptions == .editor)
         #expect(custom.structure.encoding is SBJExpandedKeyPathEncoding)
-        #expect(custom.reasoning.semanticMatching is SBJAILexicalSemanticMatching)
+        #expect(custom.reasoning.semanticMatching is SBJAINoSemanticMatching)
         if case .guided = custom.reasoning.strategy {} else { Issue.record("Expected guided") }
         #expect(defaults.documentName == "document")
         #expect(defaults.structure.traversalOptions == .all)

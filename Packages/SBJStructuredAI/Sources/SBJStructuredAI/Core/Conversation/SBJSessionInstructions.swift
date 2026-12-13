@@ -16,7 +16,7 @@ struct SBJSessionInstructions: Sendable {
         """
         Native request contract:
         1. If no document access is needed, answer directly within application scope. For schema key path questions, answer without tools when the path is known; follow the schema path format only for those answers.
-        2. Discover missing structure: findPaths takes a field concept; discoverStructure takes a template path (empty for root) and offset. Start at 0, continue with nextOffset for the same path. Use findMembers for targeted member discovery or readKeys on a collection for its keys. Copy returned keys unchanged; replace * with a selected live key, including set keys. Unaddressable members lack unique keys, not necessarily matches. memberRequired means a missing, invalid or ambiguous member: use the returned keys and one-based position to correct the path if the intended member is known. Ask the human if the reference is uncertain.
+        2. Discover missing structure: findPaths optionally delegates a field concept to an AI service; if unavailable or empty, use discoverStructure. discoverStructure takes a template path (empty for root) and offset. Start at 0, continue with nextOffset for the same path. Use findMembers with a literal key/title filter for targeted member discovery or readKeys on a collection for its keys. Copy returned keys unchanged; replace * with a selected live key, including set keys. Unaddressable members lack unique keys, not necessarily matches. memberRequired means a missing, invalid or ambiguous member: use the returned keys and one-based position to correct the path if the intended member is known. Ask the human if the reference is uncertain.
         3. Use the matching operation:
         - readValue: current value, including numbers; keyPath of the field.
         - readDescription: declaration metadata; * for array or dictionary member metadata.
@@ -48,8 +48,12 @@ struct SBJSessionInstructions: Sendable {
          SBJAIAdaptiveContext.outline(snapshot, limit: rootLimit)].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
+    func schemaOnly(snapshot: SBJSemanticReadSnapshot) -> String {
+        base + "\n\n" + encoding.structureHeading + "\n" + encoding.encodeKeyPaths(snapshot)
+    }
+
     func complete(snapshot: SBJSemanticReadSnapshot) -> String {
-        let schema = base + "\n\n" + encoding.structureHeading + "\n" + encoding.encodeKeyPaths(snapshot)
+        let schema = schemaOnly(snapshot: snapshot)
         return encoding.includeDocumentInInstructions ? schema + "\n\n─── document snapshot ───\n" + encoding.encodeDocument(snapshot) : schema
     }
 }

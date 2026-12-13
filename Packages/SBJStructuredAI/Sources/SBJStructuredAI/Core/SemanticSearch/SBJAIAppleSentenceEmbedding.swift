@@ -3,7 +3,7 @@ import Foundation
 import NaturalLanguage
 
 /// One actor owns the non-Sendable Apple model. Never access a single
-/// NLEmbedding concurrently. Cache only schema text, never user queries.
+/// NLEmbedding concurrently. Cache declaration and realized-address representations, never user queries.
 public actor SBJAIAppleSentenceEmbedding: SBJAIEmbeddingProvider {
     public static let shared = SBJAIAppleSentenceEmbedding()
     private var model: NLEmbedding?

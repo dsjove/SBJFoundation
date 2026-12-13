@@ -1,5 +1,6 @@
 # Semantic methods
 
+
 The normative [Design principles](DesignPrinciples.md) govern this implementation.
 
 StructuredAI is a consumer of the semantic interface provided by SBJStructure. A property exposes information or a state assignment; a method represents a parameterized computation or a domain operation. Both can carry application-owned nomenclature. The language model interprets a request, but Swift resolves its receiver, decodes arguments, invokes the actual implementation for local methods and reports the outcome. External operations use a distinct host command boundary. The model does not implement the business rules.
@@ -41,7 +42,7 @@ let configuration = SBJAIConfiguration(
     domainInstructions: "Assist with the current recipe.",
     reasoning: .init(
         strategy: .guided,
-        semanticMatching: SBJAILexicalSemanticMatching(),
+        semanticMatching: SBJAINoSemanticMatching(),
         methodAuthorization: { method, intent in
             guard method.ownerPath.isEmpty,
                   ObjectIdentifier(method.ownerType) == ObjectIdentifier(Recipe.self)

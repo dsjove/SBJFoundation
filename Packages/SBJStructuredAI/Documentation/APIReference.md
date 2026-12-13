@@ -1,5 +1,6 @@
 # API reference
 
+
 The normative [Design principles](DesignPrinciples.md) govern this implementation.
 
 This is a source-linked guide to the main public interfaces, rather than a generated symbol graph. The linked Swift declarations are authoritative for complete signatures, platform availability, generic constraints and default arguments. Start with [Integration](PublicInterfaces.md) for usage and [Architecture](Architecture.md) for strategy selection.
@@ -45,7 +46,7 @@ This is a source-linked guide to the main public interfaces, rather than a gener
 - [SBJSemanticValue](../Sources/SBJStructuredAI/Core/Semantics/SBJSemanticValue.swift): Semantic data values.
 - [SBJStructuralChangeSummary](../Sources/SBJStructuredAI/Core/Semantics/SBJStructuralChangeSummary.swift): Reviewed change summary.
 - [SBJAISemanticIndex](../Sources/SBJStructuredAI/Core/SemanticSearch/SBJAISemanticIndex.swift): Declaration index, ranked candidates, full declaration-template metadata and the separate guided method projection.
-- [SBJAISemanticMatching](../Sources/SBJStructuredAI/Core/SemanticSearch/SBJAISemanticMatching.swift): Lexical, hybrid and embedding provider interfaces.
+- [SBJAISemanticMatching](../Sources/SBJStructuredAI/Core/SemanticSearch/SBJAISemanticMatching.swift): No-service and delegated embedding provider interfaces.
 
 ## Evaluation
 

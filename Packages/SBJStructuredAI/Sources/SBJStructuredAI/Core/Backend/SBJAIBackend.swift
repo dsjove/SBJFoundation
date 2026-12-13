@@ -2,6 +2,10 @@ import Foundation
 
 /// Provider-neutral session configuration. Shared tool contracts live in Core/Tools;
 /// native argument generation and session registration remain provider-owned.
+/// Architecture: Provider boundary: adapt model capabilities, wire schemas,
+/// sessions and resource measurements. Human expressions are opaque; do not infer
+/// meaning, subjects, intent or relevance with handcrafted linguistic rules.
+/// Provider-specific requirements remain here, never in deterministic execution.
 @MainActor
 public protocol SBJAIBackend {
     var availabilityState: SBJAssistantState { get }

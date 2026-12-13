@@ -2,6 +2,8 @@ import Foundation
 
 /// Search is read-only and subject to the same snapshot and result-size policy
 /// as the other tools. Compact JSON is a tool contract, not a schema strategy.
+/// Architecture: Semantic concepts are opaque input to an AI retrieval service.
+/// No lexical fallback or expression-based member extraction.
 struct SBJAISemanticSearchExecutor: Sendable {
     let context: SBJAIToolContext
 
@@ -14,16 +16,13 @@ struct SBJAISemanticSearchExecutor: Sendable {
             return encoding.encodeReadResult(.error("Supply a nonempty, specific field concept (at most 2048 UTF-8 bytes)."))
         }
         do {
-            let members = try await SBJAIRuntimeMemberIndex.build(snapshot: context.snapshot)
-            let addresses = members.addresses(matches: Array(members.matches(query).prefix(24)), index: context.snapshot.semanticIndex)
-            let result: SBJAISemanticIndex.Result
-            do {
-                result = try await context.snapshot.semanticIndex.search(query, limit: 5, strategy: context.semanticMatching, addresses: addresses)
-            } catch is CancellationError { throw CancellationError() }
-            catch {
-                try Task.checkCancellation()
-                result = try await context.snapshot.semanticIndex.search(query, limit: 5, strategy: SBJAILexicalSemanticMatching(), addresses: addresses)
+            let addresses: [SBJAISemanticIndex.Address]
+            if context.semanticMatching is SBJAINoSemanticMatching { addresses = [] }
+            else {
+                let members = try await SBJAIRuntimeMemberIndex.build(snapshot: context.snapshot)
+                addresses = try await members.retrievalAddresses(index: context.snapshot.semanticIndex, strategy: context.semanticMatching)
             }
+            let result = try await context.snapshot.semanticIndex.search(query, limit: 5, strategy: context.semanticMatching, addresses: addresses)
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
             let capacity: Int?
@@ -51,6 +50,6 @@ struct SBJAISemanticSearchExecutor: Sendable {
             }
             return encoding.encodeReadResult(.error(SBJAINativeToolGuidance.resultTooLarge))
         } catch is CancellationError { throw CancellationError() }
-        catch { return encoding.encodeReadResult(.error(error.localizedDescription)) }
+        catch { return encoding.encodeReadResult(.error("Semantic retrieval unavailable. Use structural discovery. \(error.localizedDescription)")) }
     }
 }

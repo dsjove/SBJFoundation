@@ -1,6 +1,10 @@
 import Foundation
 
 /// Discovery pages are bounded independently of the selected schema encoding.
+/// Architecture: Deterministic structural knowledge boundary: supply
+/// declarations, relationships, nomenclature and members requested through
+/// explicit addresses, with completeness/continuation. Do not interpret human or
+/// model prose.
 struct SBJAIDiscoveryExecutor: Sendable {
     let context: SBJAIToolContext
 
@@ -12,6 +16,22 @@ struct SBJAIDiscoveryExecutor: Sendable {
         let descriptions: [String]
         let optionalDepth: Int?
         let writable: Bool?
+        let typeName: String?
+        let childCount: Int
+        let metadataPartial: Bool
+
+        init(entry: SBJAISemanticIndex.Entry, childCount: Int, compact: Bool) {
+            path = entry.path
+            memberPositions = entry.memberPositions
+            kind = entry.kind
+            aliases = entry.aliases
+            descriptions = compact ? [] : entry.descriptions.prefix(1).map { String($0.prefix(160)) }
+            optionalDepth = entry.declaration?.optionalDepth
+            writable = entry.declaration?.isWritable
+            typeName = entry.declaredTypeName
+            self.childCount = childCount
+            metadataPartial = true
+        }
     }
     struct Member: Codable, Sendable {
         let key: String
@@ -22,6 +42,9 @@ struct SBJAIDiscoveryExecutor: Sendable {
         let total: Int
         let nextOffset: Int?
         let unaddressable: Int?
+        let path: [String]
+        /// The requested static declaration, absent for root or live member pages.
+        let parent: Declaration?
     }
 
     @concurrent
@@ -29,7 +52,8 @@ struct SBJAIDiscoveryExecutor: Sendable {
         try Task.checkCancellation()
         guard await context.isCurrent() else { return failure(SBJAINativeToolGuidance.staleToolResult) }
         guard offset >= 0 else { return failure("Offset must be nonnegative.") }
-        let entries = context.snapshot.semanticIndex.entries
+        let index = context.snapshot.semanticIndex
+        let entries = index.entries
         let canonical: [String]
         if path.isEmpty || entries.contains(where: { $0.path == path }) {
             canonical = path
@@ -41,11 +65,15 @@ struct SBJAIDiscoveryExecutor: Sendable {
             }
             canonical = match
         }
-        let items = entries.filter { $0.path.count == canonical.count + 1 && $0.path.starts(with: canonical) }.map {
-            Declaration(path: $0.path, memberPositions: $0.memberPositions, kind: $0.kind,
-                        aliases: $0.aliases, descriptions: Array($0.descriptions.prefix(1)).map { String($0.prefix(160)) }, optionalDepth: $0.declaration?.optionalDepth, writable: $0.declaration?.isWritable)
-        }
-        return try await page(items, offset: offset, unaddressable: nil)
+        let children = index.children(of: canonical)
+        let childCounts = children.map { index.children(of: $0.path).count }
+        let parentEntry = entries.first { $0.path == canonical }
+        let items = zip(children, childCounts).map { Declaration(entry: $0.0, childCount: $0.1, compact: false) }
+        let compactItems = zip(children, childCounts).map { Declaration(entry: $0.0, childCount: $0.1, compact: true) }
+        let parent = parentEntry.map { Declaration(entry: $0, childCount: children.count, compact: false) }
+        let compactParent = parentEntry.map { Declaration(entry: $0, childCount: children.count, compact: true) }
+        return try await page(items, path: canonical, parent: parent, compactItems: compactItems,
+                              compactParent: compactParent, offset: offset, unaddressable: nil)
     }
 
     @concurrent
@@ -61,11 +89,12 @@ struct SBJAIDiscoveryExecutor: Sendable {
             if case .memberRequired = result { return failure("Resolve the parent collection member first.") }
             return context.structuralEncoding.encodeReadResult(result)
         }
-        let needle = Self.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        // Model-supplied literal identifier/title substring, not a natural-language concept.
+        let needle = Self.fold(query)
         let items = keys.members.filter {
             needle.isEmpty || Self.fold($0.key).contains(needle) || Self.fold($0.title ?? "").contains(needle)
         }.map { Member(key: $0.key, title: $0.title) }
-        return try await page(items, offset: offset, unaddressable: keys.unaddressableCount)
+        return try await page(items, path: path, parent: nil, compactItems: nil, compactParent: nil, offset: offset, unaddressable: keys.unaddressableCount)
     }
 
     private static func fold(_ text: String) -> String {
@@ -75,7 +104,8 @@ struct SBJAIDiscoveryExecutor: Sendable {
     private func failure(_ text: String) -> String { context.structuralEncoding.encodeReadResult(.error(text)) }
 
     @concurrent
-    private func page<Item: Codable & Sendable>(_ items: [Item], offset: Int, unaddressable: Int?) async throws -> String {
+    private func page<Item: Codable & Sendable>(_ items: [Item], path: [String], parent: Declaration?, compactItems: [Item]?,
+                                               compactParent: Declaration?, offset: Int, unaddressable: Int?) async throws -> String {
         let start = min(offset, items.count)
         let maximum = min(20, items.count - start)
         let encoder = JSONEncoder()
@@ -84,23 +114,30 @@ struct SBJAIDiscoveryExecutor: Sendable {
         do { capacity = try await context.contextCapacity() }
         catch is CancellationError { throw CancellationError() }
         catch { capacity = nil }
-        for count in stride(from: maximum, through: maximum == 0 ? 0 : 1, by: -1) {
-            try Task.checkCancellation()
-            let end = start + count
-            let result = Page(items: Array(items[start..<end]), total: items.count,
-                              nextOffset: end < items.count ? end : nil, unaddressable: unaddressable)
-            let text = String(decoding: try encoder.encode(result), as: UTF8.self)
-            guard text.utf8.count <= 4096 else { continue }
-            if let capacity {
-                let tokens: Int?
-                do { tokens = try await context.tokenCount(text) }
-                catch is CancellationError { throw CancellationError() }
-                catch { tokens = nil }
-                if let tokens, tokens > max(1, capacity / 20) { continue }
+        // If even a single detailed declaration cannot fit, try the same
+        // structural page without description excerpts. Identifiers, type,
+        // aliases, relationships, totals and continuation remain intact.
+        var variants: [(items: [Item], parent: Declaration?)] = [(items, parent)]
+        if let compactItems { variants.append((compactItems, compactParent)) }
+        for variant in variants {
+            for count in stride(from: maximum, through: maximum == 0 ? 0 : 1, by: -1) {
+                try Task.checkCancellation()
+                let end = start + count
+                let result = Page(items: Array(variant.items[start..<end]), total: items.count,
+                                  nextOffset: end < items.count ? end : nil, unaddressable: unaddressable, path: path, parent: variant.parent)
+                let text = String(decoding: try encoder.encode(result), as: UTF8.self)
+                guard text.utf8.count <= 4096 else { continue }
+                if let capacity {
+                    let tokens: Int?
+                    do { tokens = try await context.tokenCount(text) }
+                    catch is CancellationError { throw CancellationError() }
+                    catch { tokens = nil }
+                    if let tokens, tokens > max(1, capacity / 20) { continue }
+                }
+                try Task.checkCancellation()
+                guard await context.isCurrent() else { return failure(SBJAINativeToolGuidance.staleToolResult) }
+                return text
             }
-            try Task.checkCancellation()
-            guard await context.isCurrent() else { return failure(SBJAINativeToolGuidance.staleToolResult) }
-            return text
         }
         return failure(SBJAINativeToolGuidance.resultTooLarge)
     }

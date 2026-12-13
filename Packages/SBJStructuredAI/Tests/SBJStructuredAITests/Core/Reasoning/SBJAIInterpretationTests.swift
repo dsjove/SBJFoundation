@@ -5,6 +5,29 @@ import Testing
 @testable import SBJStructuredAI
 
 struct SBJAIInterpretationTests {
+    @Test func compactProjectionPreservesIDsAndNavigationWithoutInterpretingLanguage() throws {
+        let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
+        let request = SBJAIInterpretationRequest(expression: "任意の質問", domain: "Recipe",
+            index: snapshot.semanticIndex, candidates: [], declarationLimit: 1000)
+        let path = ["Pantry By ID", "*", "Quantity"]
+        let leaf = try #require(request.declarations.first { $0.path == path })
+        let parent = try #require(request.declarations.first { $0.path == ["Pantry By ID"] })
+        let visible = [parent, leaf]
+        let detailed = try request.prompt(declarations: visible)
+        let compact = try request.prompt(declarations: visible, compact: true)
+        #expect(compact.contains("任意の質問"))
+        #expect(compact.contains("Root declarations:"))
+        #expect(compact.contains(#""id":2"#))
+        #expect(!compact.contains("Roasted Vegetable Pasta"))
+        #expect(compact.utf8.count <= detailed.utf8.count)
+        let reduced = request.reducingProjection(visible, by: 1)
+        #expect(reduced.map(\.path) == [parent.path])
+        let decision = try request.numberedDecision(action: .readValue, declarationID: 2,
+            members: ["stock-002"], value: "", detail: "", visible: visible)
+        #expect(decision.path == path)
+        #expect(decision.selectors.first?.expression == "stock-002")
+    }
+
     @Test func independentStructureIsNotRestrictedToRanking() async throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
         let vegetarian = try #require(snapshot.declaredName(for: [.field("vegetarian")]))
@@ -23,11 +46,11 @@ struct SBJAIInterpretationTests {
     @Test func historicalReferenceSurvivesBudgetIndependentlyOfRanking() async throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
         let index = snapshot.semanticIndex
-        let ranked = try await index.search("Name", limit: 1, strategy: SBJAILexicalSemanticMatching())
+        let ranked = try await index.search("Name", limit: 1, strategy: SBJTestSemanticMatching(paths: [["Name"]]))
         let history = SBJAIInterpretationRequest.HistoricalAddress(turnID: UUID(), path: ["Servings"], address: ["Servings"], availability: .current)
         let request = SBJAIInterpretationRequest(expression: "Name", domain: "Recipe",
             index: index, candidates: ranked.candidates, declarationLimit: 2, feedback: "", preferredPaths: [],
-            conversation: .init(), runtimeMemberMatches: [], deprioritizedPaths: [], historicalMemberMatches: [], historicalAddresses: [history], discoveryPaths: [])
+            conversation: .init(), runtimeMemberMatches: [], deprioritizedPaths: [], historicalMemberMatches: [], historicalAddresses: [history], discoveryPaths: [], inspectionPath: nil, exchange: nil)
         #expect(request.declarations.first?.path == ["Servings"])
         #expect(request.declarations.contains { $0.path == ["Servings"] })
         let prompt = try request.prompt(declarations: request.declarations)
@@ -52,7 +75,7 @@ struct SBJAIInterpretationTests {
         let request = SBJAIInterpretationRequest(expression: "Unrelated expression", domain: "Recipe",
             index: snapshot.semanticIndex, candidates: [], declarationLimit: 2, feedback: "Recovery",
             preferredPaths: [["Name"]], conversation: .init(), runtimeMemberMatches: [], deprioritizedPaths: [path],
-            historicalMemberMatches: [], historicalAddresses: references, discoveryPaths: [])
+            historicalMemberMatches: [], historicalAddresses: references, discoveryPaths: [], inspectionPath: nil, exchange: nil)
         #expect(request.declarations.map(\.address) == references.map(\.address))
         #expect(request.preservesRequiredAddresses(request.declarations))
         #expect(!request.preservesRequiredAddresses(Array(request.declarations.prefix(1))))

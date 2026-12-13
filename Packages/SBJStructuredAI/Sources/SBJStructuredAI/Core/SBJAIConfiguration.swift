@@ -27,7 +27,7 @@ public struct SBJAIConfiguration {
 
         public init(
             strategy: SBJAIReasoningStrategy = .autonomousTools,
-            semanticMatching: any SBJAISemanticMatchingStrategy = SBJAIHybridSemanticMatching.standard,
+            semanticMatching: any SBJAISemanticMatchingStrategy = SBJAINoSemanticMatching(),
             automaticRetrievalHints: Bool = true,
             methodAuthorization: @escaping SBJAIMethodAuthorization = { _, _ in false }
         ) {

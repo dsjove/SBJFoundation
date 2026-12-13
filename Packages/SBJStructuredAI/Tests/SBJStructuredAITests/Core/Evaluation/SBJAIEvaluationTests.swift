@@ -12,7 +12,7 @@ struct SBJAIEvaluationTests {
             .init(id: "miss", query: "zzzxxyyy", expectedPaths: [["Experience level"]]),
             .init(id: "unknown", query: "zzzxxyyy", expectedPaths: [])
         ]
-        let results = try await SBJAIEvaluation.retrieval(index: snapshot.semanticIndex, cases: cases, strategy: SBJAILexicalSemanticMatching())
+        let results = try await SBJAIEvaluation.retrieval(index: snapshot.semanticIndex, cases: cases, strategy: SBJTestSemanticMatching(paths: [], responses: ["record level": [["Experience level"]]]))
         #expect(results.count == 3)
         #expect(results[0].rank == 1)
         #expect(results[0].hitAt1 && results[0].hitAt3 && results[0].hitAt5)
@@ -36,7 +36,7 @@ struct SBJAIEvaluationTests {
             .init(id: "alias", query: "topping", expectedPaths: [["Finishing ingredient"]]),
             .init(id: "unknown", query: "zzzxxyyy", expectedPaths: [])
         ]
-        let results = try await SBJAIEvaluation.retrieval(index: snapshot.semanticIndex, cases: cases, strategy: SBJAILexicalSemanticMatching())
+        let results = try await SBJAIEvaluation.retrieval(index: snapshot.semanticIndex, cases: cases, strategy: SBJTestSemanticMatching(paths: [], responses: ["topping": [["Finishing ingredient"]]]))
         #expect(results[0].rank == 1)
         #expect(results[1].matchesExpectation)
         // Use identical measured results for a controlled comparison; this is

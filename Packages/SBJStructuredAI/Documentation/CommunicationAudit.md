@@ -1,5 +1,6 @@
 # Automatic communication and audit
 
+
 The [Design principles](DesignPrinciples.md) define the normative responsibility boundaries. This document describes the communication contract and the implementation's observational records. It does not introduce new reasoning, retrieval, mutation, authorization or recovery behavior.
 
 ## The interaction contract
@@ -19,7 +20,7 @@ Actor-to-LLM communication includes workflow instructions and operation contract
 
 Boundaries for giving up are equally important. The actor owns context limits, token preflight, page limits, attempt and no-progress checks, cooperative deadlines and terminal outcomes. It may return a resource limitation or unresolved result rather than continue indefinitely. These limits are orchestration policy, not linguistic classification. They must be observable and documented, not interpreted as semantic confidence. The audit changes no existing limits.
 
-For example, the normal guided coordinator uses a 60-second cooperative deadline and three interpretation attempts. Apple guided interpretation and specialized generation preflight use half the reported context capacity; synthesis uses three quarters. Native context recovery permits at most one retry and does not replay a staged mutation. These are existing implementation bounds, not universal requirements for every provider. A provider call that does not return or honor cancellation cannot be forcibly interrupted by a cooperative deadline.
+For example, the normal guided coordinator uses a 60-second cooperative deadline and twelve interpretation exchanges with a separate three-failure recovery limit. Apple guided interpretation and specialized generation preflight use half the reported context capacity; synthesis uses three quarters. Native context recovery permits at most one retry and does not replay a staged mutation. These are existing implementation bounds, not universal requirements for every provider. A provider call that does not return or honor cancellation cannot be forcibly interrupted by a cooperative deadline.
 
 ## The audit journal
 

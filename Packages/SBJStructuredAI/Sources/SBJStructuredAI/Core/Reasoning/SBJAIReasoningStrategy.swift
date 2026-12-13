@@ -1,5 +1,7 @@
 /// Choose the orchestration policy independently of the model. Selection is immutable
 /// for one assistant; create a new assistant to switch strategies.
+/// Architecture: Communication policy changes the exchange mechanism, never the
+/// ownership of linguistic reasoning or deterministic execution.
 public enum SBJAIReasoningStrategy {
     case autonomousTools
     /// Use the selected backend's guided capability; never silently fall back.
@@ -9,6 +11,9 @@ public enum SBJAIReasoningStrategy {
 }
 
 /// Guided generation and answer synthesis are separate from document execution.
+/// Architecture: AI owns interpretation and synthesis. Guided communication does
+/// not authorize the bridge to emulate language understanding or reinterpret
+/// free-form content.
 @MainActor
 public protocol SBJAIGuidedReasoning: SBJAIInterpretationStrategy {
     func synthesize(expression: String, domain: String, evidence: String, purpose: String, path: [String]) async throws -> String

@@ -4,7 +4,8 @@ import SBJLocalization
 /// Read-only presentation of the complete deterministic change receipt.
 @MainActor
 struct SBJAssistantChangeReviewView: View {
-    @Environment(\.assistantVocabulary) private var N
+    let vocabulary: SBJAssistantVocabulary
+
     let proposal: SBJStructuralChangeSummary
 
     var body: some View {
@@ -14,13 +15,13 @@ struct SBJAssistantChangeReviewView: View {
                 ForEach(Array(presentation.groups.enumerated()), id: \.offset) { _, group in
                     groupView(group)
                 }
-                DisclosureGroup(N.exactChanges.title) {
+                DisclosureGroup(vocabulary.exactChanges.title) {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(Array(proposal.changes.enumerated()), id: \.offset) { _, change in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(change.field).font(.caption.weight(.semibold))
-                                Text("\(N.currentValue.title): \(change.oldValue)")
-                                Text("\(N.proposedValue.title): \(change.proposedValue)")
+                                Text("\(vocabulary.currentValue.title): \(change.oldValue)")
+                                Text("\(vocabulary.proposedValue.title): \(change.proposedValue)")
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -49,9 +50,9 @@ struct SBJAssistantChangeReviewView: View {
             }
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                 GridRow {
-                    Text(N.resolvedField.title)
-                    Text(N.currentValue.title)
-                    Text(N.proposedValue.title)
+                    Text(vocabulary.resolvedField.title)
+                    Text(vocabulary.currentValue.title)
+                    Text(vocabulary.proposedValue.title)
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -61,12 +62,12 @@ struct SBJAssistantChangeReviewView: View {
                         Text(row.name)
                             .font(.subheadline)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        valueView(row.change.oldValue, label: N.currentValue.title)
-                        valueView(row.change.proposedValue, label: N.proposedValue.title)
+                        valueView(row.change.oldValue, label: vocabulary.currentValue.title)
+                        valueView(row.change.proposedValue, label: vocabulary.proposedValue.title)
                             .fontWeight(.semibold)
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(row.change.field), \(N.currentValue.title): \(row.change.oldValue), \(N.proposedValue.title): \(row.change.proposedValue)")
+                    .accessibilityLabel("\(row.change.field), \(vocabulary.currentValue.title): \(row.change.oldValue), \(vocabulary.proposedValue.title): \(row.change.proposedValue)")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

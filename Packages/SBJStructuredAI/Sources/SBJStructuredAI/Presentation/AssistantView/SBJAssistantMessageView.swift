@@ -4,7 +4,8 @@ import SBJLocalization
 
 @MainActor
 struct SBJAssistantMessageView: View {
-    @Environment(\.assistantVocabulary) private var N
+    let vocabulary: SBJAssistantVocabulary
+
     let message: SBJAssistantMessage
     var pendingProposal: SBJStructuralChangeSummary? = nil
     let showsDiagnostics: Bool
@@ -39,22 +40,29 @@ struct SBJAssistantMessageView: View {
         HStack {
             if message.speaker == .user { Spacer(minLength: 45) }
             VStack(alignment: .leading, spacing: 5) {
-                Text(message.speaker.nomenclature(in: N).title)
+                Text(message.speaker.nomenclature(in: vocabulary).title)
                     .font(.caption).bold().foregroundStyle(.secondary)
                 if let result = message.executionResult {
                     Text(result).font(.body)
 #if !os(watchOS) && !os(tvOS)
                         .textSelection(.enabled)
 #endif
-                    Text(N.explanation.title).font(.caption).foregroundStyle(.secondary)
+                    Text(vocabulary.explanation.title).font(.caption).foregroundStyle(.secondary)
                 }
                 messageText
 #if !os(watchOS) && !os(tvOS)
                     .textSelection(.enabled)
 #endif
+                if let path = message.keyPath, !path.isEmpty {
+                    Text(path.joined(separator: " / "))
+                        .font(.caption).foregroundStyle(.secondary)
+#if !os(watchOS) && !os(tvOS)
+                        .textSelection(.enabled)
+#endif
+                }
                 if showsDiagnostics, let evidence = message.evidence,
                    evidence != message.text, evidence != message.executionResult {
-                    Text(N.documentEvidence.title + ": " + evidence)
+                    Text(vocabulary.documentEvidence.title + ": " + evidence)
                         .font(.caption).italic().foregroundStyle(.secondary)
 #if !os(watchOS) && !os(tvOS)
                         .textSelection(.enabled)

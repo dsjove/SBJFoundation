@@ -5,7 +5,7 @@ import FoundationModels
 extension SBJAIToolContext {
     init(snapshot: SBJSemanticReadSnapshot, isCurrent: @escaping @MainActor @Sendable () -> Bool,
          model: any LanguageModel, structuralEncoding: any SBJStructuralEncoding, trace: SBJAIToolTrace) {
-        self.init(snapshot: snapshot, semanticMatching: SBJAIHybridSemanticMatching.standard, isCurrent: isCurrent, structuralEncoding: structuralEncoding, trace: trace,
+        self.init(snapshot: snapshot, semanticMatching: SBJAINoSemanticMatching(), isCurrent: isCurrent, structuralEncoding: structuralEncoding, trace: trace,
                   tokenCount: { try await model.tokenCount(for: $0) },
                   contextCapacity: { try await model.contextCapacity() })
     }

@@ -1,4 +1,5 @@
 import SwiftUI
+import SBJLocalization
 import Observation
 import Testing
 #if os(macOS)
@@ -38,7 +39,8 @@ struct SBJAssistantViewTests {
         assistant.availabilityState = state
         let options = SBJAssistantViewOptions(hasSpeechToggle: true, hasMicrophoneToggle: true,
                                              hasDiagnostics: true, hasShareDialog: true, hasFeedbackDialog: true)
-        let view = SBJAssistantView(assistant: assistant, options: options)
+        let vocabulary = SBJAssistantVocabulary(overrides: ["prompt": .init(title: "Explicit prompt")])
+        let view = SBJAssistantView(assistant: assistant, options: options, vocabulary: vocabulary)
         host(view)
     }
 
@@ -60,7 +62,7 @@ struct SBJAssistantViewTests {
             .init(field: "Creature / Pebble / Health / Hit Points [item: 1]", oldValue: "5", proposedValue: "7"),
             .init(field: "Creature / Pebble / Health / Health Remaining (%) [item: 1]", oldValue: "71.42857142857143", proposedValue: "100.0")
         ])
-        host(SBJAssistantChangeReviewView(proposal: proposal))
+        host(SBJAssistantChangeReviewView(vocabulary: .init(), proposal: proposal))
     }
 
     @Test func feedbackIsOptInWithoutEnablingCollection() {

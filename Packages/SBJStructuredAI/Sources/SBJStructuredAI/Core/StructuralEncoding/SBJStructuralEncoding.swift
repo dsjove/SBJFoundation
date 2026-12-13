@@ -2,6 +2,10 @@ import Foundation
 
 /// Model-independent encoding of the declared shape and live semantic data.
 /// Strategies are immutable, Sendable and may be selected independently of a model.
+/// Architecture: Representation boundary: encode structural knowledge,
+/// relationships, nomenclature and evidence without interpreting human language.
+/// Projection scope and detail, communication strategy and provider are
+/// independent concerns.
 public protocol SBJStructuralEncoding: Sendable {
     var name: String { get }
     var schemaInstructions: String { get }

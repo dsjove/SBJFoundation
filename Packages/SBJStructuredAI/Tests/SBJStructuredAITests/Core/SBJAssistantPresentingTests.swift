@@ -29,6 +29,7 @@ final class TestAssistant: SBJAssistantPresenting {
         feedback.deleteAll()
     }
     func submit(_ text: String) { messages.append(.init(speaker: .user, text: text)) }
+    func reportError(_ message: String) { messages.append(.init(speaker: .error, text: message)) }
     func stop() { isResponding = false }
     func approve() {}
     func reject() {}
@@ -48,6 +49,14 @@ struct SBJAssistantPresentingTests {
             }
             assistant.submit("Observed through the protocol")
         }
+    }
+
+    @Test func localErrorsAreRetainedAndExported() {
+        let assistant: any SBJAssistantPresenting = TestAssistant()
+        assistant.reportError("Microphone permission was denied.")
+        #expect(assistant.messages.count == 1)
+        #expect(assistant.messages.last?.speaker == .error)
+        #expect(assistant.exportText().contains("Microphone permission was denied."))
     }
 
     @Test func presentationOwnsFeedbackContext() {

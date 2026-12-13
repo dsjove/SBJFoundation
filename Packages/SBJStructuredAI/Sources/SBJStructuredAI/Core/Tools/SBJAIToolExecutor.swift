@@ -33,6 +33,9 @@ enum SBJAIToolInvocation: Sendable {
     }
 }
 
+/// Architecture: Execution boundary: dispatch explicit typed invocations and
+/// return authoritative outcomes. No language interpretation or inferred target
+/// substitution; validate authority independently.
 struct SBJAIToolExecutor: Sendable {
     let context: SBJAIToolContext
     let leafMutation: (@MainActor @Sendable ([String], String) async throws -> String)?

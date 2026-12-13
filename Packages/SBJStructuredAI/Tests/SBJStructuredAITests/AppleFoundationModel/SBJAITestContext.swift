@@ -19,7 +19,7 @@ extension SBJAIAssistantCoordinator {
     ) {
         self.init(context: .init(document: document, configuration: .init(domainInstructions: domainInstructions, documentName: "document",
                 structure: .init(traversalOptions: .all, encoding: structuralEncoding),
-                reasoning: .init(strategy: .autonomousTools, semanticMatching: SBJAILexicalSemanticMatching())),
+                reasoning: .init(strategy: .autonomousTools, semanticMatching: SBJAINoSemanticMatching())),
             backend: SBJAppleAIBackend(model: SystemLanguageModel.default, availability: { .ready }), modelIsPrepared: false,
             callbacks: .init(diagnostic: nil, displayError: { $0 }), commands: nil))
     }

@@ -3,11 +3,13 @@ import SBJLocalization
 
 @MainActor
 public struct SBJAssistantAvailabilityView: View {
-    @Environment(\.assistantVocabulary) private var N
+
+    private let vocabulary: SBJAssistantVocabulary
     public let state: SBJAssistantState
     public let providerName: String?
     public let message: String?
-    public init(state: SBJAssistantState, providerName: String? = nil, message: String? = nil) {
+    public init(state: SBJAssistantState, providerName: String? = nil, message: String? = nil, vocabulary: SBJAssistantVocabulary = .init()) {
+        self.vocabulary = vocabulary
         self.state = state
         self.providerName = providerName
         self.message = message
@@ -18,20 +20,20 @@ public struct SBJAssistantAvailabilityView: View {
         case .ready:
             EmptyView()
         case .unsupported:
-            unavailable(N.availabilityUnsupported, identifier: "assistant.availability.unsupported")
+            unavailable(vocabulary.availabilityUnsupported, identifier: "assistant.availability.unsupported")
         case .disabled:
-            unavailable(N.availabilityDisabled, identifier: "assistant.availability.disabled")
+            unavailable(vocabulary.availabilityDisabled, identifier: "assistant.availability.disabled")
         case .preparing:
             VStack(spacing: 12) {
                 ProgressView()
-                Text(N.availabilityPreparing.title).font(.headline)
-                description(N.availabilityPreparing)
+                Text(vocabulary.availabilityPreparing.title).font(.headline)
+                description(vocabulary.availabilityPreparing)
             }
             .padding()
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("assistant.availability.preparing")
         case .unknown:
-            unavailable(N.availabilityUnknown, identifier: "assistant.availability.unknown")
+            unavailable(vocabulary.availabilityUnknown, identifier: "assistant.availability.unknown")
         }
     }
 

@@ -1,5 +1,7 @@
 # SBJStructuredAI
 
+> See [Design principles](Documentation/DesignPrinciples.md) for the architecture and responsibility boundaries.
+
 Give a Swift application a conversational interface to its structured documents. A user can ask a question using familiar language, inspect the meaning of a property, navigate collections, request a domain calculation or propose a change without learning the application's property names or editing interface.
 
 SBJStructuredAI connects an AI language model to an annotated [SBJStructure](../SBJStructure/README.md) model. It is **not a document chatbot that simply sends a serialized document to an LLM**. It separates language interpretation from deterministic access to the application's data. The model understands the request; Swift locates the actual field, obtains the current value, validates proposed edits, and returns approved structural content to the application.
@@ -76,12 +78,12 @@ This uses the default system-language-model selection and is explicitly read-onl
 | --- | --- | --- |
 | Model | The language model that interprets and generates text | Apple system model (lazy preparation) |
 | Reasoning | Who plans the steps: model tool calls or host-orchestrated interpretation | `.autonomousTools` |
-| Semantic matching | How relevant structural declarations are ranked | Standard hybrid, lexical fallback |
+| Semantic matching | How relevant structural declarations are ranked | None; optional AI service |
 | Structural encoding | How the document shape and read results are represented | Compact JSON Schema |
 | Traversal | Which structural declarations are exposed | `.all` |
 | Method authorization | Which semantic methods may be executed, and in which mode | Deny all |
 
-A useful configuration for evaluating bounded local models is guided reasoning with lexical matching:
+A configuration for guided reasoning without semantic retrieval:
 
 ```swift
 let configuration = SBJAIConfiguration(
@@ -93,7 +95,7 @@ let configuration = SBJAIConfiguration(
     documentName: "Recipe",
     reasoning: .init(
         strategy: .guided,
-        semanticMatching: SBJAILexicalSemanticMatching()
+        semanticMatching: SBJAINoSemanticMatching()
     )
 )
 ```
@@ -102,12 +104,11 @@ This is an example, not a claim that any strategy is universally most accurate. 
 
 ## Documentation
 
-- [Implementation adherence review](Documentation/AdherenceReview.md): responsibility boundaries, workflow instructions and known implementation gaps.
 - [Integration and public interfaces](Documentation/PublicInterfaces.md): factories, configuration, lifecycle, presentation, model availability and persistence.
 - [External commands](Documentation/ExternalCommands.md): host-owned equipment resolution, command review, dispatch and acknowledgment.
 - [Semantic methods](Documentation/SemanticMethods.md): parameterized calculations, method nomenclature, authorization, preview and reviewed operations.
 - [Strategies and architecture](Documentation/Architecture.md): reasoning, structural representation, tool execution and conversation.
-- [Semantic matching](Documentation/SemanticRetrieval.md): lexical and embedding-assisted retrieval, ranking and custom implementations.
+- [Semantic matching](Documentation/SemanticRetrieval.md): optional semantic retrieval and custom implementations.
 - [Communication and auditing](Documentation/CommunicationAudit.md): automatic interaction, authority, complete-turn diagnostics and evaluation.
 - [Context and diagnostics](Documentation/AdaptiveContext.md): large documents, context budgets, inspection and troubleshooting.
 - [Evaluation](Documentation/Evaluation.md): deterministic tests, live comparisons and interpreting measurements.

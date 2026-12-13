@@ -38,7 +38,7 @@ struct SBJAIEvaluationLiveTests {
         progress("Building canonical recipe snapshot")
         let fixture = SBJStructureSampleModel()
         let snapshot = try SBJSemanticReadSnapshot(instance: fixture)
-        let strategies: [any SBJAISemanticMatchingStrategy] = [SBJAILexicalSemanticMatching(), SBJAIHybridSemanticMatching.standard]
+        let strategies: [any SBJAISemanticMatchingStrategy] = [SBJAINoSemanticMatching(), SBJAIEmbeddingSemanticMatching.standard]
         let pantry = try #require(snapshot.declaredName(for: [.field("pantryByID")]))
         let pantryName = try #require(snapshot.declaredName(for: [.field("pantryByID"), .member, .field("value"), .field("name")]))
         let servings = try #require(snapshot.declaredName(for: [.field("servings")]))
@@ -80,7 +80,7 @@ struct SBJAIEvaluationLiveTests {
         var runs: [SBJAIEvaluationComparisonRun] = []
         var retrievalRuns: [SBJAIRetrievalComparisonRun] = []
         defer {
-            let comparison = SBJAIEvaluationComparison(baseline: "lexical", candidate: "apple-sentence+lexical", runs: runs, retrievalRuns: retrievalRuns)
+            let comparison = SBJAIEvaluationComparison(baseline: "none", candidate: "apple-sentence", runs: runs, retrievalRuns: retrievalRuns)
             do {
                 let report = BenchmarkReport(os: ProcessInfo.processInfo.operatingSystemVersionString, requestedRepetitions: repetitions, requestedStrategies: activeStrategies.map(\.name), requestedContexts: retrievalOnly ? [] : modes.map { $0.0 }, requestedInferenceCaseIDs: retrievalOnly ? [] : activeCases.map(\.id) + ((selectedCase == nil || selectedCase == "followup") ? ["followup-1", "followup-2"] : []), requestedRetrievalCaseIDs: retrievalCases.map(\.id), runs: runs, retrievalRuns: retrievalRuns, comparison: comparison)
                 let data = try encoder.encode(report)

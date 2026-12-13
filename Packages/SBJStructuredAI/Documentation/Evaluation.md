@@ -1,5 +1,6 @@
 # Testing and evaluation
 
+
 The normative [Design principles](DesignPrinciples.md) govern this implementation.
 
 The reusable `SBJAIEvaluation` harness accepts application-defined retrieval cases and conversation cases. It does not run automatically, send evaluation data elsewhere, or change the production context policy. No new package dependency is required.
@@ -12,7 +13,7 @@ Run the ordinary package tests first. Live benchmarks are deliberately disabled 
 SBJ_RUN_LIVE_EVALUATION=1 swift test --filter SBJAIEvaluationLiveTests
 ```
 
-With Xcode, set `SBJ_RUN_LIVE_EVALUATION=1` in the test scheme's environment instead. Run the `SBJAIEvaluationLiveTests` suite. The test prints JSON records and summaries to the test console. It uses the canonical recipe sample supplied by SBJStructure in Debug builds. It compares lexical and hybrid retrieval and runs the independent cases plus a two-turn follow-up with each strategy. No model quality threshold is asserted: passing the benchmark means execution completed, not that every model reply was correct.
+With Xcode, set `SBJ_RUN_LIVE_EVALUATION=1` in the test scheme's environment instead. Run the `SBJAIEvaluationLiveTests` suite. The test prints JSON records and summaries to the test console. It uses the canonical recipe sample supplied by SBJStructure in Debug builds. It compares no retrieval and embedding retrieval and runs the independent cases plus a two-turn follow-up with each strategy. No model quality threshold is asserted: passing the benchmark means execution completed, not that every model reply was correct.
 
 To additionally force complete-schema and six-root-outline context delivery:
 
@@ -29,7 +30,7 @@ Progress is written directly to standard error before snapshot construction, eac
 Optional environment variables (alongside `SBJ_RUN_LIVE_EVALUATION=1`):
 
 - `SBJ_EVALUATION_RETRIEVAL_ONLY=1`: skip LLM inference and model availability check.
-- `SBJ_EVALUATION_STRATEGY=lexical` or `apple-sentence+lexical`: run one matching strategy.
+- `SBJ_EVALUATION_STRATEGY=none` or `apple-sentence`: run one matching strategy.
 - `SBJ_EVALUATION_CASE=direct` (or another inference case ID, or `followup`): run only that inference case; retrieval still runs first.
 
 Without filters the suite runs the full comparison. The 90-second per-turn inference timeout is cooperative; it cannot interrupt a synchronous SDK call blocking the main actor. Standalone retrieval has no hard timeout. If progress stops entirely, pause the debugger and inspect the main thread and outstanding SDK work. Cancel the test before starting another live run.
@@ -59,7 +60,7 @@ let data = try JSONEncoder().encode(report)
 
 ## Interpretation
 
-- Retrieval: rank, candidate scores, hit@1/3/5, reciprocal rank, correct rejections and embedding evidence. A hybrid strategy name alone does not establish that embedding assets were available; candidate embedding values provide positive evidence, not a comprehensive asset check.
+- Retrieval: rank, candidate scores, hit@1/3/5, reciprocal rank, correct rejections and embedding evidence. An embedding strategy name alone does not establish that embedding assets were available; candidate embedding values provide positive evidence, not a comprehensive asset check.
 - Tool observations: attempt number, exact submitted key-path components (not a verified canonical location), arguments, outcome and latency. A `toolMatched` flag is a check of the requested tool and exact submitted path, not proof of a correct read or successful mutation. Alternative valid alias paths can fail exact matching. Review outcomes and final responses separately. A provider that does not expose observations is unmeasured, not zero calls.
 - Answer checks are case-insensitive substrings only; they can accept incorrect prose or numbers. Nil means manual evaluation. Ambiguity, optional presence, nested counts, and language appropriateness should be manually reviewed when running these checks; model replies are not deterministic. No LLM judge is used.
 - Proposal checks compare presence and, when supplied, the complete expected change receipt. Rejected proposals do not test approval/commit success. Existing transaction tests cover those separately. Do not interpret a rejection message as a successful write.
@@ -113,13 +114,13 @@ are checkpointed after each scenario, including incomplete runs. Timeout stops f
 because cancelled SDK calls may still unwind; other model errors/unavailability are recorded.
 
 Enable `SBJ_RUN_COMPARATIVE_EVALUATION=1` in the shared Xcode test plan or environment to run `compareModelsAndReasoning()`. All live benchmarks are disabled in the supplied plan. It runs 16 independent expressions plus three conversations (eight
-turns) for each of four system-model configurations: guided/autonomous × lexical/hybrid. The
+turns) for each of four system-model configurations: guided/autonomous × none/embedding. The
 unranked-synonym case suppresses retrieval for the original query, not model-initiated searches.
 The default report is `/tmp/sbj-comparative.json`; override it with `SBJ_MATRIX_REPORT`. A full run can be lengthy. Keep the computer
 awake: elapsed times include time spent suspended, and timeout checks are cooperative.
 
 `SBJ_MATRIX_REPETITIONS` selects 1–10 repetitions (default 1); `SBJ_MATRIX_MATCHING` selects
-`lexical`, `hybrid` or `both` (default both). Private Cloud Compute is not enabled by default;
+`none`, `embedding` or `both` (default both). Private Cloud Compute is not enabled by default;
 `SBJ_MATRIX_ALLOW_PCC=1` explicitly opts in to the existing PCC backend in addition to the
 system model. The fixture is synthetic but the PCC model can use cloud processing. The URL-based Core AI loader is not implemented; inject a compatible model or backend instead.
 Other providers can supply a factory through the matrix API using `SBJAIAvailability` with an
@@ -151,7 +152,7 @@ Evaluate interpretation accuracy separately from host conformance. A structurall
 
 Keep actor contract tests separate from live model comprehension. For scripted decisions, verify empty retrieval permits root discovery; an unrelated but structurally valid model selection is executed or denied under the ordinary contract; incompatible operations receive structural diagnostics; and historical addresses remain selectable after fresh hints and recovery expansion under a constrained projection. Verify actual provider-visible rows, not merely host candidates. Exercise full and reduced native instructions and guided/member instruction representations for the common workflow contract. These are required regression criteria, not a claim that all such tests currently exist or pass.
 
-For live evaluation, compare explicit references and follow-ups across providers and with automatic hints omitted where the harness supports it. Record whether the model had the necessary address, whether it requested discovery, its selected operation and address, and the actor outcome separately. Do not treat denial as incorrect intent or a correct typed read as proof of semantic comprehension. Do not repair a live inference failure with host-side pronoun binding or domain-specific heuristics. See [Adherence review](AdherenceReview.md).
+For live evaluation, compare explicit references and follow-ups across providers and with automatic hints omitted where the harness supports it. Record whether the model had the necessary address, whether it requested discovery, its selected operation and address, and the actor outcome separately. Do not treat denial as incorrect intent or a correct typed read as proof of semantic comprehension. Do not repair a live inference failure with host-side pronoun binding or domain-specific heuristics.
 
 ## Instruction regression evaluation
 

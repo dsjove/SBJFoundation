@@ -10,6 +10,7 @@ import SBJLocalization
 public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
     public let assistant: any SBJAssistantPresenting
     @State private var draft = SBJAssistantDraft()
+    private let vocabulary: SBJAssistantVocabulary
     private let options: SBJAssistantViewOptions
     private let header: Header
     private let inputAccessory: InputAccessory
@@ -22,12 +23,14 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
     public init(
         assistant: any SBJAssistantPresenting,
         options: SBJAssistantViewOptions = .init(),
+        vocabulary: SBJAssistantVocabulary = .init(),
         @ViewBuilder header: () -> Header,
         @ViewBuilder inputAccessory: () -> InputAccessory
     ) {
         self.assistant = assistant
         _availability = State(initialValue: assistant.availabilityState)
         self.options = options
+        self.vocabulary = vocabulary
         self.header = header()
         self.inputAccessory = inputAccessory()
     }
@@ -50,7 +53,7 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
                 VStack(spacing: 0) {
                     SBJAssistantAvailabilityView(state: availability,
                                                  providerName: assistant.availabilityProviderName,
-                                                 message: assistant.availabilityMessage(for: availability))
+                                                 message: assistant.availabilityMessage(for: availability), vocabulary: vocabulary)
                     commandStatus
                 }
             }
@@ -60,14 +63,15 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
             SBJAssistantFeedbackView(
                 feedback: assistant.feedback,
                 turnID: assistant.currentTurnID,
-                revision: assistant.feedbackRevision
+                revision: assistant.feedbackRevision,
+                vocabulary: vocabulary
             )
         }
-        .alert(N.resetConfirmationTitle.title, isPresented: $showResetConfirmation) {
-            Button(N.reject.title, role: .cancel) { }
-            Button(N.newSession.title, role: .destructive) { startNewSession() }
+        .alert(vocabulary.resetConfirmationTitle.title, isPresented: $showResetConfirmation) {
+            Button(vocabulary.reject.title, role: .cancel) { }
+            Button(vocabulary.newSession.title, role: .destructive) { startNewSession() }
         } message: {
-            Text(N.resetConfirmationMessage.title)
+            Text(vocabulary.resetConfirmationMessage.title)
         }
         .onChange(of: canReset) { _, enabled in
             if !enabled { showResetConfirmation = false }
@@ -94,7 +98,7 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
     private var chatBody: some View {
         VStack(spacing: 0) {
             header
-            SBJAssistantTranscriptView(messages: assistant.messages,
+            SBJAssistantTranscriptView(vocabulary: vocabulary, messages: assistant.messages,
                                        pendingProposal: assistant.pendingProposal,
                                        diagnostics: options.hasDiagnostics ? assistant.frameworkDiagnostics : [],
                                        audit: options.hasDiagnostics ? assistant.communicationAudit : [],
@@ -113,16 +117,16 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
             commandStatus
             if assistant.isCommitting { ProgressView() }
             Divider()
-            SBJAssistantComposer(draft: draft, inputFocused: $inputFocused, speech: speech,
+            SBJAssistantComposer(vocabulary: vocabulary, draft: draft, inputFocused: $inputFocused, speech: speech,
                                  options: options,
                                  showFeedback: { showFeedback = true },
-                                 transcript: options.hasShareDialog ? assistant.exportText(vocabulary: N) : "",
+                                 transcript: options.hasShareDialog ? assistant.exportText(vocabulary: vocabulary) : "",
                                  canShare: options.hasShareDialog && (!assistant.messages.isEmpty || !assistant.communicationAudit.isEmpty || !assistant.frameworkDiagnostics.isEmpty),
                                  canEdit: assistant.isActive && assistant.canSubmit && !assistant.isResponding,
                                  canStartNewSession: canReset,
                                  startNewSession: { if canReset { showResetConfirmation = true } },
                                  inputAccessory: inputAccessory,
-                                 displayError: assistant.displayError, send: send)
+                                 send: send)
         }
         .onChange(of: assistant.isActive) { _, active in
             if !active {
@@ -132,6 +136,11 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
         }
         .onChange(of: assistant.isResponding) { _, responding in
             if responding { speech.stop() }
+        }
+        .onChange(of: speech.errorMessage) { _, error in
+            guard let error, options.hasMicrophoneToggle else { return }
+            assistant.reportError(error)
+            speech.clearError()
         }
         .onChange(of: speech.transcript) { _, transcript in
             if !transcript.isEmpty { draft.text = transcript }
@@ -152,12 +161,10 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
         inputFocused = assistant.canSubmit
     }
 
-    @Environment(\.assistantVocabulary) private var N
-
     @ViewBuilder
     private var commandStatus: some View {
         if let commands = assistant.commands {
-            SBJAICommandStatusView(execution: commands, reviewOwner: assistant.currentTurnID,
+            SBJAICommandStatusView(vocabulary: vocabulary, execution: commands, reviewOwner: assistant.currentTurnID,
                 canDispatch: availability.canChat && assistant.isActive && !assistant.isResponding && !assistant.isCommitting && assistant.pendingProposal == nil,
                 displayError: assistant.displayError)
         }
@@ -165,22 +172,22 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
 
     private func approvalView(_ proposal: SBJStructuralChangeSummary) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(N.approveTitle)
+            Label(vocabulary.approveTitle)
                 .font(.headline)
-            SBJAssistantChangeReviewView(proposal: proposal)
+            SBJAssistantChangeReviewView(vocabulary: vocabulary, proposal: proposal)
             HStack(spacing: 10) {
                 Spacer()
-                Button(N.reject.title, role: .cancel) { assistant.reject() }
-                    .accessibility(N.reject)
+                Button(vocabulary.reject.title, role: .cancel) { assistant.reject() }
+                    .accessibility(vocabulary.reject)
                     .buttonStyle(.bordered)
                     .disabled(assistant.isCommitting)
-                Button(N.approve.title) { assistant.approve() }
-                    .accessibility(N.approve)
+                Button(vocabulary.approve.title) { assistant.approve() }
+                    .accessibility(vocabulary.approve)
                     .buttonStyle(.borderedProminent)
                     .disabled(!assistant.isActive || !assistant.canApprove || assistant.isCommitting)
             }
             if !assistant.canApprove {
-                Text(N.readOnly.title).font(.caption).foregroundStyle(.secondary)
+                Text(vocabulary.readOnly.title).font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding()
@@ -189,7 +196,7 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
 
     private func send() {
         guard canSend else { return }
-        let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = draft.text
         assistant.submit(text)
         draft.text = ""
     }
@@ -197,8 +204,8 @@ public struct SBJAssistantView<Header: View, InputAccessory: View>: View {
 
 /// No host-provided header or accessory is required for basic conversations.
 public extension SBJAssistantView where Header == EmptyView, InputAccessory == EmptyView {
-    init(assistant: any SBJAssistantPresenting, options: SBJAssistantViewOptions = .init()) {
-        self.init(assistant: assistant, options: options) {
+    init(assistant: any SBJAssistantPresenting, options: SBJAssistantViewOptions = .init(), vocabulary: SBJAssistantVocabulary = .init()) {
+        self.init(assistant: assistant, options: options, vocabulary: vocabulary) {
             EmptyView()
         } inputAccessory: {
             EmptyView()

@@ -7,6 +7,8 @@ import Testing
 @Suite("Comparative recipe evaluation (opt-in)", .serialized)
 @MainActor
 struct SBJAIEvaluationMatrixLiveTests {
+    private enum FixtureError: Error { case invalidCount }
+
     // Suppress automatic retrieval for the same unranked question used by the
     // earlier guided benchmark. Other queries, including model searches, work normally.
     private struct UnrankedControl: SBJAISemanticMatchingStrategy {
@@ -41,7 +43,7 @@ struct SBJAIEvaluationMatrixLiveTests {
         @MainActor
         func mutation(_ id: String, _ question: String, _ value: String) throws -> Pair {
             let path = ["Servings"]
-            let count = try #require(Int(value))
+            guard let count = Int(value) else { throw FixtureError.invalidCount }
             let changes = [SBJAIEvaluationProposedChange(field: "Servings", oldValue: "4", proposedValue: value),
                 .init(field: "Total recipe calories", oldValue: "1680", proposedValue: String(count * 420))]
             return (.init(id: id, prompt: question, expectedTool: "mutateValue", expectedPath: path, expectedAnswer: nil, expectsProposal: true, expectedProposedChanges: changes),
@@ -83,7 +85,7 @@ struct SBJAIEvaluationMatrixLiveTests {
         ]
         let scenarios = independent.map { scenario($0.0.id, [$0]) } + followups
         let requestedMatching = environment["SBJ_MATRIX_MATCHING"] ?? "both"
-        let matching: [any SBJAISemanticMatchingStrategy] = requestedMatching == "lexical" ? [SBJAILexicalSemanticMatching()] : requestedMatching == "hybrid" ? [SBJAIHybridSemanticMatching.standard] : [SBJAILexicalSemanticMatching(), SBJAIHybridSemanticMatching.standard]
+        let matching: [any SBJAISemanticMatchingStrategy] = requestedMatching == "none" ? [SBJAINoSemanticMatching()] : requestedMatching == "embedding" ? [SBJAIEmbeddingSemanticMatching.standard] : [SBJAINoSemanticMatching(), SBJAIEmbeddingSemanticMatching.standard]
         let models: [(String, SBJLanguageModelSelection)] = environment["SBJ_MATRIX_ALLOW_PCC"] == "1" ? [("apple-system", .system), ("apple-private-cloud-compute", .privateCloudCompute)] : [("apple-system", .system)]
         let policies: [(String, SBJAIReasoningStrategy)] = [("guided", .guided), ("autonomous", .autonomousTools)]
         var configs: [SBJAIEvaluationConfiguration] = []

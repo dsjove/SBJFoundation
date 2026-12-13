@@ -3,6 +3,9 @@ import Foundation
 /// Request-local index of addressable collection members from an immutable snapshot.
 /// It contains identities, not arbitrary scalar values. Declaration paths retain
 /// their wildcards; concrete collection paths preserve enclosing member keys.
+/// Architecture: Deterministic boundary: enumerate snapshot-bound identities and
+/// realize explicit structured selections. Do not extract member names from human
+/// expressions or free-form model concepts. Preserve enumeration and realization.
 struct SBJAIRuntimeMemberIndex: Sendable {
     typealias Match = SBJAIInterpretationRequest.MemberCandidate
 
@@ -90,22 +93,32 @@ struct SBJAIRuntimeMemberIndex: Sendable {
         return index
     }
 
-    /// Retrieve name/key candidates using the same bounded phrase similarity as
-    /// declared keys. This is a retrieval prefilter, not member resolution.
-    func matches(_ expression: String) -> [Match] {
-        let words = Array(SBJAILexicalSemanticMatching.queryWords(expression).prefix(256))
-        let ranked = identities.enumerated().compactMap { offset, identity -> (Int, Double, Match)? in
-            let ordinal = identity.isArray && identity.key.hasPrefix("@") && Int(identity.key.dropFirst()) != nil
-            let keyScore = ordinal ? (SBJAILexicalSemanticMatching.containsLiteralOrdinal(expression, key: identity.key) ? 1.0 : 0.0) : SBJAILexicalSemanticMatching.phraseSimilarity(words, identity.key)
-            let titleScore = identity.title.map { title in
-                ordinal && title == "Item " + String(identity.key.dropFirst()) ? 0 : SBJAILexicalSemanticMatching.phraseSimilarity(words, title)
-            } ?? 0
-            let score = max(keyScore, titleScore)
-            guard score > 0 else { return nil }
-            return (offset, score, .init(collectionPath: identity.collectionPath, resolvedCollectionPath: identity.resolvedCollectionPath,
-                key: identity.key, title: identity.title, matchesKey: keyScore == 1, matchesTitle: titleScore == 1))
+    /// Enumerated identities, not matches inferred from a human expression.
+    var members: [Match] {
+        identities.map { identity in
+            .init(collectionPath: identity.collectionPath, resolvedCollectionPath: identity.resolvedCollectionPath,
+                  key: identity.key, title: identity.title, matchesKey: false, matchesTitle: false)
         }
-        return ranked.sorted { $0.1 == $1.1 ? $0.0 < $1.0 : $0.1 > $1.1 }.map { $0.2 }
+    }
+
+    /// Recover the identities referred to by service-selected concrete addresses.
+    func members(for candidates: [SBJAISemanticIndex.Candidate]) -> [Match] {
+        members.filter { member in
+            candidates.contains { candidate in
+                candidate.path.starts(with: member.collectionPath + ["*"]) &&
+                candidate.selectedPath.starts(with: member.resolvedCollectionPath + [member.key])
+            }
+        }
+    }
+
+    /// Bounded structural input for an optional AI service. No text-based prefilter.
+    @concurrent
+    func retrievalAddresses(index: SBJAISemanticIndex, strategy: any SBJAISemanticMatchingStrategy) async throws -> [SBJAISemanticIndex.Address] {
+        guard !(strategy is SBJAINoSemanticMatching) else { return [] }
+        try SBJAIGuidedDeadline.check()
+        let result = addresses(matches: members, index: index)
+        try SBJAIGuidedDeadline.check()
+        return result
     }
 
     /// Historical references are candidate data, never a binding inferred from prose.
@@ -162,7 +175,7 @@ struct SBJAIRuntimeMemberIndex: Sendable {
         }
         for match in matches {
             for template in index.entries {
-                if result.count >= 4096 { return result }
+                if result.count >= 4096 || Task.isCancelled || (SBJAIGuidedDeadline.deadline.map { ContinuousClock.now >= $0 } ?? false) { return result }
                 guard let path = match.realizing(template.path), seen.insert(path).inserted else { continue }
                 let bound = template.memberPositions.filter { $0 <= match.collectionPath.count + 1 }
                 let remaining = template.memberPositions.filter { !bound.contains($0) }
@@ -170,8 +183,7 @@ struct SBJAIRuntimeMemberIndex: Sendable {
                 var primary = template.primaryName
                 var aliases = template.aliases
                 var source = template.sourceName
-                // Preserve the semantic path order for embedding as well as
-                // lexical matching. A realized key occupies exactly the same
+                // Preserve the semantic path order for embedding for delegated retrieval. A realized key occupies exactly the same
                 // position as a declared ancestor, not a supplemental hint.
                 for position in 1...path.count {
                     let component = path[position - 1]

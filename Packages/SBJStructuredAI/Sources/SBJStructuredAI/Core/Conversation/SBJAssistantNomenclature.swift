@@ -52,6 +52,7 @@ public enum SBJAssistantNomenclature: SBJNomenclatureSet {
         "availabilityUnknown": .init(title: "Assistant Unavailable", summary: "The assistant is unavailable. Please try again later.", symbol: .system("exclamationmark.circle")),
         "speechPermissionDenied": .init(title: "Speech recognition permission was denied."),
         "microphonePermissionDenied": .init(title: "Microphone permission was denied."),
+        "audioInputUnavailable": .init(title: "No valid microphone input format is available."),
         "speechUnavailable": .init(title: "Speech recognition is unavailable."),
         "shareSubject": .init(title: "Assistant conversation"),
         "shareMessage": .init(title: "Conversation and diagnostics exported from SBJStructuredAI"),

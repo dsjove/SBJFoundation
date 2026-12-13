@@ -118,11 +118,16 @@ struct SBJAICommandExecutionTests {
         try execution.propose(selection, isCurrent: { true })
         let review = try #require(execution.pendingReview)
         try execution.approve(id: selection.id)
-        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(30))
         while execution.state == .awaitingAcknowledgment(review) && ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(5))
         }
-        guard case .uncertain = execution.state else { Issue.record("Expected acknowledgment timeout"); return }
+        guard case .uncertain(let pending, let reason) = execution.state else {
+            Issue.record("Expected acknowledgment timeout; actual state: \(execution.state)")
+            return
+        }
+        #expect(pending == review)
+        #expect(reason == "Acknowledgment timed out; execution is unknown.")
         #expect(device.dispatches.count == 1)
         device.completions[0](.indeterminate("Transport unavailable"))
         if case .uncertain = execution.state {} else { Issue.record("Indeterminate acknowledgment resolved the command") }

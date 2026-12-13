@@ -1,5 +1,6 @@
 # External commands
 
+
 External commands operate on live systems rather than on candidate documents. They never run as a structural method invocation, calculation, document preview, setter or persistence transaction. The host owns physical safety, permissions, interlocks, addressing and authoritative equipment acknowledgments.
 
 ## Declare and authorize

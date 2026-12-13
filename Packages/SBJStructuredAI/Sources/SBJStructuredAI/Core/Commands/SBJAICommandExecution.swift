@@ -214,9 +214,10 @@ public final class SBJAICommandExecution {
         }
         approvalCheck = nil
         state = .awaitingAcknowledgment(request)
-        let timeout = self.timeout
+        // Anchor the timeout before dispatch, not when the scheduled task starts.
+        let deadline = ContinuousClock.now.advanced(by: timeout)
         deadlineTask = Task { [weak self] in
-            do { try await Task.sleep(for: timeout) } catch { return }
+            do { try await ContinuousClock().sleep(until: deadline) } catch { return }
             self?.markUncertain(id: id, reason: "Acknowledgment timed out; execution is unknown.")
         }
         if auditObserver?.id == request.id { auditObserver?.record("Calling the host dispatch handler.", "command awaiting acknowledgment") }

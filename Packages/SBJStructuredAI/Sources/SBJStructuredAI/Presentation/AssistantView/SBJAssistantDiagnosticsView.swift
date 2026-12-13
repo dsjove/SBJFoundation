@@ -3,7 +3,8 @@ import SBJLocalization
 
 @MainActor
 struct SBJAssistantDiagnosticsView: View {
-    @Environment(\.assistantVocabulary) private var N
+    let vocabulary: SBJAssistantVocabulary
+
     let lines: [String]
     let audit: [SBJAssistantAuditTurn]
     let isResponding: Bool
@@ -25,42 +26,42 @@ struct SBJAssistantDiagnosticsView: View {
             Button {
                 showsFrameworkDiagnostics.toggle()
             } label: {
-                Label(N.backendDiagnostics)
+                Label(vocabulary.backendDiagnostics)
                     .font(.caption)
                     .padding(.horizontal, 8)
                     .frame(minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            .accessibility(N.backendDiagnostics)
+            .accessibility(vocabulary.backendDiagnostics)
             if showsFrameworkDiagnostics {
                 if canPrintInstructions {
                     Button(action: printInstructions) {
-                        Label(N.printInstructions)
+                        Label(vocabulary.printInstructions)
                             .font(.caption)
                             .padding(.horizontal, 8)
                             .frame(minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
-                    .accessibility(N.printInstructions)
+                    .accessibility(vocabulary.printInstructions)
                 }
                 if !audit.isEmpty {
-                    Text(N.auditPrivacy.title).font(.caption).foregroundStyle(.secondary)
+                    Text(vocabulary.auditPrivacy.title).font(.caption).foregroundStyle(.secondary)
                     ForEach(Array(audit.enumerated().reversed()), id: \.element.id) { index, turn in
                         DisclosureGroup {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("\(turn.startedAt.formatted()) · \(turn.provider) · \(turn.strategy) · revision \(turn.documentRevision)")
                                     .font(.caption2).foregroundStyle(.secondary)
                                 diagnosticText("Turn: \(turn.id)\n\(turn.build)")
-                                DisclosureGroup(N.auditEvents.title) {
+                                DisclosureGroup(vocabulary.auditEvents.title) {
                                     diagnosticText(turn.events.joined(separator: "\n\n"))
                                 }
-                                DisclosureGroup(N.auditDetails.title) {
+                                DisclosureGroup(vocabulary.auditDetails.title) {
                                     diagnosticText(turn.diagnostics.joined(separator: "\n\n"))
                                 }
                                 if let transcript = turn.providerTranscript {
-                                    DisclosureGroup(N.backendTranscript.title) { diagnosticText(transcript) }
+                                    DisclosureGroup(vocabulary.backendTranscript.title) { diagnosticText(transcript) }
                                 }
                             }
                             .padding(.vertical, 4)
@@ -73,7 +74,7 @@ struct SBJAssistantDiagnosticsView: View {
                     }
                 }
                 if (audit.isEmpty || isResponding) && !lines.isEmpty {
-                    DisclosureGroup(N.auditCurrent.title) { diagnosticText(lines.joined(separator: "\n\n")) }
+                    DisclosureGroup(vocabulary.auditCurrent.title) { diagnosticText(lines.joined(separator: "\n\n")) }
                 }
             }
         }

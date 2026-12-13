@@ -3,7 +3,8 @@ import SBJLocalization
 
 @MainActor
 struct SBJAssistantTranscriptView: View {
-    @Environment(\.assistantVocabulary) private var N
+    let vocabulary: SBJAssistantVocabulary
+
     let messages: [SBJAssistantMessage]
     let pendingProposal: SBJStructuralChangeSummary?
     let diagnostics: [String]
@@ -25,17 +26,17 @@ struct SBJAssistantTranscriptView: View {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         if messages.isEmpty {
                             ContentUnavailableView {
-                                Label(N.emptyTitle)
+                                Label(vocabulary.emptyTitle)
                             } description: {
-                                Text(N.emptyDescription.title)
+                                Text(vocabulary.emptyDescription.title)
                             }
                             .frame(maxWidth: .infinity, minHeight: max(0, viewport.size.height - 32))
                         }
                         ForEach(messages) { message in
-                            SBJAssistantMessageView(message: message, pendingProposal: message.id == messages.last?.id ? pendingProposal : nil, showsDiagnostics: showsDiagnostics, displayError: displayError).id(message.id)
+                            SBJAssistantMessageView(vocabulary: vocabulary, message: message, pendingProposal: message.id == messages.last?.id ? pendingProposal : nil, showsDiagnostics: showsDiagnostics, displayError: displayError).id(message.id)
                         }
                         if showsDiagnostics && (!diagnostics.isEmpty || !audit.isEmpty || canPrintInstructions) {
-                            SBJAssistantDiagnosticsView(lines: diagnostics, audit: audit, isResponding: isResponding,
+                            SBJAssistantDiagnosticsView(vocabulary: vocabulary, lines: diagnostics, audit: audit, isResponding: isResponding,
                                                         canPrintInstructions: canPrintInstructions,
                                                         printInstructions: printInstructions)
                         }
@@ -44,10 +45,10 @@ struct SBJAssistantTranscriptView: View {
                         }
                         if isResponding {
                             HStack {
-                                ProgressView(N.thinking.title)
+                                ProgressView(vocabulary.thinking.title)
                                 Spacer()
-                                Button(N.stop.title) { stop() }
-                                    .accessibility(N.stop)
+                                Button(vocabulary.stop.title) { stop() }
+                                    .accessibility(vocabulary.stop)
                                     .buttonStyle(.bordered)
                             }.id("responding")
                         }

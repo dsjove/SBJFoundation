@@ -1,6 +1,10 @@
 import Foundation
 
 /// Selects an instruction representation within the provider's context budget.
+/// Architecture: Bridge resource boundary: choose coherent structural projections
+/// and encoding according to explicit requests and measured capacity. Preserve
+/// discoverability; do not decide relevance from handcrafted interpretation of
+/// the expression.
 @MainActor
 struct SBJAIInstructionPreparation<Root> {
     let contextProvider: SBJAIContext<Root>
@@ -54,6 +58,16 @@ struct SBJAIInstructionPreparation<Root> {
             diagnostics.append("Initial context component sum (estimate): \(total) tokens")
             diagnostics.append("Estimated remaining context: \(capacity - total) tokens")
             if !SBJAIAdaptiveContext.fits(instructions: fullTokens, tools: toolTokens, capacity: capacity) {
+                // Live values are optional context, not structural knowledge.
+                // Preserve the configured schema before falling back to an outline.
+                if structuralEncoding.includeDocumentInInstructions {
+                    let schema = composition.schemaOnly(snapshot: context)
+                    if let measured = try await sbjAIOptionalMetric({ try await backend.instructionTokenCount(for: schema) }),
+                       SBJAIAdaptiveContext.fits(instructions: measured, tools: toolTokens, capacity: capacity) {
+                        return (schema, diagnostics + ["Structure delivery: complete configured schema without optional document snapshot; \(measured) instruction tokens.",
+                            "Estimated remaining context after adaptation: \(capacity - measured - toolTokens) tokens"])
+                    }
+                }
                 // Preserve the entire domain, while reducing only structural context.
                 // The root browser remains available even when no outline fits.
                 for limit in [24, 12, 6, 0] {

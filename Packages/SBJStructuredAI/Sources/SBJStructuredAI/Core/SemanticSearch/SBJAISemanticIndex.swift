@@ -232,7 +232,7 @@ public struct SBJAISemanticIndex: Sendable {
     }
 
     /// Scores are ranking weights, not probabilities. A strategy may return no
-    /// embedding score; lexical retrieval remains available in that case.
+    /// embedding score; structural discovery remains available in that case.
     @concurrent
     public func search(_ query: String, limit: Int,
                        strategy: any SBJAISemanticMatchingStrategy) async throws -> Result {
@@ -242,4 +242,20 @@ public struct SBJAISemanticIndex: Sendable {
 
 public enum SBJAISemanticSearchError: Error, Sendable {
     case invalidScoreCount
+}
+
+
+extension SBJAISemanticIndex {
+    /// Immediate declared children in catalog order, independent of live members.
+    /// An empty path denotes the root. Wildcards are literal template components.
+    func children(of path: [String]) -> [Entry] {
+        entries.filter { $0.path.count == path.count + 1 && $0.path.starts(with: path) }
+    }
+}
+
+extension SBJAISemanticIndex.Entry {
+    /// Declared type spelling for model orientation; not a persistent type identifier.
+    var declaredTypeName: String? {
+        declaration.map { String(describing: $0.unwrappedType) }
+    }
 }

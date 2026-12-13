@@ -8,7 +8,7 @@ struct SBJAIToolExecutorTests {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJSemanticReadFixture())
         let level = String(try #require(snapshot.declaredName(for: [.field("level")])))
         let trace = SBJAIToolTrace()
-        let request = SBJAISessionToolsRequest(snapshot: snapshot, semanticMatching: SBJAILexicalSemanticMatching(), isCurrent: { true },
+        let request = SBJAISessionToolsRequest(snapshot: snapshot, semanticMatching: SBJAINoSemanticMatching(), isCurrent: { true },
                                               structuralEncoding: SBJExpandedKeyPathEncoding(), trace: trace,
                                               leafMutation: { _, _ in "status: denied" }, collectionMutation: { _ in "status: denied" })
         #expect(request.toolIDs.map(\.rawValue) == ["readValue", "readKeys", "readDescription", "readCollectionState", "findPaths", "discoverStructure", "findMembers", "mutateValue", "mutateCollection"])
@@ -24,7 +24,7 @@ struct SBJAIToolExecutorTests {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJSemanticReadFixture())
         let level = String(try #require(snapshot.declaredName(for: [.field("level")])))
         let trace = SBJAIToolTrace()
-        let request = SBJAISessionToolsRequest(snapshot: snapshot, semanticMatching: SBJAILexicalSemanticMatching(), isCurrent: { true },
+        let request = SBJAISessionToolsRequest(snapshot: snapshot, semanticMatching: SBJAINoSemanticMatching(), isCurrent: { true },
             structuralEncoding: SBJExpandedKeyPathEncoding(), trace: trace, leafMutation: { _, _ in "status: denied" }, collectionMutation: { _ in "status: denied" })
         let tools = try request.portableTools(tokenCount: { _ in nil }, contextCapacity: { nil })
         #expect(tools.map { $0.descriptor.name } == ["readValue", "readKeys", "readDescription", "readCollectionState", "findPaths", "discoverStructure", "findMembers", "mutateValue", "mutateCollection"])
@@ -43,7 +43,7 @@ struct SBJAIToolExecutorTests {
         let level = String(try #require(snapshot.declaredName(for: [.field("level")])))
         let encoding = SBJExpandedKeyPathEncoding()
         for current in [true, false] {
-            let context = SBJAIToolContext(snapshot: snapshot, semanticMatching: SBJAILexicalSemanticMatching(), isCurrent: { current }, structuralEncoding: encoding,
+            let context = SBJAIToolContext(snapshot: snapshot, semanticMatching: SBJAINoSemanticMatching(), isCurrent: { current }, structuralEncoding: encoding,
                                            trace: SBJAIToolTrace(), tokenCount: { _ in 11 }, contextCapacity: { 100 })
             let executor = SBJAIToolExecutor(context: context, leafMutation: nil, collectionMutation: nil)
             let result = try await executor.execute(.readValue([level]), diagnosticArguments: level)
@@ -70,7 +70,7 @@ struct SBJAIToolExecutorTests {
 
     @Test func mutationDelegatesToExistingProposalHandlers() async throws {
         let snapshot = try SBJSemanticReadSnapshot(instance: SBJSemanticReadFixture())
-        let request = SBJAISessionToolsRequest(snapshot: snapshot, semanticMatching: SBJAILexicalSemanticMatching(), isCurrent: { true },
+        let request = SBJAISessionToolsRequest(snapshot: snapshot, semanticMatching: SBJAINoSemanticMatching(), isCurrent: { true },
                                               structuralEncoding: SBJExpandedKeyPathEncoding(), trace: SBJAIToolTrace(),
                                               leafMutation: { path, value in path.joined(separator: ".") + "=" + value },
                                               collectionMutation: { $0.operation })

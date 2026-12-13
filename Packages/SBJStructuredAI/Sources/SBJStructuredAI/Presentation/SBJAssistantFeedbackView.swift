@@ -9,7 +9,8 @@ import SBJLocalization
 /// through the explicit ShareLink action; no diagnostics are sent automatically.
 @MainActor
 public struct SBJAssistantFeedbackView: View {
-	@Environment(\.assistantVocabulary) private var N
+
+	private let vocabulary: SBJAssistantVocabulary
 	@Bindable private var feedback: SBJAssistantFeedback
 	@Environment(\.dismiss) private var dismiss
 	private let turnID: UUID
@@ -20,8 +21,10 @@ public struct SBJAssistantFeedbackView: View {
 		feedback: SBJAssistantFeedback,
 		turnID: UUID,
 		revision: Int,
-		title: String? = nil
+		title: String? = nil,
+		vocabulary: SBJAssistantVocabulary = .init()
 	) {
+		self.vocabulary = vocabulary
 		self.feedback = feedback
 		self.turnID = turnID
 		self.revision = revision
@@ -31,9 +34,9 @@ public struct SBJAssistantFeedbackView: View {
 	public var body: some View {
 		NavigationStack {
 			Form {
-				Toggle(N.collectDiagnostics.title, isOn: $feedback.isEnabled)
-                    .accessibility(N.collectDiagnostics)
-				Text(N.privacyDescription.title)
+				Toggle(vocabulary.collectDiagnostics.title, isOn: $feedback.isEnabled)
+                    .accessibility(vocabulary.collectDiagnostics)
+				Text(vocabulary.privacyDescription.title)
 					.font(.caption)
 
 				if feedback.isEnabled {
@@ -47,29 +50,29 @@ public struct SBJAssistantFeedbackView: View {
 					}
 #if !os(tvOS)
 					ShareLink(item: feedback.exportJSON) {
-						Label(N.exportDiagnostics)
+						Label(vocabulary.exportDiagnostics)
 					}
-                    .accessibility(N.exportDiagnostics)
+                    .accessibility(vocabulary.exportDiagnostics)
 #endif
-					Button(N.deleteDiagnostics.title, role: .destructive) {
+					Button(vocabulary.deleteDiagnostics.title, role: .destructive) {
 						feedback.deleteAll()
 					}
-                    .accessibility(N.deleteDiagnostics)
+                    .accessibility(vocabulary.deleteDiagnostics)
 				}
 
-				Section(N.reportMistake.title) {
-					Button(N.wrongField.title) { record(.wrongField) }
-                        .accessibility(N.wrongField)
-					Button(N.wrongIntent.title) { record(.wrongIntent) }
-                        .accessibility(N.wrongIntent)
-					Button(N.wrongValue.title) { record(.wrongValue) }
-                        .accessibility(N.wrongValue)
+				Section(vocabulary.reportMistake.title) {
+					Button(vocabulary.wrongField.title) { record(.wrongField) }
+                        .accessibility(vocabulary.wrongField)
+					Button(vocabulary.wrongIntent.title) { record(.wrongIntent) }
+                        .accessibility(vocabulary.wrongIntent)
+					Button(vocabulary.wrongValue.title) { record(.wrongValue) }
+                        .accessibility(vocabulary.wrongValue)
 				}
 				.disabled(!feedback.isEnabled)
 			}
-			.navigationTitle(title ?? N.feedbackTitle.title)
+			.navigationTitle(title ?? vocabulary.feedbackTitle.title)
 			.toolbar {
-				ToolbarItem { Button(N.done.title) { dismiss() }.accessibility(N.done) }
+				ToolbarItem { Button(vocabulary.done.title) { dismiss() }.accessibility(vocabulary.done) }
 			}
 		}
 		.frame(minWidth: 360, minHeight: 360)

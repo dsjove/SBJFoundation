@@ -8,6 +8,38 @@ import Testing
 @Suite("Guided recipe interpretation (opt-in)", .serialized)
 @MainActor
 struct SBJAIGuidedInterpretationLiveTests {
+    /// Compare representations with the provider tokenizer, without inference.
+    @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["SBJ_RUN_ENCODING_METRICS"] == "1"))
+    func measureStructuralRepresentations() async throws {
+        try #require(SBJAIAvailability.state == .ready)
+        let snapshot = try SBJSemanticReadSnapshot(instance: SBJStructureSampleModel())
+        let model = SystemLanguageModel.default
+        try await model.prepareAssistantModel()
+        let encodings: [any SBJStructuralEncoding] = [
+            SBJYAMLStructuralEncoding(useAnchors: true),
+            SBJYAMLStructuralEncoding(useAnchors: false),
+            SBJJSONSchemaStructuralEncoding(useReferences: true),
+            SBJJSONSchemaStructuralEncoding(useReferences: false),
+            SBJExpandedKeyPathEncoding()
+        ]
+        print("Provider capacity: \(String(describing: try await model.contextCapacity()))")
+        for (index, encoding) in encodings.enumerated() {
+            let schema = encoding.encodeKeyPaths(snapshot)
+            let composition = SBJSessionInstructions(domain: "Recipe", documentName: "recipe", encoding: encoding)
+            let instructions = composition.schemaOnly(snapshot: snapshot)
+            let schemaTokens = try await model.tokenCount(for: schema)
+            let instructionTokens = try await model.tokenCount(for: Instructions { instructions })
+            print("Encoding \(index + 1) \(encoding.name): schema bytes=\(schema.utf8.count), schema tokens=\(String(describing: schemaTokens)), complete instruction tokens=\(String(describing: instructionTokens))")
+        }
+        let request = SBJAIInterpretationRequest(expression: "What is the recipe's name?", domain: "Recipe", index: snapshot.semanticIndex, candidates: [], declarationLimit: 100)
+        for compact in [false, true] {
+            let prompt = try request.prompt(declarations: request.declarations, compact: compact)
+            let tokens = try await model.tokenCount(for: prompt)
+            print("Guided compact=\(compact): rows=\(request.declarations.count), bytes=\(prompt.utf8.count), prompt tokens=\(String(describing: tokens))")
+        }
+    }
+
     private struct Case {
         let id: String
         let expression: String
@@ -81,7 +113,7 @@ struct SBJAIGuidedInterpretationLiveTests {
             try Task.checkCancellation()
             FileHandle.standardError.write(Data("[SBJ guided] Starting \(item.id)\n".utf8))
             let start = Date()
-            let candidates = item.retrieval ? try await snapshot.semanticIndex.search(item.expression, limit: 8, strategy: SBJAILexicalSemanticMatching()).candidates : []
+            let candidates = item.retrieval ? try await snapshot.semanticIndex.search(item.expression, limit: 8, strategy: SBJAIEmbeddingSemanticMatching.standard).candidates : []
             let request = SBJAIInterpretationRequest(expression: item.expression,
                 domain: "A recipe describes ingredients and portions. Doubling a recipe doubles its servings and ingredient quantities.",
                 index: snapshot.semanticIndex, candidates: candidates, declarationLimit: 100)
@@ -138,7 +170,7 @@ struct SBJAIGuidedInterpretationLiveTests {
         if environment["SBJ_GUIDED_TYPED_MUTATION"] == "1" {
             strategy = SBJAppleTypedMutationInterpretation(adapter: adapter)
         } else { strategy = adapter }
-        let matching = SBJAILexicalSemanticMatching()
+        let matching = SBJAIEmbeddingSemanticMatching.standard
         let encoding = SBJJSONSchemaStructuralEncoding()
         let domain = "A recipe describes ingredients and portions. Doubling a recipe doubles its servings and ingredient quantities."
         var results: [ExecutionResult] = []

@@ -3,6 +3,9 @@ import Observation
 import SBJStructure
 
 /// Conversational boundary. Mutation transactions are independent of native tools.
+/// Architecture: Bridge boundary: coordinate communication, lifecycle, context,
+/// explicit decisions and outcomes. Transport linguistic content to AI unchanged;
+/// do not infer semantic relevance or intent.
 @MainActor
 @Observable
 final class SBJAIAssistantCoordinator<Root>: SBJAssistant, SBJAIEvaluationObserving, SBJAIEvaluationConfiguring {
@@ -99,6 +102,10 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistant, SBJAIEvaluationObserv
         self.guidedReasoning = context.configuration.reasoning.strategy.resolve(using: context.backend)
         self.preparation = SBJAISessionPreparation(modelIsPrepared: context.modelIsPrepared)
         self.transaction = SBJAssistantTransaction(document: context.document)
+    }
+
+    func reportError(_ message: String) {
+        messages.append(.init(speaker: .error, text: message))
     }
 
     func displayError(_ message: String) -> String { context.callbacks.displayError(message) }
@@ -330,7 +337,7 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistant, SBJAIEvaluationObserv
             let semanticStarted = ContinuousClock.now
             do { try await self.context.configuration.reasoning.semanticMatching.prepare() }
             catch is CancellationError { throw CancellationError() }
-            catch { try Task.checkCancellation() } // Search can still use lexical matching.
+            catch { try Task.checkCancellation() } // Structural discovery remains available.
             let semanticDuration = semanticStarted.duration(to: .now)
             let preflightStarted = ContinuousClock.now
             let instructionPreparation = SBJAIInstructionPreparation(contextProvider: self.context, evaluationContextMode: self.evaluationContextMode)
@@ -460,11 +467,11 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistant, SBJAIEvaluationObserv
     }
 
     func submit(_ text: String) {
-        let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let question = text
         // Do not accept a new request while a prior native request is active.
         guard !requestState.isResponding else { return }
         synchronize()
-        guard canSubmit, !question.isEmpty, let source = snapshot() else { return }
+        guard canSubmit, !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let source = snapshot() else { return }
         let document: SBJAssistantDocument<Root>
         do { document = try source.detached() }
         catch { messages.append(.init(speaker: .error, text: error.localizedDescription)); return }
@@ -541,7 +548,7 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistant, SBJAIEvaluationObserv
                 latestSession = session
                 self.auditEvent("Native session prepared; context recovery permits at most one retry and never replays a staged mutation.")
                 self.diagnosticsState.tokenDiagnostics.removeAll {
-                    $0.hasPrefix("Latest user question:") || $0.hasPrefix("Latest submitted prompt:") || $0.hasPrefix("Latest retry prompt:") || $0.hasPrefix("Latest input language:") || $0.hasPrefix("Latest automatic retrieval:")
+                    $0.hasPrefix("Latest user question:") || $0.hasPrefix("Latest submitted prompt:") || $0.hasPrefix("Latest retry prompt:") || $0.hasPrefix("Latest automatic retrieval:")
                 }
                 if let questionTokens = try? await self.backend.tokenCount(for: question) {
                     guard self.requestState.generation == request, !Task.isCancelled else { return }
@@ -671,9 +678,8 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistant, SBJAIEvaluationObserv
                   let structure = sessionState.structureContext else { throw CancellationError() }
             let started = ContinuousClock.now
             let memberIndex = try await SBJAIRuntimeMemberIndex.build(snapshot: structure)
-            let matchedMembers = context.configuration.reasoning.automaticRetrievalHints ? Array(memberIndex.matches(question).prefix(24)) : []
-            let historyMatches = memberIndex.history(conversation: history.conversation, snapshot: structure).matches
-            let addresses = memberIndex.addresses(matches: matchedMembers + historyMatches, index: structure.guidedSemanticIndex)
+            let retrieval = context.configuration.reasoning.semanticMatching
+            let addresses = context.configuration.reasoning.automaticRetrievalHints ? try await memberIndex.retrievalAddresses(index: structure.guidedSemanticIndex, strategy: retrieval) : []
             SBJAIGuidedRequestTrace.record("Unified semantic retrieval: \(structure.guidedSemanticIndex.entries.count) templates, \(addresses.count) realized addresses.")
             let candidates: [SBJAISemanticIndex.Candidate]
             if !context.configuration.reasoning.automaticRetrievalHints {
@@ -685,10 +691,8 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistant, SBJAIEvaluationObserv
                     SBJAIGuidedRequestTrace.record("Initial retrieval: \(result.strategy), top 8 requested.")
                 } catch is CancellationError { throw CancellationError() }
                 catch {
-                    SBJAIGuidedRequestTrace.record("Initial retrieval failed; lexical fallback: \(String(describing: error))")
-                    let result = try await structure.guidedSemanticIndex.search(question, limit: 8, strategy: SBJAILexicalSemanticMatching(), addresses: addresses)
-                    candidates = result.candidates
-                    SBJAIGuidedRequestTrace.record("Fallback retrieval: \(result.strategy), top 8 requested.")
+                    SBJAIGuidedRequestTrace.record("Initial semantic retrieval unavailable; use structural discovery: \(String(describing: error))")
+                    candidates = []
                 }
             }
             try SBJAIGuidedDeadline.check()
@@ -818,8 +822,13 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistant, SBJAIEvaluationObserv
                 }
                 try SBJAIGuidedDeadline.check()
                 guard requestState.generation == request, snapshot().map(SBJAIDocumentVersion.init) == version else { throw CancellationError() }
-                let executionResult = outcome.directAnswer == nil ? "Read result (no changes applied): \(outcome.path.joined(separator: " / ")): \(outcome.evidence)" : nil
-                messages.append(.init(speaker: .assistant, text: answer, evidence: outcome.evidencePresentation ?? outcome.evidence, executionResult: executionResult))
+                let pathPrefix = outcome.path.joined(separator: " / ") + ": "
+                // Preserve the original outcome for audit and history. Separate only
+                // the exact host-generated prefix from direct read presentation.
+                let primary = outcome.directAnswer != nil && !outcome.path.isEmpty && answer.hasPrefix(pathPrefix)
+                    ? String(answer.dropFirst(pathPrefix.count)) : answer
+                let executionResult = outcome.directAnswer == nil ? "Read result (no changes applied): \(outcome.evidence)" : nil
+                messages.append(.init(speaker: .assistant, text: primary, evidence: outcome.evidencePresentation ?? outcome.evidence, executionResult: executionResult, keyPath: outcome.path))
                 record(.read, answer: answer)
             case .clarification:
                 messages.append(.init(speaker: .assistant, text: outcome.evidence))
@@ -849,16 +858,20 @@ final class SBJAIAssistantCoordinator<Root>: SBJAssistant, SBJAIEvaluationObserv
     private func augmentedPrompt(_ question: String) async throws -> String {
         try Task.checkCancellation()
         let request = requestState.generation
-        let language = SBJAIAdaptiveContext.language(of: question)
-        diagnosticsState.tokenDiagnostics.append("Latest input language: \(language ?? "undetermined")")
-        guard context.configuration.reasoning.automaticRetrievalHints, let snapshot = sessionState.structureContext, question.utf8.count <= 4096 else { return question }
+        guard context.configuration.reasoning.automaticRetrievalHints,
+              !(context.configuration.reasoning.semanticMatching is SBJAINoSemanticMatching),
+              let snapshot = sessionState.structureContext, question.utf8.count <= 4096 else { return question }
         let retrievalStarted = ContinuousClock.now
         let members = try await SBJAIRuntimeMemberIndex.build(snapshot: snapshot)
-        let addresses = members.addresses(matches: Array(members.matches(question).prefix(24)), index: snapshot.semanticIndex)
+        let addresses = try await members.retrievalAddresses(index: snapshot.semanticIndex, strategy: context.configuration.reasoning.semanticMatching)
         let result: SBJAISemanticIndex.Result
         do { result = try await snapshot.semanticIndex.search(question, limit: 3, strategy: context.configuration.reasoning.semanticMatching, addresses: addresses) }
         catch is CancellationError { throw CancellationError() }
-        catch { result = try await snapshot.semanticIndex.search(question, limit: 3, strategy: SBJAILexicalSemanticMatching(), addresses: addresses) }
+        catch {
+            try Task.checkCancellation()
+            diagnosticsState.tokenDiagnostics.append("Latest automatic retrieval: unavailable; use structural discovery.")
+            return question
+        }
         try Task.checkCancellation()
         guard requestState.generation == request else { throw CancellationError() }
         diagnosticsState.evaluationMetrics.retrievalSeconds = SBJAIEvaluation.seconds(retrievalStarted.duration(to: .now))

@@ -86,7 +86,7 @@ struct SBJExternalBackendTests {
     @Test func externalProviderUsesSharedToolsAndPublicFactory() async throws {
         let document = SBJAssistantDocument(id: "external", revision: 1, content: SBJStructureSampleModel(), isolation: .valueSemantic, allowsEditing: false)
         let result = try await SBJAIAvailability.makeAssistant(document: .readOnly(read: { document }), configuration: .init(languageModel: .backend(ExternalBackend()), domainInstructions: "External test domain.",
-            reasoning: .init(semanticMatching: SBJAILexicalSemanticMatching())))
+            reasoning: .init(semanticMatching: SBJAINoSemanticMatching())))
         let assistant = try #require(result)
         assistant.activate()
         defer { assistant.deactivate() }

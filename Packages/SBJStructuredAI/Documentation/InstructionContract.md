@@ -1,16 +1,6 @@
-# Instruction contract and review
+# Instruction contract
 
-The [Design principles](DesignPrinciples.md) remain normative. This revision changes model-facing instructions, not the interpretation/execution protocol, retrieval, transaction, authorization, document adaptor or application.
-
-## Findings from the preceding build
-
-- The raw guided response to a requested replacement selected `readValue` and supplied a nonempty `value`. The model selected the correct historical row, but the action and argument contradicted each other. This is not evidence of an immutable property or a failed commit.
-- The previous common foundation described responsibilities, but did not explain the actual proposal/confirmation lifecycle. Guided instructions spread operation choice, address selection, history, output formatting and prohibitions across dense paragraphs.
-- Full and reduced native instruction representations separately maintained essentially the same operation guidance. They could drift. Structural encoding instructions could also appear to request schema path lists even for ordinary questions.
-- Apple guided schema guidance already distinguished read and mutation actions, but did not emphasize that mutation requests prepare reviewable candidates. Specialized member, optional typed replacement and synthesis instructions were separate prose paragraphs.
-- Native collection operation descriptions named verbs without specifying each operation's required and unused arguments in one place.
-
-These are instruction design findings. They do not prove that instructions caused a particular model error.
+The [Design principles](DesignPrinciples.md) govern all model-facing stages. The bridge and actor validate structured fields without interpreting human language.
 
 ## Required sequence
 
@@ -29,8 +19,8 @@ The numbered row IDs are local to the actual provider projection. Zero is reserv
 | respond | 0 | detail = response; value empty | Direct answer without document access |
 | requestClarification | 0 | detail = question; value empty | Human clarification |
 | searchStructure | 0 | detail = concept; value empty | Discovery continuation |
-| inspectStructure | parent row or 0 | detail = offset; value empty | Declaration page, continue |
-| discoverMembers | live collection row | detail = offset; value empty | Member page, continue |
+| inspectStructure | parent row or 0 | pageOffset = integer; detail and value empty | Declaration page, continue |
+| discoverMembers | live collection row | pageOffset = integer; detail and value empty | Member page, continue |
 | readValue | value row | short purpose; value empty | Current evidence |
 | readDescription | declaration or method row | short purpose; value empty | Nomenclature and metadata |
 | count | collection or optional row | short purpose; value empty | Count (optional wrapper semantics apply) |
@@ -41,6 +31,8 @@ The numbered row IDs are local to the actual provider projection. Zero is reserv
 | previewMethod | method row with preview intent | ordered JSON argument array | Isolated projected result, not applied |
 | proposeMethod | method row with propose intent | ordered JSON argument array | Reviewed document candidate |
 | proposeCommand | method row with command intent | ordered JSON argument array | Reviewed external command request |
+
+Guided continuation results are exposed as `SBJAIInterpretationRequest.exchange`, with a typed page (path, offset, total, nextOffset, declarations or members), semantic search count or recovery diagnostic. A missing nextOffset marks the final page. Custom strategies may continue to use the legacy feedback string and decimal detail offset; new strategies should use `pageOffset`. Productive discovery does not consume the recovery-failure allowance. Total exchanges, repeated decisions and the cooperative deadline still bound the workflow.
 
 Method instructions are included when the catalog contains methods. Method overload IDs and declared intents establish structural compatibility, not execution authority. Supply every argument, including null for optional nil and [] for zero arguments. Guided reads terminate selection; direct mode presents evidence, compose mode reasons over it. For hypothetical arithmetic request fresh evidence and compose the calculation, not a mutation. General multi-read guided reasoning and guided collection editing remain unsupported. Optional typed replacement extraction is a separate existing strategy; its instructions explain use of fresh evidence for relative changes, without extending the default combined strategy's capabilities.
 
@@ -65,11 +57,3 @@ Canonical collection verbs and arguments are described in `SBJAIToolArgumentGuid
 ## Specialized generation stages and schema guidance
 
 `SBJAIWorkflowInstructions.member`, `.replacement` and `.synthesis` state the limited goal of each stage, the evidence it may use and its result. None performs an operation. Apple `@Guide` descriptions align the action, row ID, replacement/argument value, detail and response mode with the guided request contract. Native field descriptions specify live paths versus metadata paths, pagination and operation-dependent arguments. JSON Schema, YAML and expanded key-path guidance applies schema answer formatting only to schema questions. Domain instructions remain supplied by the application.
-
-## Deferred protocol review
-
-The existing Apple guided adapter normalizes non-mutation `value` to an empty string, normalizes the ID of pathless actions and truncates detail before common validation. No normalization or execution behavior is changed here. If inconsistent raw decisions persist, review validation of operation/argument compatibility before normalization. A structured error can explain which argument is incompatible and let the LLM reconsider the original request. It must not infer a mutation from a nonempty read argument or select a different address. Empty text can be a legitimate scalar replacement; do not reject it categorically. A valid but semantically wrong request remains an LLM evaluation finding.
-
-## Verification scope
-
-Instruction assembly and static operation coverage tests accompany this revision. All Swift source and test files passed syntax parsing. An isolated compiled smoke test of the actual shared/native instruction sources and native tool schemas, with stubbed structural dependencies, passed full/reduced assembly and all nine portable schema serialization checks. Full package testing was attempted but blocked by the Swift 6.4 requirement (available compiler: 6.2.1). Full package type checking, Apple macro expansion, provider token counts and live comprehension remain unverified. See [Evaluation](Evaluation.md).

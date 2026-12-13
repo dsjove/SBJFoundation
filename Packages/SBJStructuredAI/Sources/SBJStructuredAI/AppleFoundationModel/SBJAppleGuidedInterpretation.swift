@@ -23,8 +23,10 @@ private struct SBJAppleReasoningDecision {
     let declarationID: Int
     @Guide(description: "For mutateValue, proposed scalar replacement as text. For method actions, ordered JSON argument array. All other actions require an empty string; a read never takes a replacement.")
     let value: String
-    @Guide(description: "For respond, the actual answer; for requestClarification, the question; for inspectStructure or discoverMembers, a decimal page offset; otherwise a short purpose or search concept. Do not copy declarations")
+    @Guide(description: "For respond, the actual answer; for requestClarification, the question; for inspectStructure or discoverMembers, empty; otherwise a short purpose or search concept. Do not copy declarations")
     let detail: String
+    @Guide(description: "Zero-based page offset for inspectStructure or discoverMembers; 0 initially or returned nextOffset. Omit for other actions.")
+    let pageOffset: Int?
     @Guide(description: "direct for the actual actor result; compose for explanation or reasoning over returned evidence. Neither applies a proposed change.")
     let responseMode: SBJAppleResponseMode
 }
@@ -88,8 +90,8 @@ struct SBJAppleGuidedInterpretation: SBJAIGuidedReasoning {
         let instructionTokens = capacity == nil ? nil : try await model.tokenCount(for: Instructions { instructions })
         let promptTokens = instructionTokens == nil ? nil : try await model.tokenCount(for: prompt)
         if let capacity, let instructionTokens, let promptTokens,
-           instructionTokens + promptTokens > capacity * 3 / 4 {
-            SBJAIGuidedRequestTrace.record("Synthesis preflight rejected: estimated input \(instructionTokens + promptTokens) tokens exceeds reserved budget \(capacity * 3 / 4).")
+           !SBJAppleGuidedBudget(capacity: capacity, responseLimit: 384, structured: false).fits(instructions: instructionTokens, prompt: promptTokens) {
+            SBJAIGuidedRequestTrace.record("Synthesis preflight rejected: estimated input \(instructionTokens + promptTokens) tokens exceeds reserved budget \(SBJAppleGuidedBudget(capacity: capacity, responseLimit: 384, structured: false).inputLimit).")
             throw SBJAIInterpretationError.contextTooSmall
         }
         try SBJAIGuidedDeadline.check()
@@ -130,11 +132,11 @@ struct SBJAppleGuidedInterpretation: SBJAIGuidedReasoning {
         let historicalAddresses: [SBJAIInterpretationRequest.HistoricalAddress]
     }
 
-    private func checkBudget(_ instructions: String, prompt: String, capacity: Int?) async throws {
+    private func checkBudget(_ instructions: String, prompt: String, capacity: Int?, responseLimit: Int) async throws {
         try SBJAIGuidedDeadline.check()
         if let capacity, let a = try await model.tokenCount(for: Instructions { instructions }),
-           let b = try await model.tokenCount(for: prompt), a + b > capacity / 2 {
-            SBJAIGuidedRequestTrace.record("Specialized generation preflight rejected: estimated input \(a + b) tokens exceeds reserved budget \(capacity / 2).")
+           let b = try await model.tokenCount(for: prompt), !SBJAppleGuidedBudget(capacity: capacity, responseLimit: responseLimit, structured: true).fits(instructions: a, prompt: b) {
+            SBJAIGuidedRequestTrace.record("Specialized generation preflight rejected: estimated input \(a + b) tokens exceeds reserved budget \(SBJAppleGuidedBudget(capacity: capacity, responseLimit: responseLimit, structured: true).inputLimit).")
             throw SBJAIInterpretationError.contextTooSmall
         }
     }
@@ -146,7 +148,7 @@ struct SBJAppleGuidedInterpretation: SBJAIGuidedReasoning {
         if !request.conversation.promptData.isEmpty { fields["conversation"] = request.conversation.promptData }
         let input = try JSONEncoder().encode(fields)
         let prompt = String(decoding: input, as: UTF8.self)
-        try await checkBudget(instructions, prompt: prompt, capacity: capacity)
+        try await checkBudget(instructions, prompt: prompt, capacity: capacity, responseLimit: 128)
         try SBJAIGuidedDeadline.check()
         let session = LanguageModelSession(model: model, tools: [], instructions: instructions)
         let options = generationOptions(limit: 128)
@@ -176,39 +178,51 @@ struct SBJAppleGuidedInterpretation: SBJAIGuidedReasoning {
         var visible = request.declarations
         let capacity = try await model.contextCapacity()
         let instructionTokens = try await model.tokenCount(for: Instructions { request.instructions })
-        var prompt = try request.prompt(declarations: visible)
+        var compact = false
+        var prompt = try request.prompt(declarations: visible, compact: compact)
         var measuredPromptTokens: Int?
         if let capacity, let instructionTokens {
-            SBJAIGuidedRequestTrace.record("Interpretation preflight input-token budget: \(capacity / 2) of reported capacity \(capacity).")
+            let budget = SBJAppleGuidedBudget(capacity: capacity, responseLimit: 384, structured: true)
+            SBJAIGuidedRequestTrace.record("Interpretation preflight input-token budget: \(budget.inputLimit) of reported capacity \(capacity); reserved \(budget.reserve) including requested output (384); hidden overhead not measured.")
             // Reserve half for guided schema, generation and provider overhead.
             // Actual schema cost is not reported by this preflight.
             while true {
                 try SBJAIGuidedDeadline.check()
                 guard let tokens = try await model.tokenCount(for: prompt) else { break }
-                if tokens + instructionTokens <= capacity / 2 { measuredPromptTokens = tokens; break }
+                SBJAIGuidedRequestTrace.record("Projection trial: \(visible.count) rows; compact=\(compact); prompt=\(tokens) tokens; instructions=\(instructionTokens) tokens; input limit=\(budget.inputLimit).")
+                if budget.fits(instructions: instructionTokens, prompt: tokens) { measuredPromptTokens = tokens; break }
                 guard !visible.isEmpty else {
-                    SBJAIGuidedRequestTrace.record("guided.interpretation preflight rejected before submission: even an empty declaration projection requires \(tokens + instructionTokens) input tokens; reserved budget \(capacity / 2).")
+                    SBJAIGuidedRequestTrace.record("guided.interpretation preflight rejected before submission: even an empty declaration projection requires \(tokens + instructionTokens) input tokens; reserved budget \(budget.inputLimit).")
                     throw SBJAIInterpretationError.contextTooSmall
                 }
-                let removable = visible.indices.filter { !request.isRequired(visible[$0]) }
-                guard !removable.isEmpty else {
-                    SBJAIGuidedRequestTrace.record("Preflight rejected: required reference or discovery rows cannot fit.")
-                    throw SBJAIInterpretationError.contextTooSmall
+                if !compact {
+                    compact = true
+                    SBJAIGuidedRequestTrace.record("Interpretation projection: compact metadata before removing addresses.")
+                } else {
+                    let reduced = request.reducingProjection(visible, by: max(1, visible.count / 4))
+                    guard reduced.count < visible.count else {
+                        SBJAIGuidedRequestTrace.record("Preflight rejected: required reference, discovery or navigation rows cannot fit.")
+                        throw SBJAIInterpretationError.contextTooSmall
+                    }
+                    visible = reduced
                 }
-                for i in removable.suffix(max(1, visible.count / 4)).reversed() { visible.remove(at: i) }
-                prompt = try request.prompt(declarations: visible)
+                prompt = try request.prompt(declarations: visible, compact: compact)
             }
         }
         try SBJAIGuidedDeadline.check()
         SBJAIGuidedRequestTrace.record("Provider projection after budgeting: \(visible.count) of \(request.declarations.count) host declarations (\(request.catalogCount) catalog total); \(request.declarations.count - visible.count) removed.")
+        SBJAIGuidedRequestTrace.recordJSON("Actual provider projection addresses in ID order", visible.map(\.address))
+        SBJAIGuidedRequestTrace.record("Projection representation: numbered JSON rows; compact=\(compact); prompt UTF-8 bytes=\(prompt.utf8.count).")
         let session = LanguageModelSession(model: model, tools: [], instructions: request.instructions)
         let generated = try await SBJAIGuidedRequestTrace.generate("guided.interpretation", instructions: request.instructions, prompt: prompt, capacity: capacity, promptTokens: measuredPromptTokens, instructionTokens: instructionTokens) {
             try await session.respond(to: prompt, generating: SBJAppleReasoningDecision.self, options: generationOptions(limit: 384)).content
         }
-        SBJAIGuidedRequestTrace.record("Raw decoded model decision: responseMode=\(generated.responseMode.rawValue), action=\(generated.action.rawValue), declarationID=\(generated.declarationID), value=\(String(reflecting: generated.value)), detail=\(String(reflecting: generated.detail))")
+        SBJAIGuidedRequestTrace.record("Raw decoded model decision: responseMode=\(generated.responseMode.rawValue), action=\(generated.action.rawValue), declarationID=\(generated.declarationID), value=\(String(reflecting: generated.value)), detail=\(String(reflecting: generated.detail)), pageOffset=\(String(describing: generated.pageOffset))")
         try SBJAIGuidedDeadline.check()
         guard let action = SBJAIReasoningDecision.Action(rawValue: generated.action.rawValue) else { throw SBJAIInterpretationError.incompatibleOperation }
-        let purpose = String(generated.detail.prefix(action == .respond || action == .requestClarification ? 1200 : 240))
+        let discovery = action == .inspectStructure || action == .discoverMembers
+        let purpose = discovery ? "" : String(generated.detail.prefix(action == .respond || action == .requestClarification ? 1200 : 240))
+        let pageOffset = discovery ? (generated.pageOffset ?? 0) : nil
         let value = action == .mutateValue || action.methodIntent != nil ? generated.value : ""
         // A pathless action does not refer to a declaration, even when a model
         // echoes a contextual row number. Preserve the raw ID in diagnostics.
@@ -243,7 +257,7 @@ struct SBJAppleGuidedInterpretation: SBJAIGuidedReasoning {
                 let memberInstructionTokens = capacity == nil ? nil : try await model.tokenCount(for: Instructions { memberInstructions })
                 let memberPromptTokens = memberInstructionTokens == nil ? nil : try await model.tokenCount(for: memberPrompt)
                 if let capacity, let instructions = memberInstructionTokens,
-                   let tokens = memberPromptTokens, instructions + tokens > capacity / 2 {
+                   let tokens = memberPromptTokens, !SBJAppleGuidedBudget(capacity: capacity, responseLimit: 96, structured: true).fits(instructions: instructions, prompt: tokens) {
                     throw SBJAIInterpretationError.contextTooSmall
                 }
                 try SBJAIGuidedDeadline.check()
@@ -258,7 +272,7 @@ struct SBJAppleGuidedInterpretation: SBJAIGuidedReasoning {
                 guard member.expression.utf8.count <= 512, !member.expression.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, member.expression != "*" else { throw SBJAIInterpretationError.invalidSelectors }
             }
             let decision = try request.numberedDecision(action: action, declarationID: id,
-                members: members, value: value, detail: purpose, responseMode: SBJAIReasoningDecision.ResponseMode(rawValue: generated.responseMode.rawValue), exactMemberPositions: exactMemberPositions, visible: visible)
+                members: members, value: value, detail: purpose, responseMode: SBJAIReasoningDecision.ResponseMode(rawValue: generated.responseMode.rawValue), exactMemberPositions: exactMemberPositions, visible: visible, pageOffset: pageOffset)
             try request.validate(decision, visible: visible)
             return .init(declarationID: generated.declarationID, rawMembers: members, decision: decision,
                          visiblePaths: visible.map(\.address), promptTokens: promptTokens, instructionTokens: instructionTokens, validationError: nil)
@@ -266,7 +280,7 @@ struct SBJAppleGuidedInterpretation: SBJAIGuidedReasoning {
         catch let error as SBJAIGuidedDeadline.Expired { throw error }
         catch {
             return .init(declarationID: generated.declarationID, rawMembers: members,
-                         decision: .init(action: action, path: path, selectors: [], value: value, detail: purpose),
+                         decision: .init(action: action, path: path, selectors: [], value: value, detail: purpose, pageOffset: pageOffset),
                          visiblePaths: visible.map(\.address), promptTokens: promptTokens,
                          instructionTokens: instructionTokens, validationError: String(describing: error))
         }

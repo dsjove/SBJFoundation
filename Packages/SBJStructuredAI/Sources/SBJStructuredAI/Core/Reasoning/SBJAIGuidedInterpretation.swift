@@ -1,11 +1,18 @@
 import Foundation
 
 /// Experimental interpretation boundary. Produces decisions, never executes them.
+/// Architecture: Semantic boundary: delegate linguistic interpretation,
+/// references and operation selection to AI. Do not implement handcrafted parsing
+/// or semantic repair in conformers, actor or bridge. Decisions do not establish
+/// authority or factual correctness.
 @MainActor
 public protocol SBJAIInterpretationStrategy {
     func interpret(_ request: SBJAIInterpretationRequest) async throws -> SBJAIReasoningDecision
 }
 
+/// Architecture: Structured AI decision, not a statement of authority or
+/// evidence. Resolve only explicit identifiers/selectors; free-form detail is not
+/// an instruction to infer a different operation.
 public struct SBJAIReasoningDecision: Codable, Sendable, Equatable {
     public enum Action: String, Codable, Sendable {
         case readValue, readDescription, count, presence, list, mutateValue
@@ -24,6 +31,7 @@ public struct SBJAIReasoningDecision: Codable, Sendable, Equatable {
     }
     public struct Selector: Codable, Sendable, Equatable {
         public let position: Int
+        /// Explicit model-selected identifier or title; never a human sentence.
         public let expression: String
         /// A selected concrete address supplies exact keys, not display-name queries.
         public let exactKey: Bool?
@@ -43,14 +51,21 @@ public struct SBJAIReasoningDecision: Codable, Sendable, Equatable {
     public let responseMode: ResponseMode?
     /// The selected address row, including any still-unresolved slots.
     public let selectedAddress: [String]?
+    /// Typed zero-based discovery offset. Nil permits older strategy adapters.
+    public let pageOffset: Int?
     /// Explicit discovery protocol argument, not a parsed human expression.
     func discoveryOffset() throws -> Int {
+        if let pageOffset {
+            guard pageOffset >= 0, detail.isEmpty else { throw SBJAIInterpretationError.invalidArguments }
+            return pageOffset
+        }
+        // Compatibility with existing custom strategy wire contracts.
         if detail.isEmpty { return 0 }
         guard let offset = Int(detail), offset >= 0 else { throw SBJAIInterpretationError.invalidArguments }
         return offset
     }
     public enum ResponseMode: String, Codable, Sendable { case direct, compose }
-    public init(action: Action, path: [String], selectors: [Selector], value: String, detail: String, responseMode: ResponseMode? = nil, selectedAddress: [String]? = nil) {
+    public init(action: Action, path: [String], selectors: [Selector], value: String, detail: String, responseMode: ResponseMode? = nil, selectedAddress: [String]? = nil, pageOffset: Int? = nil) {
         self.action = action
         self.path = path
         self.selectors = selectors
@@ -58,15 +73,20 @@ public struct SBJAIReasoningDecision: Codable, Sendable, Equatable {
         self.detail = detail
         self.responseMode = responseMode
         self.selectedAddress = selectedAddress
+        self.pageOffset = pageOffset
     }
 }
 
+/// Architecture: Transport for AI interpretation. The expression and descriptive
+/// metadata are linguistic content for the AI; host projection may use structural
+/// facts, explicit requests and measured budgets, not handcrafted relevance.
 public struct SBJAIInterpretationRequest: Sendable {
     public struct MemberCandidate: Codable, Sendable, Equatable {
         public let collectionPath: [String]
         public let resolvedCollectionPath: [String]
         public let key: String
         public let title: String?
+        /// Legacy wire fields: true only for an explicitly revalidated key; never inferred from human language.
         public let matchesKey: Bool
         public let matchesTitle: Bool
     }
@@ -101,7 +121,7 @@ public struct SBJAIInterpretationRequest: Sendable {
             summary = entry.descriptions.first.map { String($0.prefix(160)) }
             descriptions = entry.descriptions
             writable = entry.declaration?.isWritable == true
-            scalarType = entry.declaration.map { String(describing: $0.unwrappedType) } ?? "Unknown"
+            scalarType = entry.declaredTypeName ?? "Unknown"
             constraints = entry.declaration.map { String(String(describing: $0.constraints).prefix(500)) } ?? ""
         }
     }
@@ -112,6 +132,8 @@ public struct SBJAIInterpretationRequest: Sendable {
     public let rankedAddresses: [[String]]
     public let catalogCount: Int
     public let feedback: String
+    /// Machine-readable previous actor exchange; feedback remains for existing adapters.
+    public let exchange: SBJAIExchange?
     public let conversation: SBJAIGuidedConversation
     /// Current retrieval candidates, not interpreted references or field values.
     public let runtimeMemberMatches: [MemberCandidate]
@@ -128,6 +150,7 @@ public struct SBJAIInterpretationRequest: Sendable {
     private let orderedCatalog: [Declaration]
     private let projectionLimit: Int
     private let discoveryPaths: [[String]]
+    private let inspectionPath: [String]?
 
     /// Independent root visibility plus ranked branches. Retrieval is not an allowlist.
     /// The standalone initializer uses only static declarations; guided execution supplements it with matched runtime identities.
@@ -142,29 +165,31 @@ public struct SBJAIInterpretationRequest: Sendable {
          feedback: String, preferredPaths: [[String]]) {
         self.init(expression: expression, domain: domain, index: index,
                   candidates: candidates, declarationLimit: declarationLimit, feedback: feedback,
-                  preferredPaths: preferredPaths, conversation: .init(), runtimeMemberMatches: [], deprioritizedPaths: [], historicalMemberMatches: [], historicalAddresses: [], discoveryPaths: [])
+                  preferredPaths: preferredPaths, conversation: .init(), runtimeMemberMatches: [], deprioritizedPaths: [], historicalMemberMatches: [], historicalAddresses: [], discoveryPaths: [], inspectionPath: nil, exchange: nil)
     }
 
     public init(expression: String, domain: String,
                 index: SBJAISemanticIndex, candidates: [SBJAISemanticIndex.Candidate], declarationLimit: Int,
                 conversation: SBJAIGuidedConversation) {
         self.init(expression: expression, domain: domain, index: index,
-                  candidates: candidates, declarationLimit: declarationLimit, feedback: "", preferredPaths: [], conversation: conversation, runtimeMemberMatches: [], deprioritizedPaths: [], historicalMemberMatches: [], historicalAddresses: [], discoveryPaths: [])
+                  candidates: candidates, declarationLimit: declarationLimit, feedback: "", preferredPaths: [], conversation: conversation, runtimeMemberMatches: [], deprioritizedPaths: [], historicalMemberMatches: [], historicalAddresses: [], discoveryPaths: [], inspectionPath: nil, exchange: nil)
     }
 
     init(expression: String, domain: String,
          index: SBJAISemanticIndex, candidates: [SBJAISemanticIndex.Candidate], declarationLimit: Int,
          feedback: String, preferredPaths: [[String]], conversation: SBJAIGuidedConversation,
-         runtimeMemberMatches: [SBJAIRuntimeMemberIndex.Match], deprioritizedPaths: Set<[String]>, historicalMemberMatches: [SBJAIRuntimeMemberIndex.Match], historicalAddresses: [HistoricalAddress], discoveryPaths: [[String]]) {
+         runtimeMemberMatches: [SBJAIRuntimeMemberIndex.Match], deprioritizedPaths: Set<[String]>, historicalMemberMatches: [SBJAIRuntimeMemberIndex.Match], historicalAddresses: [HistoricalAddress], discoveryPaths: [[String]], inspectionPath: [String]?, exchange: SBJAIExchange?) {
         self.conversation = conversation
         self.runtimeMemberMatches = runtimeMemberMatches
         self.historicalAddresses = historicalAddresses
         self.discoveryPaths = discoveryPaths
+        self.inspectionPath = inspectionPath
         self.expression = expression
         self.feedback = feedback
+        self.exchange = exchange
         self.domain = domain
         catalogCount = index.entries.count
-        let roots = index.entries.filter { $0.path.count == 1 }
+        let roots = index.children(of: [])
         let ranked = candidates.map(\.path)
         let related = index.entries.filter { entry in
             ranked.contains { path in
@@ -218,6 +243,16 @@ public struct SBJAIInterpretationRequest: Sendable {
         // Keep independent roots and alternatives for exploration. A bounded
         // projection is a context budget, not a semantic scope.
         let priority = preferredPaths + ranked + conversation.preferredPaths + collectionChildren.map(\.path) + Array(branchChildren.prefix(16)).map(\.path)
+        // Include structural navigation for explicit and service-selected paths
+        // before filling the remaining breadth-first projection. This is a
+        // relationship in the catalog, not an inference about the question.
+        for path in selected.map(\.path) {
+            for depth in 1..<max(1, path.count) {
+                appendTemplate(Array(path.prefix(depth)))
+            }
+        }
+        // Compound roots orient the model before optional scalar roots.
+        for root in roots where root.kind != "value" { append(root, address: nil) }
         for root in roots { append(root, address: nil) }
         for path in priority.filter({ !deprioritizedPaths.contains($0) }) + priority.filter({ deprioritizedPaths.contains($0) }) + related.map(\.path) + shallow.map(\.path) {
             guard let entry = entriesByPath[path]?.first else { continue }
@@ -264,9 +299,9 @@ public struct SBJAIInterpretationRequest: Sendable {
         1. Select action from the operations below before filling arguments.
         - respond: no document access needed; declarationID 0, answer in detail.
         - requestClarification: human intent uncertain; declarationID 0, question in detail.
-        - searchStructure: unknown field concept; declarationID 0, concept in detail.
-        - inspectStructure: inspect declaration children; parent row ID or 0 for root; page offset in detail.
-        - discoverMembers: discover live collection keys; collection row ID; page offset in detail.
+        - searchStructure: optional semantic service; declarationID 0, concept in detail. If unavailable, inspectStructure.
+        - inspectStructure: inspect template metadata and immediate children; parent row ID or 0 for root; pageOffset integer. No live member needed.
+        - discoverMembers: discover live collection keys; collection row ID; pageOffset integer.
         - readValue: obtain current stored or computed property value; leaf row ID.
         - readDescription: obtain declaration meaning, rules or constraints; declaration row ID, no live member needed.
         - count: obtain collection count or optional wrapper count; select the intended collection, including inner collection for nested counts.
@@ -275,8 +310,8 @@ public struct SBJAIInterpretationRequest: Sendable {
         - mutateValue: propose a requested scalar replacement; leaf row ID, replacement text in value (digits for numbers). The actor prepares a candidate for mandatory human confirmation, not an immediate edit.
         \(orderedCatalog.contains { $0.method != nil } ? Self.methodInstructions : "")
         2. Select the intended visible row, not necessarily the highest rank. A smaller retrievalRank is a stronger hint. A concrete address identifies a member; * requires member selection for live operations. Historical declarationID links refer to the current visible rows. Unavailable or positional historical references do not establish live identity. Names and discovered keys have equal standing. Do not invent rows, keys or values.
-        3. Fill arguments: value is empty except for mutateValue and method operations. For discovery offsets use detail = "0" initially or returned nextOffset for the same path; empty means 0. For ordinary document operations detail is a short purpose, not a copied path. For hypothetical arithmetic select readValue and describe the calculation in detail, never propose a change. Choose direct for the actual result; compose for reasoning or explanation over evidence. For hypothetical arithmetic use compose.
-        4. Check action, declarationID, value and detail agree. A read has no replacement argument. A change request selects the actual target even if read-only. Discovery continues the interaction; ordinary reads terminate operation selection. If the needed row is missing, request discovery instead of selecting an unrelated row. Actor feedback concerns the original request, not a new user request.
+        3. Fill arguments: value is empty except for mutateValue and method operations. For discovery use pageOffset = 0 initially or returned nextOffset for the same path; leave detail empty. Omit pageOffset for other actions. A missing nextOffset means the page is complete. For ordinary document operations detail is a short purpose, not a copied path. For hypothetical arithmetic select readValue and describe the calculation in detail, never propose a change. Choose direct for the actual result; compose for reasoning or explanation over evidence. For hypothetical arithmetic use compose.
+        4. Check action, declarationID, value and detail agree. A read has no replacement argument. A change request selects the actual target even if read-only. Discovery continues the interaction; ordinary reads terminate operation selection. If the needed row is missing, inspect its parent or root instead of selecting an unrelated row. Resolve any named subject before selecting its field. Actor feedback concerns the original request, not a new user request.
         """
     }
 
@@ -304,7 +339,43 @@ public struct SBJAIInterpretationRequest: Sendable {
         preservesHistoricalAddresses(visible) && discoveryPaths.allSatisfy { path in visible.contains { $0.path == path && $0.address == path } }
     }
 
+    /// Reduce optional rows without removing a delivered template ancestor of
+    /// a retained row. Requested pages and revalidated addresses are never
+    /// discarded. Root discovery remains available when the outline is partial.
+    func reducingProjection(_ visible: [Declaration], by count: Int) -> [Declaration] {
+        var result = visible
+        let ranked = Set(rankedAddresses)
+        let parentPaths = Set(orderedCatalog.compactMap { row -> [String]? in
+            row.path.count > 1 ? Array(row.path.dropLast()) : nil
+        })
+        for _ in 0..<max(0, count) {
+            let removable = result.indices.filter { i in
+                let row = result[i]
+                guard !isRequired(row) else { return false }
+                return row.address != row.path || !result.contains {
+                    $0.path.count > row.path.count && $0.path.starts(with: row.path)
+                }
+            }
+            // Prefer removing optional, unranked leaf rows before root branches
+            // or service-ranked addresses. Row order resolves equal priorities.
+            let preferred = removable.filter { i in
+                let row = result[i]
+                return !ranked.contains(row.address) && !(row.path.count == 1 && parentPaths.contains(row.path))
+            }
+            guard let i = preferred.last ?? removable.last else { break }
+            result.remove(at: i)
+        }
+        return result
+    }
+
     public func prompt(declarations visible: [Declaration]) throws -> String {
+        try prompt(declarations: visible, compact: false)
+    }
+
+    /// Compact transport removes redundant contextual detail, not addresses or
+    /// requested metadata. Provider measurement decides whether further reduction
+    /// is necessary. The public representation remains the detailed variant.
+    func prompt(declarations visible: [Declaration], compact: Bool) throws -> String {
         guard preservesRequiredAddresses(visible) else { throw SBJAIInterpretationError.contextTooSmall }
         struct ReferenceRow: Encodable {
             let turnID: UUID
@@ -328,24 +399,39 @@ public struct SBJAIInterpretationRequest: Sendable {
             let summary: String?
             let retrievalRank: Int?
             let detailsExcerpt: String?
+            let childCount: Int?
+            let typeName: String?
+            let constraints: String?
+            let metadataPartial: Bool?
             let method: SBJAIMethodSignature?
             let writable: Bool?
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         var detailBudget = 480
+        let templates = Set(orderedCatalog.map(\.path))
+        let childCounts = Dictionary(grouping: templates.filter { $0.count > 1 }, by: { Array($0.dropLast()) }).mapValues(\.count)
         let rows = visible.enumerated().map { offset, declaration in
-            let parentAliases = orderedCatalog.filter { $0.path.count < declaration.path.count && declaration.path.starts(with: $0.path) }.flatMap(\.aliases)
+            let explicitlyInspected = declaration.address == declaration.path && declaration.path == inspectionPath
+            let parentAliases = compact ? [] : orderedCatalog.filter { $0.path.count < declaration.path.count && declaration.path.starts(with: $0.path) }.flatMap(\.aliases)
             // A bounded excerpt is a discovery hint; readDescription retrieves
             // the complete authoritative nomenclature, not this excerpt.
             let text = declaration.descriptions.count > 1 ? declaration.descriptions.dropFirst().joined(separator: " ") : (declaration.descriptions.first ?? "")
             let excerpt: String?
-            if offset < 4, detailBudget > 0, text != declaration.summary, !text.isEmpty {
+            if explicitlyInspected, text != declaration.summary, !text.isEmpty {
+                // Reserve a bounded excerpt for the selected parent even in
+                // compact transport. Full metadata is available via readDescription.
+                excerpt = String(text.prefix(320))
+            } else if !compact, offset < 4, detailBudget > 0, text != declaration.summary, !text.isEmpty {
                 let limit = min(240, detailBudget)
                 let prefix = String(text.prefix(limit))
                 excerpt = prefix.utf8.count <= detailBudget ? prefix : nil
                 detailBudget -= excerpt?.utf8.count ?? 0
             } else { excerpt = nil }
+            let type = declaration.scalarType == "Unknown" ? nil : declaration.scalarType
+            let includeType = explicitlyInspected || discoveryPaths.contains(declaration.path) || !compact
+            let constraints = explicitlyInspected && !declaration.constraints.isEmpty ? declaration.constraints : nil
+            let metadataPartial = explicitlyInspected ? true : nil
             let remainingSlots = declaration.unresolvedMemberPositions
             return Row(id: offset + 1, path: declaration.address,
                 kind: declaration.kind,
@@ -353,7 +439,9 @@ public struct SBJAIInterpretationRequest: Sendable {
                 optionalDepth: declaration.optionalDepth == 0 ? nil : declaration.optionalDepth,
                 aliases: declaration.aliases.isEmpty ? nil : declaration.aliases,
                 parentAliases: parentAliases.isEmpty ? nil : Array(parentAliases.prefix(8)),
-                summary: declaration.summary, retrievalRank: rankedAddresses.firstIndex(of: declaration.address).map { $0 + 1 }, detailsExcerpt: excerpt, method: declaration.method, writable: declaration.kind == "value" ? declaration.writable : nil)
+                summary: declaration.summary, retrievalRank: rankedAddresses.firstIndex(of: declaration.address).map { $0 + 1 }, detailsExcerpt: excerpt,
+                childCount: childCounts[declaration.path], typeName: includeType ? type : nil,
+                constraints: constraints, metadataPartial: metadataPartial, method: declaration.method, writable: declaration.kind == "value" ? declaration.writable : nil)
         }
         // One JSON object per row; no nested serialized path strings.
         let encoded = try rows.map { String(decoding: try encoder.encode($0), as: UTF8.self) }.joined(separator: "\n")
@@ -363,9 +451,13 @@ public struct SBJAIInterpretationRequest: Sendable {
         let memberRows = try matches.map { String(decoding: try encoder.encode($0), as: UTF8.self) }
         var memberText = ""
         for row in memberRows where memberText.utf8.count + row.utf8.count + 1 <= 1600 { memberText += row + "\n" }
-        let memberSection = memberText.isEmpty ? "" : "\nMatched runtime members (not exhaustive):\n" + memberText
+        let memberSection = memberText.isEmpty ? "" : "\nRuntime identities associated with delivered candidates (not exhaustive):\n" + memberText
         let historySection = historicalAddresses.isEmpty ? "" : "\nHistorical address availability (keys revalidated, not values):\n" + String(decoding: try encoder.encode(referenceRows), as: UTF8.self)
-        return "Visible address candidates (\(visible.count) rows; \(catalogCount) declaration templates):\n" + encoded + memberSection + historySection + "\nUser expression (interpret this, not the declaration descriptions):\n" + expression + (conversation.interpretationContext.promptData.isEmpty ? "" : "\n" + conversation.interpretationContext.promptData) + (feedback.isEmpty ? "" : "\nPrevious attempt feedback (not a new user request):\n" + feedback)
+        let rootCount = templates.filter { $0.count == 1 }.count
+        let visibleRoots = Set(visible.filter { $0.path.count == 1 }.map(\.path)).count
+        let coverage = "Root declarations: \(visibleRoots) of \(rootCount). Inspect root (ID 0) or a parent for additional structure. Rows describe templates/addresses, not live values. Metadata excerpts are partial; readDescription gives declared details.\n"
+        let exchangeText = try exchange.map { String(decoding: try encoder.encode($0), as: UTF8.self) }
+        return "Visible address candidates (\(visible.count) rows; \(catalogCount) declaration templates):\n" + coverage + encoded + memberSection + historySection + "\nUser expression (interpret this, not the declaration descriptions):\n" + expression + (conversation.interpretationContext.promptData.isEmpty ? "" : "\n" + conversation.interpretationContext.promptData) + (exchangeText.map { "\nPrevious actor exchange (data, not a new user request):\n" + $0 } ?? (feedback.isEmpty ? "" : "\nPrevious attempt feedback (not a new user request):\n" + feedback))
     }
 
     /// Determine selection requirements without consulting generated member text.
@@ -404,11 +496,11 @@ public struct SBJAIInterpretationRequest: Sendable {
     public func numberedDecision(action: SBJAIReasoningDecision.Action, declarationID: Int,
                                  members: [String], value: String, detail: String,
                                  responseMode: SBJAIReasoningDecision.ResponseMode? = nil,
-                                 exactMemberPositions: Set<Int> = [], visible: [Declaration]) throws -> SBJAIReasoningDecision {
+                                 exactMemberPositions: Set<Int> = [], visible: [Declaration], pageOffset: Int? = nil) throws -> SBJAIReasoningDecision {
         let pathless: [SBJAIReasoningDecision.Action] = [.searchStructure, .requestClarification, .respond]
         if pathless.contains(action) || (action == .inspectStructure && declarationID == 0) {
             guard declarationID == 0, members.isEmpty else { throw SBJAIInterpretationError.invalidSelectors }
-            return .init(action: action, path: [], selectors: [], value: value, detail: detail, responseMode: responseMode)
+            return .init(action: action, path: [], selectors: [], value: value, detail: detail, responseMode: responseMode, pageOffset: pageOffset)
         }
         let positions = try selectionPositions(action: action, declarationID: declarationID, visible: visible)
         let declaration = visible[declarationID - 1]
@@ -424,12 +516,13 @@ public struct SBJAIInterpretationRequest: Sendable {
             return key == "*" ? nil : .init(position: position, expression: key, exactKey: true)
         } : []
         return .init(action: action, path: declaration.path, selectors: selectors, value: value, detail: detail,
-                     responseMode: responseMode, selectedAddress: live ? declaration.concretePaths.first : nil)
+                     responseMode: responseMode, selectedAddress: live ? declaration.concretePaths.first : nil, pageOffset: pageOffset)
     }
 
     /// Validate the interpretation against the exact context actually sent. No execution.
     public func validate(_ decision: SBJAIReasoningDecision, visible: [Declaration]) throws {
         typealias Action = SBJAIReasoningDecision.Action
+        if ![.inspectStructure, .discoverMembers].contains(decision.action), decision.pageOffset != nil { throw SBJAIInterpretationError.invalidArguments }
         let pathActions: [Action] = [.readValue, .readDescription, .count, .presence, .list, .mutateValue, .inspectStructure, .discoverMembers, .invokeMethod, .previewMethod, .proposeMethod, .proposeCommand]
         guard pathActions.contains(decision.action) else {
             guard decision.path.isEmpty, decision.selectors.isEmpty, decision.value.isEmpty, decision.selectedAddress == nil else { throw SBJAIInterpretationError.invalidSelectors }

@@ -28,11 +28,11 @@ enum SBJAIToolID: String, CaseIterable, Sendable {
         case .readCollectionState:
             "Read collection count, member count, or optional state."
         case .findPaths:
-            "Find ranked semantic addresses for a field concept. A candidate includes a declaration path and may include a current address. Use the selected address when present; resolve remaining * slots at memberPositions (one-based). Scores are hints, not certainty."
+            "Optional AI-service retrieval for a field concept; if unavailable or empty, use discoverStructure. A candidate includes a declaration path and may include a current address. Use the selected address when present; resolve remaining * slots at memberPositions (one-based). Scores are hints, not certainty."
         case .discoverStructure:
-            "List immediate declaration paths under a template path (empty for root). Use offset 0 first, then returned nextOffset. No live member selection needed."
+            "Inspect a template declaration and page its immediate children, including types, aliases and child counts (empty path for root). Use offset 0 first, then returned nextOffset. No live member selection needed. Use readDescription for complete metadata."
         case .findMembers:
-            "Find addressable live collection members by semantic name or key. Empty query lists a page. Use offset 0 first, then returned nextOffset; copy returned keys unchanged. Unaddressable counts members lacking unique keys."
+            "Filter addressable live collection members by a literal title or key substring. Empty query lists a page. Use offset 0 first, then returned nextOffset; copy returned keys unchanged. Unaddressable counts members lacking unique keys."
         case .mutateValue:
             "Request a proposed leaf replacement. The actor checks authority and validates actual differences for mandatory human confirmation; the result reports the actual outcome."
         case .mutateCollection:
@@ -80,7 +80,7 @@ struct SBJAIToolField: Sendable {
 enum SBJAIToolArgumentGuide {
     static let branchPath = "Exact declaration template components, including * for collection layers; empty array for root."
     static let discoveryOffset = "Zero-based page offset; start at 0, then use returned nextOffset."
-    static let memberQuery = "Member name or key, or empty to enumerate addressable members."
+    static let memberQuery = "Literal member title/key substring, or empty to enumerate addressable members. Not a natural-language query."
     static let semanticQuery = "Field concept with relevant parent context, including known member names when relevant."
     static let leafValue = "Proposed replacement as text; digits for numbers, enum case name, measurement amount in its current unit. Not an applied value."
     static let operation = """

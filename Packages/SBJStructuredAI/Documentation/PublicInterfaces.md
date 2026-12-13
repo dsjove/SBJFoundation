@@ -1,5 +1,6 @@
 # Public interfaces
 
+
 The normative [Design principles](DesignPrinciples.md) govern this implementation.
 
 Use `SBJAIAvailability.state(for: configuration)` and `.isVisible(for: configuration)` to decide whether to offer the assistant. A configuration with `isEnabled: false` hides the assistant and prevents construction without querying its provider. The selection-only overloads report provider state independently of host policy. `makeAssistant(document:configuration:callbacks:commands:)` is main-actor isolated and returns an optional `any SBJAssistant`. It returns nil on unsupported platforms; disabled or preparing models still have a presentation state. The native adapter requires FoundationModels, excludes watchOS/tvOS and x86_64, and checks iOS/macOS/Mac Catalyst/visionOS 27 availability. The package declares earlier deployment targets so the host can build without native AI on those systems.
@@ -18,7 +19,7 @@ let configuration = SBJAIConfiguration(
     ),
     reasoning: .init(
         strategy: .guided,
-        semanticMatching: SBJAILexicalSemanticMatching()
+        semanticMatching: SBJAINoSemanticMatching()
     )
 )
 let assistant = try await SBJAIAvailability.makeAssistant(
@@ -28,9 +29,9 @@ let assistant = try await SBJAIAvailability.makeAssistant(
 )
 ```
 
-`domainInstructions` is required (an empty string is permitted). Defaults are document name `"document"`, traversal `.all`, JSON Schema encoding, autonomous tools, standard hybrid semantic matching (lexical fallback), automatic retrieval hints enabled, deny-all method authorization, no diagnostic callback and identity error formatting. `Structure` and `Reasoning` are independent nested value types; hosts can override just the relevant settings. Language-model selection is part of reusable policy; document access are not. Change configuration for the next assistant rather than trying to change an existing assistant's strategy. The optional callbacks let the host record structured diagnostic events or customize displayed errors without changing the model’s instructions.
+`domainInstructions` is required (an empty string is permitted). Defaults are document name `"document"`, traversal `.all`, JSON Schema encoding, autonomous tools, no semantic retrieval, automatic retrieval hints enabled, deny-all method authorization, no diagnostic callback and identity error formatting. `Structure` and `Reasoning` are independent nested value types; hosts can override just the relevant settings. Language-model selection is part of reusable policy; document access are not. Change configuration for the next assistant rather than trying to change an existing assistant's strategy. The optional callbacks let the host record structured diagnostic events or customize displayed errors without changing the model’s instructions.
 
-Set `reasoning: .init(strategy: .guided, automaticRetrievalHints: false)` (or use `.autonomousTools`) to disable automatic lexical/embedding and expression-based member hints. Explicit model-requested discovery, the configured matching strategy for explicit search, and historical reference handling remain available. This changes navigation assistance, not interpretation or authority.
+Set `reasoning: .init(strategy: .guided, automaticRetrievalHints: false)` (or use `.autonomousTools`) to disable automatic semantic service hints. Explicit model-requested discovery, the configured matching strategy for explicit search, and historical reference handling remain available. This changes navigation assistance, not interpretation or authority.
 
 ## Host contract
 
@@ -112,16 +113,15 @@ The backend's `makeTools(_:)` receives a session request. Call `try request.port
 
 ## Semantic retrieval
 
-The assistant factory accept `configuration.reasoning.semanticMatching` independently of model/backend and structural encoding. The default combines Apple English sentence embeddings and lexical matching on supported Apple silicon platforms. See [Semantic retrieval](SemanticRetrieval.md) for the strategy, index, tool contract, ranking policy and limitations.
+The assistant factory accept `configuration.reasoning.semanticMatching` independently of model/backend and structural encoding. The default uses no semantic service. Opt in to `SBJAIEmbeddingSemanticMatching.standard` on supported platforms or supply your own AI-backed strategy. See [Semantic retrieval](SemanticRetrieval.md) for the strategy, index, tool contract, ranking policy and limitations.
 
 
 ## Presentation vocabulary
 
-`SBJAssistantVocabulary` holds immutable presentation descriptors keyed by the stable identifiers in `SBJAssistantNomenclature.all`. Supply localized or application-specific descriptors through the SwiftUI environment:
+`SBJAssistantVocabulary` holds immutable presentation descriptors keyed by the stable identifiers in `SBJAssistantNomenclature.all`. Supply localized or application-specific descriptors through the explicit initializer:
 
 ```swift
-SBJAssistantView(assistant: assistant)
-    .assistantVocabulary(.init(overrides: [
+SBJAssistantView(assistant: assistant, vocabulary: .init(overrides: [
         "speakerAssistant": .init(title: "Recipe helper"),
         "prompt": .init(title: "Ask about this recipe")
     ]))

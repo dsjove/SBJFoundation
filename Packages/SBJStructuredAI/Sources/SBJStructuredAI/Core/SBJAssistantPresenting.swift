@@ -36,6 +36,8 @@ public protocol SBJAssistantPresenting: AnyObject {
 	/// Discard the current conversation and prepare a fresh session.
 	func startNewSession()
 	func submit(_ text: String)
+	/// Retain a local input/output error without submitting a model request.
+	func reportError(_ message: String)
 	func stop()
 	func approve()
 	func reject()
@@ -68,6 +70,7 @@ public extension SBJAssistantPresenting {
 			lines.append("\(speaker):")
 			if let result = message.executionResult { lines.append(result + "\n\n" + vocabulary.explanation.title + ":") }
 			lines.append(message.text)
+			if let path = message.keyPath, !path.isEmpty { lines.append(path.joined(separator: " / ")) }
 			if let evidence = message.evidence { lines.append("\n" + vocabulary.documentEvidence.title + ": " + evidence) }
 			lines.append("")
 		}

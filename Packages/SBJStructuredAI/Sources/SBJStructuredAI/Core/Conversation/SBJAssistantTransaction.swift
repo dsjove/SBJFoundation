@@ -6,6 +6,9 @@ import SBJStructure
 /// Backend-independent proposal lifecycle.
 /// The host supplies the document isolation contract and must atomically check the
 /// expected ID/revision when committing. No live model is changed during staging.
+/// Architecture: Authority boundary: validate and stage actual candidate
+/// differences, require human confirmation and revalidate before commit.
+/// Linguistic intent or model claims never grant authority.
 @MainActor
 @Observable
 final class SBJAssistantTransaction<Root> {

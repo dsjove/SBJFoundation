@@ -71,7 +71,7 @@ private struct RecipeAssistantPreview: View {
                         domainInstructions: "The business domain is recipe management.",
                         documentName: "Recipe",
                         reasoning: .init(strategy: .guided,
-                                         semanticMatching: SBJAILexicalSemanticMatching())
+                                         semanticMatching: SBJAINoSemanticMatching())
                     )
                 )
                 guard !Task.isCancelled else { return }
