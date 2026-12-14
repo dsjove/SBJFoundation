@@ -10,7 +10,11 @@ final class ControlledProvider: SBJAIProvider {
     var responseScript: (@MainActor (Int, Int, SBJAIModelInput) throws -> SBJAIModelOutput)?
     var measuredRegistrationTokens: Int?
     var measuredTextTokens: Int?
-    func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration) async throws -> Int? { measuredRegistrationTokens }
+    private(set) var registrationMeasurements = 0
+    func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration) async throws -> Int? {
+        registrationMeasurements += 1
+        return measuredRegistrationTokens
+    }
     private(set) var preparations = 0
     private(set) var sessions: [ControlledSession] = []
     var failPreparation = false

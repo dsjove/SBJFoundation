@@ -37,11 +37,25 @@ try await assistant.send("Hello.")
 
 | Case | Intended disclosure |
 | --- | --- |
+| `dataDefinition` | Static title/key vocabulary in session instructions, independently configurable. No runtime values or declaration addresses. |
 | `discovery` | No initial application declarations; discover through dialog. |
 | `outline(depth:)` | Coherent outline to positive declaration depth (root children = 1). |
 | `catalog` | Complete accessible declaration topology with abbreviated structural metadata; detailed constraints and method arguments on demand. |
 | `complete` | Complete accessible static structural metadata, subject to nomenclature policy. Report a resource limitation if it cannot fit. |
 | `automatic` (default) | Select coherent static projection within provider resources, reserving capacity for dialog. Be conservative if capacity is unknown. |
+
+For `.dataDefinition`, `SBJAIDataDefinition` selects independently which fields are included and whether relationships are preserved:
+
+```swift
+let configuration = SBJAIConfiguration(
+    communication: .autonomous,
+    initialSchema: .dataDefinition,
+    dataDefinition: .init(aliases: true, summary: false,
+                          description: false, structural: false, enumValues: false)
+)
+```
+
+These are the default DataDefinition options. A primary name is always included: use the resolved declared title or the readable structural key if none exists. Default YAML is a dictionary from each distinct primary name to the union of its aliases (a bare mapping key when there are no aliases or definitions). Nonstructural projection omits synthetic collection slots. Static enum case names and case nomenclature are omitted by default; `enumValues: true` includes them. DataDefinition primarily supplies vocabulary for resolution, rather than comprehensive structural disclosure. Declared associated-value fields remain available in either mode. When summary and/or description are enabled, equal disclosed definitions consolidate; conflicting definitions are retained separately. Structural mode preserves relationships and repeated names. Description is the existing `SBJNomenclature.details`, not a new metadata field. `.automatic` considers DataDefinition first within its resource budget; an explicit `.dataDefinition` request is not silently replaced. The separate nomenclature policy still controls on-demand declaration evidence and other initial schema projections.
 
 `SBJAINomenclatureDisclosure` selects semantic vocabulary for the disclosed declarations:
 

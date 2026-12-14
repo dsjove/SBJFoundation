@@ -11,46 +11,50 @@ protocol SBJCommunicationStrategy: Sendable {
 struct SBJAutonomousCommunication: SBJCommunicationStrategy {
     var mode: SBJAICommunication { .autonomous }
     func guidance(tools: [SBJStructuralTool]) -> String {
-        SBJToolGuidance(tools: tools).text + "\nUse the supplied tools directly for missing structural knowledge or current application evidence. Continue from tool results toward the User's request. Do not describe a planned tool call or ask the User for its structural arguments in place of making it. Use natural language for answers and genuine User clarification."
+        SBJToolGuidance(tools: tools).text + "\nCall tools directly; do not narrate planned calls or ask the User for structural arguments. Continue until you can answer or need linguistic clarification."
     }
 }
 
 struct SBJGuidedCommunication: SBJCommunicationStrategy {
     var mode: SBJAICommunication { .guided }
     func guidance(tools: [SBJStructuralTool]) -> String {
-        SBJToolGuidance(tools: tools).text + "\nChoose one structural operation with its declared arguments when structural knowledge or evidence is missing. Choose response only to answer with sufficient information or ask about genuinely unclear User intent or a required decision. Do not combine them."
+        SBJToolGuidance(tools: tools).text + "\nChoose one tool operation or one User response, never both. Respond only with sufficient evidence or a genuine clarification or decision request."
     }
 }
 
 private struct SBJToolGuidance {
     let tools: [SBJStructuralTool]
     var text: String {
-        var rules = ["Use only the registered tool names and declared argument fields. Declaration IDs are catalog ordinals from supplied evidence. Copy IDs exactly. Page offset starts at 0; use the returned next offset. Prefer small pages (1–8 records). A resourceLimit means request smaller pages or more focused evidence. A receipt with detailsOmitted still has its stated authoritative status; obtain current values using reads, not by repeating the operation. Never treat a failure or truncated result as complete evidence."]
+        var rules = ["Use declared arguments and exact issued IDs. Start offset at 0; follow continuation. Prefer pages of 1–8; narrow on resourceLimit."]
         if tools.contains(.discover) {
-            rules.append("discover: when the target declaration is unknown, action roots lists top-level declarations; inspect takes declarationID and optional facets; children and descendants take declarationID; match takes explicit components of structural keys. Request nomenclature facet on inspect to get full declared meaning. No current values in discovery.")
+            rules.append("discover: match ordered primary names or canonical keys, not aliases or sentences. Refine using ranked paths and unrecognized components. Inspect for declared meaning and constraints; candidates are not runtime addresses.")
         }
-        if tools.contains(.resolve) || tools.contains(.read) || tools.contains(.calculate) {
-            rules.append("Select with declarationID and members, or with exact referenceIDs previously returned by resolve. Each member selector binds the zero-based index of a member step in the canonical path, including virtual dictionary member steps. Kinds: identity/title (text), ordinal (ordinal, zero-based), dictionaryKey (key), all (explicit wildcard), fieldEquals (fieldID and key), fieldContains (fieldID and text). Literal keys and titles are never wildcards. If memberRequired or ambiguousSelection, examine the returned candidates and choose explicitly or ask the User. Re-resolve stale references. Use current evidence for current facts; previous answers are not authoritative runtime state.")
+        if tools.contains(.resolve) || tools.contains(.read) || tools.contains(.calculate) || tools.contains(.command) {
+            rules.append("Select by declarationID with members or issued referenceIDs. stepIndex is the zero-based canonical path index of a member step, including virtual dictionary members. identity/title use text; ordinal is zero-based; dictionaryKey uses key; fieldEquals uses fieldID/key; fieldContains uses fieldID/text; all is explicit. Literal names are not wildcards. Refine on memberRequired or ambiguousSelection; re-resolve stale references.")
         }
         if tools.contains(.resolve) {
-            rules.append("resolve: history=true with only offset/limit pages previously delivered reference addresses. Use it when earlier context was omitted or replaced. History is not live value evidence; expired references cannot be reused. Resolve or read current targets explicitly, and rediscover after revision changes.")
+            rules.append("resolve: history=true with only offset/limit recovers issued addresses; expired references require rediscovery.")
         }
         if tools.contains(.read) {
-            rules.append("read: projection value for a leaf; count for collection size; children for member identities or fields; presence for optional state; description for declared runtime description; properties with explicit descendant propertyIDs for multiple leaves. Avoid composite root reads. A children page requires one selected parent.")
+            rules.append("read: prefer leaf value over composite root; children needs one parent; properties needs descendant propertyIDs.")
         }
         if tools.contains(.calculate) || tools.contains(.command) {
-            rules.append("Method arguments: one receiver, exact sourceName, ordered parameterTypes and parameterLabels (empty label means nil), returnType, ordered arguments. For typed literals use kind and string value: null (empty string), bool (true/false), signed, unsigned, number, decimal, text, date (Unix seconds), url, data (base64). Do not use declared default expressions as operands.")
-        } else if tools.contains(.read) || tools.contains(.resolve) {
-            rules.append("For typed selector keys use kind and literal string value; never infer type from a string.")
+            rules.append("Methods: one receiver, exact sourceName, ordered parameterTypes and parameterLabels (empty means nil), returnType and arguments. Never use default expressions as operands.")
+        }
+        if tools.contains(.read) || tools.contains(.resolve) {
+            rules.append("Selector keys use explicit kind and literal string value.")
         }
         if tools.contains(.calculate) || tools.contains(.command) || tools.contains(.mutate) {
-            rules.append("Each operand is an object with kind and string value. Scalar kinds: null (empty), bool (true/false), signed, unsigned, number, decimal, text, date (Unix seconds), url, data (base64). Composite value strings contain JSON: array is a list of typed operands; object is a list of {name,value} records with exact declared property names and typed operand values; dictionary is a list of {key,value} records with typed operands; enumeration is {caseName,payload}, with payload a list of {name,value} records. Use only declared types and supported constructors. Do not invent fields or omit required arguments.")
+            rules.append("Operands: {kind,value} with string value. null=empty, bool=true/false, date=Unix seconds, data=base64. Composite strings are JSON: array=[operand], object=[{name,value}], dictionary=[{key,value}], enumeration={caseName,payload} (payload uses object records). Names are exact declared keys; nested values and dictionary keys are typed operands. Supply all required fields; use supported types/constructors.")
+        }
+        if tools.contains(.mutate) || tools.contains(.command) {
+            rules.append("A detailsOmitted receipt retains its status; never repeat execution for details.")
         }
         if tools.contains(.command) {
-            rules.append("command: use only an externalCommand method, with the exact receiver and signature. Await host authorization. Dispatched does not mean executed. Never retry an uncertain command.")
+            rules.append("command: externalCommand methods only; exact receiver and signature.")
         }
         if tools.contains(.mutate) {
-            rules.append("mutate: first resolve each target to one current reference ID. Submit operations as an array; each has referenceID, operation, operands (typed operand array). Supported names: assign, toggle, increase, decrease, multiply, divide, advanceDate (seconds), appendText, prependText, removeText, replaceText, append, appendDefault, insert, remove, replace, move, duplicate, clear, putKey, insertKey, replaceKey, removeKey, insertMember, replaceMember, removeMember, setOptional, initializeOptional, clearOptional, method. Supply index for insert/move; memberIdentity for remove/replace/move/duplicate/replaceMember/removeMember, copied from current evidence. Dictionary operands are key then value, or key alone for removal. Methods require exact sourceName, parameterTypes, parameterLabels, returnType. Empty operands for operations with no value. A proposal is not a commit; await host review. Never repeat a mutation because acknowledgment is missing.")
+            rules.append("mutate: resolve each target to one current referenceID. Submit operations with referenceID, operation and typed operands (empty if none). advanceDate uses seconds; index for insert/move; issued memberIdentity for remove/replace/move/duplicate/replaceMember/removeMember. Dictionary operands: key then value, key only for removal. Method signature: exact sourceName, parameterTypes, parameterLabels, returnType. Await host review when required; never repeat an unacknowledged mutation.")
         }
         return rules.joined(separator: "\n")
     }

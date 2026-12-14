@@ -36,7 +36,7 @@ enum SBJEditorReadOnlyValue {
             }.joined(separator: "\n")
             return description.isEmpty ? "—" : description
         }
-        if let value = value as? any SBJEnumCaseIdentifiable { return value.sbjCaseName }
+        if let value = value as? any SBJEnumCaseIdentifiable { return value.sbjCasePrimaryName }
         if value is any SBJStructuralValueContainer {
             return "—"
         }

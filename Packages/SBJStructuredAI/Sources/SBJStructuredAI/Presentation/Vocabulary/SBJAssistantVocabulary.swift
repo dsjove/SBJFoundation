@@ -69,6 +69,7 @@ public enum SBJAssistantNomenclature: SBJNomenclatureSet {
         "done": .init(title: "Done", summary: "Close the inspector.", symbol: .system("xmark")),
         "emptyDescription": .init(title: "Start a conversation"),
         "shareAudit": .init(title: "Share audit", symbol: .system("square.and.arrow.up")),
+        "copyAuditPayload": .init(title: "Copy event payload", symbol: .system("doc.on.doc")),
     ]
 }
 

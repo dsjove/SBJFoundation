@@ -11,6 +11,13 @@ public protocol SBJEnumCaseIdentifiable: SBJMethodProviding {
 public extension SBJEnumCaseIdentifiable {
     static func sbjCaseNomenclature(for caseName: String) -> SBJNomenclature? { nil }
 
+    /// The same resolved static case name used by structural catalogs and presentations.
+    static func sbjCasePrimaryName(for caseName: String) -> String {
+        SBJStructuralSemanticCase(sourceName: caseName, nomenclature: sbjCaseNomenclature(for: caseName)).primaryName
+    }
+
+    var sbjCasePrimaryName: String { Self.sbjCasePrimaryName(for: sbjCaseName) }
+
     static func sbjCaseName(for value: Any) -> String? {
         (value as? Self)?.sbjCaseName
     }
@@ -39,6 +46,12 @@ public struct SBJAssociatedValue<Root> {
     public let name: String
     public let valueType: Any.Type
     public let constructorLabel: String?
+    public var nomenclature: SBJNomenclature? {
+        (valueType as? any SBJNomenclatureProviding.Type)?.nomenclature
+    }
+    public var primaryName: String {
+        SBJNomenclature.resolvedTitle(nomenclature, fallback: name.uncamelCased)
+    }
     private let dispatch: (any SBJTypedAssociatedValueVisitor<Root>) -> Void
 
     public init<Value>(

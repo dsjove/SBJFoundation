@@ -22,11 +22,14 @@ public struct SBJAssistantFeedbackView<Root>: View {
                 Text(vocabulary.feedback.title).font(.headline)
                 Spacer()
                 Button(vocabulary.done.title) {
+                    #if DEBUG
+                    print("SBJStructuredAI: feedback close invoked (explicit callback: \(onClose != nil))")
+                    #endif
                     if let onClose { onClose() } else { dismiss() }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("SBJAssistantFeedback.Done")
             }
-            .buttonStyle(.borderless)
             .padding()
             Divider()
             Form {

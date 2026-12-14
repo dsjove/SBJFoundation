@@ -45,7 +45,7 @@ import SBJUIVocabulary
       keyPath: WritableKeyPath<Root, Value>,
       disclosureMode: SBJPresentationDisclosureMode = .closed
     ) {
-      let name = metadata.displayName
+      let name = metadata.primaryName
       self.name = name
       self.traversalDisclosureMode = disclosureMode
       self.isTraversalDisclosure = !SBJEditorValueTraversal.isLeaf(Value.self) &&
@@ -111,7 +111,7 @@ import SBJUIVocabulary
 
     /// Read-only properties use their canonical metadata and never create a writable binding.
     init<Value>(metadata: SBJPropertyMetadata<Root>, readOnly keyPath: KeyPath<Root, Value>) {
-      let name = metadata.displayName
+      let name = metadata.primaryName
       self.name = name
       self.metadata = metadata
       self.traversalDisclosureMode = .closed

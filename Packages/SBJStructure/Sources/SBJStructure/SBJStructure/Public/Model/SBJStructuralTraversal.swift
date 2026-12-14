@@ -10,7 +10,8 @@ public struct SBJStructuralPropertyLocation<Root: SBJMutableStructure> {
     public var sourceName: String { property.structuralMetadata.sourceName }
 
     /// Human-readable label for presentation and generated documentation.
-    public var displayName: String { property.structuralMetadata.displayName }
+    public var primaryName: String { property.structuralMetadata.primaryName }
+    public var displayName: String { primaryName }
 
     /// Structural metadata for documentation, validation, and type inspection.
     public var metadata: SBJPropertyMetadata<Root> { property.structuralMetadata }
@@ -32,7 +33,8 @@ public struct SBJStructuralDefinitionProperty<Root: SBJStructured> {
     public let metadata: SBJPropertyMetadata<Root>
 
     public var sourceName: String { metadata.sourceName }
-    public var displayName: String { metadata.displayName }
+    public var primaryName: String { metadata.primaryName }
+    public var displayName: String { primaryName }
     public var valueType: Any.Type { type(of: metadata.keyPath).valueType }
     public var kind: SBJPropertyKind { metadata.kind }
     public var constraints: [SBJPropertyConstraint] { metadata.constraints }

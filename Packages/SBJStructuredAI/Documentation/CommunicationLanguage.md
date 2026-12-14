@@ -1,6 +1,6 @@
 # Structural communication language
 
-The canonical DSL is the internal typed contract between the communication bridge and the deterministic Information Source (Schema Actor). It is independent of natural-language interpretation, model provider, guided/autonomous strategy and encoding. The LLM conducts multi-step dialogs with both the User and Information Source; a provider adapter will express this language in the provider's supported representation. Static discovery, runtime selection, reads and authorized calculations are implemented independently of inference. There is no connected bridge, encoder or provider tool adapter yet; mutations and external commands remain unsupported. The public consumer API does not expose the internal DSL.
+The canonical DSL is the internal typed contract between the communication bridge and the deterministic Information Source (Schema Actor). It is independent of natural-language interpretation, model provider, guided/autonomous strategy and encoding. The LLM conducts multi-step dialogs with both the User and Information Source; a provider adapter will express this language in the provider's supported representation. Static discovery, runtime selection, reads and authorized calculations are implemented independently of inference. A connected bridge, encoder and native provider adapters implement the current typed contract, including capability-gated mutations and commands. The intended simpler model-facing ordered-path contract is described separately below. The public consumer API does not expose the internal DSL.
 
 ```mermaid
 flowchart LR
@@ -24,7 +24,7 @@ flowchart LR
 
 ## Addressing and selection
 
-`SBJDeclarationPath` is the existing array of `SBJStructuralSemanticStep`. It distinguishes property names, collection member slots, optional layers, dictionary keys and values, and owning enum payload cases. The empty declaration path means the root. A declaration may also be selected by a compact, source-issued `SBJDeclarationID` scoped to its catalog namespace. IDs are not durable across catalog changes. `SBJPartialDeclarationPath` contains explicit incomplete structural key components, never natural-language expressions.
+`SBJDeclarationPath` is the existing array of `SBJStructuralSemanticStep`. It distinguishes property names, collection member slots, optional layers, dictionary keys and values, and owning enum payload cases. The empty declaration path means the root. A declaration may also be selected by a compact, source-issued `SBJDeclarationID` scoped to its catalog namespace. IDs are not durable across catalog changes. `SBJPartialDeclarationPath` contains explicit incomplete path components: exact declared primary names or canonical keys, never aliases or natural-language expressions. Unknown components are reported in match evidence; matches are candidates, not addresses.
 
 `SBJInstanceAddress` carries a canonical declaration path, concrete identity path, observed document identity/revision and positional classification. These are identity paths, not mutable traversal locations. The actor validates all claims, including revision and positional classification. References issued by the actor carry an additional reference identity. A stale key or reused index must never silently bind to another object. Stable domain identities require demonstrated continuity before cross-revision revalidation.
 
@@ -69,3 +69,18 @@ The active text-only session uses the instruction composer with no connected str
 The discovery request family is implemented by the metatype-only Schema Actor. The separate live actor forwards discovery and implements runtime selection, reads and authorized deterministic calculations. The static actor alone rejects all runtime operations. Discovery records carry authoritative static declarations and requested facet identifiers; future model-facing representations must honor those facets rather than serialize the raw record indiscriminately. See [Static Information Source](StaticInformationSource.md) and [Runtime Information Source](RuntimeInformationSource.md).
 
 Reference-history discovery is an explicit selection operation, exposed as `resolve` with `history: true` and optional `offset`/`limit`; target selectors must be omitted. It returns a page of previously communicated, retained revision-bound references plus an expired count, not historical values or authority to use stale targets. The actor validates issued identity and current revision.
+
+## Intended ordered-path resolution contract
+
+This section specifies the model-facing design independently of the existing internal DSL and current ID-based adapter. It is not an available wire API yet.
+
+| Operation | Input | Output |
+| --- | --- | --- |
+| Resolve | Ordered approximate title/key and runtime-name components, owner to owned | Ranked structural candidates, unknown components, actual member alternatives, exact paths when deterministically established, and explicit completeness/ambiguity status |
+| Read | Exact resolved path and explicit projection, if needed | Current authoritative typed evidence or explicit failure |
+| Write | Exact resolved path and typed operation/value | Authorized candidate/receipt or explicit failure |
+| Discover / inspect (candidate capability) | Explicit static structural target or facet | Static relationships, nomenclature, constraints and permitted declaration information |
+
+Resolve is a multi-exchange dialog, not a single selection call. A request may include names absent from the static DataDefinition. The actor may enumerate bounded relevant collections to expose actual names, but not correct a misspelling or infer intent. Preserve possessive ordering in structural ranking. A returned candidate is not an execution address until its full path is unambiguous and established. The model may select or refine a candidate, request further resolution, or ask the User. Strict read/write never perform resolution. Runtime path representation must retain sufficient typed identity and revision information to reject ambiguous, stale and reused addresses; internal identity mechanisms are not automatically model-facing vocabulary.
+
+Independent static discovery may remain valuable for non-addressing questions (e.g. what fields exist, what a field means, or which enum choices are allowed). The resolver must not require a separate discovery protocol for ordinary addressing. Whether to expose a standalone tool is a model/domain/schema evaluation question.

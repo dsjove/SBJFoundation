@@ -41,6 +41,13 @@ private struct DefinitionMetadataFixture {
     #expect(secret.isPresentationExcluded)
     let health = try #require(fields.first { $0.swiftIdentifier == "hitPoints" })
     #expect(health.info?.aliases.contains("HP") == true)
+    let structural = SBJStructuralSemanticCatalog(type: DefinitionMetadataFixture.self)
+    #expect(health.primaryName == structural.declaration(at: [.property("hitPoints")])?.primaryName)
+    #expect(health.title == health.primaryName)
+    #expect(health.swiftIdentifier == "hitPoints")
+    let fallback = try #require(fields.first { $0.swiftIdentifier == "editableComputed" })
+    #expect(fallback.primaryName == structural.declaration(at: [.property("editableComputed")])?.primaryName)
+    #expect(fallback.swiftIdentifier == "editableComputed")
     #expect(!health.constraints.isEmpty)
 }
 

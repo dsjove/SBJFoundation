@@ -28,10 +28,18 @@ public struct SBJInitializerMember: Sendable, Equatable {
     public let title: String
     public let aliases: [String]
 
+    public var primaryName: String { title }
+
     public init(parameter: SBJSwiftInitializerParameter, nomenclature: SBJNomenclature?) {
+        self.init(parameter: parameter,
+                  primaryName: SBJNomenclature.resolvedTitle(nomenclature, fallback: parameter.propertyName.uncamelCased),
+                  aliases: nomenclature?.aliases ?? [])
+    }
+
+    init(parameter: SBJSwiftInitializerParameter, primaryName: String, aliases: [String]) {
         self.parameter = parameter
-        self.title = nomenclature?.nonEmptyTitle ?? parameter.propertyName
-        self.aliases = nomenclature?.aliases ?? []
+        self.title = primaryName
+        self.aliases = aliases
     }
 
     public func matches(_ name: String) -> Bool {

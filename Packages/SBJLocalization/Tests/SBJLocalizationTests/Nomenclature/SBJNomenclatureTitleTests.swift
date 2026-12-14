@@ -22,6 +22,12 @@ struct SBJNomenclatureTitleTests {
         #expect(value.accessibility.accessibilityLabel == "Choose a portrait")
     }
 
+    @Test func resolvedTitleUsesOnlyNonemptyDeclaredTitle() {
+        #expect(SBJNomenclature.resolvedTitle(nil, fallback: "Readable key") == "Readable key")
+        #expect(SBJNomenclature.resolvedTitle(.init(summary: "A definition"), fallback: "Readable key") == "Readable key")
+        #expect(SBJNomenclature.resolvedTitle(.init(title: "Title"), fallback: "Readable key") == "Title")
+    }
+
     @Test func whitespaceIsNotAnEmptyTitle() {
         let value = SBJNomenclature(title: " ")
         #expect(value.nonEmptyTitle == " ")

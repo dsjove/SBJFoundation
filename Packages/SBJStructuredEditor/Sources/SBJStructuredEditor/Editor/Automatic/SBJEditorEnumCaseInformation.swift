@@ -9,7 +9,7 @@ struct SBJEditorSelectedCaseInfo {
     let sourceName: String
     let info: SBJNomenclature
 
-    var title: String { info.nonEmptyTitle ?? sourceName.uncamelCased }
+    var title: String { SBJStructuralSemanticCase(sourceName: sourceName, nomenclature: info).primaryName }
 }
 
 /// Resolves metadata using the concrete value's source-level enum case identity.

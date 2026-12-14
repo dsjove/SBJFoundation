@@ -15,9 +15,10 @@ final class SBJModelLifecycle {
 
     var supportsStructuralTools: Bool { provider?.supportsStructuralTools == true }
 
-    func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration) async throws -> Int? {
+    func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration,
+                           observe: @MainActor (SBJAIRegistrationObservation) -> Void) async throws -> Int? {
         try await prepare()
-        return try await provider?.sessionTokenCount(for: configuration)
+        return try await provider?.sessionTokenCount(for: configuration, observe: observe)
     }
 
     var availability: SBJAIAvailability {
@@ -78,16 +79,6 @@ final class SBJModelLifecycle {
 
     func optionalTokenCount(for content: String) async throws -> Int? {
         do { return try await tokenCount(for: content).flatMap { $0 >= 0 ? $0 : nil } }
-        catch { try Task.checkCancellation(); if error is CancellationError { throw error }; return nil }
-    }
-
-    func optionalSessionTokenCount(for configuration: SBJAIProviderSessionConfiguration) async throws -> Int? {
-        do { return try await sessionTokenCount(for: configuration).flatMap { $0 >= 0 ? $0 : nil } }
-        catch { try Task.checkCancellation(); if error is CancellationError { throw error }; return nil }
-    }
-
-    func optionalContextCapacity() async throws -> Int? {
-        do { return try await contextCapacity().flatMap { $0 > 0 ? $0 : nil } }
         catch { try Task.checkCancellation(); if error is CancellationError { throw error }; return nil }
     }
 

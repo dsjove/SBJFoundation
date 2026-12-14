@@ -165,10 +165,10 @@ extension SBJSchemaResponse {
                     try projection.projectNavigation(record: $0, nomenclature: nomenclature).encodingNode(namespace: namespace)
                 }])
             case .inspection(let r): return .tag("inspection", ["declaration": try project(r)])
-            case .matches(let p):
+            case .matches(let p, let unrecognized):
                 let namespace = p.elements.first?.declaration.id.namespace
-                return .tag("matches", ["namespace": .optional(namespace, N.string), "page": try page(p) {
-                    .object(["declaration": try projection.projectNavigation(record: $0.declaration, nomenclature: nomenclature).encodingNode(namespace: namespace), "score": .number(String($0.score))])
+                return .tag("matches", ["namespace": .optional(namespace, N.string), "unrecognizedComponents": strings(unrecognized), "page": try page(p) {
+                    .object(["declaration": try projection.projectNavigation(record: $0.declaration, nomenclature: nomenclature).encodingNode(namespace: namespace), "primaryPath": strings($0.primaryPath), "score": .number(String($0.score))])
                 }])
             }
         case .selection(let result):

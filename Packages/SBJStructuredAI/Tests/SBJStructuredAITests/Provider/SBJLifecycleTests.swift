@@ -187,12 +187,14 @@ struct SBJLifecycleTests {
         let events = assistant.audit().events
         let input = try #require(events.first { $0.kind == .providerInput })
         let output = try #require(events.first { $0.kind == .providerOutput })
-        #expect(input.exchangeID != nil && input.exchangeID == output.exchangeID)
+        let exchange = try #require(input.exchangeID)
+        #expect(exchange == output.exchangeID)
         #expect(input.payload.contains("Question"))
         #expect(output.payload == "Response 1")
         #expect(events.contains { $0.kind == .resourceMeasurement && $0.payload == "contextCapacity: 4096" && $0.exchangeID == nil })
         #expect(events.contains { $0.kind == .resourceMeasurement && $0.payload == "tokenCount: unknown" })
-        #expect(events.contains { $0.kind == .resourceMeasurement && $0.payload == "controlledTokenCount: unknown" && $0.exchangeID == input.exchangeID })
+        #expect(events.filter { $0.kind == .resourceMeasurement && $0.turnID == input.turnID }.count == 1)
+        #expect(events.contains { $0.kind == .resourceMeasurement && $0.payload.contains("controlledTokenCount: unknown") && $0.payload.contains(exchange.uuidString) && $0.exchangeID == nil })
     }
 
 }

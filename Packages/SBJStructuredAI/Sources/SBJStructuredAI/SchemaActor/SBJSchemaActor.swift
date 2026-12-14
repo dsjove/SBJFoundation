@@ -9,6 +9,8 @@ struct SBJSchemaActor: Sendable {
     private let ordinals: [SBJDeclarationPath: Int]
     private let childOrdinals: [SBJDeclarationPath: [Int]]
     private let methodsByOwner: [SBJDeclarationPath: [SBJStructuralSemanticMethod]]
+    private let namedPaths: [NamedPath]
+    private let knownComponents: Set<String>
 
     init(type: Any.Type, options: SBJTraversalOptions, maximumDepth: Int) {
         let catalog = SBJStructuralSemanticCatalog(type: type, options: options, maximumDepth: maximumDepth)
@@ -26,6 +28,9 @@ struct SBJSchemaActor: Sendable {
         }
         childOrdinals = children
         methodsByOwner = Dictionary(grouping: catalog.methods, by: \.ownerPath)
+        let paths = catalog.declarations.map { NamedPath(declaration: $0, catalog: catalog, ordinals: ordinals) }
+        namedPaths = paths
+        knownComponents = Set(paths.flatMap { $0.variants.flatMap { $0.flatMap { $0.names } } })
     }
 
     func respond(to request: SBJSchemaRequest) -> SBJSchemaResponse {
@@ -69,18 +74,22 @@ struct SBJSchemaActor: Sendable {
             guard !partial.components.isEmpty, partial.components.allSatisfy({ !$0.isEmpty }) else {
                 return .failure(.invalidSelection("A partial path requires nonempty explicit components."))
             }
-            // Use the existing stable catalog ranking. Only explicit structural
-            // keys participate; titles, aliases and human sentences do not.
+            // Exact comparison of explicit declared titles or canonical keys.
+            // Aliases are linguistic hints for the LLM, not matching inputs.
+            let unrecognized = partial.components.filter { !knownComponents.contains($0) }
+            let recognized = partial.components.filter { knownComponents.contains($0) }
             let ranked = catalog.ranked(limit: catalog.declarations.count) { declaration in
-                partial.score(for: declaration.path) ?? .nan
+                guard let ordinal = ordinals[declaration.path] else { return .nan }
+                return namedPaths[ordinal].score(for: recognized) ?? .nan
             }.compactMap { item -> (ordinal: Int, score: Double)? in
                 guard let ordinal = ordinals[item.declaration.path] else { return nil }
                 return (ordinal, item.score)
             }
             guard let result = paginated(ranked, request: page, truncated: catalog.declarations.contains(where: \.truncated), transform: { item in
-                SBJDeclarationMatch(declaration: record(at: item.ordinal, facets: Self.navigationFacets), score: item.score)
+                SBJDeclarationMatch(declaration: record(at: item.ordinal, facets: Self.navigationFacets),
+                                    primaryPath: namedPaths[item.ordinal].primaryPath, score: item.score)
             }) else { return .failure(.invalidPagination(page)) }
-            return .discovery(.matches(result))
+            return .discovery(.matches(result, unrecognizedComponents: unrecognized))
         }
     }
 
@@ -144,29 +153,72 @@ struct SBJSchemaActor: Sendable {
     }
 }
 
-private extension SBJPartialDeclarationPath {
-    /// Ordered exact-component match, with full paths preferred over suffixes
-    /// and suffixes over other subsequences. Ties retain catalog order.
-    /// A score is a navigation hint, never resolution or semantic relevance.
-    func score(for path: SBJDeclarationPath) -> Double? {
-        let keys = path.flatMap { step -> [String] in
+/// A static path has exact declared primary names and canonical keys. Neither
+/// an alias nor a runtime collection member is a declared path component.
+private struct NamedPath: Sendable {
+    struct Component: Sendable {
+        let primary: String
+        let names: [String]
+
+        init(primary: String, key: String) {
+            self.primary = primary
+            names = primary == key ? [key] : [primary, key]
+        }
+    }
+
+    let primaryPath: [String]
+    let variants: [[Component]]
+
+    init(declaration: SBJStructuralSemanticDeclaration, catalog: SBJStructuralSemanticCatalog,
+         ordinals: [SBJDeclarationPath: Int]) {
+        func at(_ path: SBJDeclarationPath) -> SBJStructuralSemanticDeclaration? {
+            ordinals[path].map { catalog.declarations[$0] }
+        }
+        func component(_ path: SBJDeclarationPath, key: String) -> Component {
+            .init(primary: at(path)?.primaryName ?? key, key: key)
+        }
+        var components: [Component] = []
+        var prefix: SBJDeclarationPath = []
+        for step in declaration.path {
+            let parent = prefix
+            prefix.append(step)
             switch step {
-            case .property(let name): [name]
-            case .member: ["*"]
-            case .optionalMember: ["?"]
-            case .dictionaryKey: ["key"]
-            case .dictionaryValue: ["value"]
-            case .enumPayload(let caseName, let name): [caseName, name]
+            case .property(let key): components.append(component(prefix, key: key))
+            case .member: components.append(component(prefix, key: "*"))
+            case .optionalMember: components.append(.init(primary: "?", key: "?"))
+            case .dictionaryKey: components.append(component(prefix, key: "key"))
+            case .dictionaryValue: components.append(component(prefix, key: "value"))
+            case .enumPayload(let caseName, let key):
+                let meaning = at(parent)?.cases.first { $0.sourceName == caseName }
+                components.append(.init(primary: meaning?.primaryName ?? caseName, key: caseName))
+                components.append(component(prefix, key: key))
             }
         }
-        guard !keys.isEmpty, components.count <= keys.count else { return nil }
-        var matched = 0
-        for key in keys where matched < components.count {
-            if key == components[matched] { matched += 1 }
-        }
-        guard matched == components.count else { return nil }
-        if keys == components { return 3 }
-        if keys.suffix(components.count).elementsEqual(components) { return 2 + Double(components.count) / Double(keys.count) }
-        return Double(components.count) / Double(keys.count)
+        let root = at([]).map { Component(primary: $0.primaryName, key: $0.typeName) }
+        primaryPath = components.map(\.primary)
+        var paths = [components]
+        // A case is a static meaning, not a separately addressable value.
+        // Matching it can discover the owning enumeration and its case metadata.
+        paths += declaration.cases.map { components + [.init(primary: $0.primaryName, key: $0.sourceName)] }
+        if let root { paths += paths.map { [root] + $0 } }
+        variants = paths
+    }
+
+    /// Full matches, then suffixes, then ordered subsequences. Ranking is a
+    /// navigation hint; it does not choose an address or authorize execution.
+    func score(for requested: [String]) -> Double? {
+        guard !requested.isEmpty else { return nil }
+        return variants.compactMap { path -> Double? in
+            guard requested.count <= path.count else { return nil }
+            var matched = 0
+            for part in path where matched < requested.count {
+                if part.names.contains(requested[matched]) { matched += 1 }
+            }
+            guard matched == requested.count else { return nil }
+            if path.count == requested.count { return 3 }
+            let ratio = Double(requested.count) / Double(path.count)
+            if zip(path.suffix(requested.count), requested).allSatisfy({ $0.0.names.contains($0.1) }) { return 2 + ratio }
+            return ratio
+        }.max()
     }
 }

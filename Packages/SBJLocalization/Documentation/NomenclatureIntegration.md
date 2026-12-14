@@ -124,3 +124,7 @@ The portable integration checker  validates HTML nomenclature references, regist
 5. Replace duplicated HTML action descriptions with a standalone `NOM_...\` token; leave ordinary workflow prose intact.
 6. Keep HTML styling in `SBJHelp/Resources/Help.css`.
 7. Check duplicate keys, unresolved tokens, package dependencies, and Xcode/VoiceOver behavior before a release.
+
+## Resolved primary titles
+
+`SBJNomenclature.resolvedTitle(_:fallback:)` chooses the nonempty declared title or the caller's supplied fallback. SBJLocalization does not own a structural key or address. SBJStructure owns the readable structural fallback and provides resolved primary names for its consumers. Missing titles remain empty in the original descriptor; supplying a fallback for presentation does not mutate or invent nomenclature.

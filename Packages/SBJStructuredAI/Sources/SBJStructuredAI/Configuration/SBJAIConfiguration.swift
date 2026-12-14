@@ -58,6 +58,8 @@ public enum SBJAIEncoding: Sendable {
 
 /// Initial disclosure of static declarations only. Runtime data is always requested on demand.
 public enum SBJAIInitialSchema: Sendable, Equatable {
+    /// Static application terminology in session instructions; no declaration IDs or runtime values.
+    case dataDefinition
     case discovery
     /// Declaration depth, with immediate root declarations at depth 1. Must be positive.
     case outline(depth: Int)
@@ -69,7 +71,27 @@ public enum SBJAIInitialSchema: Sendable, Equatable {
     case automatic
 }
 
+/// Independent data-definition disclosure options. Primary names are always included.
+/// Structural definitions retain hierarchy; dictionaries consolidate identical meanings.
+public struct SBJAIDataDefinition: Sendable, Equatable {
+    public let aliases: Bool
+    public let summary: Bool
+    public let description: Bool
+    public let structural: Bool
+    /// Include static enum case names and their selected nomenclature (off by default).
+    public let enumValues: Bool
+
+    public init(aliases: Bool = true, summary: Bool = false, description: Bool = false, structural: Bool = false, enumValues: Bool = false) {
+        self.aliases = aliases
+        self.summary = summary
+        self.description = description
+        self.structural = structural
+        self.enumValues = enumValues
+    }
+}
+
 /// Initial static nomenclature for declarations selected by the schema policy.
+/// DataDefinition has its own independent options.
 public enum SBJAINomenclatureDisclosure: Sendable, Equatable {
     case onDemand
     /// Declared titles and aliases.
@@ -86,6 +108,7 @@ public struct SBJAIConfiguration {
     public let isEnabled: Bool
     public let communication: SBJAICommunication
     public let initialSchema: SBJAIInitialSchema
+    public let dataDefinition: SBJAIDataDefinition
     public let nomenclature: SBJAINomenclatureDisclosure
     public let encoding: SBJAIEncoding
     public let domainInstructions: String
@@ -97,6 +120,7 @@ public struct SBJAIConfiguration {
         isEnabled: Bool = true,
         communication: SBJAICommunication = .autonomous,
         initialSchema: SBJAIInitialSchema = .automatic,
+        dataDefinition: SBJAIDataDefinition = .init(),
         nomenclature: SBJAINomenclatureDisclosure = .essential,
         encoding: SBJAIEncoding = .yaml(anchors: false),
         domainInstructions: String = "",
@@ -107,6 +131,7 @@ public struct SBJAIConfiguration {
         self.isEnabled = isEnabled
         self.communication = communication
         self.initialSchema = initialSchema
+        self.dataDefinition = dataDefinition
         self.nomenclature = nomenclature
         self.encoding = encoding
         self.domainInstructions = domainInstructions

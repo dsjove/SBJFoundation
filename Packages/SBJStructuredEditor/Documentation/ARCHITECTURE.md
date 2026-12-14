@@ -11,3 +11,5 @@ See [Public interfaces](PublicInterfaces.md) for usage and [API reference](APIRe
 ## Reusable lower-layer services
 
 Binding erasure and parsed text draft state come from SBJUIVocabulary. Numeric editing formatters, runtime case discovery and collision-safe collection replacement come from SBJLocalization. Measurement-system unit filtering and structural mutation semantics come from SBJStructure. The editor owns control choice, draft lifetime and commit policy, not the generic primitives.
+
+Editor labels consume SBJStructure's resolved primary names, including ordinary properties, enum cases and associated payloads. Explicit presentation overrides are still presentation-only. Source identity and ordinal/typed paths remain independent of these labels.

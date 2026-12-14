@@ -60,11 +60,12 @@ struct SBJDeclaredRelationship: Sendable {
 
 struct SBJDeclarationMatch: Sendable {
     let declaration: SBJDeclarationRecord
+    let primaryPath: [String]
     let score: Double
 }
 
 enum SBJDiscoveryResult: Sendable {
     case declarations(SBJSchemaPage<SBJDeclarationRecord>)
     case inspection(SBJDeclarationRecord)
-    case matches(SBJSchemaPage<SBJDeclarationMatch>)
+    case matches(SBJSchemaPage<SBJDeclarationMatch>, unrecognizedComponents: [String])
 }

@@ -89,7 +89,7 @@ package struct SBJStaticSchemaInspection {
         let nomenclature = declaration.nomenclature
         guard let typeName = declaration.typeName, let writable = declaration.isWritable,
               let atomic = declaration.isAtomic else { return nil }
-        return Detail(path: display(declaration.path), title: nomenclature?.nonEmptyTitle ?? typeName,
+        return Detail(path: display(declaration.path), title: record.declaration.primaryName,
                       aliases: nomenclature?.aliases ?? [], summary: nomenclature?.summary,
                       details: nomenclature?.details, typeName: typeName,
                       constraints: constraints, methods: methods, isWritable: writable,

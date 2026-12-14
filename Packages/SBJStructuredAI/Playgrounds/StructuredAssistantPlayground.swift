@@ -19,10 +19,10 @@ private struct StructuredAssistantPlayground: View {
         var policy: SBJAICommunication { self == .autonomous ? .autonomous : .guided }
     }
     private enum Breadth: String, CaseIterable, Identifiable {
-        case automatic, discovery, outline, catalog, complete
+        case automatic, dataDefinition, discovery, outline, catalog, complete
         var id: Self { self }
         func policy(depth: Int) -> SBJAIInitialSchema {
-            switch self { case .automatic: .automatic; case .discovery: .discovery; case .outline: .outline(depth: depth); case .catalog: .catalog; case .complete: .complete }
+            switch self { case .automatic: .automatic; case .dataDefinition: .dataDefinition; case .discovery: .discovery; case .outline: .outline(depth: depth); case .catalog: .catalog; case .complete: .complete }
         }
     }
     private enum Meaning: String, CaseIterable, Identifiable {
@@ -44,6 +44,10 @@ private struct StructuredAssistantPlayground: View {
     @State private var meaning: Meaning = .essential
     @State private var depth = 1
     @State private var anchors = false
+    @State private var definitionAliases = true
+    @State private var definitionSummary = false
+    @State private var definitionDescription = false
+    @State private var definitionStructural = false
     @State private var viewModel: SBJAssistantViewModel<SBJStructureSampleModel>?
     @State private var showingAudit = false
     private let examples = ["How many servings does this recipe make?", "What ingredients do I need?", "Do I have enough olive oil in my pantry?", "How long would it take to prepare three batches?", "Scale the recipe to eight servings.", "Add the tag Family.", "Print two copies of the recipe."]
@@ -60,6 +64,14 @@ private struct StructuredAssistantPlayground: View {
                 if breadth == .outline { Stepper("Depth: \(depth)", value: $depth, in: 1...8) }
                 Picker("Nomenclature", selection: $meaning) { ForEach(Meaning.allCases) { Text($0.rawValue).tag($0) } }
                 Toggle("YAML anchors", isOn: $anchors)
+            }
+            if breadth == .automatic || breadth == .dataDefinition {
+                HStack {
+                    Toggle("Aliases", isOn: $definitionAliases)
+                    Toggle("Summary", isOn: $definitionSummary)
+                    Toggle("Description", isOn: $definitionDescription)
+                    Toggle("Structural", isOn: $definitionStructural)
+                }
             }
             Text("Settings apply when starting a new session. Mutation modes permit document changes with review or automatic authorization.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -157,6 +169,7 @@ private struct StructuredAssistantPlayground: View {
             }
         }
         let configuration = SBJAIConfiguration(communication: communication.policy, initialSchema: breadth.policy(depth: depth),
+                                               dataDefinition: .init(aliases: definitionAliases, summary: definitionSummary, description: definitionDescription, structural: definitionStructural),
                                                nomenclature: meaning.policy, encoding: .yaml(anchors: anchors))
         viewModel = .init(assistant: .init(host: host, configuration: configuration),
                           options: .init(hasSpeechToggle: true, hasMicrophoneToggle: true, hasDiagnostics: true, hasShareDialog: true, hasFeedbackDialog: true, hasResetButton: true))

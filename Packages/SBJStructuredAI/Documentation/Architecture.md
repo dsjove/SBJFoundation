@@ -205,3 +205,9 @@ Session compatibility includes session-scoped registration and explicit initial 
 ### Structural representation
 
 The representation boundary accepts projected static knowledge or typed runtime evidence, builds an independent encoding tree, and renders it through the selected strategy. YAML without anchors and optional exact-subtree anchor reuse are implemented independently of inference. Strategy instructions and measured representation sizes are outputs of the encoding boundary; no automatic resource policy or provider tooling is implied. See [Structural representation](StructuralRepresentation.md).
+
+Each user turn has one multiline resource-statistics event, updated as measurements arrive. Preparation stages, candidate identity and inference/structural exchange correlation are retained inside the block, including partial measurements on failure. Explicit resource queries outside turns remain independent events. Byte metrics are shown only when the corresponding token measurement is unavailable; transport limits remain enforced. Unknown counts remain unknown. The audit event envelope is unchanged.
+
+### Ordered-path registration measurement
+
+The proposed model-facing contract consists of `resolve` (approximate ordered keys, ranked paths and unknown keys), `describe` (exact path, nomenclature and immediate child keys), `read` (exact path, current value), and `write` (exact path and typed value, outcome). The explicit native autonomous YAML DataDefinition configuration measures this contract with native tool schemas but cannot create an inference session. The existing actor and legacy executable contract are unchanged. See [Instruction contract](InstructionContract.md).

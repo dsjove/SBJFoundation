@@ -59,6 +59,7 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
                         ? "Native guided generation schema (no native tools registered; included in prompt):\n" + decision.auditDescription
                         : "Native guided generation schema (no native tools registered; reused for constrained decoding, not repeated in prompt)."
                     observe(.submittedPayload(schemaContext + "\n\nPrompt:\n" + request))
+                    try await recordInputResources(request, observe: observe)
                     let stream = native.streamResponse(to: request, schema: decision.schema, options: options,
                                                        contextOptions: .init(includeSchemaInPrompt: includeSchema))
                     var previous: String?
@@ -90,6 +91,7 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
                 : "Native tool communication (registered tools: \(registeredToolNames.joined(separator: ", ")))."
             // The registration header is audit metadata, not extra prompt text.
             observe(.submittedPayload(registration + "\n\nPrompt:\n" + prompt))
+            try await recordInputResources(prompt, observe: observe)
             let stream = native.streamResponse(to: prompt, options: options)
             for try await snapshot in stream {
                 try Task.checkCancellation()
@@ -102,9 +104,25 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
             try Task.checkCancellation()
             return .text(response.content)
         } catch let error as LanguageModelError {
-            if case .contextSizeExceeded = error { throw SBJAIError.contextLimit }
+            if case .contextSizeExceeded = error {
+                // The native error does not distinguish prompt, tool result, or
+                // output exhaustion. Preserve actual known transcript occupancy.
+                let count = try? await contextTokens()
+                try Task.checkCancellation()
+                observe(.resourceMeasurement(name: "nativeTranscriptTokensAtContextLimit", value: count))
+                throw SBJAIError.contextLimit
+            }
             throw error
         }
+    }
+
+    private func recordInputResources(_ prompt: String, observe: @MainActor (SBJAIProviderObservation) -> Void) async throws {
+        let promptCount = try? await model.tokenCount(for: prompt)
+        try Task.checkCancellation()
+        observe(.resourceMeasurement(name: "nativeRenderedPromptTokens", value: promptCount))
+        let occupancy = try? await contextTokens()
+        try Task.checkCancellation()
+        observe(.resourceMeasurement(name: "nativeTranscriptTokensBeforeInference", value: occupancy))
     }
 
     private func render(_ messages: [SBJAIModelInput.Message]) throws -> String {

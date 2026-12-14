@@ -97,6 +97,8 @@ struct SBJStaticSchemaProjection {
         byID = Dictionary(uniqueKeysWithValues: records.map { ($0.id, $0) })
     }
 
+    var staticDeclarations: [SBJStructuralSemanticDeclaration] { records.map(\.declaration) }
+
     func project(schema: SBJAIInitialSchema, nomenclature: SBJAINomenclatureDisclosure) throws -> SBJProjectedSchema {
         guard schema != .automatic, nomenclature != .automatic else {
             throw SBJStaticProjectionError.automaticRequiresResourcePolicy
@@ -105,7 +107,7 @@ struct SBJStaticSchemaProjection {
         let selected: [SBJDeclarationRecord]
         let includeDetails: Bool
         switch schema {
-        case .discovery:
+        case .dataDefinition, .discovery:
             selected = []
             includeDetails = false
         case .outline(let depth):
@@ -195,10 +197,10 @@ private extension SBJDeclarationRecord {
                      optionalDepth: includesStructure ? declaration.optionalDepth : nil,
                      isAtomic: includesStructure ? declaration.isAtomic : nil,
                      isWritable: includesStructure ? declaration.isWritable : nil,
-                     nomenclature: (declaration.nomenclature ?? .init(title: declaration.title)).projected(policy: effectivePolicy, fallbackTitle: declaration.title),
+                     nomenclature: (declaration.nomenclature ?? .init(title: declaration.primaryName)).projected(policy: effectivePolicy, primaryName: declaration.primaryName),
                      cases: (includesStructure || effectivePolicy != .onDemand ? declaration.cases : []).map { item in
                          .init(sourceName: item.sourceName,
-                               nomenclature: (item.nomenclature ?? .init(title: item.sourceName)).projected(policy: effectivePolicy, fallbackTitle: item.sourceName))
+                               nomenclature: (item.nomenclature ?? .init(title: item.primaryName)).projected(policy: effectivePolicy, primaryName: item.primaryName))
                      },
                      methods: includesOperations ? methods.map { $0.projected(nomenclature: effectivePolicy, includeDetails: includeDetails) } : [],
                      children: visibleChildren, hasUndisclosedChildren: visibleChildren.count != knownChildren || declaration.truncated,
@@ -214,10 +216,10 @@ private extension SBJStructuralSemanticMethod {
             parameters: definition.parameters.map { parameter in
                 .init(name: parameter.name, label: parameter.label, valueType: parameter.valueType,
                       defaultExpression: parameter.defaultExpression,
-                      nomenclature: (parameter.nomenclature ?? .init(title: parameter.displayName)).projected(policy: policy, fallbackTitle: parameter.displayName))
+                      nomenclature: (parameter.nomenclature ?? .init(title: parameter.displayName)).projected(policy: policy, primaryName: parameter.primaryName))
             }) : nil
         return .init(identifier: definition.identifier,
-                     nomenclature: definition.nomenclature.projected(policy: policy, fallbackTitle: definition.displayName),
+                     nomenclature: definition.nomenclature.projected(policy: policy, primaryName: definition.primaryName),
                      effect: definition.effect, isReceiverWritable: isReceiverWritable, details: details)
     }
 }
@@ -226,16 +228,18 @@ private extension SBJNomenclature {
     /// Essential titles and aliases apply recursively to declared subordinate
     /// meanings as well. No summaries, details, symbols or accessibility data
     /// survive that policy. Complete preserves the declared descriptor.
-    func projected(policy: SBJAINomenclatureDisclosure, fallbackTitle: String) -> SBJNomenclature? {
+    func projected(policy: SBJAINomenclatureDisclosure, primaryName: String) -> SBJNomenclature? {
         switch policy {
         case .onDemand, .automatic:
             return nil
         case .essential:
-            return .init(title: nonEmptyTitle ?? fallbackTitle, aliases: aliases,
-                         children: children.compactMapValues { $0.projected(policy: policy, fallbackTitle: "") })
+            return .init(title: primaryName, aliases: aliases,
+                         children: Dictionary(uniqueKeysWithValues: children.compactMap { key, value in
+                             value.projected(policy: policy, primaryName: SBJNomenclature.resolvedTitle(value, fallback: key.uncamelCased)).map { (key, $0) }
+                         }))
         case .complete:
-            guard nonEmptyTitle == nil else { return self }
-            return .init(title: fallbackTitle, summary: summary, details: details, aliases: aliases,
+            guard title != primaryName else { return self }
+            return .init(title: primaryName, summary: summary, details: details, aliases: aliases,
                          symbol: symbol, accessibilityLabel: accessibilityLabel,
                          accessibilityHint: accessibilityHint, children: children)
         }

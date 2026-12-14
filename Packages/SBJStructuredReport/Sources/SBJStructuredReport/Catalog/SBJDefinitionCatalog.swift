@@ -38,16 +38,16 @@ public struct SBJDefinitionProperty {
     public let isPresentationExcluded: Bool
     public var isComputed: Bool { storage == .computed }
 
-    public var title: String? {
-        guard let supplied = info?.title, !supplied.isEmpty, supplied != swiftIdentifier else { return nil }
-        return supplied
-    }
+    public var primaryName: String { displayName }
+    public var title: String { primaryName }
     public var typeName: String { String(reflecting: declaredType) }
 
 }
 
 public struct SBJDefinitionPayload {
     public let name: String
+    public let primaryName: String
+    public let constructorLabel: String?
     public let declaredType: Any.Type
     public let declarationIndex: Int
     public var typeName: String { String(reflecting: declaredType) }
@@ -61,10 +61,10 @@ public struct SBJDefinitionCase {
     public let rawValueDescription: String?
     public let declarationIndex: Int
 
-    public var title: String? {
-        guard let supplied = info?.title, !supplied.isEmpty, supplied != swiftIdentifier else { return nil }
-        return supplied
+    public var primaryName: String {
+        SBJStructuralSemanticCase(sourceName: swiftIdentifier, nomenclature: info).primaryName
     }
+    public var title: String { primaryName }
 }
 
 /// A nonrecursive definition; references to other types are resolved through
@@ -76,6 +76,7 @@ public struct SBJDefinitionType {
     }
     public let swiftType: Any.Type
     public let swiftName: String
+    public var primaryName: String { SBJStructuralType.primaryName(of: swiftType) }
     public var isAtomic: Bool { SBJStructuralType.isAtomic(swiftType) }
     public let content: Content
     public let methods: [SBJMethodDefinition]
@@ -139,7 +140,7 @@ public struct SBJDefinitionCatalog {
             guard definitions[id] == nil else { return }
             var fields = SBJStructuralTraversal.definition(of: type, options: traversalOptions).map { field in
                 SBJDefinitionProperty(
-                    swiftIdentifier: field.sourceName, displayName: field.displayName,
+                    swiftIdentifier: field.sourceName, displayName: field.primaryName,
                     declaredType: field.valueType, kind: field.kind,
                     info: field.info, constraints: field.constraints, hints: field.hints,
                     declarationIndex: field.ordinal, storage: field.metadata.storage,
@@ -178,7 +179,8 @@ public struct SBJDefinitionCatalog {
         private mutating func registerAssociatedEnum<Enum: SBJStructuredEnum>(_ type: Enum.Type) {
             insertEnum(type, cases: type.sbjAssociatedCases.enumerated().map { index, enumCase in
                 let payloads = enumCase.associatedValues.enumerated().map { ordinal, payload in
-                    SBJDefinitionPayload(name: payload.name, declaredType: payload.valueType,
+                    SBJDefinitionPayload(name: payload.name, primaryName: payload.primaryName,
+                                         constructorLabel: payload.constructorLabel, declaredType: payload.valueType,
                                          declarationIndex: ordinal)
                 }
                 return SBJDefinitionCase(swiftIdentifier: enumCase.sourceName,

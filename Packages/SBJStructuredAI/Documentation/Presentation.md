@@ -104,7 +104,7 @@ For custom composers, `primaryAction`, `canPerformPrimaryAction` and `performPri
 
 The empty transcript occupies and centers its message within the transcript viewport, not the composer or availability area. It is replaced by completed messages (including errors), provisional responses, command acknowledgments or active response progress. The populated transcript remains independently scrollable.
 
-The communication audit inspector uses a plain SwiftUI List with full-width event rows, native row backgrounds and separators, and selectable payload text on supported platforms. Share and Done use vocabulary-driven icon-only labels (`shareAudit`, `done`) with accessible titles retained. Indicator persistence and interaction follow platform behavior and system preferences. Audit capture, event order and JSON export are unchanged.
+The communication audit inspector has a fixed header with Share, reset and Done controls, separate from its bounded scroll view of full-width event rows. On macOS and UIKit platforms supporting the clipboard, each event provides an explicit Copy payload action; inline text selection is disabled to avoid selection gestures competing with sheet controls. Share exports the complete audit snapshot. Done retains the explicit presenter close callback when supplied, with sheet-local dismissal for standalone use. Indicator persistence and interaction follow platform behavior and system preferences. Audit capture, event order and JSON export are unchanged.
 
 ## Message editor
 

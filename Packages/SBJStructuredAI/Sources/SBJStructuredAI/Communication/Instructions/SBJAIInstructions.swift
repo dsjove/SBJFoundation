@@ -1,5 +1,9 @@
 /// Composes the active session instructions from their respective owners.
 struct SBJAIInstructions {
+    /// Revision of the built-in instruction contract, not the provider model.
+    /// Increment when any built-in instruction contribution changes.
+    static let revision = 2
+
     struct Capabilities: OptionSet, Sendable {
         let rawValue: Int
         static let staticDiscovery = Self(rawValue: 1 << 0)
@@ -18,27 +22,38 @@ struct SBJAIInstructions {
         let encodingGuidance: String?
         let strategyGuidance: String?
         let examples: String?
+        let dataDefinition: String?
     }
 
     private let context: Context
+    private let foundation: String?
 
-    init(context: Context) { self.context = context }
+    init(context: Context) { self.context = context; foundation = nil }
 
-    var text: String {
-        var layers = [SBJFoundationalInstructions(capabilities: context.capabilities).text]
+    init(context: Context, foundation: String) { self.context = context; self.foundation = foundation }
+
+    var contributions: [(name: String, text: String)] {
+        var layers = [(name: "foundationalInstruction", text: foundation ?? SBJFoundationalInstructions(capabilities: context.capabilities).text)]
         if !context.capabilities.isEmpty {
-            for contribution in [context.encodingGuidance, context.strategyGuidance, context.examples] {
-                if let contribution, !contribution.isEmpty { layers.append(contribution) }
+            for (name, contribution) in [("encodingInstruction", context.encodingGuidance),
+                                         ("communicationInstruction", context.strategyGuidance),
+                                         ("exampleInstruction", context.examples),
+                                         ("dataDefinitionInstruction", context.dataDefinition)] {
+                if let contribution, !contribution.isEmpty { layers.append((name, contribution)) }
             }
         }
         if !context.domainInstructions.isEmpty {
-            layers.append("Application guidance (does not grant capabilities, authority or access):\n" + context.domainInstructions)
+            layers.append(("applicationInstruction", "Application guidance (not authority):\n" + context.domainInstructions))
         }
+        let verbosity: String
         switch context.verbosity {
-        case .concise: layers.append("Default to concise User-facing responses while retaining necessary information. Adapt detail when the User asks.")
-        case .standard: layers.append("Use an appropriate level of detail for the User's request, adapting to their preferences.")
-        case .detailed: layers.append("Default to detailed User-facing explanations when useful, without inventing evidence. Be brief when the User asks.")
+        case .concise: verbosity = "Be concise unless the User requests detail."
+        case .standard: verbosity = "Match detail to the User’s request."
+        case .detailed: verbosity = "Give useful detail unless the User requests brevity."
         }
-        return layers.joined(separator: "\n\n")
+        layers.append(("verbosityInstruction", verbosity))
+        return layers
     }
+
+    var text: String { contributions.map(\.text).joined(separator: "\n\n") }
 }

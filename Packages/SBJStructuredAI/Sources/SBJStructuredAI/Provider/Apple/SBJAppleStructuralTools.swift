@@ -60,7 +60,7 @@ struct SBJNativeDiscoverTool: Tool {
     struct DiscoverArguments: Encodable, Sendable {
         @Guide(description: "Static discovery action", .anyOf(SBJWireDiscovery.Action.allCases.map(\.rawValue))) let action: String
         @Guide(description: "Exact declaration ordinal for inspect/children/descendants") let declarationID: Int?
-        @Guide(description: "Explicit partial structural key components for match") let components: [String]?
+        @Guide(description: "Exact primary names or canonical keys for match") let components: [String]?
         @Guide(description: "Inspection facets: structure, nomenclature, constraints, operations, relationships; omit for all") let facets: [String]?
         @Guide(description: "Zero-based page offset; omit initially") let offset: Int?
         @Guide(description: "Small page size, 1 to 32; default 8") let limit: Int?
@@ -184,10 +184,70 @@ private func encode<T: Encodable>(_ arguments: T) throws -> Data {
     return try encoder.encode(arguments)
 }
 
+// Registration-only native schema stubs. Never invoke the legacy actor.
+@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+@Generable
+struct SBJPrototypePathArguments: Encodable, Sendable {
+    @Guide(description: "Exact resolved key path") let path: [String]
+}
+
+@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+struct SBJPrototypeResolveTool: Tool {
+    let name = SBJPathToolPrototype.resolve.rawValue
+    let description = SBJPathToolPrototype.resolve.explanation
+    @Generable
+    struct Arguments: Encodable, Sendable {
+        @Guide(description: "Ordered keys, owner before owned") let keys: [String]
+    }
+    @concurrent
+    func call(arguments: Arguments) async throws -> String { throw SBJAIError.notImplemented }
+}
+
+@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+struct SBJPrototypeDescribeTool: Tool {
+    let name = SBJPathToolPrototype.describe.rawValue
+    let description = SBJPathToolPrototype.describe.explanation
+    typealias Arguments = SBJPrototypePathArguments
+    @concurrent
+    func call(arguments: Arguments) async throws -> String { throw SBJAIError.notImplemented }
+}
+
+@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+struct SBJPrototypeReadTool: Tool {
+    let name = SBJPathToolPrototype.read.rawValue
+    let description = SBJPathToolPrototype.read.explanation
+    typealias Arguments = SBJPrototypePathArguments
+    @concurrent
+    func call(arguments: Arguments) async throws -> String { throw SBJAIError.notImplemented }
+}
+
+@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+@Generable
+struct SBJPrototypeValue: Encodable, Sendable {
+    let kind: String
+    let value: String
+}
+
+@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+struct SBJPrototypeWriteTool: Tool {
+    let name = SBJPathToolPrototype.write.rawValue
+    let description = SBJPathToolPrototype.write.explanation
+    @Generable
+    struct Arguments: Encodable, Sendable {
+        @Guide(description: "Exact resolved key path") let path: [String]
+        @Guide(description: "Typed literal value") let value: SBJPrototypeValue
+    }
+    @concurrent
+    func call(arguments: Arguments) async throws -> String { throw SBJAIError.notImplemented }
+}
+
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 @MainActor
 func SBJNativeTools(definitions: [SBJAIToolDefinition], relay: SBJNativeToolRelay) throws -> [any Tool] {
-    try definitions.map { definition -> any Tool in
+    if SBJPathToolPrototype.matches(definitions) {
+        return [SBJPrototypeResolveTool(), SBJPrototypeDescribeTool(), SBJPrototypeReadTool(), SBJPrototypeWriteTool()]
+    }
+    return try definitions.map { definition -> any Tool in
         guard let tool = SBJStructuralTool(rawValue: definition.name), definition == tool.definition else { throw SBJAIError.unsupportedModelInput }
         switch tool {
         case .discover: return SBJNativeDiscoverTool(relay: relay)

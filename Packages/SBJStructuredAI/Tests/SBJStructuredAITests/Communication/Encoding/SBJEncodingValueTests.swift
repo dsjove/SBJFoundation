@@ -51,8 +51,8 @@ struct SBJEncodingValueTests {
 
     @Test func representationInstructionsOnlyAppearWithConnectedCapabilities() throws {
         let guidance = try encoder(anchors: false, maximumBytes: 100_000).instructions
-        let disconnected = SBJAIInstructions(context: .init(capabilities: [], domainInstructions: "", verbosity: .concise, encodingGuidance: guidance, strategyGuidance: nil, examples: nil)).text
-        let connected = SBJAIInstructions(context: .init(capabilities: [.staticDiscovery], domainInstructions: "", verbosity: .concise, encodingGuidance: guidance, strategyGuidance: nil, examples: nil)).text
+        let disconnected = SBJAIInstructions(context: .init(capabilities: [], domainInstructions: "", verbosity: .concise, encodingGuidance: guidance, strategyGuidance: nil, examples: nil, dataDefinition: nil)).text
+        let connected = SBJAIInstructions(context: .init(capabilities: [.staticDiscovery], domainInstructions: "", verbosity: .concise, encodingGuidance: guidance, strategyGuidance: nil, examples: nil, dataDefinition: nil)).text
         #expect(!disconnected.contains(guidance))
         #expect(connected.contains(guidance))
     }

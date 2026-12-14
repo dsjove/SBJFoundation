@@ -57,7 +57,37 @@ public struct SBJAssistantActionView<Root>: View {
 
     public var body: some View {
         if action.isVisible(in: viewModel) {
-            control.buttonStyle(.borderless)
+            // Present from a stable container, not from a styled Button.
+            switch action {
+            case .audit, .feedback:
+                sheetControl
+            default:
+                control.buttonStyle(.borderless)
+            }
+        }
+    }
+
+    private var sheetControl: some View {
+        let presentation = $isPresented
+        return HStack(spacing: 0) {
+            control
+        }
+        .sheet(isPresented: presentation, onDismiss: {
+            #if DEBUG
+            print("SBJStructuredAI: \(action) sheet dismissed")
+            #endif
+        }) {
+            switch action {
+            case .audit:
+                SBJAssistantAuditView(audit: viewModel.audit(), vocabulary: viewModel.vocabulary,
+                                      onClose: { presentation.wrappedValue = false },
+                                      onReset: viewModel.reset)
+            case .feedback:
+                SBJAssistantFeedbackView(viewModel: viewModel,
+                                         onClose: { presentation.wrappedValue = false })
+            default:
+                EmptyView()
+            }
         }
     }
 
@@ -72,13 +102,8 @@ public struct SBJAssistantActionView<Root>: View {
             SBJAssistantSymbolButton(viewModel.vocabulary.cancelDictation, action: viewModel.cancelDictation)
         case .feedback:
             SBJAssistantSymbolButton(viewModel.vocabulary.feedback) { isPresented = true }
-                .sheet(isPresented: $isPresented) { SBJAssistantFeedbackView(viewModel: viewModel) }
         case .audit:
             SBJAssistantSymbolButton(viewModel.vocabulary.communicationAudit) { isPresented = true }
-                .sheet(isPresented: $isPresented) {
-                    SBJAssistantAuditView(audit: viewModel.audit(), vocabulary: viewModel.vocabulary,
-                                          onReset: viewModel.reset)
-                }
         case .share:
             #if !os(watchOS) && !os(tvOS)
             ShareLink(item: viewModel.exportTranscript()) { Label(viewModel.vocabulary.shareTranscript).labelStyle(.iconOnly) }

@@ -24,7 +24,8 @@ final class SBJSessionLifecycle {
                  observe: @MainActor (SBJAIModelInput, Bool) -> Void,
                  observeProvider: @MainActor (SBJAIProviderObservation) -> Void) async throws -> SBJAIModelOutput {
         try await respond(to: input, identity: requested, history: history, observe: observe,
-                          observeProvider: observeProvider, executeTool: { _ in throw SBJAIError.unsupportedModelInput })
+                          observeProvider: observeProvider, observeLifecycle: { _ in },
+                          executeTool: { _ in throw SBJAIError.unsupportedModelInput })
     }
 
     func requiresReplacement(for requested: SBJSessionIdentity) -> Bool { session == nil || identity != requested }
@@ -38,11 +39,13 @@ final class SBJSessionLifecycle {
                  history: [SBJAIModelInput.Message],
                  observe: @MainActor (SBJAIModelInput, Bool) -> Void,
                  observeProvider: @MainActor (SBJAIProviderObservation) -> Void,
+                 observeLifecycle: @MainActor (String) -> Void,
                  executeTool: @escaping SBJAIExecuteTool) async throws -> SBJAIModelOutput {
         guard operation == nil else { throw SBJAIError.operationInProgress }
         let id = UUID()
         operation = id
         defer { if operation == id { operation = nil } }
+        var stage = "session acquisition"
         do {
             let current: any SBJAIProviderSession
             let replacement: Bool
@@ -53,10 +56,15 @@ final class SBJSessionLifecycle {
                 session = nil
                 identity = nil
                 completedExchanges = 0
+                stage = "session creation"
+                observeLifecycle("Creating provider session.")
                 current = try await model.makeSession(configuration: requested.configuration)
                 try checkCurrent(id)
+                stage = "session prewarm"
+                observeLifecycle("Provider session created; prewarming.")
                 try await current.prewarm()
                 try checkCurrent(id)
+                observeLifecycle("Provider session ready for inference.")
                 session = current
                 identity = requested
                 replacement = true
@@ -66,13 +74,17 @@ final class SBJSessionLifecycle {
             }
             let delivered = replacement ? SBJAIModelInput(messages: history + input.messages,
                 tools: input.tools, responseSchema: input.responseSchema) : input
+            stage = "provider inference"
             observe(delivered, replacement)
             let output = try await current.respond(to: delivered, observe: observeProvider, executeTool: executeTool)
             try checkCurrent(id)
             completedExchanges += 1
             return output
         } catch {
-            if operation == id { invalidate() }
+            if operation == id {
+                observeLifecycle("Failure during \(stage): \(String(reflecting: error))")
+                invalidate()
+            }
             throw error
         }
     }

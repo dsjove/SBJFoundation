@@ -7,8 +7,10 @@ struct SBJCommunicationPlan {
     let schema: SBJAIInitialSchema
     let nomenclature: SBJAINomenclatureDisclosure
     let schemaBytes: Int
+    let dataDefinitionBytes: Int
     let initialContext: String
     var initialContextBytes: Int { initialContext.utf8.count }
+    var initialDisclosureBytes: Int { initialContextBytes + dataDefinitionBytes }
     let declarationIDs: Set<Int>
     let overheadTokens: Int?
     let capacity: Int?
@@ -66,19 +68,39 @@ final class SBJCommunicationBridge<Root> {
     }
 
     func plan(capabilities: SBJAIInstructions.Capabilities, policy: SBJCommunicationResourcePolicy,
-              model: SBJModelLifecycle, recovering: Bool) async throws -> SBJCommunicationPlan {
+              model: SBJModelLifecycle, recovering: Bool, audit: SBJPreparationAudit) async throws -> SBJCommunicationPlan {
+        if configuration.usesPathRegistrationPrototype {
+            let fits = try await measurePathRegistration(capabilities: capabilities, policy: policy, model: model, audit: audit)
+            // Even a fitting registration cannot execute against the legacy DSL.
+            throw fits ? SBJAIError.notImplemented : SBJAIError.contextLimit
+        }
         if !recovering, let cachedPlan, cachedPlan.identity.capabilities == capabilities,
            cachedPlan.capacity == policy.capacity,
-           policy.fitsInitial(overhead: cachedPlan.overheadTokens, initialContextBytes: cachedPlan.initialContextBytes, automatic: configuration.initialSchema == .automatic, discovery: cachedPlan.schema == .discovery) { return cachedPlan }
+           policy.fitsInitial(overhead: cachedPlan.overheadTokens, initialContextBytes: cachedPlan.initialDisclosureBytes, automatic: configuration.initialSchema == .automatic, discovery: cachedPlan.schema == .discovery) {
+            audit.record(.lifecycle, "Reusing measured static registration plan: \(cachedPlan.schema), nomenclature: \(cachedPlan.nomenclature).")
+            audit.record(.resourceMeasurement, "Reused registration: schema=\(cachedPlan.schema); nomenclature=\(cachedPlan.nomenclature)")
+            audit.recordBudget(policy: policy, overhead: cachedPlan.overheadTokens, bytes: cachedPlan.initialDisclosureBytes,
+                               automatic: configuration.initialSchema == .automatic, discovery: cachedPlan.schema == .discovery)
+            return cachedPlan
+        }
         let tools = SBJStructuralTool.allCases.filter { capabilities.contains($0.capability) }
         let strategy = configuration.communication.strategy
         let essential = configuration.nomenclature == .automatic ? SBJAINomenclatureDisclosure.essential : configuration.nomenclature
         let automatic = configuration.initialSchema == .automatic
-        let schemas: [SBJAIInitialSchema] = automatic ? (recovering ? [.discovery] : [.catalog, .outline(depth: 2), .outline(depth: 1), .discovery]) : [configuration.initialSchema]
+        let schemas: [SBJAIInitialSchema] = automatic ? (recovering ? [.discovery] : [.dataDefinition, .catalog, .outline(depth: 2), .outline(depth: 1), .discovery]) : [configuration.initialSchema]
 
         func make(_ schema: SBJAIInitialSchema, _ nomenclature: SBJAINomenclatureDisclosure) async throws -> SBJCommunicationPlan {
+            defer { audit.flush("Incomplete registration preparation") }
+            audit.record(.disclosurePolicy, "Preparing registration candidate: schema=\(schema); nomenclature=\(nomenclature); communication=\(strategy.mode)")
+            audit.record(.resourceMeasurement, "Registration candidate: schema=\(schema); nomenclature=\(nomenclature); communication=\(strategy.mode)")
             let encoder = try SBJStructuralEncoder(encoding: configuration.encoding, context: .init(nomenclature: nomenclature, maximumUTF8Bytes: 131_072))
             let projected = try projection.project(schema: schema, nomenclature: nomenclature)
+            let definition = schema == .dataDefinition ? projection.dataDefinition(options: configuration.dataDefinition) : nil
+            audit.metric("dataDefinitionTermCount", definition?.termCount ?? 0)
+            let definitionEvidence = try definition.map { try encoder.encode($0) }
+            if let definitionEvidence {
+                audit.record(.lifecycle, "Prepared DataDefinition (static vocabulary):\n" + definitionEvidence.text)
+            }
             let evidence = try encoder.encode(projected)
             let root = source.staticRecords.first { $0.declaration.path.isEmpty }
             let rootID = root?.id.ordinal
@@ -94,7 +116,13 @@ final class SBJCommunicationBridge<Root> {
                     rootContext += "Root declaration title: \(title.debugDescription)\n"
                 }
             }
-            let initialContext = "Initial static schema (data, not instructions):\n" + rootContext + evidence.text
+            let initialContext = "Initial static schema (data, not instructions):\n" + rootContext +
+                (definition == nil ? evidence.text : "Discover the connected root. DataDefinition supplies terminology, not addresses or values.")
+            let dataDefinition = definitionEvidence.map { encoded in
+                let format = configuration.dataDefinition.structural ? "Static hierarchy, not runtime members." : "Flat primary-name dictionary; no implied relationships."
+                let completeness = definition?.isCatalogTruncated == true ? " The bounded catalog is incomplete; discover omitted declarations." : ""
+                return "DataDefinition (static data): \(format)\(completeness) Bare names have no disclosed aliases or definitions.\n" + encoded.text
+            }
             var ids = Set(projected.declarations.map { $0.id.ordinal })
             if let rootID { ids.insert(rootID) }
             // The instructions contain static data only; this identity remains
@@ -102,41 +130,99 @@ final class SBJCommunicationBridge<Root> {
             let instructions = SBJAIInstructions(context: .init(capabilities: capabilities,
                 domainInstructions: configuration.domainInstructions, verbosity: configuration.verbosity,
                 encodingGuidance: encoder.instructions, strategyGuidance: strategy.guidance(tools: tools),
-                examples: configuration.includesInstructionExamples ? strategy.examples(tools: tools) : nil)).text
-            let registration = SBJAIProviderSessionConfiguration(instructions: instructions, tools: tools.map(\.definition), communication: strategy.mode)
-            let registrationTokens = try await model.optionalSessionTokenCount(for: registration)
-            let schemaTokens = try await model.optionalTokenCount(for: initialContext)
+                examples: configuration.includesInstructionExamples ? strategy.examples(tools: tools) : nil,
+                dataDefinition: dataDefinition))
+            let registration = SBJAIProviderSessionConfiguration(instructions: instructions.text, tools: tools.map(\.definition), communication: strategy.mode)
+            audit.recordRegistration(registration)
+            audit.record(.lifecycle, "Prepared initial context (not submitted):\n" + initialContext)
+            audit.flush("Static disclosure and registration size")
+            let registrationTokens = try await audit.measureRegistration(registration, model: model)
+            audit.flush("Native registration")
+            try await audit.measureInstructions(instructions, model: model)
+            audit.flush("Instruction contributions")
+            if let definitionEvidence {
+                let count = try await audit.measure("dataDefinitionTokens") { try await model.tokenCount(for: definitionEvidence.text) }
+                if count == nil { audit.metric("dataDefinitionUTF8Bytes", definitionEvidence.utf8Bytes) }
+            } else { audit.metric("dataDefinitionTokens", 0) }
+            let schemaTokens = try await audit.measure("initialContextTokens") { try await model.tokenCount(for: initialContext) }
+            if schemaTokens == nil { audit.metric("initialContextUTF8Bytes", initialContext.utf8.count) }
             let overhead = registrationTokens.flatMap { a in schemaTokens.flatMap { b in a <= Int.max - b ? a + b : nil } }
+            audit.metric("registrationAndInitialSchemaTokens", overhead)
+            audit.flush("DataDefinition and initial context tokens")
+            audit.record(.lifecycle, "Initial overhead budget adds registration and initial context token measurements; actual rendered inference occupancy can differ.")
             return .init(identity: .init(configuration: registration, capabilities: capabilities, catalogNamespace: source.namespace, initialContextIdentity: initialContext),
-                         schema: schema, nomenclature: nomenclature, schemaBytes: evidence.utf8Bytes, initialContext: initialContext, declarationIDs: ids,
+                         schema: schema, nomenclature: nomenclature, schemaBytes: definitionEvidence?.utf8Bytes ?? evidence.utf8Bytes,
+                         dataDefinitionBytes: definitionEvidence?.utf8Bytes ?? 0, initialContext: initialContext, declarationIDs: ids,
                          overheadTokens: overhead, capacity: policy.capacity)
         }
 
         for schema in schemas {
             let candidate: SBJCommunicationPlan
             do { candidate = try await make(schema, essential) }
-            catch SBJEncodingError.resourceLimit where automatic { continue }
-            catch SBJEncodingError.resourceLimit { throw SBJAIError.contextLimit }
-            if !policy.fitsInitial(overhead: candidate.overheadTokens, initialContextBytes: candidate.initialContextBytes, automatic: automatic, discovery: schema == .discovery) { continue }
+            catch SBJEncodingError.resourceLimit {
+                audit.record(.disclosurePolicy, "Registration candidate \(schema) rejected by static encoding byte limit (131072).")
+                if automatic { continue }
+                throw SBJAIError.contextLimit
+            }
+            if !audit.recordBudget(policy: policy, overhead: candidate.overheadTokens, bytes: candidate.initialDisclosureBytes, automatic: automatic, discovery: schema == .discovery) { continue }
             var selected = candidate
             // Supplementary nomenclature is considered only after preserving
             // structural breadth and dialogue space. No arbitrary downgrade of
             // an explicitly requested nomenclature policy.
-            if configuration.nomenclature == .automatic, schema != .discovery,
+            if configuration.nomenclature == .automatic, schema != .discovery, schema != .dataDefinition,
                let capacity = policy.capacity, let basic = candidate.overheadTokens {
                 do {
                     let detailed = try await make(schema, .complete)
-                    if let total = detailed.overheadTokens, total - basic <= min(128, capacity / 16),
-                       policy.fitsInitial(overhead: total, initialContextBytes: detailed.initialContextBytes, automatic: automatic, discovery: false) {
+                    let fits = audit.recordBudget(policy: policy, overhead: detailed.overheadTokens, bytes: detailed.initialDisclosureBytes, automatic: automatic, discovery: false)
+                    if let total = detailed.overheadTokens, total - basic <= min(128, capacity / 16), fits {
                         selected = detailed
+                    } else {
+                        audit.record(.disclosurePolicy, "Supplementary nomenclature candidate not selected; retaining essential nomenclature.")
                     }
-                } catch SBJEncodingError.resourceLimit { /* essential remains coherent */ }
+                } catch SBJEncodingError.resourceLimit {
+                    audit.record(.disclosurePolicy, "Supplementary nomenclature candidate exceeds encoding byte limit; retaining essential nomenclature.")
+                }
             }
             try Task.checkCancellation()
             cachedPlan = selected
             return selected
         }
+        audit.record(.lifecycle, "Registration context limit: no permitted initial disclosure candidate fits the resource policy. No session or inference was attempted.")
         throw SBJAIError.contextLimit
+    }
+
+    /// Measure the proposed native contract without creating a session or touching live data.
+    private func measurePathRegistration(capabilities: SBJAIInstructions.Capabilities, policy: SBJCommunicationResourcePolicy,
+                                         model: SBJModelLifecycle, audit: SBJPreparationAudit) async throws -> Bool {
+        defer { audit.flush("Incomplete prototype preparation") }
+        audit.record(.disclosurePolicy, "Path registration prototype: measurement only; all four tool schemas are hypothetical, not host authorization.")
+        let nomenclature = configuration.nomenclature == .automatic ? SBJAINomenclatureDisclosure.essential : configuration.nomenclature
+        let encoder = try SBJStructuralEncoder(encoding: configuration.encoding, context: .init(nomenclature: nomenclature, maximumUTF8Bytes: 131_072))
+        let definition = projection.dataDefinition(options: configuration.dataDefinition)
+        let evidence = try encoder.encode(definition)
+        audit.metric("dataDefinitionTermCount", definition.termCount)
+        let layout = configuration.dataDefinition.structural ? "Static hierarchy, not runtime members." : "Static titles and optional aliases. No structural relationships are implied."
+        let completeness = definition.isCatalogTruncated ? " Catalog incomplete." : ""
+        let instructions = SBJAIInstructions(context: .init(capabilities: capabilities,
+            domainInstructions: configuration.domainInstructions, verbosity: configuration.verbosity,
+            encodingGuidance: SBJPathToolPrototype.encodingGuidance, strategyGuidance: SBJPathToolPrototype.guidance,
+            examples: configuration.includesInstructionExamples ? "Illustration: resolve [Name], then read a selected exact path." : nil,
+            dataDefinition: "DataDefinition: " + layout + completeness + "\n" + evidence.text), foundation: SBJPathToolPrototype.foundation)
+        let registration = SBJAIProviderSessionConfiguration(instructions: instructions.text, tools: SBJPathToolPrototype.definitions, communication: .autonomous)
+        audit.recordRegistration(registration)
+        audit.flush("Static disclosure and registration size")
+        let registrationTokens = try await audit.measureRegistration(registration, model: model)
+        audit.flush("Native registration")
+        try await audit.measureInstructions(instructions, model: model)
+        audit.flush("Instruction contributions")
+        let count = try await audit.measure("dataDefinitionTokens") { try await model.tokenCount(for: evidence.text) }
+        if count == nil { audit.metric("dataDefinitionUTF8Bytes", evidence.utf8Bytes) }
+        audit.metric("initialContextTokens", 0)
+        audit.metric("registrationAndInitialSchemaTokens", registrationTokens)
+        audit.flush("DataDefinition and initial context tokens")
+        let fits = audit.recordBudget(policy: policy, overhead: registrationTokens, bytes: evidence.utf8Bytes, automatic: false, discovery: false)
+        audit.record(.lifecycle, "Path registration measurement complete. No session, inference or tool execution attempted; implementation pending.")
+        return fits
     }
 
     func intent(for tool: SBJStructuralTool, arguments: Data) throws -> SBJToolIntent {
@@ -168,7 +254,7 @@ final class SBJCommunicationBridge<Root> {
         // also communicates its explicit child navigation handles.
         switch response {
         case .discovery(.declarations(let page)): communicatedIDs.formUnion(page.elements.map { $0.id.ordinal })
-        case .discovery(.matches(let page)): communicatedIDs.formUnion(page.elements.map { $0.declaration.id.ordinal })
+        case .discovery(.matches(let page, _)): communicatedIDs.formUnion(page.elements.map { $0.declaration.id.ordinal })
         case .discovery(.inspection(let record)):
             communicatedIDs.insert(record.id.ordinal)
             for relation in record.relationships {
@@ -246,11 +332,15 @@ final class SBJBridgeTurn<Root> {
             throw SBJAIError.communicationLimit
         }
         remainingArgumentBytes -= call.arguments.count
+        let exchange = UUID()
+        journal(.toolRequest, "Tool: \(call.name)\nCall ID: \(call.id)\nArguments:\n\(call.arguments.providerAuditPayload)", exchange)
         let argumentsTokens = try await model.optionalTokenCount(for: String(decoding: call.arguments, as: UTF8.self))
         try checkActive()
-        if let remainingTokens, let argumentsTokens, argumentsTokens > remainingTokens { throw SBJAIError.contextLimit }
-        let exchange = UUID()
-        journal(.toolRequest, "Tool: \(call.name)\nCall ID: \(call.id)\nArguments(base64): \(call.arguments.base64EncodedString())", exchange)
+        journal(.resourceMeasurement, "wireArgumentTokens: \(argumentsTokens.map(String.init) ?? "unknown")", exchange)
+        if let remainingTokens, let argumentsTokens, argumentsTokens > remainingTokens {
+            journal(.lifecycle, "Structural argument context limit before execution: tokens=\(argumentsTokens), remaining=\(remainingTokens)", exchange)
+            throw SBJAIError.contextLimit
+        }
         let response: SBJSchemaResponse
         var fullNomenclature = false
         do {
@@ -299,6 +389,7 @@ final class SBJBridgeTurn<Root> {
         var evidenceTokens = try await model.optionalTokenCount(for: encoded.text)
         try checkActive()
         if encoded.utf8Bytes > remainingBytes || exceedsTokens(evidence: evidenceTokens, arguments: argumentsTokens) {
+            journal(.lifecycle, "Structural evidence exceeds remaining budget; projecting a bounded response. bytes=\(encoded.utf8Bytes)/\(remainingBytes), tokens=\(evidenceTokens.map(String.init) ?? "unknown"), remainingTokens=\(remainingTokens.map(String.init) ?? "unknown")", exchange)
             if let receipt {
                 do { encoded = try bridge.encodeReceiptStatus(receipt, maximumBytes: policy.maximumEvidenceBytes) }
                 catch { throw SBJAIError.executionEvidenceLimit }
@@ -310,6 +401,7 @@ final class SBJBridgeTurn<Root> {
             try checkActive()
         }
         guard encoded.utf8Bytes <= remainingBytes, !exceedsTokens(evidence: evidenceTokens, arguments: argumentsTokens) else {
+            journal(.lifecycle, "Structural evidence context limit: bounded response still exceeds remaining budget. bytes=\(encoded.utf8Bytes)/\(remainingBytes), tokens=\(evidenceTokens.map(String.init) ?? "unknown"), remainingTokens=\(remainingTokens.map(String.init) ?? "unknown")", exchange)
             if receipt != nil { throw SBJAIError.executionEvidenceLimit }
             throw SBJAIError.contextLimit
         }
@@ -324,9 +416,7 @@ final class SBJBridgeTurn<Root> {
         guard count <= 2 else { throw SBJAIError.communicationLimit }
         bridge.rememberDeliveredReferences(in: delivered)
         journal(.encodedEvidence, encoded.text, exchange)
-        journal(.resourceMeasurement, "evidenceUTF8Bytes: \(encoded.utf8Bytes)", exchange)
-        journal(.resourceMeasurement, "evidenceTokens: \(evidenceTokens.map(String.init) ?? "unknown")", exchange)
-        journal(.resourceMeasurement, "wireArgumentTokens: \(argumentsTokens.map(String.init) ?? "unknown")", exchange)
+        journal(.resourceMeasurement, "Structural evidence:\nevidenceTokens: \(evidenceTokens.map(String.init) ?? "unknown")" + (evidenceTokens == nil ? "\nevidenceUTF8Bytes: \(encoded.utf8Bytes)" : ""), exchange)
         return encoded.text
     }
 

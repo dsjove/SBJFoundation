@@ -9,6 +9,9 @@ public protocol SBJAIProvider {
     /// native callbacks or correlated tool-call/result continuation.
     var supportsStructuralTools: Bool { get }
     func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration) async throws -> Int?
+    /// Observe actual preparation payloads and component counts before a session is created.
+    func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration,
+                           observe: @MainActor (SBJAIRegistrationObservation) -> Void) async throws -> Int?
     func contextCapacity() async throws -> Int?
     func tokenCount(for content: String) async throws -> Int?
     func prepare() async throws
@@ -24,10 +27,22 @@ public extension SBJAIProvider {
         return try await tokenCount(for: configuration.instructions)
     }
 
+    func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration,
+                           observe: @MainActor (SBJAIRegistrationObservation) -> Void) async throws -> Int? {
+        try await sessionTokenCount(for: configuration)
+    }
+
     func makeSession(configuration: SBJAIProviderSessionConfiguration) async throws -> any SBJAIProviderSession {
         guard configuration.tools.isEmpty else { throw SBJAIError.unsupportedModelInput }
         return try await makeSession(instructions: configuration.instructions)
     }
+}
+
+/// Preflight observations. A prepared payload is not an actual inference submission.
+public enum SBJAIRegistrationObservation: Sendable {
+    case preparedPayload(String)
+    case resourceMeasurement(name: String, value: Int?)
+    case measurementFailure(name: String, reason: String)
 }
 
 /// Session-scoped registration; per-exchange tools remain a separate wire option.

@@ -111,7 +111,7 @@ public extension SBJStructured {
         let byName = Dictionary(uniqueKeysWithValues: sbjProperties.filter { $0.storage == .stored }.map { ($0.sourceName, $0) })
         return sbjSwiftInitializerParameters.compactMap { parameter in
             guard let property = byName[parameter.propertyName] else { return nil }
-            return SBJInitializerMember(parameter: parameter, nomenclature: property.info)
+            return SBJInitializerMember(parameter: parameter, primaryName: property.primaryName, aliases: property.aliases)
         }
     }
 
@@ -226,7 +226,7 @@ public struct SBJPropertyMetadata<Root: SBJStructured> {
         validate: ((Root, SBJValidationKeyPath) throws -> Void)? = nil
     ) {
         self.sourceName = sourceName
-        self.displayName = info?.nonEmptyTitle ?? displayName
+        self.displayName = SBJNomenclature.resolvedTitle(info, fallback: displayName.isEmpty ? sourceName.uncamelCased : displayName)
         self.keyPath = keyPath
         self.kind = kind
         self.storage = storage

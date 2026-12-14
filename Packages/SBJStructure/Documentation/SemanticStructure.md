@@ -44,3 +44,7 @@ The catalog and resolver share collection traversal and annotation metadata with
 ## Structural methods
 
 Methods with explicit nomenclature are discovered separately from property values. Their typed signatures and nomenclature support parameterized calculations and domain operations without changing the property schema. See [Structural methods](StructuralMethods.md) for participation, invocation, nested receiver resolution and side-effect boundaries.
+
+## Primary names and canonical identities
+
+A property, type, case, associated payload or method has a resolved human-facing primary name, using its declared nonempty title or a readable structural fallback. Consumers use this shared metadata rather than generating their own presentation titles. Source names, metatypes, canonical declaration paths, constructor labels and typed accessors remain distinct structural identities. Multiple declarations can have the same primary name; a name is not a unique address. Runtime collection identities remain separate from static nomenclature. No instance is constructed to resolve static names.

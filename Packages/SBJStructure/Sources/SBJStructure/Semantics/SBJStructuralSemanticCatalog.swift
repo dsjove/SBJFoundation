@@ -19,6 +19,14 @@ public enum SBJStructuralSemanticKind: Sendable, Equatable {
 public struct SBJStructuralSemanticCase: Sendable {
     public let sourceName: String
     public let nomenclature: SBJNomenclature?
+    public var primaryName: String {
+        SBJNomenclature.resolvedTitle(nomenclature, fallback: sourceName.uncamelCased)
+    }
+
+    public init(sourceName: String, nomenclature: SBJNomenclature?) {
+        self.sourceName = sourceName
+        self.nomenclature = nomenclature
+    }
 }
 
 public struct SBJStructuralSemanticDeclaration: Sendable {
@@ -67,7 +75,7 @@ public struct SBJStructuralSemanticCatalog: Sendable {
         self.branch = branch
         var builder = Builder(options: options, maximumDepth: max(0, maximumDepth), branch: branch)
         let info = (type as? any SBJNomenclatureProviding.Type)?.nomenclature
-        builder.visit(type, path: [], title: info?.nonEmptyTitle ?? String(describing: type),
+        builder.visit(type, path: [], title: SBJStructuralType.primaryName(of: type),
                       info: info, inherited: [], ancestors: [], attributes: .root)
         declarations = builder.declarations
         methods = SBJStructuralSemanticMethod.collect(from: builder.declarations, options: options)
@@ -213,7 +221,7 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 
         mutating func properties<Root: SBJStructured>(_ type: Root.Type, path: [SBJStructuralSemanticStep], vocabulary: [String], ancestors: Set<ObjectIdentifier>, attributes: Attributes) {
             for property in SBJStructuralTraversal.definition(of: type, options: options) {
-                visit(property.valueType, path: path + [.property(property.sourceName)], title: property.displayName,
+                visit(property.valueType, path: path + [.property(property.sourceName)], title: property.primaryName,
                       info: property.info, inherited: vocabulary, ancestors: ancestors,
                       attributes: .init(constraints: property.constraints, hints: property.hints,
                         propertyKind: property.kind, storage: property.metadata.storage,
@@ -227,8 +235,8 @@ public struct SBJStructuralSemanticCatalog: Sendable {
                 let info = type.sbjCaseNomenclature(for: item.sourceName)
                 let terms = vocabulary + [item.sourceName, info?.title ?? "", info?.summary ?? "", info?.details ?? ""] + (info?.aliases ?? [])
                 for value in item.associatedValues {
-                    visit(value.valueType, path: path + [.enumPayload(caseName: item.sourceName, name: value.name)], title: value.name,
-                          info: nil, inherited: terms, ancestors: ancestors, attributes: attributes.member(constraints: [], writable: true))
+                    visit(value.valueType, path: path + [.enumPayload(caseName: item.sourceName, name: value.name)], title: value.primaryName,
+                          info: value.nomenclature, inherited: terms, ancestors: ancestors, attributes: attributes.member(constraints: [], writable: true))
                 }
             }
         }

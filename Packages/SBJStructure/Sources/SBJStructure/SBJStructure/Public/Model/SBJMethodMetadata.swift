@@ -71,7 +71,8 @@ public struct SBJMethodParameter: Sendable {
     public let defaultExpression: String?
     public var hasDefault: Bool { defaultExpression != nil }
     public let nomenclature: SBJNomenclature?
-    public var displayName: String { nomenclature?.nonEmptyTitle ?? name.uncamelCased }
+    public var primaryName: String { SBJNomenclature.resolvedTitle(nomenclature, fallback: name.uncamelCased) }
+    public var displayName: String { primaryName }
     public var aliases: [String] { nomenclature?.aliases ?? [] }
 
     public init(name: String, label: String?, valueType: Any.Type, defaultExpression: String?, nomenclature: SBJNomenclature? = nil) {
@@ -102,7 +103,8 @@ public struct SBJMethodDefinition: Sendable {
     public let visibility: SBJPropertyVisibility
     public let nomenclature: SBJNomenclature
     public var sourceName: String { identifier.sourceName }
-    public var displayName: String { nomenclature.nonEmptyTitle ?? sourceName.uncamelCased }
+    public var primaryName: String { SBJNomenclature.resolvedTitle(nomenclature, fallback: sourceName.uncamelCased) }
+    public var displayName: String { primaryName }
     public var aliases: [String] { nomenclature.aliases }
     public var returnsValue: Bool { returnType != Void.self }
 

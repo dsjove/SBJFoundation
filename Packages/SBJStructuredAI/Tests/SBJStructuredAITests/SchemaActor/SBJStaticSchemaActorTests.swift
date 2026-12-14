@@ -160,7 +160,7 @@ struct SBJStaticSchemaActorTests {
     }
 
     @Test func explicitPartialPathRankingPreservesAlternatives() throws {
-        guard case .discovery(.matches(let result)) = actor.respond(to: .discovery(.match(.init(components: ["name"]), page: all))) else {
+        guard case .discovery(.matches(let result, _)) = actor.respond(to: .discovery(.match(.init(components: ["name"]), page: all))) else {
             throw TestFailure.unexpectedResponse
         }
         #expect(result.elements.first?.declaration.declaration.path == [.property("name")])
@@ -170,15 +170,22 @@ struct SBJStaticSchemaActorTests {
         let second = try #require(result.elements.first { $0.declaration.declaration.path == other })
         #expect(first.score == second.score)
         #expect(first.declaration.id != second.declaration.id)
-        guard case .discovery(.matches(let branch)) = actor.respond(to: .discovery(.match(.init(components: ["pantryByID", "name"]), page: all))) else {
+        guard case .discovery(.matches(let branch, _)) = actor.respond(to: .discovery(.match(.init(components: ["pantryByID", "name"]), page: all))) else {
             throw TestFailure.unexpectedResponse
         }
         #expect(branch.elements.map { $0.declaration.declaration.path } == [items])
+        guard case .discovery(.matches(let named, let unrecognized)) = actor.respond(to: .discovery(.match(.init(components: ["Finishing ingredient", "not-a-declared-key"]), page: all))) else {
+            throw TestFailure.unexpectedResponse
+        }
+        #expect(unrecognized == ["not-a-declared-key"])
+        #expect(named.elements.first?.declaration.declaration.path == [.property("garnish")])
+        #expect(named.elements.first?.primaryPath == ["Finishing ingredient"])
         for text in ["Topping", "What is my recipe name?"] {
-            guard case .discovery(.matches(let noMatches)) = actor.respond(to: .discovery(.match(.init(components: [text]), page: all))) else {
+            guard case .discovery(.matches(let noMatches, let unknown)) = actor.respond(to: .discovery(.match(.init(components: [text]), page: all))) else {
                 throw TestFailure.unexpectedResponse
             }
             #expect(noMatches.elements.isEmpty)
+            #expect(unknown == [text])
         }
     }
 

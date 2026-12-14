@@ -267,7 +267,7 @@ struct SBJRuntimeSchemaActorTests {
     }
 
     @Test func calculationOnlyInstructionsDoNotAdvertiseMutationOrCommands() {
-        let instructions = SBJAIInstructions(context: .init(capabilities: [.staticDiscovery, .calculations], domainInstructions: "", verbosity: .standard, encodingGuidance: nil, strategyGuidance: nil, examples: nil)).text
+        let instructions = SBJAIInstructions(context: .init(capabilities: [.staticDiscovery, .calculations], domainInstructions: "", verbosity: .standard, encodingGuidance: nil, strategyGuidance: nil, examples: nil, dataDefinition: nil)).text
         #expect(instructions.contains("authorized deterministic calculations"))
         #expect(instructions.contains("Application mutations are not available"))
         #expect(instructions.contains("External commands are not available"))

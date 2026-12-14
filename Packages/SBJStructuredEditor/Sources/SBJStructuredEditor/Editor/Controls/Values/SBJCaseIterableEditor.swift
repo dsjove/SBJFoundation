@@ -1,4 +1,5 @@
 import SBJUIVocabulary
+import SBJStructure
 #if !os(tvOS) && !os(watchOS)
 import Foundation
 import SwiftUI
@@ -45,6 +46,9 @@ struct SBJCaseIterableEditor<Value>: View {
 }
 
 private func sbjCaseIterablePresentation<Value>(_ value: Value) -> String {
+    if let declaredCase = value as? any SBJEnumCaseIdentifiable {
+        return declaredCase.sbjCasePrimaryName
+    }
     if let presentable = value as? any SBJTextPresentable {
         return presentable.presentedValue
     }

@@ -68,6 +68,100 @@ struct SBJCommunicationBridgeTests {
         }
     }
 
+    @Test func dataDefinitionIsStaticInstructionVocabularyAndDoesNotCommunicateAddresses() async throws {
+        let provider = ControlledProvider()
+        provider.structuralToolsEnabled = true
+        provider.measuredRegistrationTokens = 900
+        provider.measuredTextTokens = 20
+        let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self),
+            configuration: .init(model: .provider(provider), communication: .autonomous, initialSchema: .dataDefinition))
+        try await assistant.send("Hello")
+        let configuration = try #require(provider.configurations.first)
+        #expect(configuration.tools.map(\.name) == ["discover"])
+        #expect(configuration.instructions.contains("Finishing ingredient: [Garnish, Topping]"))
+        #expect(!configuration.instructions.contains("stock-001"))
+        let session = try #require(provider.sessions.first)
+        let input = try #require(session.inputs.first)
+        let context = try #require(input.messages.compactMap { message -> String? in
+            if case .context(let text) = message { return text }
+            return nil
+        }.first)
+        #expect(context.contains("Root declaration ID: 0"))
+        #expect(!context.contains("Finishing ingredient"))
+    }
+
+    @Test func rejectedExplicitDataDefinitionRetainsPreparationAuditWithoutRetry() async throws {
+        let provider = ControlledProvider()
+        provider.structuralToolsEnabled = true
+        provider.measuredRegistrationTokens = 4000
+        provider.measuredTextTokens = 20
+        let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self),
+            configuration: .init(model: .provider(provider), communication: .autonomous, initialSchema: .dataDefinition))
+        await #expect(throws: SBJAIError.contextLimit) { try await assistant.send("Hello") }
+        let events = assistant.audit().events
+        let vocabulary = try #require(events.firstIndex { $0.payload.hasPrefix("Prepared DataDefinition") })
+        let rejection = try #require(events.firstIndex { $0.payload.hasPrefix("Initial registration budget rejected") })
+        #expect(vocabulary < rejection)
+        let measurements = events.filter { $0.kind == .resourceMeasurement }
+        #expect(measurements.count == 1)
+        #expect(measurements.contains { $0.payload.contains("Model resources:\n") && $0.payload.contains("userPromptTokens: 20") })
+        #expect(measurements.contains { $0.payload.contains("Initial budget:\n") && $0.payload.contains("initialTotalRequiredTokens: 4808") })
+        #expect(measurements.first?.payload.hasPrefix("Resource statistics:") == true)
+        #expect(measurements.first?.payload.contains("initialBudgetHeadroomTokens: -712") == true)
+        #expect(measurements.first?.payload.contains("UTF8Bytes:") == false)
+        #expect(events[vocabulary].payload.contains("Finishing ingredient: [Garnish, Topping]"))
+        #expect(!events[vocabulary].payload.contains("stock-001"))
+        #expect(events.contains { $0.payload.contains("combinedRegistrationTokens: 4000") })
+        #expect(events.contains { $0.payload.contains("registrationAndInitialSchemaTokens: 4020") })
+        #expect(events.contains { $0.payload.contains("dataDefinitionTokens: 20") })
+        #expect(events.contains { $0.payload.contains("reservedResponseTokens: 768") })
+        #expect(events.contains { $0.payload.contains("availableContextTokens: 0") })
+        let requested = try #require(events.first { $0.payload.hasPrefix("Requested configuration:") })
+        #expect(requested.payload.contains("Instruction revision: \(SBJAIInstructions.revision)"))
+        #expect(requested.payload.contains("Tooling revision: \(SBJStructuralTool.revision)"))
+        #expect(requested.payload.contains("Audit reporting revision: \(SBJAIAudit.reportingRevision)"))
+        let prepared = try #require(events.first { $0.payload.hasPrefix("Prepared registration candidate") })
+        #expect(prepared.payload.contains("Instruction revision: \(SBJAIInstructions.revision)"))
+        #expect(prepared.payload.contains("Tooling revision: \(SBJStructuralTool.revision)"))
+        #expect(prepared.payload.contains("Translate between User language and the Information Source."))
+        #expect(!prepared.payload.contains("Understand the User"))
+        #expect(events.contains { $0.payload.contains("Requested communication: autonomous") })
+        #expect(!events.contains { $0.kind == .sessionConfiguration || $0.kind == .providerInput })
+        #expect(!events.contains { $0.payload.contains("retrying once") })
+        #expect(provider.registrationMeasurements == 1)
+        #expect(provider.sessions.isEmpty)
+    }
+
+    @Test func freshExplicitContextFailureDoesNotReplayIdenticalRegistration() async throws {
+        let provider = ControlledProvider()
+        provider.structuralToolsEnabled = true
+        provider.measuredRegistrationTokens = 900
+        provider.measuredTextTokens = 20
+        provider.responseScript = { _, _, _ in throw SBJAIError.contextLimit }
+        let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self),
+            configuration: .init(model: .provider(provider), communication: .autonomous, initialSchema: .dataDefinition))
+        await #expect(throws: SBJAIError.contextLimit) { try await assistant.send("Hello") }
+        #expect(provider.sessions.count == 1)
+        #expect(provider.registrationMeasurements == 1)
+        #expect(assistant.audit().events.contains { $0.payload.contains("Failure during provider inference") })
+        #expect(!assistant.audit().events.contains { $0.payload.contains("retrying once") })
+    }
+
+    @Test func automaticRejectionAuditsVocabularyBeforeSelectingDiscovery() async throws {
+        let provider = ControlledProvider()
+        provider.structuralToolsEnabled = true
+        provider.measuredRegistrationTokens = 2500
+        provider.measuredTextTokens = 20
+        let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self),
+            configuration: .init(model: .provider(provider), initialSchema: .automatic))
+        try await assistant.send("Hello")
+        let events = assistant.audit().events
+        #expect(events.contains { $0.payload.hasPrefix("Prepared DataDefinition") })
+        #expect(events.contains { $0.payload.hasPrefix("Initial registration budget rejected") })
+        #expect(events.contains { $0.payload.contains("Requested schema: automatic; effective: discovery") })
+        #expect(provider.sessions.count == 1)
+    }
+
     @Test func discoveryContextIdentifiesConnectedRootWithoutDisclosingDescendants() async throws {
         for nomenclature in [SBJAINomenclatureDisclosure.essential, .onDemand] {
             let provider = ControlledProvider()

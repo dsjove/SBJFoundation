@@ -106,6 +106,8 @@ extension SBJStructureSampleModelTests {
     let catalog = SBJStructuralSemanticCatalog(type: SBJStructureSampleModel.self)
     let garnish: [SBJStructuralSemanticStep] = [.property("garnish")]
     #expect(catalog.declaration(at: garnish)?.primaryName == "Finishing ingredient")
+    #expect(catalog.declaration(at: garnish)?.primaryName == SBJStructureSampleModel.propertyMetadata(for: \.garnish)?.primaryName)
+    #expect(catalog.declaration(at: [.property("preparationMinutes")])?.primaryName == SBJStructureSampleModel.propertyMetadata(for: \.preparationMinutes)?.primaryName)
     #expect(catalog.declaration(at: garnish)?.aliases.contains("Topping") == true)
     #expect(catalog.resolve(in: recipe, path: garnish + [.optionalMember]) { $0.semanticKey == "Parsley" }.occurrences.count == 1)
     #expect(catalog.resolve(in: recipe, path: [.property("pantryByID"), .member, .dictionaryValue]) { $0.semanticKey == "Olive oil" }.occurrences.count == 2)

@@ -39,6 +39,12 @@ public struct SBJNomenclature: Sendable, Equatable {
     /// Returns nil when no title was supplied. Empty titles are valid for standalone metadata.
     public var nonEmptyTitle: String? { title.isEmpty ? nil : title }
 
+    /// The declared nonempty title, or the owning declaration's resolved fallback.
+    /// The caller owns the fallback (for example, a readable structural key).
+    public static func resolvedTitle(_ nomenclature: Self?, fallback: String) -> String {
+        nomenclature?.nonEmptyTitle ?? fallback
+    }
+
     /// Resolved declaration-site accessibility: explicit overrides, then title and summary.
     /// `details` is intentionally not used as an accessibility hint.
     public var accessibility: AccessibleItem {

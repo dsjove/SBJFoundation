@@ -1,23 +1,34 @@
 import Foundation
 
-// Diagnostic rendering of the neutral provider contract. Binary provider schema
-// and argument bytes are preserved verbatim in base64, not merely counted.
+// Diagnostic rendering of the neutral provider contract. JSON is readable;
+// non-JSON binary remains losslessly represented as base64.
 // This is not the structural communication encoding or a native transcript.
+extension Data {
+    var providerAuditPayload: String {
+        if let object = try? JSONSerialization.jsonObject(with: self, options: [.fragmentsAllowed]),
+           let rendered = try? JSONSerialization.data(withJSONObject: object, options: [.fragmentsAllowed, .prettyPrinted, .sortedKeys]) {
+            return String(decoding: rendered, as: UTF8.self)
+        }
+        return "base64: " + base64EncodedString()
+    }
+}
+
 extension SBJAIProviderSessionConfiguration {
     var auditDescription: String {
-        "Communication: \(communication)\nInstructions: \(instructions.debugDescription)\nTools: \(tools.map(\.auditDescription))"
+        let prototype = SBJPathToolPrototype.matches(tools)
+        return "Instruction revision: \(prototype ? SBJPathToolPrototype.instructionRevision : SBJAIInstructions.revision)\nTooling revision: \(prototype ? SBJPathToolPrototype.toolingRevision : SBJStructuralTool.revision)\nRegistration mode: \(prototype ? "measurement-only prototype" : "implemented contract")\nCommunication: \(communication)\nInstructions:\n\(instructions)\nTools:\n\(tools.map(\.auditDescription).joined(separator: "\n\n"))"
     }
 }
 
 private extension SBJAIToolDefinition {
     var auditDescription: String {
-        "Name: \(name.debugDescription), description: \(description.debugDescription), schema(base64): \(schema.base64EncodedString())"
+        "Name: \(name.debugDescription), description: \(description.debugDescription), schema:\n\(schema.providerAuditPayload)"
     }
 }
 
 extension SBJAIModelInput {
     var auditDescription: String {
-        "Messages: \(String(reflecting: messages))\nTools: \(tools.map(\.auditDescription))\nResponse schema(base64): \(responseSchema?.base64EncodedString() ?? "none")"
+        "Messages: \(String(reflecting: messages))\nTools:\n\(tools.map(\.auditDescription).joined(separator: "\n\n"))\nResponse schema:\n\(responseSchema?.providerAuditPayload ?? "none")"
     }
 }
 
@@ -25,9 +36,9 @@ extension SBJAIModelOutput {
     var auditDescription: String {
         switch self {
         case .text(let text): return text
-        case .structured(let data): return "Structured(base64): \(data.base64EncodedString())"
+        case .structured(let data): return "Structured:\n\(data.providerAuditPayload)"
         case .toolCalls(let calls, let text):
-            return "Calls: \(calls.map { "id: \($0.id.debugDescription), name: \($0.name.debugDescription), arguments(base64): \($0.arguments.base64EncodedString())" })\nText: \(String(reflecting: text))"
+            return "Calls:\n\(calls.map { "id: \($0.id.debugDescription), name: \($0.name.debugDescription), arguments:\n\($0.arguments.providerAuditPayload)" }.joined(separator: "\n\n"))\nText: \(String(reflecting: text))"
         }
     }
 }
@@ -48,6 +59,7 @@ extension SBJAIConfiguration {
         case .injected(let native): selection = "injected (\(String(reflecting: type(of: native.instance))))"
         #endif
         }
-        return "Requested model: \(selection)\nRequested communication: \(communication)\nRequested schema: \(initialSchema)\nRequested nomenclature: \(nomenclature)\nEncoding: \(encoding)\nVerbosity: \(verbosity)\nInstruction examples: \(includesInstructionExamples)"
+        let prototype = usesPathRegistrationPrototype
+        return "Instruction revision: \(prototype ? SBJPathToolPrototype.instructionRevision : SBJAIInstructions.revision)\nTooling revision: \(prototype ? SBJPathToolPrototype.toolingRevision : SBJStructuralTool.revision)\nAudit reporting revision: \(SBJAIAudit.reportingRevision)\nRequested model: \(selection)\nRequested communication: \(communication)\nRequested schema: \(initialSchema)\nRequested nomenclature: \(nomenclature)\nDataDefinition: aliases=\(dataDefinition.aliases), summary=\(dataDefinition.summary), description=\(dataDefinition.description), structural=\(dataDefinition.structural), enumValues=\(dataDefinition.enumValues)\nEncoding: \(encoding)\nVerbosity: \(verbosity)\nInstruction examples: \(includesInstructionExamples)"
     }
 }

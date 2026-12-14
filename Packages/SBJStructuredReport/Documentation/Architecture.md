@@ -7,3 +7,5 @@ The catalog registers root types and follows declared nested types using SBJStru
 [SBJLocalization](../../SBJLocalization/README.md), [SBJStructure](../../SBJStructure/README.md), [SBJUIVocabulary](../../SBJUIVocabulary/README.md), [SBJLayout](../../SBJLayout/README.md)
 
 See [Public interfaces](PublicInterfaces.md) for usage and [API reference](APIReference.md) for source declarations.
+
+Report headings use SBJStructure's resolved primary names. Swift declarations are shown separately using canonical identifiers, type names and constructor labels; a title never replaces a Swift declaration. A property or case title is its resolved primary name, not an optional indicator that a title was explicitly supplied. Original declared nomenclature remains available through `info`.

@@ -1,6 +1,15 @@
+import SBJLocalization
+
 /// Type-level inspection of standard Swift containers without constructing a value.
 /// Child types are ordered as wrapped value, element, or dictionary key then value.
 public enum SBJStructuralType {
+    /// The declared type's presentation name; type identity remains the metatype.
+    public static func primaryName(of type: Any.Type) -> String {
+        let info = (type as? any SBJNomenclatureProviding.Type)?.nomenclature
+        let name = String(describing: type)
+        return SBJNomenclature.resolvedTitle(info, fallback: name.uncamelCased)
+    }
+
     public enum Container {
         case optional(Any.Type)
         case array(Any.Type)

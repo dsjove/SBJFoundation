@@ -153,23 +153,39 @@ public final class SBJAssistant<Root> {
                 "Command \($0.key): \($0.value)"
             }.joined(separator: "\n"))]
         let input = SBJAIModelInput(messages: context + [.user(expression)], tools: [], responseSchema: nil)
+        let audit = SBJPreparationAudit(sink: { [weak self] kind, payload in
+            guard let self, self.operation == id else { return }
+            self.record(kind, payload, turn: id)
+        })
+        defer { audit.flush("Incomplete turn preparation") }
+        audit.record(.lifecycle, "Requested configuration:\n" + configuration.auditSelectionDescription)
+        audit.record(.lifecycle, "Preparing inference model.")
+        try await model.prepare()
+        try checkCurrent(id)
+        let capacity = try await audit.measure("contextCapacity") { try await model.contextCapacity().flatMap { $0 > 0 ? $0 : nil } }
+        let currentPrompt = context.isEmpty ? expression : input.auditDescription
+        let promptTokens = try await audit.measure("userPromptTokens") { try await model.tokenCount(for: currentPrompt) }
+        try checkCurrent(id)
+        audit.flush("Model resources")
+        let policy = SBJCommunicationResourcePolicy(capacity: capacity, promptTokens: promptTokens)
         // Old providers remain text-only unless they explicitly implement the
         // registration/continuation contract. Do not read an unconnected host.
         guard model.supportsStructuralTools, let type = host.schemaType else {
             let capabilities: SBJAIInstructions.Capabilities = []
             let instructions = SBJAIInstructions(context: .init(capabilities: capabilities,
                 domainInstructions: configuration.domainInstructions, verbosity: configuration.verbosity,
-                encodingGuidance: nil, strategyGuidance: nil, examples: nil)).text
-            let identity = SBJSessionIdentity(configuration: .init(instructions: instructions, tools: []),
+                encodingGuidance: nil, strategyGuidance: nil, examples: nil, dataDefinition: nil))
+            let identity = SBJSessionIdentity(configuration: .init(instructions: instructions.text, tools: []),
                 capabilities: capabilities, catalogNamespace: nil, initialContextIdentity: nil)
-            try await model.prepare()
+            audit.recordRegistration(identity.configuration)
+            audit.flush("Registration size")
+            let overhead = try await audit.measureRegistration(identity.configuration, model: model)
+            audit.flush("Native registration")
+            try await audit.measureInstructions(instructions, model: model)
+            audit.flush("Instruction contributions")
             try checkCurrent(id)
-            let capacity = try await model.optionalContextCapacity()
-            let promptTokens = try await model.optionalTokenCount(for: context.isEmpty ? expression : input.auditDescription)
-            let overhead = try await model.optionalSessionTokenCount(for: identity.configuration)
-            let policy = SBJCommunicationResourcePolicy(capacity: capacity, promptTokens: promptTokens)
-            try checkCurrent(id)
-            guard policy.fitsInitial(overhead: overhead, initialContextBytes: 0, automatic: false, discovery: false) else {
+            guard audit.recordBudget(policy: policy, overhead: overhead, bytes: 0, automatic: false, discovery: false) else {
+                audit.record(.lifecycle, "Registration context limit; no session or inference was attempted.")
                 throw SBJAIError.contextLimit
             }
             let occupied = try await measuredOccupancy(for: identity, turn: id)
@@ -178,60 +194,81 @@ public final class SBJAssistant<Root> {
                 record(.lifecycle, "Replaced text session before context exhaustion.", turn: id)
             }
             for attempt in 0..<2 {
-                let restored = session.requiresReplacement(for: identity)
-                    ? try await projectHistory(history, budget: policy.historyBudget(overhead: overhead), maximumTurns: attempt == 0 ? policy.maximumHistoryTurns : 0, turn: id).messages : []
-                do { return try await exchangeLoop(input: input, identity: identity, history: restored, turn: id, bridgeTurn: nil) }
-                catch SBJAIError.contextLimit where attempt == 0 {
+                let reused = !session.requiresReplacement(for: identity)
+                let restored = reused ? [] : try await projectHistory(history, budget: policy.historyBudget(overhead: overhead), maximumTurns: attempt == 0 ? policy.maximumHistoryTurns : 0, turn: id).messages
+                let includesHistory = restored.contains { if case .historicalTurn = $0 { return true }; return false }
+                var inferenceStarted = false
+                do {
+                    return try await exchangeLoop(input: input, identity: identity, history: restored, turn: id, bridgeTurn: nil,
+                                                  inferenceStarted: { inferenceStarted = true })
+                } catch SBJAIError.contextLimit {
                     try checkCurrent(id)
+                    guard attempt == 0, inferenceStarted, reused || includesHistory else {
+                        record(.lifecycle, "Text-only context limit; no retry with identical fresh context.", turn: id)
+                        throw SBJAIError.contextLimit
+                    }
                     session.invalidate()
                     record(.lifecycle, "Text-only context limit; replacing session once with minimal history.", turn: id)
                 }
             }
             throw SBJAIError.contextLimit
         }
-        try await model.prepare()
-        try checkCurrent(id)
         let connected: SBJCommunicationBridge<Root>
         if let bridge { connected = bridge }
         else {
             connected = SBJCommunicationBridge(type: type, host: host, configuration: configuration, commandLifecycle: commandLifecycle)
             bridge = connected
         }
-        let capacity = try await model.optionalContextCapacity()
-        let currentPrompt = context.isEmpty ? expression : input.auditDescription
-        let promptTokens = try await model.optionalTokenCount(for: currentPrompt)
-        try checkCurrent(id)
-        let policy = SBJCommunicationResourcePolicy(capacity: capacity, promptTokens: promptTokens)
-        record(.resourceMeasurement, "contextCapacity: \(capacity.map(String.init) ?? "unknown")", turn: id)
-        record(.resourceMeasurement, "userPromptTokens: \(promptTokens.map(String.init) ?? "unknown")", turn: id)
 
         // Only read-only sessions may retry a failed turn. Effectful sessions
         // must not replay requests that could already have executed.
         let initialCapabilities = connected.capabilities()
         let permitsRetry = initialCapabilities.intersection([.mutations, .commands]).isEmpty
+        var dropRestoredHistory = false
         for attempt in 0..<2 {
+            try checkCurrent(id)
+            let capabilities = initialCapabilities
+            let plan: SBJCommunicationPlan
             do {
+                plan = try await connected.plan(capabilities: capabilities, policy: policy, model: model, recovering: attempt > 0, audit: audit)
+            } catch {
                 try checkCurrent(id)
-                let capabilities = initialCapabilities
-                let plan = try await connected.plan(capabilities: capabilities, policy: policy, model: model, recovering: attempt > 0)
-                try checkCurrent(id)
-                record(.disclosurePolicy, "Requested schema: \(configuration.initialSchema); effective: \(plan.schema); requested nomenclature: \(configuration.nomenclature); effective: \(plan.nomenclature); schemaUTF8Bytes: \(plan.schemaBytes); initialContextUTF8Bytes: \(plan.initialContextBytes)", turn: id)
-                record(.resourceMeasurement, "registrationAndInitialSchemaTokens: \(plan.overheadTokens.map(String.init) ?? "unknown")", turn: id)
+                audit.record(.lifecycle, "Registration preparation failed: \(String(reflecting: error)). No retry of rejected registration.")
+                throw error
+            }
+            try checkCurrent(id)
+            var reused = false
+            var includesHistory = false
+            var inferenceStarted = false
+            do {
+                record(.disclosurePolicy, "Requested schema: \(configuration.initialSchema); effective: \(plan.schema); requested nomenclature: \(configuration.nomenclature); effective: \(plan.nomenclature)", turn: id)
+                audit.metric("registrationAndInitialSchemaTokens", plan.overheadTokens)
                 var occupied = try await measuredOccupancy(for: plan.identity, turn: id)
-                if let count = occupied { record(.resourceMeasurement, "transcriptTokensBeforeTurn: \(count)", turn: id) }
+                audit.metric("transcriptTokensBeforeTurn", occupied)
                 if policy.shouldReplace(occupied: occupied, exchanges: session.completedExchanges) {
                     session.invalidate()
                     occupied = nil
                     record(.lifecycle, "Replaced session before context exhaustion (measured or bounded unmeasured exchanges).", turn: id)
                 }
                 let restored: HistoryProjection
-                if session.requiresReplacement(for: plan.identity) {
-                    restored = try await projectHistory(history, budget: policy.historyBudget(overhead: plan.overheadTokens), maximumTurns: policy.maximumHistoryTurns, turn: id)
+                reused = !session.requiresReplacement(for: plan.identity)
+                if !reused {
+                    audit.record(.lifecycle, "Projecting completed history for replacement session.")
+                    do {
+                        restored = try await projectHistory(history, budget: policy.historyBudget(overhead: plan.overheadTokens), maximumTurns: dropRestoredHistory ? 0 : policy.maximumHistoryTurns, turn: id)
+                    } catch {
+                        audit.record(.lifecycle, "History projection failed: \(String(reflecting: error))")
+                        throw error
+                    }
                 } else { restored = .init(messages: [], tokens: 0) }
+                includesHistory = restored.messages.contains { if case .historicalTurn = $0 { return true }; return false }
                 try checkCurrent(id)
+                audit.metric("restoredHistoryTokens", restored.tokens)
                 let evidenceTokens = policy.evidenceTokens(overhead: plan.overheadTokens, occupied: occupied).flatMap { remaining in
                     restored.tokens.map { max(0, remaining - $0) }
                 }
+                audit.metric("availableStructuralEvidenceTokens", evidenceTokens)
+                audit.flush("Turn context and evidence budget")
                 let exchange = SBJBridgeTurn(bridge: connected, model: model, capabilities: capabilities, initialIDs: plan.declarationIDs, policy: policy,
                     evidenceTokens: evidenceTokens, journal: { [weak self] kind, payload, exchange in
                         guard let self, self.operation == id else { return }
@@ -250,11 +287,23 @@ public final class SBJAssistant<Root> {
                         self.diagnostics.record(code, turnID: id)
                     })
                 defer { exchange.finish() }
-                return try await exchangeLoop(input: input, identity: plan.identity, history: [.context(plan.initialContext)] + restored.messages, turn: id, bridgeTurn: exchange)
-            } catch SBJAIError.contextLimit where attempt == 0 && permitsRetry && connected.capabilities().intersection([.mutations, .commands]).isEmpty {
+                return try await exchangeLoop(input: input, identity: plan.identity, history: [.context(plan.initialContext)] + restored.messages, turn: id, bridgeTurn: exchange,
+                                              inferenceStarted: { inferenceStarted = true })
+            } catch SBJAIError.contextLimit {
+                audit.flush("Incomplete turn context preparation")
                 try checkCurrent(id)
+                let smallerDisclosure = configuration.initialSchema == .automatic && plan.schema != .discovery
+                guard attempt == 0, permitsRetry, connected.capabilities().intersection([.mutations, .commands]).isEmpty,
+                      (inferenceStarted && (reused || includesHistory)) || smallerDisclosure else {
+                    record(.lifecycle, "Context limit; no safe retry with a reduced context (or retry already used).", turn: id)
+                    throw SBJAIError.contextLimit
+                }
+                // Reused sessions can discard their transcript and restore bounded
+                // completed turns. A fresh session can only progress by reducing
+                // its actual restored history or automatic static disclosure.
+                dropRestoredHistory = inferenceStarted && !reused && includesHistory
                 session.invalidate()
-                record(.lifecycle, "Context limit reached; retrying once with a fresh session and bounded completed history.", turn: id)
+                record(.lifecycle, "Context limit reached; retrying once with a fresh session and bounded completed history. reusedTranscript=\(reused), reduceRestoredHistory=\(dropRestoredHistory), reduceAutomaticDisclosure=\(smallerDisclosure)", turn: id)
             }
         }
         throw SBJAIError.contextLimit
@@ -323,7 +372,8 @@ public final class SBJAssistant<Root> {
 
     private func exchangeLoop(input first: SBJAIModelInput, identity: SBJSessionIdentity,
                               history: [SBJAIModelInput.Message], turn id: UUID,
-                              bridgeTurn: SBJBridgeTurn<Root>?) async throws -> SBJAIModelOutput {
+                              bridgeTurn: SBJBridgeTurn<Root>?,
+                              inferenceStarted: @MainActor () -> Void) async throws -> SBJAIModelOutput {
         var input = first
         var restored = history
         for _ in 0...16 {
@@ -331,8 +381,14 @@ public final class SBJAssistant<Root> {
             try bridgeTurn?.checkActive()
             let exchange = UUID()
             provisionalText = nil
+            let exchangeAudit = SBJPreparationAudit(sink: { [weak self] kind, payload in
+                guard let self, self.operation == id else { return }
+                self.record(kind, payload, turn: id, exchange: exchange)
+            })
+            defer { exchangeAudit.flush("Inference resources") }
             let output = try await session.respond(to: input, identity: identity, history: restored, observe: { [weak self] delivered, replacement in
                 guard let self, self.operation == id else { return }
+                inferenceStarted()
                 if replacement {
                     bridgeTurn?.markInitialDisclosure()
                     self.record(.sessionConfiguration, identity.configuration.auditDescription + "\n" + self.configuration.auditSelectionDescription, turn: id, exchange: exchange)
@@ -346,8 +402,11 @@ public final class SBJAssistant<Root> {
                 case .provisionalText(let text):
                     self.provisionalText = text.isEmpty ? nil : text
                     self.record(.providerProvisionalOutput, text, turn: id, exchange: exchange)
-                case .resourceMeasurement(let name, let value): self.record(.resourceMeasurement, "\(name): \(value.map(String.init) ?? "unknown")", turn: id, exchange: exchange)
+                case .resourceMeasurement(let name, let value): exchangeAudit.metric(name, value)
                 }
+            }, observeLifecycle: { [weak self] payload in
+                guard let self, self.operation == id else { return }
+                self.record(.lifecycle, payload, turn: id, exchange: exchange)
             }, executeTool: { call in
                 guard let bridgeTurn else { throw SBJAIError.unsupportedModelInput }
                 return try await bridgeTurn.execute(call)
@@ -355,6 +414,7 @@ public final class SBJAssistant<Root> {
             try checkCurrent(id)
             try bridgeTurn?.checkActive()
             provisionalText = nil
+            exchangeAudit.flush("Inference resources")
             record(.modelOutput, output.auditDescription, turn: id, exchange: exchange)
             switch output {
             case .text: return output
@@ -509,7 +569,8 @@ public final class SBJAssistant<Root> {
     }
 
     private func record(_ kind: SBJAIAudit.Event.Kind, _ payload: String, turn: UUID?, exchange: UUID? = nil) {
-        journal.append(.init(id: UUID(), conversationID: conversationID, turnID: turn,
-                             exchangeID: exchange, timestamp: Date(), kind: kind, payload: payload))
+        let event = SBJAIAudit.Event(id: UUID(), conversationID: conversationID, turnID: turn,
+                                     exchangeID: exchange, timestamp: Date(), kind: kind, payload: payload)
+        event.append(to: &journal)
     }
 }

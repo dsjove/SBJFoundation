@@ -18,7 +18,7 @@ struct SBJNativeGuidedDecision {
                 throw SBJAIError.unsupportedModelInput
             }
             switch tool {
-            case .discover: choices.append(Self.choice(name: definition.name, description: "Ask the Information Source for missing structural knowledge. Start with roots when the target declaration is unknown; inspect, navigate or match explicit structural keys as needed.", type: SBJNativeDiscoverTool.Arguments.self))
+            case .discover: choices.append(Self.choice(name: definition.name, description: "Ask the Information Source for missing structural knowledge. Start with roots when the target declaration is unknown; inspect, navigate or match explicit primary names or canonical keys as needed.", type: SBJNativeDiscoverTool.Arguments.self))
             case .resolve: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativeResolveTool.Arguments.self))
             case .read: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativeReadTool.Arguments.self))
             case .calculate: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativeCalculateTool.Arguments.self))

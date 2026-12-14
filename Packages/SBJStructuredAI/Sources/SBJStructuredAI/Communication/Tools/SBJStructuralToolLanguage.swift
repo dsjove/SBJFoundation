@@ -7,6 +7,10 @@ import SBJStructure
 enum SBJStructuralTool: String, CaseIterable, Sendable {
     case discover, resolve, read, calculate, mutate, command
 
+    /// Revision of the active model-facing tool contract, including native adapters.
+    /// Increment when tool schemas, argument semantics or evidence contracts change.
+    static let revision = 1
+
     var capability: SBJAIInstructions.Capabilities {
         switch self {
         case .discover: .staticDiscovery
@@ -20,7 +24,7 @@ enum SBJStructuralTool: String, CaseIterable, Sendable {
 
     var explanation: String {
         switch self {
-        case .discover: "Discover static declarations. Choose roots, inspect, children, descendants or match. Inspect retrieves all static facets. Match takes explicit partial structural key components, not a sentence."
+        case .discover: "Discover static declarations. Choose roots, inspect, children, descendants or match. Inspect retrieves all static facets. Match takes explicit partial primary-name or canonical-key components, not a sentence."
         case .resolve: "Resolve explicitly selected current instances. A missing member selector requests available member identities. Use history=true to page previously communicated, revision-bound reference addresses. No state changes."
         case .read: "Read current selected values, description, count, presence, children or selected properties. Prefer leaf reads and children for member enumeration. No state changes."
         case .command: "Request an authorized external command on one exact receiver. Supply the declared signature and arguments. A proposal or dispatch is not an acknowledgment; never retry an uncertain outcome."

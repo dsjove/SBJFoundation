@@ -194,11 +194,11 @@ public struct SBJEditorEnumCase<Root> {
         self.sourceName = sourceName
         let caseInfo = (Root.self as? any SBJEnumCaseIdentifiable.Type)?
             .sbjCaseNomenclature(for: sourceName)
-        self.name = caseInfo?.nonEmptyTitle ?? sourceName.uncamelCased
+        self.name = SBJStructuralSemanticCase(sourceName: sourceName, nomenclature: caseInfo).primaryName
         self.matchesValue = { structuralCase.matches($0) }
         self.createValue = { structuralCase.makeDefaultValue() }
         self.associatedValues = structuralCase.associatedValues.map { value in
-            let collector = SBJEditorAssociatedValueCollector<Root>()
+            let collector = SBJEditorAssociatedValueCollector<Root>(primaryName: value.primaryName)
             value.visit(collector)
             return collector.result!
         }
@@ -220,13 +220,16 @@ public struct SBJEditorEnumCase<Root> {
 @MainActor
 private final class SBJEditorAssociatedValueCollector<Root>: @preconcurrency SBJTypedAssociatedValueVisitor {
     var result: SBJEditorAssociatedValue<Root>?
+    private let primaryName: String
+
+    init(primaryName: String) { self.primaryName = primaryName }
 
     func visit<Value>(
         name: String,
         get: @escaping (Root) -> Value,
         set: @escaping (inout Root, Value) -> Void
     ) {
-        result = SBJEditorAssociatedValue(name: name, get: get, set: set)
+        result = SBJEditorAssociatedValue(name: primaryName, get: get, set: set)
     }
 }
 

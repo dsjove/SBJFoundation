@@ -110,20 +110,7 @@ public enum SBJDefinitionPDFReport {
             }
             nodes.append(.group(PaginationGroup(behavior: keepWithPrevious ? .keepWith : .flow) { row }))
         }
-        func readable(_ identifier: String) -> String {
-            let characters = Array(identifier.replacingOccurrences(of: "_", with: " "))
-            var output = ""
-            for index in characters.indices {
-                let c = characters[index]
-                if index > 0 && c.isUppercase && (characters[index-1].isLowercase || characters[index-1].isNumber) {
-                    output.append(" ")
-                }
-                output.append(c)
-            }
-            return output
-        }
-        func declarationIfDifferent(_ declaration: String, from title: String) -> Bool {
-            guard declaration != title else { return false }
+        func declarationLine(_ declaration: String) -> Bool {
             metadata("Declaration", declaration, keepWithPrevious: true)
             return true
         }
@@ -177,7 +164,7 @@ public enum SBJDefinitionPDFReport {
             switch definition.content {
             case .structure(let fields):
                 return ["struct", String(definition.isAtomic)] + fields.map { field in
-                    [field.swiftIdentifier, field.displayName, field.title ?? "",
+                    [field.swiftIdentifier, field.primaryName,
                      field.info?.summary ?? "", field.info?.details ?? "",
                      String(describing: field.info?.symbol),
                      String(describing: field.info?.accessibilityLabel),
@@ -190,9 +177,9 @@ public enum SBJDefinitionPDFReport {
                 }
             case .enumeration(let cases):
                 return ["enum", String(definition.isAtomic)] + cases.map { item in
-                    [item.swiftIdentifier, item.title ?? "", item.info?.summary ?? "",
+                    [item.swiftIdentifier, item.primaryName, item.info?.summary ?? "",
                      item.info?.details ?? "", String(describing: item.info?.symbol),
-                     item.payloads.map { "\($0.name):\($0.typeName)" }.joined(separator: "|"),
+                     item.payloads.map { "\($0.name):\($0.primaryName):\($0.constructorLabel ?? "_"):\($0.typeName)" }.joined(separator: "|"),
                      item.rawValueDescription ?? ""].joined(separator: "\u{1f}")
                 }
             }
@@ -212,11 +199,7 @@ public enum SBJDefinitionPDFReport {
         for (index, variants) in sections.enumerated() {
             guard let definition = variants.first else { continue }
             line(" ", size: 4)
-            // Do not split on periods inside generic arguments (e.g. Module.UnitValue<Module.LengthUnit>).
-            let displayed = SBJDefinitionTypeDisplay.format(definition.swiftName)
-            let base = String(displayed.prefix(while: { $0 != "<" }))
-            let shortName = base.split(separator: ".").last.map(String.init) ?? base
-            line(String(format: "%02d  %@", index + 1, readable(shortName)), size: 16, bold: true,
+            line(String(format: "%02d  %@", index + 1, definition.primaryName), size: 16, bold: true,
                  color: blue, section: "type-\(index)")
             if definition.isAtomic {
                 metadata("Presentation", "Atomic value; members define its business rules.", keepWithPrevious: true)
@@ -232,7 +215,7 @@ public enum SBJDefinitionPDFReport {
                 for (number, field) in properties.enumerated() {
                     insideProperty = true
                     firstPropertyRow = true
-                    let title = field.title ?? field.displayName
+                    let title = field.primaryName
                     line("\(number + 1).  \(title)", size: 11, bold: true, color: ink)
                     let corresponding = variants.compactMap { variant -> SBJDefinitionProperty? in
                         if case .structure(let fields) = variant.content, number < fields.count { return fields[number] }
@@ -242,7 +225,7 @@ public enum SBJDefinitionPDFReport {
                     let distinctDeclarations = Array(Set(declarations))
                     let hasDeclaration: Bool
                     if distinctDeclarations.count == 1 {
-                        hasDeclaration = declarationIfDifferent(declarations[0], from: title)
+                        hasDeclaration = declarationLine(declarations[0])
                     } else {
                         for (variant, property) in zip(variants, corresponding) {
                             metadata("Declaration", "\(SBJDefinitionTypeDisplay.format(variant.swiftName)): \(property.swiftIdentifier): \(SBJDefinitionTypeDisplay.format(property.typeName))")
@@ -289,8 +272,8 @@ public enum SBJDefinitionPDFReport {
                 for (number, value) in cases.enumerated() {
                     insideProperty = true
                     firstPropertyRow = true
-                    line("\(number + 1).  \(value.title ?? readable(value.swiftIdentifier))", size: 11, bold: true)
-                    let hasDeclaration = declarationIfDifferent(value.swiftIdentifier, from: value.title ?? readable(value.swiftIdentifier))
+                    line("\(number + 1).  \(value.primaryName)", size: 11, bold: true)
+                    let hasDeclaration = declarationLine(value.swiftIdentifier)
                     metadata("Raw value", value.rawValueDescription, keepWithPrevious: !hasDeclaration)
                     if let summary = value.info?.summary {
                         metadata("Summary", summary, keepWithPrevious: !hasDeclaration && (value.rawValueDescription?.isEmpty ?? true))
@@ -302,7 +285,7 @@ public enum SBJDefinitionPDFReport {
                     }
                     if !value.payloads.isEmpty {
                         for payload in value.payloads {
-                            metadata("Associated value", "\(payload.name): \(SBJDefinitionTypeDisplay.format(payload.typeName))")
+                            metadata("Associated value — \(payload.primaryName)", "\(payload.constructorLabel.map { $0 + ": " } ?? "")\(SBJDefinitionTypeDisplay.format(payload.typeName))")
                         }
                     }
                     flushPropertyMetadata()
@@ -314,7 +297,7 @@ public enum SBJDefinitionPDFReport {
                 for method in definition.methods {
                     insideProperty = true
                     firstPropertyRow = true
-                    line(method.displayName, size: 11, bold: true, color: ink)
+                    line(method.primaryName, size: 11, bold: true, color: ink)
                     let parameters = method.parameters.map { parameter in
                         let label = parameter.label ?? "_"
                         let name = label == parameter.name ? label : "\(label) \(parameter.name)"
@@ -332,7 +315,7 @@ public enum SBJDefinitionPDFReport {
                     if !method.aliases.isEmpty { metadata("Aliases", method.aliases.joined(separator: ", ")) }
                     for parameter in method.parameters {
                         if let info = parameter.nomenclature {
-                            metadata(parameter.displayName, [info.summary, info.details].compactMap { $0 }.joined(separator: " "))
+                            metadata(parameter.primaryName, [info.summary, info.details].compactMap { $0 }.joined(separator: " "))
                         }
                     }
                     flushPropertyMetadata()
