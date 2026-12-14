@@ -18,20 +18,25 @@ let package = Package(
     dependencies: [
         .package(path: "../SBJLocalization"),
         .package(path: "../SBJStructure"),
+        // Disabled: coreai-models requires iOS/macOS 27 deployment targets.
+        // Revisit SwiftPM compatibility and pin a reviewed revision before enabling.
+        // .package(url: "https://github.com/apple/coreai-models.git", branch: "main"),
     ],
     targets: [
         .target(name: "SBJStructuredAI", dependencies: [
             .product(name: "SBJLocalization", package: "SBJLocalization"),
             .product(name: "SBJStructure", package: "SBJStructure"),
+            // .product(name: "CoreAILM", package: "coreai-models", condition: .when(platforms: [.iOS, .macOS])),
         ]),
-        .target(
-            name: "SBJStructuredAIPlaygrounds",
-            dependencies: [
-                "SBJStructuredAI",
-                .product(name: "SBJStructure", package: "SBJStructure"),
-            ],
-            path: "Playgrounds"
-        ),
-        .testTarget(name: "SBJStructuredAITests", dependencies: ["SBJStructuredAI", "SBJLocalization", "SBJStructure"])
+        .target(name: "SBJStructuredAIPlaygrounds", dependencies: [
+            "SBJStructuredAI",
+            .product(name: "SBJLocalization", package: "SBJLocalization"),
+            .product(name: "SBJStructure", package: "SBJStructure"),
+        ], path: "Playgrounds"),
+        .testTarget(name: "SBJStructuredAITests", dependencies: [
+            "SBJStructuredAI",
+            .product(name: "SBJLocalization", package: "SBJLocalization"),
+            .product(name: "SBJStructure", package: "SBJStructure"),
+        ]),
     ]
 )

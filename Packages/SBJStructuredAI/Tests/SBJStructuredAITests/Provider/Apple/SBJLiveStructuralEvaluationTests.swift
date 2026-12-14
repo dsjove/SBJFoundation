@@ -1,0 +1,111 @@
+#if DEBUG && canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
+import Foundation
+import Testing
+import SBJStructure
+@testable import SBJStructuredAI
+
+/// Opt-in live evaluations. Record the actual answer and evidence, not a
+/// claimed model benchmark. No inference is performed in the default test plan.
+@Suite("Live structured assistant", .serialized) @MainActor
+struct SBJLiveStructuralEvaluationTests {
+    private struct Result: Codable {
+        let configuration: String
+        let question: String
+        let answer: String?
+        let expectedEvidence: String
+        let evidenceObserved: Bool
+        let answerMarkerObserved: Bool
+        let elapsedSeconds: Double
+        let toolCalls: Int
+        let error: String?
+        let audit: SBJAIAudit
+    }
+    private struct Scenario {
+        let question: String
+        let expectedEvidence: String
+        let answerMarkers: [String]
+    }
+    private let servings = Scenario(question: "How many servings does the current recipe make? Use the Information Source.", expectedEvidence: #""kind": "signed", "value": 4"#, answerMarkers: ["4", "four"])
+    private let calculation = Scenario(question: "How many minutes would it take to prepare three batches sequentially? Use the declared calculation, with parallel preparation false.", expectedEvidence: #""kind": "signed", "value": 60"#, answerMarkers: ["60", "sixty"])
+    private func assistant(_ configuration: SBJAIConfiguration) -> SBJAssistant<SBJStructureSampleModel> {
+        let sample = SBJStructureSampleModel()
+        return .init(host: .init(read: { .init(id: "shared-recipe", revision: 1, content: sample, isolation: .valueSemantic, allowsEditing: false) },
+                                 authorizeMethod: { _, effect in effect == .calculation }), configuration: configuration)
+    }
+    private func run(_ scenario: Scenario, on assistant: SBJAssistant<SBJStructureSampleModel>, label: String) async -> Result {
+        let start = ContinuousClock.now
+        let previous = assistant.audit().events.count
+        var failure: String?
+        do { try await assistant.send(scenario.question) } catch { failure = String(describing: error) }
+        let duration = start.duration(to: .now).components
+        let answer = failure == nil ? assistant.messages.last?.text : nil
+        let audit = assistant.audit()
+        let events = Array(audit.events.dropFirst(previous))
+        return .init(configuration: label, question: scenario.question, answer: answer, expectedEvidence: scenario.expectedEvidence,
+                     evidenceObserved: events.contains { $0.kind == .encodedEvidence && $0.payload.contains(scenario.expectedEvidence) },
+                     answerMarkerObserved: answer.map { text in scenario.answerMarkers.contains { text.lowercased().contains($0) } } ?? false,
+                     elapsedSeconds: Double(duration.seconds) + Double(duration.attoseconds) / 1e18,
+                     toolCalls: events.filter { $0.kind == .toolRequest }.count, error: failure, audit: .init(events: events))
+    }
+    private func write(_ results: [Result], variable: String, fallback: String) throws {
+        let path = SBJAITestEnvironment.current.value(for: variable) ?? fallback
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]; encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(results).write(to: URL(fileURLWithPath: path), options: .atomic)
+    }
+
+    @Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_LIVE_QUERY_TESTS")))
+    func systemRead() async throws {
+        let subject = assistant(.init())
+        try #require(subject.availability == .ready)
+        let result = await run(servings, on: subject, label: "system/autonomous/default")
+        try write([result], variable: "SBJ_EVALUATION_REPORT", fallback: "/tmp/sbj-structuredai-query.json")
+        #expect(result.error == nil)
+        #expect(result.evidenceObserved)
+        #expect(result.answerMarkerObserved)
+    }
+
+    @Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_LIVE_CONTINUITY_TESTS")))
+    func continuity() async throws {
+        let subject = assistant(.init())
+        try #require(subject.availability == .ready)
+        let first = await run(servings, on: subject, label: "initial")
+        let follow = await run(calculation, on: subject, label: "follow-up")
+        try write([first, follow], variable: "SBJ_EVALUATION_REPORT", fallback: "/tmp/sbj-structuredai-continuity.json")
+        #expect(first.evidenceObserved && first.answerMarkerObserved)
+        #expect(follow.evidenceObserved && follow.answerMarkerObserved)
+    }
+
+    @Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_GUIDED_EVALUATION")))
+    func guided() async throws {
+        let subject = assistant(.init(communication: .guided))
+        try #require(subject.availability == .ready)
+        let result = await run(servings, on: subject, label: "system/guided/default")
+        try write([result], variable: "SBJ_GUIDED_REPORT", fallback: "/tmp/sbj-structuredai-guided.json")
+        #expect(result.evidenceObserved && result.answerMarkerObserved)
+    }
+
+    @Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_LIVE_EVALUATION") || SBJAITestEnvironment.current.isEnabled("SBJ_RUN_COMPARATIVE_EVALUATION")))
+    func comparative() async throws {
+        let environment = SBJAITestEnvironment.current
+        let repetitions = max(1, min(10, Int(environment.value(for: "SBJ_MATRIX_REPETITIONS") ?? "1") ?? 1))
+        var results: [Result] = []
+        let modes: [SBJAICommunication] = [.autonomous, .guided]
+        let policies: [(SBJAIInitialSchema, SBJAINomenclatureDisclosure, Bool)] = [(.automatic, .essential, false), (.discovery, .essential, false), (.outline(depth: 1), .essential, false), (.catalog, .essential, false), (.automatic, .onDemand, false), (.automatic, .complete, false), (.automatic, .essential, true)]
+        for mode in modes {
+            for (schema, nomenclature, anchors) in policies {
+                for repetition in 1...repetitions {
+                    let subject = assistant(.init(communication: mode, initialSchema: schema, nomenclature: nomenclature, encoding: .yaml(anchors: anchors)))
+                    try #require(subject.availability == .ready)
+                    let label = "\(mode)/\(schema)/\(nomenclature)/anchors=\(anchors)/run=\(repetition)"
+                    results.append(await run(servings, on: subject, label: label))
+                    results.append(await run(calculation, on: subject, label: label))
+                }
+            }
+        }
+        try write(results, variable: "SBJ_MATRIX_REPORT", fallback: "/tmp/sbj-structuredai-comparative.json")
+        #expect(!results.isEmpty)
+        // Failures and accuracy markers are retained per case for review, not
+        // converted into a false claim that every model configuration succeeds.
+    }
+}
+#endif

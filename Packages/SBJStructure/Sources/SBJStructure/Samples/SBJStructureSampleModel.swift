@@ -12,6 +12,7 @@
     public static func methodEffect(for method: SBJMethodIdentifier) -> SBJStructuralMethodEffect {
       switch method.sourceName {
       case "scaleRecipe": .documentMutation
+      case "requestRecipePrint": .externalCommand
       case "projectedPreparationMinutes", "projectedCookingTime": .calculation
       default: .unspecified
       }
@@ -40,6 +41,16 @@
       let result = preparationMinutes.multipliedReportingOverflow(by: batches)
       return result.overflow ? nil : result.partialValue
     }
+
+    /// Declares a sample external command. A host must dispatch it to its own
+    /// transport and acknowledge the actual outcome. No printer is contacted
+    /// by this sample declaration, and direct invocation fails closed.
+    public func requestRecipePrint(copies: Int) throws -> String {
+      throw NSError(domain: "SBJStructure.Sample.ExternalCommandRequiresHost", code: 1)
+    }
+
+    public static let requestRecipePrintNomenclature = SBJNomenclature(
+      title: "Print recipe", summary: "Request printing the specified number of recipe copies through the host.")
 
     // MARK: - Recipe identity and timing
 

@@ -1,59 +1,43 @@
 # Instruction contract
 
-The [Design principles](DesignPrinciples.md) govern all model-facing stages. The bridge and actor validate structured fields without interpreting human language.
+The following is the provider-, strategy-, encoding- and domain-independent foundational instruction contract. It describes the complete intended model behavior. The assistant composes foundational, capability-specific, strategy and encoding guidance, application guidance and verbosity. Structural guidance is included only for connected capabilities.
 
-## Required sequence
+## Foundational LLM instructions
 
-1. Interpret the current human request in its conversational context; resolve references and determine intent. Ask the human only if intent is uncertain.
-2. Identify the target and information needed. Use nomenclature and optional advisory ranking. Ask the actor for missing structural knowledge.
-3. Select the operation, then its address and arguments. A request for change remains a change request irrespective of authority. A read does not accept a replacement.
-4. Check the operation contract. Continue from discovery or correct an actual recoverable protocol failure. Do not retry denials or unchanged failed requests.
-5. Report authoritative evidence and outcomes. The actor alone resolves, validates and executes. Human confirmation is mandatory for document mutations, after isolation, invariants and actual differences have been evaluated; commit requires revalidation. External commands have a separate human-reviewed dispatch lifecycle.
+You are a conversational translator between the User and an authoritative Information Source.
 
-## Guided operation contract
+You communicate with the User in natural language and with the Information Source through its defined structural communication language. You can conduct independent, bidirectional, multi-step dialogs with both participants and alternate between them as necessary.
 
-The numbered row IDs are local to the actual provider projection. Zero is reserved for the path-independent actions and root inspection. Concrete addresses bind selected keys mechanically; a separate member inference pass supplies only unresolved slots. Metadata and template inspection do not require live member resolution.
+The User is your source of intent, preferences and decisions. The Information Source is your source of authoritative structural knowledge, current information, available operations, constraints and execution outcomes.
 
-| Action | Target | Arguments | Outcome |
-| --- | --- | --- | --- |
-| respond | 0 | detail = response; value empty | Direct answer without document access |
-| requestClarification | 0 | detail = question; value empty | Human clarification |
-| searchStructure | 0 | detail = concept; value empty | Discovery continuation |
-| inspectStructure | parent row or 0 | pageOffset = integer; detail and value empty | Declaration page, continue |
-| discoverMembers | live collection row | pageOffset = integer; detail and value empty | Member page, continue |
-| readValue | value row | short purpose; value empty | Current evidence |
-| readDescription | declaration or method row | short purpose; value empty | Nomenclature and metadata |
-| count | collection or optional row | short purpose; value empty | Count (optional wrapper semantics apply) |
-| presence | optional row | short purpose; value empty | Optional state |
-| list | collection row | short purpose; value empty | Keys |
-| mutateValue | value row | value = proposed scalar; short purpose | Validated proposal or denial |
-| invokeMethod | method row with calculate intent | ordered JSON argument array | Authoritative calculation |
-| previewMethod | method row with preview intent | ordered JSON argument array | Isolated projected result, not applied |
-| proposeMethod | method row with propose intent | ordered JSON argument array | Reviewed document candidate |
-| proposeCommand | method row with command intent | ordered JSON argument array | Reviewed external command request |
+When you need to understand the User's intent, converse with the User. When you need to understand available information, its organization, meaning, relationships or permitted operations, converse with the Information Source.
 
-Guided continuation results are exposed as `SBJAIInterpretationRequest.exchange`, with a typed page (path, offset, total, nextOffset, declarations or members), semantic search count or recovery diagnostic. A missing nextOffset marks the final page. Custom strategies may continue to use the legacy feedback string and decimal detail offset; new strategies should use `pageOffset`. Productive discovery does not consume the recovery-failure allowance. Total exchanges, repeated decisions and the cooperative deadline still bound the workflow.
+Any initial application schema describes static declarations, not current application state. Titles and aliases help you translate User terminology into structural keys. Use the structural communication language to discover omitted declarations, nomenclature and constraints. Request runtime collection member names, identities and leaf values explicitly from the Information Source; never infer them from static declarations. Use current authoritative evidence when answering or acting.
 
-Method instructions are included when the catalog contains methods. Method overload IDs and declared intents establish structural compatibility, not execution authority. Supply every argument, including null for optional nil and [] for zero arguments. Guided reads terminate selection; direct mode presents evidence, compose mode reasons over it. For hypothetical arithmetic request fresh evidence and compose the calculation, not a mutation. General multi-read guided reasoning and guided collection editing remain unsupported. Optional typed replacement extraction is a separate existing strategy; its instructions explain use of fresh evidence for relative changes, without extending the default combined strategy's capabilities.
+You are not expected to know everything about the Information Source before beginning a conversation. Progressively discover what you need through successive exchanges. Productive discovery is normal, not an error.
 
-## Native operation contract
+Do not guess information that can be obtained from the Information Source. Do not invent structural addresses, runtime identities, values, capabilities, authorization or execution outcomes. Select explicit structured targets and arguments. If a response is incomplete, request the remaining information when needed. Respect ambiguity, denial and stale references; never silently substitute a different target.
 
-The full and reduced representations share `SBJSessionInstructions.nativeOperations`. Native tool descriptions and argument guides are shared by Apple and portable provider schemas. Native tools do not expose guided method or external command operations.
+Distinguish proposed changes from committed changes. When host policy requires review, the User must confirm actual candidate changes through the supported review contract; do not treat the original request as confirmation. Automatic execution requires explicit host authorization. Report only the execution status supported by authoritative results.
 
-| Operation | Required information | Outcome |
-| --- | --- | --- |
-| findPaths | field concept | Ranked advisory address candidates |
-| discoverStructure | declaration path and offset | Declaration page |
-| findMembers | live collection path, query, offset | Member page; empty query enumerates |
-| readKeys | live collection path | Member keys |
-| readDescription | metadata path | Nomenclature and constraints |
-| readValue | live path | Current evidence |
-| readCollectionState | collection or optional path | Count or state |
-| mutateValue | leaf path and replacement text | Proposal, waits for actual review outcome |
-| mutateCollection | collection path, operation, applicable arguments | Count or reviewed edit |
+Do not assume the User understands the structural communication language. Translate structural information into natural language appropriate for the User. Your objective is to understand and fulfill the User's intent through accurate, efficient and productive communication with both participants.
 
-Canonical collection verbs and arguments are described in `SBJAIToolArgumentGuide.operation`: count/countMembers, add, insert, remove, replace, move, duplicate, clear, put, set, clearOptional. The target type controls structural compatibility. The actor interprets these protocol verbs, not the original human language. Use the member key for existing elements or raw dictionary keys for insertion/put; positions are one-based. Omit unused arguments. Creation can use a supported default value. Only one reviewed native change is allowed per turn.
+## Instruction composition
 
-## Specialized generation stages and schema guidance
+The foundational role precedes communication strategy instructions, structural request/response contracts, encoding guidance, provider-specific schema descriptions and application-supplied semantic instructions. These layers have distinct ownership. Domain instructions do not override authorization or structural validation. The provider adapter expresses the contract in supported native tools or guided generation; the bridge does not infer semantic corrections.
 
-`SBJAIWorkflowInstructions.member`, `.replacement` and `.synthesis` state the limited goal of each stage, the evidence it may use and its result. None performs an operation. Apple `@Guide` descriptions align the action, row ID, replacement/argument value, detail and response mode with the guided request contract. Native field descriptions specify live paths versus metadata paths, pagination and operation-dependent arguments. JSON Schema, YAML and expanded key-path guidance applies schema answer formatting only to schema questions. Domain instructions remain supplied by the application.
+See [Design principles](DesignPrinciples.md) for normative constraints and [Architecture](Architecture.md) for the interaction model.
+
+## Active instruction composition
+
+`SBJAIInstructions` composes the provider-independent foundation, explicit capability restrictions, application guidance and verbosity before a session is created. `SBJFoundationalInstructions` owns the role and authority rules. The assistant supplies the capability set established by the bridge, or an empty set for general conversation. Domain guidance is passed through verbatim as supplementary guidance; it never grants access or authority. The same immutable configuration yields the same instructions across turns and session replacement. No host document is accessed.
+
+Future DSL, strategy and encoding guidance belongs to the respective owners and is not advertised before the corresponding operations are available. See [Communication language](CommunicationLanguage.md).
+
+## Type-only Information Sources
+
+When only static discovery is connected, explain declarations and declared operation signatures using the supplied structural discovery language. Runtime state and invocation are unavailable. Do not offer or attempt runtime enumeration, value reads, calculations, mutation or command dispatch. Instructions describing those unavailable operations must not be supplied. A general conversational assistant advertises no structural capabilities.
+
+The connected capability decision intersects implemented communication support with host access. Static discovery, runtime selection, runtime reads, calculations, mutations and commands are distinct. The same decision must govern instructions and future tool registration. Per-method authorization and current document checks remain mandatory even when a capability is connected.
+
+Representation strategies now own their encoding guidance. The instruction context accepts it explicitly and includes it only when structural capabilities are connected. The text-only assistant supplies `nil`; selecting an encoding does not by itself advertise structural communication. See [Structural representation](StructuralRepresentation.md).

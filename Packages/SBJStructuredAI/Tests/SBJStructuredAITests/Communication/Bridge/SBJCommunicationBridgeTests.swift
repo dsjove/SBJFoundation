@@ -1,0 +1,208 @@
+import Foundation
+import Testing
+@testable import SBJStructuredAI
+
+@Suite("Communication resources")
+struct SBJCommunicationResourceTests {
+    @Test func automaticDisclosureReservesDialogueAndUnknownCountsRemainUnknown() {
+        let measured = SBJCommunicationResourcePolicy(capacity: 4096, promptTokens: 100)
+        #expect(measured.fitsInitial(overhead: 1800, schemaBytes: 900, automatic: true, discovery: false))
+        #expect(!measured.fitsInitial(overhead: 2200, schemaBytes: 900, automatic: true, discovery: false))
+        #expect(measured.fitsInitial(overhead: 2200, schemaBytes: 900, automatic: false, discovery: false))
+        #expect(measured.evidenceTokens(overhead: 1800, occupied: 2500) == 728)
+        let unknown = SBJCommunicationResourcePolicy(capacity: nil, promptTokens: nil)
+        #expect(unknown.evidenceTokens(overhead: nil, occupied: nil) == nil)
+        #expect(!unknown.fitsInitial(overhead: nil, schemaBytes: 4096, automatic: true, discovery: false))
+        #expect(unknown.fitsInitial(overhead: nil, schemaBytes: 4096, automatic: false, discovery: false))
+    }
+    @Test func resourceCostsCannotOverflowOrFabricateKnownCapacity() {
+        let measured = SBJCommunicationResourcePolicy(capacity: 4096, promptTokens: Int.max)
+        #expect(!measured.fitsInitial(overhead: Int.max, schemaBytes: 1, automatic: false, discovery: false))
+        #expect(measured.evidenceTokens(overhead: Int.max, occupied: Int.max) == 0)
+        #expect(measured.historyBudget(overhead: Int.max) == 0)
+        #expect(measured.shouldReplace(occupied: Int.max, exchanges: 0))
+        let unknown = SBJCommunicationResourcePolicy(capacity: 4096, promptTokens: nil)
+        #expect(!unknown.shouldReplace(occupied: nil, exchanges: 11))
+        #expect(unknown.shouldReplace(occupied: nil, exchanges: 12))
+    }
+}
+
+#if DEBUG
+import SBJStructure
+
+@Suite("Integrated structural communication") @MainActor
+struct SBJCommunicationBridgeTests {
+    private let source = SBJSchemaActor(type: SBJStructureSampleModel.self, options: .all, maximumDepth: 64)
+    private enum Failure: Error { case unexpectedExchange }
+
+    private func ordinal(_ path: SBJDeclarationPath) throws -> Int {
+        try #require(source.staticRecords.first { $0.declaration.path == path }).id.ordinal
+    }
+
+    private func call(_ name: String, _ id: String, _ arguments: [String: Any]) throws -> SBJAIModelOutput {
+        let bytes = try JSONSerialization.data(withJSONObject: arguments, options: [.sortedKeys])
+        return .toolCalls([.init(id: id, name: name, arguments: bytes)], accompanyingText: nil)
+    }
+
+    private func result(_ input: SBJAIModelInput, id: String) throws -> String {
+        guard input.messages.count == 1, case .toolResult(let actual, let content) = input.messages[0], actual == id else { throw Failure.unexpectedExchange }
+        return content
+    }
+
+    @Test func multiStepDiscoveryAndReadDeliverActualEvidenceInBothModes() async throws {
+        let id = try ordinal([.property("servings")])
+        let modes: [SBJAICommunication] = [.autonomous, .guided]
+        for mode in modes {
+            let provider = ControlledProvider()
+            provider.structuralToolsEnabled = true
+            var sample = SBJStructureSampleModel(); sample.servings = 6
+            let current = sample
+            var reads = 0
+            let host = SBJAIHost(read: {
+                reads += 1
+                return .init(id: "recipe", revision: 7, content: current, isolation: .valueSemantic, allowsEditing: false)
+            })
+            provider.responseScript = { _, exchange, input in
+                switch exchange {
+                case 1:
+                    #expect(input.messages.contains { if case .context(let text) = $0 { return text.contains("Initial static schema") && !text.contains("stock-001") }; return false })
+                    return try call("discover", "find", ["action": "match", "components": ["servings"], "limit": 1])
+                case 2:
+                    let evidence = try result(input, id: "find")
+                    #expect(evidence.contains("servings"))
+                    #expect(evidence.contains("\"id\": \(id)"))
+                    return try call("read", "read-servings", ["declarationID": id, "projection": "value", "limit": 1])
+                case 3:
+                    let evidence = try result(input, id: "read-servings")
+                    #expect(evidence.contains(#""kind": "signed", "value": 6"#))
+                    #expect(evidence.contains(#""revision": 7"#))
+                    return .text("Six servings")
+                default: throw Failure.unexpectedExchange
+                }
+            }
+            let assistant = SBJAssistant(host: host, configuration: .init(model: .provider(provider), communication: mode, initialSchema: .discovery))
+            try await assistant.prepare()
+            #expect(reads == 0)
+            try await assistant.send("How many servings?")
+            #expect(assistant.messages.last?.text == "Six servings")
+            #expect(provider.configurations.first?.tools.map(\.name) == ["discover", "resolve", "read"])
+            #expect(provider.configurations.first?.communication == mode)
+            let events = assistant.audit().events
+            let requests = events.filter { $0.kind == .actorRequest }
+            #expect(requests.count == 2)
+            for request in requests {
+                #expect(events.contains { $0.kind == .actorResponse && $0.exchangeID == request.exchangeID })
+                #expect(events.contains { $0.kind == .encodedEvidence && $0.exchangeID == request.exchangeID })
+            }
+        }
+    }
+
+    @Test func typeOnlyCannotExecuteRuntimeAndUncommunicatedIDsAreRejected() async throws {
+        let id = try ordinal([.property("servings")])
+        let provider = ControlledProvider(); provider.structuralToolsEnabled = true
+        provider.responseScript = { _, exchange, input in
+            switch exchange {
+            case 1: return try call("read", "forbidden", ["declarationID": id, "projection": "value"])
+            case 2:
+                #expect(try result(input, id: "forbidden").contains("unsupportedOperation"))
+                return try call("discover", "undisclosed", ["action": "inspect", "declarationID": id])
+            case 3:
+                #expect(try result(input, id: "undisclosed").contains("not communicated"))
+                return .text("No runtime access")
+            default: throw Failure.unexpectedExchange
+            }
+        }
+        let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self), configuration: .init(model: .provider(provider), initialSchema: .discovery))
+        try await assistant.send("What are the servings?")
+        #expect(provider.configurations.first?.tools.map(\.name) == ["discover"])
+        #expect(assistant.audit().events.filter { $0.kind == .actorRequest }.isEmpty)
+    }
+
+    @Test func authorizedCalculationUsesExactMethodAndNoCommit() async throws {
+        let provider = ControlledProvider(); provider.structuralToolsEnabled = true
+        let sample = SBJStructureSampleModel()
+        var commits = 0
+        let host = SBJAIHost(read: { .init(id: "recipe", revision: 1, content: sample, isolation: .valueSemantic, allowsEditing: false) },
+                             commit: { _, _ in commits += 1 }, authorizeMethod: { _, effect in effect == .calculation })
+        let identifier = try #require(source.catalog.methods(at: []).first { $0.definition.sourceName == "projectedPreparationMinutes" }).definition.identifier
+        let root = try ordinal([])
+        provider.responseScript = { _, exchange, input in
+            switch exchange {
+            case 1: return try call("discover", "method", ["action": "inspect", "declarationID": root, "facets": ["operations", "nomenclature"]])
+            case 2:
+                #expect(try result(input, id: "method").contains(identifier.sourceName))
+                return try call("calculate", "calc", ["declarationID": root, "sourceName": identifier.sourceName,
+                    "parameterTypes": identifier.parameters.map(\.typeName), "parameterLabels": identifier.parameters.map { $0.label ?? "" },
+                    "returnType": identifier.returnTypeName, "arguments": [["kind": "signed", "value": "3"], ["kind": "bool", "value": "false"]]])
+            case 3:
+                #expect(try result(input, id: "calc").contains(#""kind": "signed", "value": 60"#))
+                return .text("60 minutes")
+            default: throw Failure.unexpectedExchange
+            }
+        }
+        let assistant = SBJAssistant(host: host, configuration: .init(model: .provider(provider), initialSchema: .discovery))
+        try await assistant.send("How long for three batches?")
+        #expect(provider.configurations.first?.tools.map(\.name) == ["discover", "resolve", "read", "calculate"])
+        #expect(commits == 0)
+        #expect(sample.servings == 4)
+    }
+
+    @Test func toolDecoderRejectsUnknownFieldsAndPreservesLiteralSelectors() throws {
+        let id = try ordinal([.property("pantryByKey"), .member, .dictionaryValue])
+        let decoder = SBJStructuralToolDecoder(source: source, references: [:], communicatedIDs: [id])
+        let args = try JSONSerialization.data(withJSONObject: ["declarationID": id, "projection": "value", "members": [["stepIndex": 1, "kind": "dictionaryKey", "key": ["kind": "text", "value": "*"]]]])
+        guard case .request(.read(let read)) = try decoder.decode(tool: .read, arguments: args),
+              case .declaration(_, let selectors) = read.selection, selectors.count == 1,
+              case .dictionaryKey(.text(let key)) = selectors[0].selector else { throw Failure.unexpectedExchange }
+        #expect(key == "*")
+        let invalid = try JSONSerialization.data(withJSONObject: ["declarationID": id, "projection": "value", "mutation": "replace"])
+        #expect(throws: SBJSchemaFailure.self) { try decoder.decode(tool: .read, arguments: invalid) }
+    }
+
+    @Test func contextExhaustionReplacesSessionOnceAndPreservesCompletedHistory() async throws {
+        let provider = ControlledProvider(); provider.structuralToolsEnabled = true
+        provider.responseScript = { session, exchange, input in
+            if session == 0 && exchange == 2 { throw SBJAIError.contextLimit }
+            if session == 1 {
+                #expect(input.messages.contains { if case .historicalTurn(let user, _) = $0 { return user == "First" }; return false })
+                #expect(input.messages.contains { if case .context(let data) = $0 { return data.contains("Initial static schema") }; return false })
+            }
+            return .text("Answer")
+        }
+        let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self), configuration: .init(model: .provider(provider)))
+        try await assistant.send("First")
+        try await assistant.send("Follow up")
+        #expect(provider.sessions.count == 2)
+        #expect(assistant.messages.count == 4)
+        #expect(assistant.audit().events.contains { $0.kind == .lifecycle && $0.payload.contains("retrying once") })
+    }
+    @Test func historicalReferenceDiscoveryIsExplicitAndRevisionBoundInBothModes() async throws {
+        let id = try ordinal([.property("servings")])
+        for mode in [SBJAICommunication.autonomous, .guided] {
+            let provider = ControlledProvider(); provider.structuralToolsEnabled = true
+            let sample = SBJStructureSampleModel()
+            let host = SBJAIHost(read: { .init(id: "recipe", revision: 1, content: sample, isolation: .valueSemantic, allowsEditing: false) })
+            provider.responseScript = { _, exchange, input in
+                switch exchange {
+                case 1: return try call("discover", "find", ["action": "match", "components": ["servings"], "limit": 1])
+                case 2: return try call("resolve", "resolved", ["declarationID": id, "limit": 1])
+                case 3:
+                    #expect(try result(input, id: "resolved").contains("referenceID"))
+                    return try call("resolve", "history", ["history": true, "limit": 1])
+                case 4:
+                    let history = try result(input, id: "history")
+                    #expect(history.contains("referenceHistory"))
+                    #expect(history.contains("servings"))
+                    #expect(history.contains("referenceID"))
+                    return .text("Reference recovered")
+                default: throw Failure.unexpectedExchange
+                }
+            }
+            let assistant = SBJAssistant(host: host, configuration: .init(model: .provider(provider), communication: mode, initialSchema: .discovery))
+            try await assistant.send("Discover a reference")
+            #expect(assistant.messages.last?.text == "Reference recovered")
+        }
+    }
+
+}
+#endif

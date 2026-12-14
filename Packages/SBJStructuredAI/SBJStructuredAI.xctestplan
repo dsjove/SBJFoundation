@@ -1,8 +1,8 @@
 {
   "configurations": [
     {
-      "id": "C42D13F9-AEC2-4CF4-93E6-1078840DE586",
-      "name": "Test Scheme Action",
+      "id": "C2B9C348-08EB-4CFE-B173-A1502C490189",
+      "name": "Deterministic by default",
       "options": {}
     }
   ],
@@ -18,15 +18,7 @@
       },
       {
         "key": "SBJ_GUIDED_REPORT",
-        "value": "/tmp/sbj-guided.json"
-      },
-      {
-        "key": "SBJ_RUN_GUIDED_EXECUTION",
-        "value": "0"
-      },
-      {
-        "key": "SBJ_GUIDED_EXECUTION_REPORT",
-        "value": "/tmp/sbj-guided-execution.json"
+        "value": "/tmp/sbj-structuredai-guided.json"
       },
       {
         "key": "SBJ_RUN_COMPARATIVE_EVALUATION",
@@ -34,18 +26,30 @@
       },
       {
         "key": "SBJ_MATRIX_REPORT",
-        "value": "/tmp/sbj-comparative.json"
-      },
-      {
-        "key": "SBJ_MATRIX_MATCHING",
-        "value": "both"
+        "value": "/tmp/sbj-structuredai-comparative.json"
       },
       {
         "key": "SBJ_MATRIX_REPETITIONS",
         "value": "1"
       },
       {
-        "key": "SBJ_MATRIX_ALLOW_PCC",
+        "key": "SBJ_RUN_LIVE_QUERY_TESTS",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_RUN_LIVE_CONTINUITY_TESTS",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_EVALUATION_REPORT",
+        "value": "/tmp/sbj-structuredai-evaluation.json"
+      },
+      {
+        "key": "SBJ_RUN_LIVE_LIFECYCLE",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_RUN_LIVE_PCC_LIFECYCLE",
         "value": "0"
       }
     ],
