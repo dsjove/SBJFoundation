@@ -27,7 +27,7 @@ final class SBJNativeToolRelay {
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 @Generable
 struct SBJNativeScalar: Encodable, Sendable {
-    @Guide(description: "null, bool, signed, unsigned, number, decimal, text, date, url, data, array, object, dictionary or enumeration")
+    @Guide(description: "Literal value kind", .anyOf(SBJWireScalar.Kind.allCases.map(\.rawValue)))
     let kind: String
     @Guide(description: "Literal string value; composite kinds contain JSON as described in instructions")
     let value: String
@@ -38,7 +38,7 @@ struct SBJNativeScalar: Encodable, Sendable {
 struct SBJNativeMember: Encodable, Sendable {
     @Guide(description: "Zero-based member step index in the canonical declaration path")
     let stepIndex: Int
-    @Guide(description: "identity, title, ordinal, dictionaryKey, fieldEquals, fieldContains or all")
+    @Guide(description: "Member selector kind", .anyOf(SBJWireMember.Kind.allCases.map(\.rawValue)))
     let kind: String
     @Guide(description: "Exact identity, title or literal substring; omit otherwise")
     let text: String?
@@ -55,9 +55,10 @@ struct SBJNativeDiscoverTool: Tool {
     let name = SBJStructuralTool.discover.rawValue
     let description = SBJStructuralTool.discover.explanation
     let relay: SBJNativeToolRelay
+    typealias Arguments = DiscoverArguments
     @Generable
-    struct Arguments: Encodable, Sendable {
-        @Guide(description: "roots, inspect, children, descendants or match") let action: String
+    struct DiscoverArguments: Encodable, Sendable {
+        @Guide(description: "Static discovery action", .anyOf(SBJWireDiscovery.Action.allCases.map(\.rawValue))) let action: String
         @Guide(description: "Exact declaration ordinal for inspect/children/descendants") let declarationID: Int?
         @Guide(description: "Explicit partial structural key components for match") let components: [String]?
         @Guide(description: "Inspection facets: structure, nomenclature, constraints, operations, relationships; omit for all") let facets: [String]?
@@ -73,8 +74,9 @@ struct SBJNativeResolveTool: Tool {
     let name = SBJStructuralTool.resolve.rawValue
     let description = SBJStructuralTool.resolve.explanation
     let relay: SBJNativeToolRelay
+    typealias Arguments = ResolveArguments
     @Generable
-    struct Arguments: Encodable, Sendable {
+    struct ResolveArguments: Encodable, Sendable {
         @Guide(description: "True to page previously communicated reference addresses; omit all target selectors") let history: Bool?
         @Guide(description: "Declaration ordinal; omit when using referenceIDs") let declarationID: Int?
         @Guide(description: "Explicit selectors for member steps; omit if none") let members: [SBJNativeMember]?
@@ -91,12 +93,13 @@ struct SBJNativeReadTool: Tool {
     let name = SBJStructuralTool.read.rawValue
     let description = SBJStructuralTool.read.explanation
     let relay: SBJNativeToolRelay
+    typealias Arguments = ReadArguments
     @Generable
-    struct Arguments: Encodable, Sendable {
+    struct ReadArguments: Encodable, Sendable {
         @Guide(description: "Declaration ordinal; omit when using referenceIDs") let declarationID: Int?
         @Guide(description: "Explicit selectors for member steps; omit if none") let members: [SBJNativeMember]?
         @Guide(description: "Previously returned reference IDs; omit when selecting by declaration") let referenceIDs: [String]?
-        @Guide(description: "value, description, count, presence, children or properties") let projection: String
+        @Guide(description: "Read projection", .anyOf(SBJWireRead.Projection.allCases.map(\.rawValue))) let projection: String
         @Guide(description: "Explicit descendant declaration IDs for properties projection") let propertyIDs: [Int]?
         @Guide(description: "Zero-based page offset; omit initially") let offset: Int?
         @Guide(description: "Small page size, 1 to 32; default 8") let limit: Int?
@@ -110,8 +113,9 @@ struct SBJNativeCalculateTool: Tool {
     let name = SBJStructuralTool.calculate.rawValue
     let description = SBJStructuralTool.calculate.explanation
     let relay: SBJNativeToolRelay
+    typealias Arguments = CalculateArguments
     @Generable
-    struct Arguments: Encodable, Sendable {
+    struct CalculateArguments: Encodable, Sendable {
         @Guide(description: "Receiver declaration ordinal; omit when using a reference") let declarationID: Int?
         @Guide(description: "Explicit receiver member selectors; omit if none") let members: [SBJNativeMember]?
         @Guide(description: "One previously resolved receiver reference ID; omit when selecting by declaration") let referenceIDs: [String]?
@@ -130,8 +134,9 @@ struct SBJNativeCommandTool: Tool {
     let name = SBJStructuralTool.command.rawValue
     let description = SBJStructuralTool.command.explanation
     let relay: SBJNativeToolRelay
+    typealias Arguments = CommandArguments
     @Generable
-    struct Arguments: Encodable, Sendable {
+    struct CommandArguments: Encodable, Sendable {
         @Guide(description: "Receiver declaration ordinal; omit when using a reference") let declarationID: Int?
         @Guide(description: "Explicit receiver member selectors; omit if none") let members: [SBJNativeMember]?
         @Guide(description: "One previously resolved receiver reference ID; omit when selecting by declaration") let referenceIDs: [String]?
@@ -143,14 +148,6 @@ struct SBJNativeCommandTool: Tool {
     }
     @concurrent
     func call(arguments: Arguments) async throws -> String { try await relay.execute(name: name, arguments: encode(arguments)) }
-}
-
-@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-@Generable
-struct SBJNativeGuidedDecision: Sendable {
-    @Guide(description: "Name of one available tool; omit to respond to User") let toolName: String?
-    @Guide(description: "JSON object matching the chosen tool argument contract; omit for User response") let argumentsJSON: String?
-    @Guide(description: "Natural language answer or clarification to User; omit when choosing a tool") let response: String?
 }
 
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
@@ -172,8 +169,9 @@ struct SBJNativeMutationTool: Tool {
     let name = SBJStructuralTool.mutate.rawValue
     let description = SBJStructuralTool.mutate.explanation
     let relay: SBJNativeToolRelay
+    typealias Arguments = MutationArguments
     @Generable
-    struct Arguments: Encodable, Sendable {
+    struct MutationArguments: Encodable, Sendable {
         @Guide(description: "One atomic transaction of explicitly requested operations") let operations: [SBJNativeMutationOperation]
     }
     @concurrent

@@ -138,11 +138,16 @@ private struct StructuredAssistantPlayground: View {
             if access == .readOnly {
                 host = .init(read: { .init(id: "shared-recipe", revision: live.revision, content: live.content) })
             } else {
-                let commit: SBJAIHost<SBJStructureSampleModel>.Commit? = editable ? { candidate, expected in
-                    guard expected.id == "shared-recipe", expected.revision == live.revision else { throw SBJAIError.operationInProgress }
-                    live.content = candidate
-                    live.revision += 1
-                } : nil
+                let commit: SBJAIHost<SBJStructureSampleModel>.Commit?
+                if editable {
+                    commit = { @MainActor (candidate: SBJStructureSampleModel, expected: SBJAIDocument<SBJStructureSampleModel>) throws -> Void in
+                        guard expected.id == "shared-recipe", expected.revision == live.revision else { throw SBJAIError.operationInProgress }
+                        live.content = candidate
+                        live.revision += 1
+                    }
+                } else {
+                    commit = nil
+                }
                 host = .init(read: { .init(id: "shared-recipe", revision: live.revision, content: live.content,
                                            isolation: .valueSemantic, allowsEditing: editable) },
                              commit: commit,

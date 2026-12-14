@@ -44,6 +44,11 @@ struct SBJAssistantCompletionTests {
         #expect(assistant.diagnostics.events.isEmpty)
         assistant.diagnostics.isEnabled = true
         try await assistant.send("Replacement prompt")
+        let first = SBJAssistantViewModel(assistant: assistant, options: .init(hasFeedbackDialog: true))
+        let target = try #require(first.feedbackTarget)
+        first.recordFeedback(.wrongValue, messageID: target.id)
+        #expect(first.feedback.count == 1)
+        #expect(first.feedback.first?.messageID == target.id)
         let replacement = try #require(provider.sessions.last)
         replacement.failResponse = true
         await #expect(throws: ControlledProvider.Failure.response) { try await assistant.send("Sensitive retry") }
@@ -56,14 +61,57 @@ struct SBJAssistantCompletionTests {
         let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
         let decoded = try decoder.decode([SBJAssistantDiagnosticEvent].self, from: Data(exported.utf8))
         #expect(decoded.map(\.id) == [diagnostic.id])
-        let first = SBJAssistantViewModel(assistant: assistant, options: .init(hasFeedbackDialog: true))
+        #expect(first.feedbackTarget == nil)
         first.recordFeedback(.wrongValue)
+        first.recordFeedback(.wrongValue, messageID: target.id)
+        #expect(first.feedback.count == 1)
         let second = SBJAssistantViewModel(assistant: assistant, options: .init(hasFeedbackDialog: true))
         #expect(second.feedback.count == 1)
+        #expect(second.feedback.first?.messageID == target.id)
         assistant.diagnostics.isEnabled = false
         #expect(assistant.diagnostics.events.isEmpty)
         #expect(second.feedback.count == 1)
         second.deleteFeedback()
         #expect(first.feedback.isEmpty)
     }
+
+    @Test func exportedRatingsCorrelateWithCompletedTurnsAcrossReset() async throws {
+        let provider = ControlledProvider()
+        let assistant = SBJAssistant<Void>(host: .init(), configuration: .init(model: .provider(provider), communication: .autonomous))
+        let manager = SBJAssistantViewModel(assistant: assistant, options: .init(hasFeedbackDialog: true))
+        try await assistant.send("First private question")
+        let first = try #require(manager.feedbackTarget)
+        manager.recordFeedback(.helpful, messageID: first.id)
+        try await assistant.send("Second private question")
+        let second = try #require(manager.feedbackTarget)
+        manager.recordFeedback(.wrongIntent, messageID: second.id)
+        #expect(provider.sessions.count == 1)
+        try assistant.reset()
+        try await assistant.send("Third private question")
+        let third = try #require(manager.feedbackTarget)
+        manager.recordFeedback(.helpful, messageID: third.id)
+        #expect(provider.sessions.count == 2)
+
+        let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
+        let exported = manager.exportFeedback()
+        let ratings = try decoder.decode([SBJAssistantFeedback].self, from: Data(exported.utf8))
+        #expect(ratings.map(\.messageID) == [first.id, second.id, third.id])
+        #expect(!exported.contains("private question"))
+        #expect(!exported.contains("Response 1"))
+        let events = assistant.audit().events
+        var conversations: Set<UUID> = []
+        for rating in ratings {
+            let index = try #require(events.firstIndex { $0.kind == .lifecycle && $0.payload == "Completed assistant message ID: \(rating.messageID)" })
+            let link = events[index]
+            let turn = try #require(link.turnID)
+            conversations.insert(link.conversationID)
+            #expect(events.contains { $0.kind == .userInput && $0.turnID == turn && $0.conversationID == link.conversationID })
+            #expect(events.contains { $0.kind == .modelOutput && $0.turnID == turn && $0.conversationID == link.conversationID })
+            let registration = try #require(events[..<index].last { $0.kind == .sessionConfiguration && $0.conversationID == link.conversationID })
+            #expect(registration.payload.contains("Requested communication: autonomous"))
+            #expect(registration.payload.contains("Instruction examples: false"))
+        }
+        #expect(conversations.count == 2)
+    }
+
 }

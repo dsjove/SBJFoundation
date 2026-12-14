@@ -14,6 +14,7 @@ public protocol SBJLanguageModelMetrics: LanguageModel {
     func assistantTokenCount(for text: String) async throws -> Int?
     func assistantTokenCount(for instructions: Instructions) async throws -> Int?
     func assistantTokenCount(for tools: [any Tool]) async throws -> Int?
+    func assistantTokenCount(for schema: GenerationSchema) async throws -> Int?
     func assistantContextSize() async throws -> Int?
 }
 
@@ -22,6 +23,7 @@ public extension SBJLanguageModelMetrics {
     func assistantTokenCount(for text: String) async throws -> Int? { nil }
     func assistantTokenCount(for instructions: Instructions) async throws -> Int? { nil }
     func assistantTokenCount(for tools: [any Tool]) async throws -> Int? { nil }
+    func assistantTokenCount(for schema: GenerationSchema) async throws -> Int? { nil }
     func assistantContextSize() async throws -> Int? { nil }
 }
 
@@ -37,6 +39,10 @@ extension SystemLanguageModel: SBJLanguageModelMetrics {
     }
     public func assistantTokenCount(for tools: [any Tool]) async throws -> Int? {
         let count: Int = try await tokenCount(for: tools)
+        return count
+    }
+    public func assistantTokenCount(for schema: GenerationSchema) async throws -> Int? {
+        let count: Int = try await tokenCount(for: schema)
         return count
     }
     public func assistantContextSize() async throws -> Int? { contextSize }

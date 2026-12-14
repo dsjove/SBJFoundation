@@ -9,6 +9,14 @@
   "defaultOptions": {
     "environmentVariableEntries": [
       {
+        "key": "SBJ_RUN_LIVE_CONVERSATION_TESTS",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_CONVERSATION_REPORT",
+        "value": "/tmp/sbj-structuredai-conversation.json"
+      },
+      {
         "key": "SBJ_RUN_LIVE_EVALUATION",
         "value": "0"
       },

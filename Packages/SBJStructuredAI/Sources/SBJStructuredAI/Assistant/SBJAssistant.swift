@@ -119,7 +119,8 @@ public final class SBJAssistant<Root> {
             try checkCurrent(id)
             guard case .text(let text) = output else { throw SBJAIError.unexpectedModelOutput }
             completedHistory.append(.historicalTurn(user: expression, assistant: text))
-            appendMessage(role: .assistant, text: text)
+            let message = appendMessage(role: .assistant, text: text)
+            record(.lifecycle, "Completed assistant message ID: \(message.id)", turn: id)
             pendingReview = bridge?.pendingReview
             if let pendingReview { publish(.reviewRequested(pendingReview)) }
         } catch {
@@ -158,7 +159,7 @@ public final class SBJAssistant<Root> {
             let capabilities: SBJAIInstructions.Capabilities = []
             let instructions = SBJAIInstructions(context: .init(capabilities: capabilities,
                 domainInstructions: configuration.domainInstructions, verbosity: configuration.verbosity,
-                encodingGuidance: nil)).text
+                encodingGuidance: nil, strategyGuidance: nil, examples: nil)).text
             let identity = SBJSessionIdentity(configuration: .init(instructions: instructions, tools: []),
                 capabilities: capabilities, catalogNamespace: nil, initialContextIdentity: nil)
             try await model.prepare()
@@ -168,7 +169,7 @@ public final class SBJAssistant<Root> {
             let overhead = try await model.optionalSessionTokenCount(for: identity.configuration)
             let policy = SBJCommunicationResourcePolicy(capacity: capacity, promptTokens: promptTokens)
             try checkCurrent(id)
-            guard policy.fitsInitial(overhead: overhead, schemaBytes: 0, automatic: false, discovery: false) else {
+            guard policy.fitsInitial(overhead: overhead, initialContextBytes: 0, automatic: false, discovery: false) else {
                 throw SBJAIError.contextLimit
             }
             let occupied = try await measuredOccupancy(for: identity, turn: id)
@@ -214,7 +215,7 @@ public final class SBJAssistant<Root> {
                 let capabilities = initialCapabilities
                 let plan = try await connected.plan(capabilities: capabilities, policy: policy, model: model, recovering: attempt > 0)
                 try checkCurrent(id)
-                record(.disclosurePolicy, "Requested schema: \(configuration.initialSchema); effective: \(plan.schema); requested nomenclature: \(configuration.nomenclature); effective: \(plan.nomenclature); schemaUTF8Bytes: \(plan.schemaBytes)", turn: id)
+                record(.disclosurePolicy, "Requested schema: \(configuration.initialSchema); effective: \(plan.schema); requested nomenclature: \(configuration.nomenclature); effective: \(plan.nomenclature); schemaUTF8Bytes: \(plan.schemaBytes); initialContextUTF8Bytes: \(plan.initialContextBytes)", turn: id)
                 record(.resourceMeasurement, "registrationAndInitialSchemaTokens: \(plan.overheadTokens.map(String.init) ?? "unknown")", turn: id)
                 var occupied = try await measuredOccupancy(for: plan.identity, turn: id)
                 if let count = occupied { record(.resourceMeasurement, "transcriptTokensBeforeTurn: \(count)", turn: id) }
@@ -334,7 +335,7 @@ public final class SBJAssistant<Root> {
                 guard let self, self.operation == id else { return }
                 if replacement {
                     bridgeTurn?.markInitialDisclosure()
-                    self.record(.sessionConfiguration, identity.configuration.auditDescription, turn: id, exchange: exchange)
+                    self.record(.sessionConfiguration, identity.configuration.auditDescription + "\n" + self.configuration.auditSelectionDescription, turn: id, exchange: exchange)
                 }
                 self.record(.modelInput, delivered.auditDescription, turn: id, exchange: exchange)
             }, observeProvider: { [weak self] observation in
@@ -393,7 +394,8 @@ public final class SBJAssistant<Root> {
             case .invalidated: outcome = .invalidated; text = "Proposal invalidated."; diagnostics.record(.proposalInvalidated, turnID: nil)
             }
             publish(.reviewResolved(id, outcome))
-            appendMessage(role: .assistant, text: text)
+            let message = appendMessage(role: .assistant, text: text)
+            record(.lifecycle, "Completed host review message ID: \(message.id); review ID: \(id)", turn: nil)
             completedHistory.append(.historicalTurn(user: "Review outcome", assistant: text))
         } catch {
             record(.execution, String(reflecting: error), turn: nil)
@@ -474,10 +476,12 @@ public final class SBJAssistant<Root> {
         appendMessage(role: .error, text: error.localizedDescription)
     }
 
-    private func appendMessage(role: SBJAssistantMessage.Role, text: String) {
+    @discardableResult
+    private func appendMessage(role: SBJAssistantMessage.Role, text: String) -> SBJAssistantMessage {
         let message = SBJAssistantMessage(id: UUID(), role: role, text: text)
         messages.append(message)
         publish(.message(message))
+        return message
     }
 
     private func publish(_ event: SBJAssistantEvent) {

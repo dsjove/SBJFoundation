@@ -21,9 +21,10 @@ public struct SBJAssistantFeedbackView<Root>: View {
             HStack {
                 Text(vocabulary.feedback.title).font(.headline)
                 Spacer()
-                SBJAssistantSymbolButton(vocabulary.done) {
+                Button(vocabulary.done.title) {
                     if let onClose { onClose() } else { dismiss() }
                 }
+                .buttonStyle(.bordered)
             }
             .buttonStyle(.borderless)
             .padding()

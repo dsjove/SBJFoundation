@@ -27,9 +27,19 @@ struct SBJAssistantViewModelTests {
         #expect(assistant.messages.map(\.text) == ["Hello", "Response 1"])
         #expect(manager.messages.map(\.id) == assistant.messages.map(\.id))
         #expect(manager.exportTranscript().contains("Response 1"))
+        let beforeReset = manager.audit().events
+        let previousConversation = try #require(beforeReset.last?.conversationID)
         manager.reset()
         #expect(assistant.messages.isEmpty)
         #expect(manager.exportTranscript().isEmpty)
+        let afterReset = manager.audit().events
+        #expect(Array(afterReset.prefix(beforeReset.count)).map(\.id) == beforeReset.map(\.id))
+        #expect(afterReset.last?.conversationID != previousConversation)
+        manager.draft = "Fresh"
+        manager.send()
+        try await waitUntil { !manager.isResponding }
+        #expect(manager.messages.map(\.text) == ["Fresh", "Response 1"])
+        #expect(provider.sessions.count == 2)
         #expect(provider.preparations == 1)
     }
 

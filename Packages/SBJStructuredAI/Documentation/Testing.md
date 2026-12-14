@@ -6,13 +6,14 @@ Live tests are opt-in (set flags to `1` in the test plan or environment). Apple 
 
 | Flag | Implemented evaluation |
 | --- | --- |
+| SBJ_RUN_LIVE_CONVERSATION_TESTS | Native Apple tool-mode conversation, domain discussion, continuity, verbosity requests and unprompted structural participant selection |
 | SBJ_RUN_LIVE_QUERY_TESTS | System-model recipe query |
 | SBJ_RUN_LIVE_CONTINUITY_TESTS | Two-turn recipe read and calculation |
 | SBJ_RUN_GUIDED_EVALUATION | Guided recipe query |
 | SBJ_RUN_LIVE_EVALUATION | Comparative system-model matrix |
 | SBJ_RUN_COMPARATIVE_EVALUATION | Same comparative matrix |
 
-The matrix compares autonomous/guided modes, automatic/discovery/outline/catalog disclosure, nomenclature and YAML anchors. `SBJ_MATRIX_REPETITIONS` controls repetitions (1–10). `SBJ_EVALUATION_REPORT`, `SBJ_GUIDED_REPORT`, and `SBJ_MATRIX_REPORT` override the respective absolute report paths. Default paths use `/tmp/sbj-structuredai-*`. Reports may contain private information. Other legacy prototype evaluation flags and filters remain reserved; they do not enable migrated suites.
+The matrix compares autonomous/guided modes, automatic/discovery/outline/catalog disclosure, nomenclature and YAML anchors. `SBJ_MATRIX_REPETITIONS` controls repetitions (1–10). `SBJ_EVALUATION_REPORT`, `SBJ_GUIDED_REPORT`, and `SBJ_MATRIX_REPORT` override the respective absolute report paths. `SBJ_CONVERSATION_REPORT` overrides `/tmp/sbj-structuredai-conversation.json`. The conversational evaluation checks no calls during general discussion, recall of a conversation preference and at least one native tool request for a document-specific question in both fresh and continuing sessions. Review response quality, brevity, genuine clarification and structural results separately; these checks do not establish full structural accuracy. Default paths use `/tmp/sbj-structuredai-*`. Reports may contain private information. Other legacy prototype evaluation flags and filters remain reserved; they do not enable migrated suites.
 
 ## Model and session lifecycle
 
@@ -42,4 +43,4 @@ The encoding regression suites exercise exact typed values and literal keys, esc
 
 Deterministic lifecycle tests exercise full provisional snapshots, late-result rejection, text-only context recovery, unknown-occupancy rollover, explicit history omission, rating retention across manager replacement, opt-in sanitized diagnostic classification/export and deletion. Structural tests exercise paged reference-history recovery and stale/forged reference rejection. Resource-policy tests include overflow-sized provider measurements. Live guided and autonomous evaluations exercise the native generation paths; validate actual streaming, speech and model effectiveness in the native acceptance environment.
 
-Native visual acceptance: on macOS and Mac Catalyst, inspect an empty audit and an audit with multiple events and long payloads. Resize the sheet; scroll over text and whitespace, check system scroll indicator interaction, select/copy payload text and verify Share exports the complete snapshot. Confirm the trailing margin keeps payload text clear of the indicator. Indicator persistence follows system preferences. Verify empty transcript centering before a turn and after reset, with the composer and availability area outside its viewport. Check the audit’s icon-only Share and Done actions with default and overridden nomenclature.
+Native visual acceptance: on macOS and Mac Catalyst, inspect an empty audit and an audit with multiple events and long payloads. Resize the sheet; scroll over text and whitespace, check system scroll indicator interaction, select/copy payload text and verify Share exports the complete snapshot. Confirm the trailing margin keeps payload text clear of the indicator. Indicator persistence follows system preferences. Verify empty transcript centering before a turn and after reset, with the composer and availability area outside its viewport. Check the audit’s Share, reset confirmation and Done actions, and the feedback sheet’s Done and share actions, with default and overridden nomenclature.

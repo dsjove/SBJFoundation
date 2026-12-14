@@ -43,7 +43,10 @@ public enum SBJAIAvailability: Sendable, Equatable {
 }
 
 public enum SBJAICommunication: Sendable, Equatable {
+    /// Explicitly selected framework-managed structured exchanges.
     case guided
+    /// Provider-managed tool communication where supported. The default and
+    /// baseline for Apple models, using FoundationModels native tools.
     case autonomous
 }
 
@@ -87,6 +90,7 @@ public struct SBJAIConfiguration {
     public let encoding: SBJAIEncoding
     public let domainInstructions: String
     public let verbosity: SBJAIVerbosity
+    public let includesInstructionExamples: Bool
 
     public init(
         model: SBJLanguageModel = .system,
@@ -96,7 +100,8 @@ public struct SBJAIConfiguration {
         nomenclature: SBJAINomenclatureDisclosure = .essential,
         encoding: SBJAIEncoding = .yaml(anchors: false),
         domainInstructions: String = "",
-        verbosity: SBJAIVerbosity = .concise
+        verbosity: SBJAIVerbosity = .concise,
+        includesInstructionExamples: Bool = false
     ) {
         self.model = model
         self.isEnabled = isEnabled
@@ -106,6 +111,7 @@ public struct SBJAIConfiguration {
         self.encoding = encoding
         self.domainInstructions = domainInstructions
         self.verbosity = verbosity
+        self.includesInstructionExamples = includesInstructionExamples
     }
 }
 

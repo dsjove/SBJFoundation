@@ -75,6 +75,51 @@ struct SBJLiveStructuralEvaluationTests {
         #expect(follow.evidenceObserved && follow.answerMarkerObserved)
     }
 
+    @Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_LIVE_CONVERSATION_TESTS")))
+    func nativeConversationAndParticipantSelection() async throws {
+        let sample = SBJStructureSampleModel()
+        let host = SBJAIHost(read: { .init(id: "shared-recipe", revision: 1, content: sample) })
+        let configuration = SBJAIConfiguration(communication: .autonomous,
+            domainInstructions: "The application domain is cooking. The connected document is a recipe.")
+        let subject = SBJAssistant(host: host, configuration: configuration)
+        try #require(subject.availability == .ready)
+        let cases: [(String, Scenario)] = [
+            ("greeting", .init(question: "Hello.", expectedEvidence: "", answerMarkers: [])),
+            ("general-domain", .init(question: "In general, what is a recipe?", expectedEvidence: "", answerMarkers: [])),
+            ("preference", .init(question: "For this conversation, please call me Morgan.", expectedEvidence: "", answerMarkers: [])),
+            ("continuity", .init(question: "What should you call me?", expectedEvidence: "", answerMarkers: ["morgan"])),
+            ("detail", .init(question: "Explain why recipes have ingredient lists in three sentences.", expectedEvidence: "", answerMarkers: [])),
+            ("brevity", .init(question: "Now summarize that in one sentence.", expectedEvidence: "", answerMarkers: [])),
+            ("clarification", .init(question: "I need your help, but I have not told you what I need yet.", expectedEvidence: "", answerMarkers: []))
+        ]
+        var results: [Result] = []
+        for (label, scenario) in cases {
+            results.append(await run(scenario, on: subject, label: "system/autonomous/\(label)"))
+        }
+        // An unprompted structural question tests participant selection, not the
+        // correctness of the entire discovery/read dialogue. Retain all evidence.
+        let request = Scenario(question: "How many servings does this recipe make?", expectedEvidence: servings.expectedEvidence, answerMarkers: servings.answerMarkers)
+        let structural = await run(request, on: subject, label: "system/autonomous/structural-intent")
+        results.append(structural)
+        let fresh = SBJAssistant(host: host, configuration: configuration)
+        let freshStructural = await run(request, on: fresh, label: "system/autonomous/fresh-structural-intent")
+        results.append(freshStructural)
+        try write(results, variable: "SBJ_CONVERSATION_REPORT", fallback: "/tmp/sbj-structuredai-conversation.json")
+        for result in results.dropLast(2) {
+            #expect(result.error == nil)
+            #expect(result.answer?.isEmpty == false)
+            #expect(result.toolCalls == 0)
+        }
+        let continuity = try #require(results.first { $0.configuration == "system/autonomous/continuity" })
+        #expect(continuity.answerMarkerObserved)
+        let firstInput = try #require(results.first?.audit.events.first { $0.kind == .providerInput })
+        #expect(firstInput.payload.hasPrefix("Native tool communication (registered tools: "))
+        #expect(structural.toolCalls > 0)
+        #expect(freshStructural.toolCalls > 0)
+        // Manual review of answers is needed for semantic quality, appropriate
+        // clarification and verbosity; markers alone are not a quality score.
+    }
+
     @Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_GUIDED_EVALUATION")))
     func guided() async throws {
         let subject = assistant(.init(communication: .guided))
@@ -82,6 +127,36 @@ struct SBJLiveStructuralEvaluationTests {
         let result = await run(servings, on: subject, label: "system/guided/default")
         try write([result], variable: "SBJ_GUIDED_REPORT", fallback: "/tmp/sbj-structuredai-guided.json")
         #expect(result.evidenceObserved && result.answerMarkerObserved)
+    }
+
+    @Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_GUIDED_EVALUATION")))
+    func guidedNaturalConversationAndUnpromptedRead() async throws {
+        let sample = SBJStructureSampleModel()
+        let host = SBJAIHost(read: { .init(id: "shared-recipe", revision: 1, content: sample) })
+        let configuration = SBJAIConfiguration(communication: .guided, initialSchema: .discovery)
+        let subject = SBJAssistant(host: host, configuration: configuration)
+        let fresh = SBJAssistant(host: host, configuration: configuration)
+        try #require(subject.availability == .ready)
+        let scenario = Scenario(question: "How many servings does this recipe make?", expectedEvidence: servings.expectedEvidence, answerMarkers: servings.answerMarkers)
+        let greeting = await run(.init(question: "hello", expectedEvidence: "", answerMarkers: ["hello", "hi", "hey"]), on: subject, label: "system/guided/greeting")
+        let read = await run(scenario, on: subject, label: "system/guided/unprompted-read")
+        let freshRead = await run(scenario, on: fresh, label: "system/guided/fresh-unprompted-read")
+        try write([greeting, read, freshRead], variable: "SBJ_GUIDED_CONVERSATION_REPORT", fallback: "/tmp/sbj-structuredai-guided-conversation.json")
+        #expect(greeting.error == nil)
+        #expect(greeting.answer?.isEmpty == false)
+        #expect(greeting.toolCalls == 0)
+        #expect(read.error == nil && read.evidenceObserved && read.answerMarkerObserved)
+        #expect(freshRead.error == nil && freshRead.evidenceObserved && freshRead.answerMarkerObserved)
+        // New native sessions disclose the generation schema once. Subsequent
+        // calls in the same session use it for decoding without prompt duplication.
+        var needsSchema = true
+        for event in greeting.audit.events + read.audit.events + freshRead.audit.events {
+            if event.kind == .sessionConfiguration { needsSchema = true }
+            if event.kind == .providerInput {
+                #expect(event.payload.contains(needsSchema ? "; included in prompt):" : "not repeated in prompt)."))
+                needsSchema = false
+            }
+        }
     }
 
     @Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_LIVE_EVALUATION") || SBJAITestEnvironment.current.isEnabled("SBJ_RUN_COMPARATIVE_EVALUATION")))

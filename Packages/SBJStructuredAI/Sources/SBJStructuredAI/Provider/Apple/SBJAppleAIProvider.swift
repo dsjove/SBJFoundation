@@ -55,19 +55,25 @@ struct SBJAppleAIProvider: SBJAIProvider {
         let relay = SBJNativeToolRelay()
         let registered = try SBJNativeTools(definitions: configuration.tools, relay: relay)
         let guided = configuration.communication == .guided && !registered.isEmpty
-        let native = LanguageModelSession(model: model, tools: guided ? [] : registered, instructions: configuration.instructions)
-        return SBJAppleAIProviderSession(native: native, model: model, relay: relay, guided: guided, structural: !registered.isEmpty)
+        let nativeTools: [any Tool] = guided ? [] : registered
+        let native = LanguageModelSession(model: model, tools: nativeTools, instructions: configuration.instructions)
+        let decision = guided ? try SBJNativeGuidedDecision(definitions: configuration.tools) : nil
+        return SBJAppleAIProviderSession(native: native, model: model, relay: relay, decision: decision,
+                                         registeredToolNames: nativeTools.map { $0.name })
     }
 
     func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration) async throws -> Int? {
         guard let instructions = try await model.tokenCount(for: Instructions { configuration.instructions }) else { return nil }
         if configuration.tools.isEmpty { return instructions }
-        let tools = try SBJNativeTools(definitions: configuration.tools, relay: SBJNativeToolRelay())
         if configuration.communication == .guided {
-            guard let system = model as? SystemLanguageModel else { return nil }
-            return instructions + (try await system.tokenCount(for: SBJNativeGuidedDecision.generationSchema))
+            let decision = try SBJNativeGuidedDecision(definitions: configuration.tools)
+            guard let count = try await (model as? any SBJLanguageModelMetrics)?.assistantTokenCount(for: decision.schema),
+                  count >= 0, instructions >= 0, count <= Int.max - instructions else { return nil }
+            return instructions + count
         }
+        let tools = try SBJNativeTools(definitions: configuration.tools, relay: SBJNativeToolRelay())
         guard let count = try await model.tokenCount(for: tools) else { return nil }
+        guard count >= 0, instructions >= 0, count <= Int.max - instructions else { return nil }
         return instructions + count
     }
 }

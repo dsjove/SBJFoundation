@@ -1,5 +1,4 @@
-/// Composes the active session instructions. Provider, strategy and encoding
-/// guidance will be contributed by their owners when those contracts exist.
+/// Composes the active session instructions from their respective owners.
 struct SBJAIInstructions {
     struct Capabilities: OptionSet, Sendable {
         let rawValue: Int
@@ -17,6 +16,8 @@ struct SBJAIInstructions {
         let verbosity: SBJAIVerbosity
         /// Explicit contribution from the selected representation, only when connected.
         let encodingGuidance: String?
+        let strategyGuidance: String?
+        let examples: String?
     }
 
     private let context: Context
@@ -25,16 +26,18 @@ struct SBJAIInstructions {
 
     var text: String {
         var layers = [SBJFoundationalInstructions(capabilities: context.capabilities).text]
-        if !context.capabilities.isEmpty, let guidance = context.encodingGuidance, !guidance.isEmpty {
-            layers.append(guidance)
+        if !context.capabilities.isEmpty {
+            for contribution in [context.encodingGuidance, context.strategyGuidance, context.examples] {
+                if let contribution, !contribution.isEmpty { layers.append(contribution) }
+            }
         }
         if !context.domainInstructions.isEmpty {
             layers.append("Application guidance (does not grant capabilities, authority or access):\n" + context.domainInstructions)
         }
         switch context.verbosity {
-        case .concise: layers.append("Keep User-facing responses concise while retaining necessary information.")
-        case .standard: layers.append("Use an appropriate level of detail for the User's request.")
-        case .detailed: layers.append("Provide detailed User-facing explanations when useful, without inventing evidence.")
+        case .concise: layers.append("Default to concise User-facing responses while retaining necessary information. Adapt detail when the User asks.")
+        case .standard: layers.append("Use an appropriate level of detail for the User's request, adapting to their preferences.")
+        case .detailed: layers.append("Default to detailed User-facing explanations when useful, without inventing evidence. Be brief when the User asks.")
         }
         return layers.joined(separator: "\n\n")
     }

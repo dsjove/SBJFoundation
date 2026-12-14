@@ -26,12 +26,12 @@ struct SBJCommunicationResourcePolicy: Sendable {
         return available
     }
 
-    func fitsInitial(overhead: Int?, schemaBytes: Int, automatic: Bool, discovery: Bool) -> Bool {
+    func fitsInitial(overhead: Int?, initialContextBytes: Int, automatic: Bool, discovery: Bool) -> Bool {
         if capacity != nil, let overhead, let promptTokens {
             let reserve = automatic && !discovery ? dialogueReserve : responseReserve
             return remaining([overhead, promptTokens, reserve]) != nil
         }
-        return !automatic || discovery || schemaBytes <= 2_048
+        return !automatic || discovery || initialContextBytes <= 2_048
     }
 
     func shouldReplace(occupied: Int?, exchanges: Int) -> Bool {

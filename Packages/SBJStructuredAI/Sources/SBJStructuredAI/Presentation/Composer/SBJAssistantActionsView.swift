@@ -72,10 +72,13 @@ public struct SBJAssistantActionView<Root>: View {
             SBJAssistantSymbolButton(viewModel.vocabulary.cancelDictation, action: viewModel.cancelDictation)
         case .feedback:
             SBJAssistantSymbolButton(viewModel.vocabulary.feedback) { isPresented = true }
-                .sheet(isPresented: $isPresented) { SBJAssistantFeedbackView(viewModel: viewModel, onClose: { isPresented = false }) }
+                .sheet(isPresented: $isPresented) { SBJAssistantFeedbackView(viewModel: viewModel) }
         case .audit:
             SBJAssistantSymbolButton(viewModel.vocabulary.communicationAudit) { isPresented = true }
-                .sheet(isPresented: $isPresented) { SBJAssistantAuditView(audit: viewModel.audit(), vocabulary: viewModel.vocabulary, onClose: { isPresented = false }) }
+                .sheet(isPresented: $isPresented) {
+                    SBJAssistantAuditView(audit: viewModel.audit(), vocabulary: viewModel.vocabulary,
+                                          onReset: viewModel.reset)
+                }
         case .share:
             #if !os(watchOS) && !os(tvOS)
             ShareLink(item: viewModel.exportTranscript()) { Label(viewModel.vocabulary.shareTranscript).labelStyle(.iconOnly) }

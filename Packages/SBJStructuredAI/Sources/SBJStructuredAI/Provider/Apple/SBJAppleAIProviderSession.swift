@@ -8,11 +8,17 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
     private let native: LanguageModelSession
     private let model: any LanguageModel
     private let relay: SBJNativeToolRelay
-    private let guided: Bool
-    private let structural: Bool
+    private let decision: SBJNativeGuidedDecision?
+    private var guided: Bool { decision != nil }
+    // The decision schema is immutable for this native session. Keep constrained
+    // decoding on every exchange without adding its prompt text repeatedly.
+    private var hasSubmittedGuidedSchema = false
+    private let registeredToolNames: [String]
+    private var structural: Bool { guided || !registeredToolNames.isEmpty }
 
-    init(native: LanguageModelSession, model: any LanguageModel, relay: SBJNativeToolRelay, guided: Bool, structural: Bool) {
-        self.native = native; self.model = model; self.relay = relay; self.guided = guided; self.structural = structural
+    init(native: LanguageModelSession, model: any LanguageModel, relay: SBJNativeToolRelay, decision: SBJNativeGuidedDecision?, registeredToolNames: [String]) {
+        self.native = native; self.model = model; self.relay = relay; self.decision = decision
+        self.registeredToolNames = registeredToolNames
     }
 
     func prewarm() async throws {
@@ -40,34 +46,50 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
         try Task.checkCancellation()
         let activation = relay.begin(executeTool)
         defer { relay.end(activation) }
-        observe(.submittedPayload(prompt))
         var options = GenerationOptions()
         if structural { options.maximumResponseTokens = 768 }
         do {
-            if guided {
-                let stream = native.streamResponse(to: prompt, generating: SBJNativeGuidedDecision.self, options: options)
-                var previous: String?
-                for try await snapshot in stream {
+            if let decision {
+                // Retry only malformed decisions, before any tool is dispatched.
+                // Never replay a user turn or an already executed operation.
+                var request = prompt
+                for attempt in 0..<3 {
+                    let includeSchema = !hasSubmittedGuidedSchema
+                    let schemaContext = includeSchema
+                        ? "Native guided generation schema (no native tools registered; included in prompt):\n" + decision.auditDescription
+                        : "Native guided generation schema (no native tools registered; reused for constrained decoding, not repeated in prompt)."
+                    observe(.submittedPayload(schemaContext + "\n\nPrompt:\n" + request))
+                    let stream = native.streamResponse(to: request, schema: decision.schema, options: options,
+                                                       contextOptions: .init(includeSchemaInPrompt: includeSchema))
+                    var previous: String?
+                    for try await snapshot in stream {
+                        try Task.checkCancellation()
+                        let visible = try? snapshot.content.value(String.self, forProperty: "response")
+                        if visible != previous {
+                            observe(.provisionalText(visible ?? ""))
+                            previous = visible
+                        }
+                    }
+                    let response = try await stream.collect()
+                    hasSubmittedGuidedSchema = true
+                    observe(.receivedPayload(response.content.jsonString))
+                    observe(.resourceMeasurement(name: "nativeInputTokens", value: response.usage.input.totalTokenCount))
+                    observe(.resourceMeasurement(name: "nativeOutputTokens", value: response.usage.output.totalTokenCount))
                     try Task.checkCancellation()
-                    let partial = snapshot.content
-                    let visible = partial.toolName == nil && partial.argumentsJSON == nil ? partial.response : nil
-                    if visible != previous {
-                        observe(.provisionalText(visible ?? ""))
-                        previous = visible
+                    do { return try decision.output(response.content) }
+                    catch {
+                        observe(.provisionalText(""))
+                        guard attempt < 2 else { throw SBJAIError.unexpectedModelOutput }
+                        request = "The previous decision was invalid. No operation was executed for that decision. Continue the current User request: choose exactly one response or one available operation with its required typed arguments."
                     }
                 }
-                let response = try await stream.collect()
-                let decision = response.content
-                observe(.receivedPayload(String(reflecting: decision)))
-                observe(.resourceMeasurement(name: "nativeInputTokens", value: response.usage.input.totalTokenCount))
-                observe(.resourceMeasurement(name: "nativeOutputTokens", value: response.usage.output.totalTokenCount))
-                try Task.checkCancellation()
-                if let name = decision.toolName, !name.isEmpty, let arguments = decision.argumentsJSON, decision.response == nil {
-                    return .toolCalls([.init(id: UUID().uuidString, name: name, arguments: Data(arguments.utf8))], accompanyingText: nil)
-                }
-                if decision.toolName == nil, decision.argumentsJSON == nil, let text = decision.response { return .text(text) }
                 throw SBJAIError.unexpectedModelOutput
             }
+            let registration = registeredToolNames.isEmpty
+                ? "Native text generation (no native tools registered)."
+                : "Native tool communication (registered tools: \(registeredToolNames.joined(separator: ", ")))."
+            // The registration header is audit metadata, not extra prompt text.
+            observe(.submittedPayload(registration + "\n\nPrompt:\n" + prompt))
             let stream = native.streamResponse(to: prompt, options: options)
             for try await snapshot in stream {
                 try Task.checkCancellation()

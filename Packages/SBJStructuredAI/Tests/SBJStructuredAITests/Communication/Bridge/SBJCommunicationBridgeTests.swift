@@ -6,18 +6,18 @@ import Testing
 struct SBJCommunicationResourceTests {
     @Test func automaticDisclosureReservesDialogueAndUnknownCountsRemainUnknown() {
         let measured = SBJCommunicationResourcePolicy(capacity: 4096, promptTokens: 100)
-        #expect(measured.fitsInitial(overhead: 1800, schemaBytes: 900, automatic: true, discovery: false))
-        #expect(!measured.fitsInitial(overhead: 2200, schemaBytes: 900, automatic: true, discovery: false))
-        #expect(measured.fitsInitial(overhead: 2200, schemaBytes: 900, automatic: false, discovery: false))
+        #expect(measured.fitsInitial(overhead: 1800, initialContextBytes: 900, automatic: true, discovery: false))
+        #expect(!measured.fitsInitial(overhead: 2200, initialContextBytes: 900, automatic: true, discovery: false))
+        #expect(measured.fitsInitial(overhead: 2200, initialContextBytes: 900, automatic: false, discovery: false))
         #expect(measured.evidenceTokens(overhead: 1800, occupied: 2500) == 728)
         let unknown = SBJCommunicationResourcePolicy(capacity: nil, promptTokens: nil)
         #expect(unknown.evidenceTokens(overhead: nil, occupied: nil) == nil)
-        #expect(!unknown.fitsInitial(overhead: nil, schemaBytes: 4096, automatic: true, discovery: false))
-        #expect(unknown.fitsInitial(overhead: nil, schemaBytes: 4096, automatic: false, discovery: false))
+        #expect(!unknown.fitsInitial(overhead: nil, initialContextBytes: 4096, automatic: true, discovery: false))
+        #expect(unknown.fitsInitial(overhead: nil, initialContextBytes: 4096, automatic: false, discovery: false))
     }
     @Test func resourceCostsCannotOverflowOrFabricateKnownCapacity() {
         let measured = SBJCommunicationResourcePolicy(capacity: 4096, promptTokens: Int.max)
-        #expect(!measured.fitsInitial(overhead: Int.max, schemaBytes: 1, automatic: false, discovery: false))
+        #expect(!measured.fitsInitial(overhead: Int.max, initialContextBytes: 1, automatic: false, discovery: false))
         #expect(measured.evidenceTokens(overhead: Int.max, occupied: Int.max) == 0)
         #expect(measured.historyBudget(overhead: Int.max) == 0)
         #expect(measured.shouldReplace(occupied: Int.max, exchanges: 0))
@@ -47,6 +47,50 @@ struct SBJCommunicationBridgeTests {
     private func result(_ input: SBJAIModelInput, id: String) throws -> String {
         guard input.messages.count == 1, case .toolResult(let actual, let content) = input.messages[0], actual == id else { throw Failure.unexpectedExchange }
         return content
+    }
+
+    @Test func examplesAreOptionalWithoutChangingRegisteredCapabilities() async throws {
+        for mode in [SBJAICommunication.autonomous, .guided] {
+            let provider = ControlledProvider()
+            provider.structuralToolsEnabled = true
+            for enabled in [false, true] {
+                let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self), configuration: .init(model: .provider(provider), communication: mode, initialSchema: .discovery, includesInstructionExamples: enabled))
+                try await assistant.send("Hello")
+            }
+            let without = try #require(provider.configurations.first)
+            let with = try #require(provider.configurations.last)
+            #expect(without.tools == with.tools)
+            #expect(without.communication == mode)
+            #expect(with.communication == mode)
+            #expect(!without.instructions.contains("Illustrative examples only"))
+            #expect(with.instructions.contains("Illustrative examples only"))
+            #expect(with.instructions.replacingOccurrences(of: "\n\nIllustrative examples only (not current evidence): a greeting needs a User response; a request for available declarations can use discover with action roots.", with: "") == without.instructions)
+        }
+    }
+
+    @Test func discoveryContextIdentifiesConnectedRootWithoutDisclosingDescendants() async throws {
+        for nomenclature in [SBJAINomenclatureDisclosure.essential, .onDemand] {
+            let provider = ControlledProvider()
+            provider.structuralToolsEnabled = true
+            provider.responseScript = { _, _, input in
+                let context = try #require(input.messages.compactMap { message -> String? in
+                    if case .context(let text) = message { return text }
+                    return nil
+                }.first)
+                #expect(context.contains("Root declaration ID: 0"))
+                #expect(context.contains("Root declaration type:"))
+                #expect(context.contains("SBJStructureSampleModel"))
+                #expect(context.contains(#""declarations": []"#))
+                #expect(!context.contains("stock-001"))
+                #expect(context.contains("Root declaration title:") == (nomenclature == .essential))
+                return .text("Ready")
+            }
+            let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self),
+                configuration: .init(model: .provider(provider), communication: .guided,
+                                     initialSchema: .discovery, nomenclature: nomenclature))
+            try await assistant.send("Hello")
+            #expect(provider.configurations.first?.tools.map(\.name) == ["discover"])
+        }
     }
 
     @Test func multiStepDiscoveryAndReadDeliverActualEvidenceInBothModes() async throws {

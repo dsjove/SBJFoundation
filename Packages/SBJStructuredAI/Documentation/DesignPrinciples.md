@@ -158,3 +158,7 @@ Determine connected capabilities once for a communication configuration, interse
 ### Encoding boundary
 
 Encode only explicitly projected static knowledge and requested typed evidence. Keep literal strings, exact integer/decimal values, canonical addresses, overload identities, pagination and failure distinctions intact. Consolidate anchors only for exactly equivalent emitted subtrees. Encoding guidance is owned by its representation strategy and supplied only when relevant capabilities are connected. An encoded byte limit is not a provider token budget; never silently truncate a complete payload or substitute a different encoding strategy.
+
+### Tuning a communication relationship
+
+Provider independence preserves common semantics, not a lowest-common-denominator implementation. Model capabilities, application domain and schema complexity jointly determine effective communication. Evaluate combinations of instruction composition, examples, schema projection, nomenclature, representation, guided/autonomous strategy, provider-native generation, context and recovery independently. Start with native communication capabilities for models optimized for them (including FoundationModels tools for Apple models); alternatives are independently selectable and evaluated when they offer an advantage; keep the canonical structural contract, identity, validation and authorization invariant. No model-specific profile or schema size is presumed optimal without live evaluation.

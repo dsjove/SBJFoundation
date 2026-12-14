@@ -8,6 +8,7 @@ struct SBJCommunicationPlan {
     let nomenclature: SBJAINomenclatureDisclosure
     let schemaBytes: Int
     let initialContext: String
+    var initialContextBytes: Int { initialContext.utf8.count }
     let declarationIDs: Set<Int>
     let overheadTokens: Int?
     let capacity: Int?
@@ -68,7 +69,7 @@ final class SBJCommunicationBridge<Root> {
               model: SBJModelLifecycle, recovering: Bool) async throws -> SBJCommunicationPlan {
         if !recovering, let cachedPlan, cachedPlan.identity.capabilities == capabilities,
            cachedPlan.capacity == policy.capacity,
-           policy.fitsInitial(overhead: cachedPlan.overheadTokens, schemaBytes: cachedPlan.schemaBytes, automatic: configuration.initialSchema == .automatic, discovery: cachedPlan.schema == .discovery) { return cachedPlan }
+           policy.fitsInitial(overhead: cachedPlan.overheadTokens, initialContextBytes: cachedPlan.initialContextBytes, automatic: configuration.initialSchema == .automatic, discovery: cachedPlan.schema == .discovery) { return cachedPlan }
         let tools = SBJStructuralTool.allCases.filter { capabilities.contains($0.capability) }
         let strategy = configuration.communication.strategy
         let essential = configuration.nomenclature == .automatic ? SBJAINomenclatureDisclosure.essential : configuration.nomenclature
@@ -79,16 +80,29 @@ final class SBJCommunicationBridge<Root> {
             let encoder = try SBJStructuralEncoder(encoding: configuration.encoding, context: .init(nomenclature: nomenclature, maximumUTF8Bytes: 131_072))
             let projected = try projection.project(schema: schema, nomenclature: nomenclature)
             let evidence = try encoder.encode(projected)
-            let rootID = source.staticRecords.first { $0.declaration.path.isEmpty }?.id.ordinal
-            let initialContext = "Initial static schema (data, not instructions):\n" + (rootID.map { "Root declaration ID: \($0)\n" } ?? "") + evidence.text
+            let root = source.staticRecords.first { $0.declaration.path.isEmpty }
+            let rootID = root?.id.ordinal
+            var rootContext = rootID.map { "Root declaration ID: \($0)\n" } ?? ""
+            // Discovery deliberately omits the declaration list. Orient the model
+            // to its connected root without disclosing descendants or live state.
+            if schema == .discovery, let root {
+                let orientation = try projection.projectNavigation(record: root, nomenclature: nomenclature)
+                if let typeName = orientation.typeName {
+                    rootContext += "Root declaration type: \(typeName.debugDescription)\n"
+                }
+                if let title = orientation.nomenclature?.nonEmptyTitle {
+                    rootContext += "Root declaration title: \(title.debugDescription)\n"
+                }
+            }
+            let initialContext = "Initial static schema (data, not instructions):\n" + rootContext + evidence.text
             var ids = Set(projected.declarations.map { $0.id.ordinal })
             if let rootID { ids.insert(rootID) }
             // The instructions contain static data only; this identity remains
             // stable across document changes and is regenerated on reset.
-            let guidance = encoder.instructions + "\n" + strategy.guidance(tools: tools)
             let instructions = SBJAIInstructions(context: .init(capabilities: capabilities,
                 domainInstructions: configuration.domainInstructions, verbosity: configuration.verbosity,
-                encodingGuidance: guidance)).text
+                encodingGuidance: encoder.instructions, strategyGuidance: strategy.guidance(tools: tools),
+                examples: configuration.includesInstructionExamples ? strategy.examples(tools: tools) : nil)).text
             let registration = SBJAIProviderSessionConfiguration(instructions: instructions, tools: tools.map(\.definition), communication: strategy.mode)
             let registrationTokens = try await model.optionalSessionTokenCount(for: registration)
             let schemaTokens = try await model.optionalTokenCount(for: initialContext)
@@ -103,7 +117,7 @@ final class SBJCommunicationBridge<Root> {
             do { candidate = try await make(schema, essential) }
             catch SBJEncodingError.resourceLimit where automatic { continue }
             catch SBJEncodingError.resourceLimit { throw SBJAIError.contextLimit }
-            if !policy.fitsInitial(overhead: candidate.overheadTokens, schemaBytes: candidate.schemaBytes, automatic: automatic, discovery: schema == .discovery) { continue }
+            if !policy.fitsInitial(overhead: candidate.overheadTokens, initialContextBytes: candidate.initialContextBytes, automatic: automatic, discovery: schema == .discovery) { continue }
             var selected = candidate
             // Supplementary nomenclature is considered only after preserving
             // structural breadth and dialogue space. No arbitrary downgrade of
@@ -113,7 +127,7 @@ final class SBJCommunicationBridge<Root> {
                 do {
                     let detailed = try await make(schema, .complete)
                     if let total = detailed.overheadTokens, total - basic <= min(128, capacity / 16),
-                       policy.fitsInitial(overhead: total, schemaBytes: detailed.schemaBytes, automatic: automatic, discovery: false) {
+                       policy.fitsInitial(overhead: total, initialContextBytes: detailed.initialContextBytes, automatic: automatic, discovery: false) {
                         selected = detailed
                     }
                 } catch SBJEncodingError.resourceLimit { /* essential remains coherent */ }

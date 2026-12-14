@@ -8,10 +8,14 @@ public struct SBJAssistantAuditView: View {
     private let audit: SBJAIAudit
     private let vocabulary: SBJAssistantVocabulary
     private let onClose: (@MainActor () -> Void)?
-    public init(audit: SBJAIAudit, vocabulary: SBJAssistantVocabulary = .init(), onClose: (@MainActor () -> Void)? = nil) {
+    private let onReset: (@MainActor () -> Void)?
+    @State private var confirmsReset = false
+
+    public init(audit: SBJAIAudit, vocabulary: SBJAssistantVocabulary = .init(), onClose: (@MainActor () -> Void)? = nil, onReset: (@MainActor () -> Void)? = nil) {
         self.audit = audit
         self.vocabulary = vocabulary
         self.onClose = onClose
+        self.onReset = onReset
     }
     @Environment(\.dismiss) private var dismiss
 
@@ -25,9 +29,11 @@ public struct SBJAssistantAuditView: View {
                     .disabled(audit.events.isEmpty)
                     .accessibility(vocabulary.shareAudit)
                 #endif
-                SBJAssistantSymbolButton(vocabulary.done) {
-                    if let onClose { onClose() } else { dismiss() }
+                if onReset != nil {
+                    SBJAssistantSymbolButton(vocabulary.newSession) { confirmsReset = true }
                 }
+                Button(vocabulary.done.title, action: close)
+                    .buttonStyle(.bordered)
             }
             .buttonStyle(.borderless)
             .padding()
@@ -51,6 +57,17 @@ public struct SBJAssistantAuditView: View {
             .scrollIndicators(.visible)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .alert(vocabulary.resetConfirmationTitle.title, isPresented: $confirmsReset) {
+            Button(vocabulary.newSession.title, role: .destructive) {
+                onReset?()
+                close()
+            }
+            Button(role: .cancel) { } label: { Text(vocabulary.cancel.title) }
+        } message: { Text(vocabulary.resetConfirmationMessage.title) }
+    }
+
+    private func close() {
+        if let onClose { onClose() } else { dismiss() }
     }
 
     private var export: String {
