@@ -1,55 +1,119 @@
 #if canImport(SwiftUI)
 import SwiftUI
 import SBJLocalization
+#if !os(watchOS) && !os(tvOS)
+import SBJUIVocabulary
+#endif
+
+/// Secondary composer controls. Each can be composed independently.
+public enum SBJAssistantAction: CaseIterable, Hashable, Sendable {
+    case speech, cancelDictation, feedback, audit, share, reset
+
+    @MainActor
+    fileprivate func isVisible<Root>(in viewModel: SBJAssistantViewModel<Root>) -> Bool {
+        switch self {
+        case .speech: viewModel.options.hasSpeechToggle && viewModel.hasSpeechOutput
+        case .cancelDictation: viewModel.isListening
+        case .feedback: viewModel.options.hasFeedbackDialog
+        case .audit: viewModel.options.hasDiagnostics
+        case .share:
+            #if !os(watchOS) && !os(tvOS)
+            viewModel.options.hasShareDialog
+            #else
+            false
+            #endif
+        case .reset: viewModel.options.hasResetButton
+        }
+    }
+}
+
 @MainActor
 public struct SBJAssistantActionsView<Root>: View {
     private let viewModel: SBJAssistantViewModel<Root>
-    @State private var showsAudit = false
-    @State private var showsFeedback = false
-    @State private var confirmsReset = false
+
     public init(viewModel: SBJAssistantViewModel<Root>) { self.viewModel = viewModel }
+
     public var body: some View {
         HStack(spacing: 10) {
-            if viewModel.options.hasSpeechToggle && viewModel.hasSpeechOutput {
-                Button { viewModel.speaksResponses.toggle() } label: {
-                    Label(viewModel.speaksResponses ? viewModel.vocabulary.speechOn : viewModel.vocabulary.speechOff).labelStyle(.iconOnly)
-                }.accessibility(viewModel.speaksResponses ? viewModel.vocabulary.speechOn : viewModel.vocabulary.speechOff)
+            ForEach(SBJAssistantAction.allCases.filter { $0.isVisible(in: viewModel) }, id: \.self) { action in
+                SBJAssistantActionView(action, viewModel: viewModel)
             }
-            if viewModel.isListening {
-                Button(action: viewModel.cancelDictation) { Label(viewModel.vocabulary.cancelDictation).labelStyle(.iconOnly) }
+        }
+    }
+}
+
+/// A single vocabulary-driven action, including its own sheet or confirmation.
+/// Disabled options and unsupported optional services do not render a control.
+@MainActor
+public struct SBJAssistantActionView<Root>: View {
+    private let action: SBJAssistantAction
+    private let viewModel: SBJAssistantViewModel<Root>
+    @State private var isPresented = false
+
+    public init(_ action: SBJAssistantAction, viewModel: SBJAssistantViewModel<Root>) {
+        self.action = action
+        self.viewModel = viewModel
+    }
+
+    public var body: some View {
+        if action.isVisible(in: viewModel) {
+            control.buttonStyle(.borderless)
+        }
+    }
+
+    @ViewBuilder
+    private var control: some View {
+        switch action {
+        case .speech:
+            SBJAssistantSymbolButton(viewModel.speaksResponses ? viewModel.vocabulary.speechOn : viewModel.vocabulary.speechOff) {
+                viewModel.speaksResponses.toggle()
             }
-            if viewModel.options.hasFeedbackDialog {
-                Button { showsFeedback = true } label: { Label(viewModel.vocabulary.feedback).labelStyle(.iconOnly) }
-                    .accessibility(viewModel.vocabulary.feedback)
-            }
-            if viewModel.options.hasDiagnostics {
-                Button { showsAudit = true } label: { Label(viewModel.vocabulary.communicationAudit).labelStyle(.iconOnly) }
-                    .accessibility(viewModel.vocabulary.communicationAudit)
-            }
+        case .cancelDictation:
+            SBJAssistantSymbolButton(viewModel.vocabulary.cancelDictation, action: viewModel.cancelDictation)
+        case .feedback:
+            SBJAssistantSymbolButton(viewModel.vocabulary.feedback) { isPresented = true }
+                .sheet(isPresented: $isPresented) { SBJAssistantFeedbackView(viewModel: viewModel, onClose: { isPresented = false }) }
+        case .audit:
+            SBJAssistantSymbolButton(viewModel.vocabulary.communicationAudit) { isPresented = true }
+                .sheet(isPresented: $isPresented) { SBJAssistantAuditView(audit: viewModel.audit(), vocabulary: viewModel.vocabulary, onClose: { isPresented = false }) }
+        case .share:
             #if !os(watchOS) && !os(tvOS)
-            if viewModel.options.hasShareDialog {
-                ShareLink(item: viewModel.exportTranscript()) { Label(viewModel.vocabulary.shareTranscript).labelStyle(.iconOnly) }
-                    .disabled(viewModel.messages.isEmpty)
-                    .accessibility(viewModel.vocabulary.shareTranscript)
-            }
+            ShareLink(item: viewModel.exportTranscript()) { Label(viewModel.vocabulary.shareTranscript).labelStyle(.iconOnly) }
+                .disabled(viewModel.messages.isEmpty)
+                .accessibility(viewModel.vocabulary.shareTranscript)
+            #else
+            EmptyView()
             #endif
-            if viewModel.options.hasResetButton {
-                Button { confirmsReset = true } label: { Label(viewModel.vocabulary.newSession).labelStyle(.iconOnly) }
-                    .disabled(!viewModel.canReset)
-                    .accessibility(viewModel.vocabulary.newSession)
-            }
+        case .reset:
+            SBJAssistantSymbolButton(viewModel.vocabulary.newSession) { isPresented = true }
+                .disabled(!viewModel.canReset)
+                .alert(viewModel.vocabulary.resetConfirmationTitle.title, isPresented: $isPresented) {
+                    Button(viewModel.vocabulary.newSession.title, role: .destructive, action: viewModel.reset)
+                    Button(role: .cancel) { } label: { Text(viewModel.vocabulary.cancel.title) }
+                } message: { Text(viewModel.vocabulary.resetConfirmationMessage.title) }
         }
-        .buttonStyle(.borderless)
-        .sheet(isPresented: $showsFeedback) {
-            SBJAssistantFeedbackView(viewModel: viewModel)
-        }
-        .sheet(isPresented: $showsAudit) {
-            SBJAssistantAuditView(audit: viewModel.audit(), vocabulary: viewModel.vocabulary)
-        }
-        .alert(viewModel.vocabulary.resetConfirmationTitle.title, isPresented: $confirmsReset) {
-            Button(viewModel.vocabulary.newSession.title, role: .destructive, action: viewModel.reset)
-            Button(role: .cancel) { } label: { Text(viewModel.vocabulary.cancel.title) }
-        } message: { Text(viewModel.vocabulary.resetConfirmationMessage.title) }
+    }
+}
+/// Shared symbol actions use vocabulary geometry where the package is available.
+/// Retain standard SwiftUI controls on the remaining compilation targets.
+@MainActor
+struct SBJAssistantSymbolButton: View {
+    private let nomenclature: SBJNomenclature
+    private let action: () -> Void
+
+    init(_ nomenclature: SBJNomenclature, action: @escaping () -> Void) {
+        self.nomenclature = nomenclature
+        self.action = action
+    }
+
+    var body: some View {
+        #if !os(watchOS) && !os(tvOS)
+        SBJSymbolButton(nomenclature, action: action)
+        #else
+        Button(action: action) { Label(nomenclature).labelStyle(.iconOnly) }
+            .accessibility(nomenclature)
+            .buttonStyle(.borderless)
+        #endif
     }
 }
 #endif

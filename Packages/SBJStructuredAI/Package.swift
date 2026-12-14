@@ -18,12 +18,15 @@ let package = Package(
     dependencies: [
         .package(path: "../SBJLocalization"),
         .package(path: "../SBJStructure"),
+        .package(path: "../SBJUIVocabulary"),
         // Disabled: coreai-models requires iOS/macOS 27 deployment targets.
         // Revisit SwiftPM compatibility and pin a reviewed revision before enabling.
         // .package(url: "https://github.com/apple/coreai-models.git", branch: "main"),
     ],
     targets: [
         .target(name: "SBJStructuredAI", dependencies: [
+            .product(name: "SBJUIVocabulary", package: "SBJUIVocabulary",
+                     condition: .when(platforms: [.macOS, .macCatalyst, .iOS, .visionOS])),
             .product(name: "SBJLocalization", package: "SBJLocalization"),
             .product(name: "SBJStructure", package: "SBJStructure"),
             // .product(name: "CoreAILM", package: "coreai-models", condition: .when(platforms: [.iOS, .macOS])),

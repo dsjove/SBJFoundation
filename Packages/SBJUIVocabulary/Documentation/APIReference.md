@@ -266,10 +266,11 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 
 ## [SBJUIVocabulary/Fields/PlaceholderMultilineTextField.swift](../Sources/SBJUIVocabulary/Fields/PlaceholderMultilineTextField.swift)
 
-- `public struct PlaceholderMultilineTextField<Placeholder: View>: View` ([source](../Sources/SBJUIVocabulary/Fields/PlaceholderMultilineTextField.swift#L12))
-- `public init(` ([source](../Sources/SBJUIVocabulary/Fields/PlaceholderMultilineTextField.swift#L23))
-- `public init(` ([source](../Sources/SBJUIVocabulary/Fields/PlaceholderMultilineTextField.swift#L37))
-- `public var body: some View` ([source](../Sources/SBJUIVocabulary/Fields/PlaceholderMultilineTextField.swift#L51))
+- `public struct PlaceholderMultilineTextField<Placeholder: View>: View` ([source](../Sources/SBJUIVocabulary/Fields/PlaceholderMultilineTextField.swift#L13))
+- `public init(` ([source](../Sources/SBJUIVocabulary/Fields/PlaceholderMultilineTextField.swift#L32))
+- `public init(` ([source](../Sources/SBJUIVocabulary/Fields/PlaceholderMultilineTextField.swift#L53))
+- `public init<Accessories: View>(` ([source](../Sources/SBJUIVocabulary/Fields/PlaceholderMultilineTextField.swift#L76))
+- `public var body: some View` ([source](../Sources/SBJUIVocabulary/Fields/PlaceholderMultilineTextField.swift#L103))
 
 ## [SBJUIVocabulary/Fields/SBJAnyBinding.swift](../Sources/SBJUIVocabulary/Fields/SBJAnyBinding.swift)
 
@@ -283,7 +284,7 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 ## [SBJUIVocabulary/Fields/SBJMultilineFieldModifier.swift](../Sources/SBJUIVocabulary/Fields/SBJMultilineFieldModifier.swift)
 
 - `public extension View` ([source](../Sources/SBJUIVocabulary/Fields/SBJMultilineFieldModifier.swift#L20))
-- `func sbjMultilineField(` ([source](../Sources/SBJUIVocabulary/Fields/SBJMultilineFieldModifier.swift#L21))
+- `func sbjMultilineField(` ([source](../Sources/SBJUIVocabulary/Fields/SBJMultilineFieldModifier.swift#L18))
 
 ## [SBJUIVocabulary/Fields/SBJOneLineFieldModifier.swift](../Sources/SBJUIVocabulary/Fields/SBJOneLineFieldModifier.swift)
 

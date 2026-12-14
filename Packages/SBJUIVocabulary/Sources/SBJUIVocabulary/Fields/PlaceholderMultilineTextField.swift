@@ -1,5 +1,6 @@
 #if !os(watchOS) && !os(tvOS)
 import SwiftUI
+import SBJLocalization
 import SBJStructure //SBJStringPresentationValue
 #if canImport(UIKit)
 import UIKit
@@ -16,6 +17,14 @@ public struct PlaceholderMultilineTextField<Placeholder: View>: View {
     let presentation: SBJStringPresentationValue
     let requestInitialFocus: (@MainActor () -> Bool)?
 
+    private let compact: Bool
+    private let isTextEditable: Bool
+    private let canExpand: Bool
+    private let focusRequest: Int
+    private let onSubmit: (() -> Void)?
+    private let sheetAccessories: @MainActor () -> AnyView
+    private let onSheetDismiss: () -> Void
+    @State private var nativeFocusRequest = 0
     @State private var showSheet = false
     @FocusState private var isFocused: Bool
     @FocusState private var sheetIsFocused: Bool
@@ -32,6 +41,13 @@ public struct PlaceholderMultilineTextField<Placeholder: View>: View {
         self.presentation = presentation
         self.requestInitialFocus = requestInitialFocus
         self.placeholder = placeholder()
+        self.compact = false
+        self.isTextEditable = true
+        self.canExpand = true
+        self.focusRequest = 0
+        self.onSubmit = nil
+        self.sheetAccessories = { AnyView(EmptyView()) }
+        self.onSheetDismiss = {}
     }
 
     public init(
@@ -46,9 +62,112 @@ public struct PlaceholderMultilineTextField<Placeholder: View>: View {
         self.presentation = presentation
         self.requestInitialFocus = requestInitialFocus
         self.placeholder = Text(placeholder)
+        self.compact = false
+        self.isTextEditable = true
+        self.canExpand = true
+        self.focusRequest = 0
+        self.onSubmit = nil
+        self.sheetAccessories = { AnyView(EmptyView()) }
+        self.onSheetDismiss = {}
+    }
+
+    /// Fixed visible line count, with independent editing and sheet availability.
+    /// The accessory builder supplies leading sheet toolbar actions and owns their enabled state.
+    public init<Accessories: View>(
+        @ViewBuilder _ placeholder: () -> Placeholder,
+        text: Binding<String>,
+        visibleLines: Int,
+        presentation: SBJStringPresentationValue = .init(style: .sheetEdit),
+        isTextEditable: Bool = true,
+        canExpand: Bool = true,
+        focusRequest: Int = 0,
+        requestInitialFocus: (@MainActor () -> Bool)? = nil,
+        onSubmit: (() -> Void)? = nil,
+        onSheetDismiss: @escaping () -> Void = {},
+        @ViewBuilder sheetAccessories: @escaping @MainActor () -> Accessories = { EmptyView() }
+    ) {
+        self._text = text
+        self.placeholder = placeholder()
+        self.numberOfLines = visibleLines
+        self.presentation = presentation
+        self.requestInitialFocus = requestInitialFocus
+        self.compact = true
+        self.isTextEditable = isTextEditable
+        self.canExpand = canExpand
+        self.focusRequest = focusRequest
+        self.onSubmit = onSubmit
+        self.onSheetDismiss = onSheetDismiss
+        self.sheetAccessories = { AnyView(sheetAccessories()) }
     }
 
     public var body: some View {
+        Group {
+            if compact { compactField }
+            else { legacyField }
+        }
+        .onAppear {
+            if requestInitialFocus?() == true { requestFocus() }
+        }
+        .onChange(of: focusRequest) { _, _ in requestFocus() }
+        .sheet(isPresented: $showSheet, onDismiss: onSheetDismiss) {
+            NavigationStack {
+                VStack(spacing: 8) {
+                    TextEditor(text: $text)
+                        .sbjMultilineField(isFocused: $sheetIsFocused, minHeight: 220)
+                        .sbjTextInput(presentation)
+                        .disabled(!isTextEditable)
+                }
+                .padding()
+                .sbjInlineNavigationTitle()
+                .toolbar {
+                    ToolbarItemGroup(placement: .cancellationAction) {
+                        if compact { sheetAccessories() }
+                    }
+                    ToolbarItem(placement: .principal) { placeholder }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(SBJCommonNomenclature.done.title) { showSheet = false }
+                    }
+                }
+                .onAppear { if isTextEditable { sheetIsFocused = true } }
+            }
+        }
+    }
+
+    private func requestFocus() {
+        guard isTextEditable else { return }
+        if showSheet { sheetIsFocused = true }
+        else if compact { nativeFocusRequest += 1 }
+        else { isFocused = true }
+    }
+
+    private var compactField: some View {
+        HStack(alignment: .center, spacing: 4) {
+            ZStack(alignment: .topLeading) {
+                SBJNativeMultilineEditor(draft: $text, focusRequest: nativeFocusRequest,
+                                         presentation: presentation, send: onSubmit,
+                                         showsVerticalScrollIndicator: numberOfLines > 1)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: compactEditorHeight)
+                    .disabled(!isTextEditable)
+                if text.isEmpty {
+                    placeholder
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .allowsHitTesting(false)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            SBJSymbolButton(SBJCommonNomenclature.editInSheet) { showSheet = true }
+                .disabled(!canExpand)
+        }
+        .sbjMultilineFieldChrome(focused: isFocused, minHeight: nil)
+    }
+
+    private var compactEditorHeight: CGFloat {
+        ceil(SBJFont.sbjMultilineBody.sbjMultilineLineHeight * CGFloat(max(1, numberOfLines))) + 10
+    }
+
+    private var legacyField: some View {
         ZStack(alignment: .topLeading) {
             TextEditor(text: $text)
                 .sbjMultilineField(isFocused: $isFocused, minHeight: estimatedHeight)
@@ -70,29 +189,6 @@ public struct PlaceholderMultilineTextField<Placeholder: View>: View {
                 }
                 .padding(.trailing, 8)
                 .padding(.top, 8)
-            }
-        }
-        .onAppear {
-            if requestInitialFocus?() == true { isFocused = true }
-        }
-        .sheet(isPresented: $showSheet) {
-            NavigationStack {
-                TextEditor(text: $text)
-                    .sbjMultilineField(isFocused: $sheetIsFocused, minHeight: 220)
-                    .sbjTextInput(presentation)
-                    .padding()
-                    .sbjInlineNavigationTitle()
-                    .toolbar {
-                        ToolbarItem(placement: .principal) {
-                            placeholder
-                        }
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") {
-                                showSheet = false
-                            }
-                        }
-                    }
-                    .onAppear { sheetIsFocused = true }
             }
         }
     }

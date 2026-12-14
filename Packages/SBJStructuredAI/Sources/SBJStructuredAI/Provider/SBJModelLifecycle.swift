@@ -5,7 +5,7 @@ import Foundation
 final class SBJModelLifecycle {
     private let configuration: SBJAIConfiguration
     private let provider: (any SBJAIProvider)?
-    private var prepared = false
+    private(set) var prepared = false
     private var preparation: Task<Void, Error>?
 
     init(configuration: SBJAIConfiguration) {

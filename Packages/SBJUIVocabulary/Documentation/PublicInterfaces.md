@@ -92,3 +92,23 @@ var draft = SBJParsedTextDraft()
 let parsed = draft.edit("42", parse: { Int($0) })
 // Commit parsed only if non-nil.
 ```
+
+## Multiline text fields
+
+`PlaceholderMultilineTextField<Placeholder>` supports inline and expanded editing of a shared text binding. Its `numberOfLines` initializers specify the established minimum-height layout. The `visibleLines` initializers opt into a fixed inline editor height based on native body-font metrics. The draft can still contain more lines than the viewport displays. Both variants keep the built-in edit-in-sheet affordance. The type is not available on watchOS or tvOS.
+
+```swift
+PlaceholderMultilineTextField(
+    { Text("Notes") },
+    text: $notes,
+    visibleLines: 2,
+    isTextEditable: canEdit,
+    canExpand: canOpenEditor,
+    onSubmit: nil,
+    onSheetDismiss: { finishEditing() }
+) {
+    Button("Insert template") { notes += template }
+}
+```
+
+`onSubmit` is optional: supplying it enables inline Return submission with Option–Return inserting a newline at the current selection; omitting it keeps normal multiline editing. The sheet always uses normal multiline editing and shares the original text binding. Its Done action only closes the editor. `isTextEditable` and `canExpand` are independent; leading sheet toolbar content owns its own enabled state and actions. `focusRequest` can be changed to request focus in the current presentation. The sheet accessory builder supplies a leading toolbar group; there is no dependency on any particular accessory service or client workflow. Omitting the accessory builder supplies no additional toolbar items. A one-line compact editor hides the scroll indicator without restricting draft content. Compact editing uses the native text control so visible-line sizing and keyboard handling share the same text metrics.

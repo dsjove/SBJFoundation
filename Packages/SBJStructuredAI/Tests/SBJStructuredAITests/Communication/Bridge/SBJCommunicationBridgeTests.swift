@@ -60,7 +60,7 @@ struct SBJCommunicationBridgeTests {
             var reads = 0
             let host = SBJAIHost(read: {
                 reads += 1
-                return .init(id: "recipe", revision: 7, content: current, isolation: .valueSemantic, allowsEditing: false)
+                return .init(id: "recipe", revision: 7, content: current)
             })
             provider.responseScript = { _, exchange, input in
                 switch exchange {

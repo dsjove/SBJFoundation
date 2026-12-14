@@ -4,14 +4,15 @@ import SBJStructuredAI
 
 @MainActor
 private struct AssistantPlayground: View {
-    @State private var viewModel = SBJAssistantViewModel(
-        assistant: SBJAssistant<Void>(host: .init(), configuration: .init(model: .system)),
+    @State private var session = SBJAssistantSession<Void>(
         options: .init(hasSpeechToggle: true, hasMicrophoneToggle: true, hasDiagnostics: true, hasShareDialog: true, hasFeedbackDialog: true, hasResetButton: true)
     )
 
     var body: some View {
-        SBJAssistantView(viewModel: viewModel)
-            .frame(minWidth: 420, minHeight: 500)
+        SBJAssistantView(session: session) {
+            SBJAssistant<Void>(host: .init(), configuration: .init(model: .system))
+        }
+        .frame(minWidth: 420, minHeight: 500)
     }
 }
 

@@ -55,6 +55,7 @@ public final class SBJAssistant<Root> {
     }
 
     public var availability: SBJAIAvailability { model.availability }
+    var isModelPrepared: Bool { model.prepared }
     public private(set) var pendingReview: SBJAIReview?
 
     /// Prepare inference resources without reading the document or creating a session.
@@ -132,6 +133,7 @@ public final class SBJAssistant<Root> {
                 else if error as? SBJAIError == .communicationLimit { code = .communicationLimited }
                 else { code = .requestFailed }
                 diagnostics.record(code, turnID: id)
+                if !Task.isCancelled { appendError(error) }
             }
             throw error
         }
@@ -372,6 +374,7 @@ public final class SBJAssistant<Root> {
     }
 
     public func review(_ id: UUID, decision: SBJAIReviewDecision) async throws {
+        try Task.checkCancellation()
         guard operation == nil, pendingReview?.id == id, let bridge else { throw SBJAIError.operationInProgress }
         defer { pendingReview = nil; refreshActivity(); session.invalidate() }
         record(.review, "Review \(id): \(decision)", turn: nil)
@@ -396,6 +399,7 @@ public final class SBJAssistant<Root> {
             record(.execution, String(reflecting: error), turn: nil)
             diagnostics.record(.reviewFailed, turnID: nil)
             publish(.reviewResolved(id, .failed(String(describing: error))))
+            appendError(error)
             throw error
         }
     }
@@ -461,6 +465,13 @@ public final class SBJAssistant<Root> {
         case .notExecuted(let text): return "Host confirmed command did not execute: " + text
         case .indeterminate(let text): return "Command outcome indeterminate; do not retry: " + text
         }
+    }
+
+    /// Presentation-originated failures use the same conversation and event stream.
+    /// Errors are not successful provider history or feedback targets.
+    func appendError(_ error: Error) {
+        guard !(error is CancellationError) else { return }
+        appendMessage(role: .error, text: error.localizedDescription)
     }
 
     private func appendMessage(role: SBJAssistantMessage.Role, text: String) {

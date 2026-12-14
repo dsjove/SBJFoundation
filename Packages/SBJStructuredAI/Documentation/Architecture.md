@@ -173,13 +173,15 @@ See [Design principles](DesignPrinciples.md) and [Public API](PublicAPI.md) for 
 
 The assistant coordinates lifecycle and explicit host integration. Presentation consumes assistant state and events, with independent text, audio and host consumers; speech is not part of structural reasoning. Structured review and cancellation remain accessible without an LLM interpreting UI actions. Configuration separates provider/availability, communication strategy, projection, encoding, retrieval, resource policy and presentation preferences. Public APIs expose only supported integration and substitution contracts; internal implementation details remain private wherever practical.
 
-The SwiftUI presentation observes authoritative assistant state using Observation, not Combine. Draft, focus, sheets and submission ownership are presentation state. Availability may originate outside Observation and is sampled while the view is active. The audit inspector is optional and separate from the transcript.
+The SwiftUI presentation observes authoritative assistant state using Observation, not Combine. Draft, focus, sheets and submission ownership are presentation state. Availability may originate outside Observation and is sampled while the view is active. The audit inspector is optional and separate from the transcript. The assistant owns typed error entries in the visible conversation; failed turns and presentation failures are not successful provider history. The presentation manager owns the primary-action and dictation states, not a separate error store.
 
 ## Presentation ownership
 
 ```mermaid
 classDiagram
     SBJAssistantView --> SBJAssistantViewModel
+    SBJAssistantView --> SBJAssistantSession
+    SBJAssistantSession --> SBJAssistantViewModel
     CustomView --> SBJAssistantViewModel
     SBJAssistantViewModel --> SBJAssistant
     SBJAssistantView *-- SBJAssistantTranscriptView
@@ -188,7 +190,7 @@ classDiagram
     SBJAssistantComposer --> SBJAssistantViewModel
 ```
 
-The assistant owns conversation and inference state; the presentation manager owns the draft and submission actions. Components share a manager without copying conversation state. The host owns surrounding navigation and can replace any presentation component.
+The assistant owns conversation and inference state; the presentation manager owns the draft, availability sampling and submission actions. Components share a manager without copying conversation state. A retained session optionally coordinates asynchronous acquisition of an application-owned assistant and optional prewarming, independently of its preparation lifecycle. The host owns the session lifetime and surrounding navigation, and can replace any presentation component without replicating acquisition or availability monitoring.
 
 ## Optional instance access
 

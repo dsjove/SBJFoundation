@@ -11,37 +11,25 @@ public struct SBJAssistantSendButton<Root>: View {
     }
 
     private var nomenclature: SBJNomenclature {
-        if viewModel.isResponding {
-            return viewModel.vocabulary.stop
-        }
-        if viewModel.isListening { return viewModel.vocabulary.finishDictation }
-        if !viewModel.canSend && viewModel.options.hasMicrophoneToggle && viewModel.hasSpeechInput { return viewModel.vocabulary.microphone }
-        return viewModel.vocabulary.send
-    }
-
-    private func performAction() {
-        if viewModel.isResponding {
-            viewModel.stop()
-        } else if viewModel.isListening {
-            viewModel.finishDictation()
-        } else if !viewModel.canSend && viewModel.options.hasMicrophoneToggle {
-            viewModel.startDictation()
-        } else {
-            viewModel.send()
+        switch viewModel.primaryAction {
+        case .stop: viewModel.vocabulary.stop
+        case .dictate: viewModel.vocabulary.microphone
+        case .startingDictation: viewModel.vocabulary.startingDictation
+        case .finishDictation: viewModel.vocabulary.finishDictation
+        case .finishingDictation: viewModel.vocabulary.finishingDictation
+        case .send: viewModel.vocabulary.send
         }
     }
 
     public var body: some View {
-        Button {
-            performAction()
-        } label: {
+        Button(action: viewModel.performPrimaryAction) {
             Label<Text, Image>(nomenclature)
                 .labelStyle(.iconOnly)
                 .font(.title2)
         }
         .buttonStyle(.plain)
         .accessibility(nomenclature)
-        .disabled(!viewModel.isResponding && !viewModel.canSend && !viewModel.isListening && !(viewModel.options.hasMicrophoneToggle && viewModel.canListen))
+        .disabled(!viewModel.canPerformPrimaryAction)
     }
 }
 #endif

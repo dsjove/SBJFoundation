@@ -16,6 +16,14 @@ public struct SBJAIDocument<Root> {
         self.isolation = isolation
         self.allowsEditing = allowsEditing
     }
+
+    /// A live read-only document. No detached invocation or mutation is permitted.
+    public init(id: String, revision: Int, content: Root) {
+        self.init(id: id, revision: revision, content: content,
+                  isolation: SBJStructuralIsolation<Root> { _ in throw SBJSchemaFailure.unauthorized },
+                  allowsEditing: false)
+    }
+
 }
 
 /// Application Information Source configuration. A type-only host has no live

@@ -43,12 +43,13 @@ public final class SBJAppleSpeechInput: SBJSpeechInput {
     private var transcript = ""
     private var finishing = false
     #if os(iOS) || os(visionOS)
-    private var sessionActive = false
+    private var sessionActivation: Task<Void, Error>?
+    private var sessionDeactivation: Task<Void, Never>?
     #endif
     private var finishTimeout: Task<Void, Never>?
     public init() {}
 
-    public func recognize() async throws -> String {
+    public func recognize(onRecording: @escaping @MainActor () -> Void) async throws -> String {
         try Task.checkCancellation()
         guard generation == nil else { throw SBJAIError.operationInProgress }
         guard Bundle.main.object(forInfoDictionaryKey: "NSSpeechRecognitionUsageDescription") != nil,
@@ -69,9 +70,14 @@ public final class SBJAppleSpeechInput: SBJSpeechInput {
         guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else { throw SBJNativeSpeechError.unavailable }
         self.recognizer = recognizer
         #if os(iOS) || os(visionOS)
-        try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default)
-        try AVAudioSession.sharedInstance().setActive(true)
-        sessionActive = true
+        // A prior cancelled recording may still be releasing the audio session.
+        await sessionDeactivation?.value
+        try check(id)
+        sessionDeactivation = nil
+        let activation = Task { try await Self.activateAudioSession() }
+        sessionActivation = activation
+        try await activation.value
+        try check(id)
         #endif
         let engine = AVAudioEngine()
         self.engine = engine
@@ -102,6 +108,7 @@ public final class SBJAppleSpeechInput: SBJSpeechInput {
                         else if let failure { self.complete(.failure(SBJNativeSpeechError.failed(failure))) }
                     }
                 }
+                onRecording()
             }
         } onCancel: { [weak self] in
             Task { @MainActor in if self?.generation == id { self?.cancel() } }
@@ -131,6 +138,48 @@ public final class SBJAppleSpeechInput: SBJSpeechInput {
         cleanup()
         continuation?.resume(with: result)
     }
+    #if os(iOS) || os(visionOS)
+    private static func activateAudioSession() async throws {
+        // Catalyst can report "not yet implemented" for the asynchronous API.
+        // Keep the legacy activation off the main thread on that platform.
+        #if !targetEnvironment(macCatalyst)
+        if #available(iOS 27.0, visionOS 27.0, *) {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playAndRecord, mode: .default)
+            guard try await session.activate() else { throw SBJNativeSpeechError.noAudio }
+            return
+        }
+        #endif
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    let session = AVAudioSession.sharedInstance()
+                    try session.setCategory(.playAndRecord, mode: .default)
+                    try session.setActive(true)
+                    continuation.resume()
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    private static func deactivateAudioSession() async {
+        #if !targetEnvironment(macCatalyst)
+        if #available(iOS 27.0, visionOS 27.0, *) {
+            _ = try? await AVAudioSession.sharedInstance().deactivate(options: .notifyOthersOnDeactivation)
+            return
+        }
+        #endif
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                continuation.resume()
+            }
+        }
+    }
+    #endif
+
     private func stopCapture() {
         engine?.stop()
         if installed { engine?.inputNode.removeTap(onBus: 0) }
@@ -143,9 +192,14 @@ public final class SBJAppleSpeechInput: SBJSpeechInput {
         task = nil; audio = nil; engine = nil; recognizer = nil
         finishing = false
         #if os(iOS) || os(visionOS)
-        if sessionActive {
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-            sessionActive = false
+        if let activation = sessionActivation {
+            sessionActivation = nil
+            // Even if cancellation happened during activation, release the session
+            // once activation succeeds, before permitting another recording.
+            sessionDeactivation = Task {
+                guard (try? await activation.value) != nil else { return }
+                await Self.deactivateAudioSession()
+            }
         }
         #endif
     }

@@ -239,6 +239,33 @@ struct SBJRuntimeSchemaActorTests {
         #expect(SBJConnectedCapabilities(host: live, connected: all).available == [.staticDiscovery])
     }
 
+    @Test func readOnlyConveniencePermitsReadsButNoExecution() throws {
+        let document = self.document
+        let host = SBJAIHost(read: {
+            .init(id: "recipe", revision: document.revision, content: document.content)
+        })
+        let actor = SBJRuntimeSchemaActor(source: source, host: host)
+        let servings = selection([.property("servings")])
+        #expect(try value(try #require(read(actor, servings).elements.only)) == .signed(4))
+        let target = try address(actor, path: [.property("servings")])
+        guard case .failure(.unauthorized) = actor.respond(to: .execute(.value(target, .assign(.signed(8))))) else {
+            throw Failure.unexpectedResponse
+        }
+        let root = try address(actor, path: [])
+        let calculation = try #require(source.catalog.methods(at: []).first {
+            $0.definition.sourceName == "projectedPreparationMinutes"
+        })
+        guard case .failure(.unauthorized) = actor.respond(to: .execute(.method(.init(
+            receiver: root, method: calculation.definition.identifier,
+            arguments: [.signed(3), .bool(false)], intent: .calculate)))) else {
+            throw Failure.unexpectedResponse
+        }
+        #expect(actor.pendingReview == nil)
+        #expect(document.content.servings == 4)
+        #expect(document.revision == 1)
+        #expect(document.commitCount == 0)
+    }
+
     @Test func calculationOnlyInstructionsDoNotAdvertiseMutationOrCommands() {
         let instructions = SBJAIInstructions(context: .init(capabilities: [.staticDiscovery, .calculations], domainInstructions: "", verbosity: .standard, encodingGuidance: nil)).text
         #expect(instructions.contains("authorized deterministic calculations"))

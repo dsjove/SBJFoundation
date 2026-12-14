@@ -6,11 +6,10 @@ import Observation
 @Observable
 public final class SBJAssistantViewModel<Root> {
     public let assistant: SBJAssistant<Root>
-    public var options: SBJAssistantViewOptions
+    public let options: SBJAssistantViewOptions
     public let vocabulary: SBJAssistantVocabulary
     @ObservationIgnored private let displayError: @MainActor (String) -> String
     public var draft = ""
-    public private(set) var error: String?
     private var submissionID: UUID?
     @ObservationIgnored private var submission: Task<Void, Never>?
     @ObservationIgnored private let speechInput: (any SBJSpeechInput)?
@@ -18,7 +17,7 @@ public final class SBJAssistantViewModel<Root> {
     @ObservationIgnored private var recognition: Task<Void, Never>?
     @ObservationIgnored private var speech: Task<Void, Never>?
     private var recognitionID: UUID?
-    private var recognitionStarted = false
+    public private(set) var dictationState: DictationState = .idle
     public var speaksResponses = false {
         didSet { if !speaksResponses { stopSpeaking() } }
     }
@@ -54,23 +53,123 @@ public final class SBJAssistantViewModel<Root> {
     public var provisionalText: String? { assistant.provisionalText }
     public var hasSpeechInput: Bool { speechInput != nil }
     public var hasSpeechOutput: Bool { speechOutput != nil }
-    public var isListening: Bool { recognitionID != nil }
-    public var canListen: Bool { hasSpeechInput && availability == .ready && activity == .idle && !isResponding }
+    public enum DictationState: Sendable, Equatable { case idle, starting, recording, finishing }
+    public enum PrimaryAction: Sendable, Equatable { case dictate, startingDictation, finishDictation, finishingDictation, send, stop }
+    public var isListening: Bool { dictationState != .idle }
+    private var hasDraft: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    public var primaryAction: PrimaryAction {
+        if isResponding { return .stop }
+        switch dictationState {
+        case .starting: return .startingDictation
+        case .recording: return .finishDictation
+        case .finishing: return .finishingDictation
+        case .idle: break
+        }
+        return !hasDraft && options.hasMicrophoneToggle && hasSpeechInput ? .dictate : .send
+    }
+    public var canPerformPrimaryAction: Bool {
+        switch primaryAction {
+        case .stop, .finishDictation: true
+        case .dictate: canListen
+        case .send: canSend
+        case .startingDictation, .finishingDictation: false
+        }
+    }
+    public func performPrimaryAction() {
+        guard canPerformPrimaryAction else { return }
+        switch primaryAction {
+        case .stop: stop()
+        case .dictate: startDictation()
+        case .finishDictation: finishDictation()
+        case .send: send()
+        case .startingDictation, .finishingDictation: break
+        }
+    }
+    public var canListen: Bool { !preparationFailed && hasSpeechInput && !isListening && availability == .ready && activity == .idle && !isResponding }
     public var canEdit: Bool { availability == .ready && activity == .idle && !isResponding && !isListening && options.allowsTextInput }
-    public var canSend: Bool { availability == .ready && activity == .idle && !isResponding && !isListening && (options.allowsTextInput || (options.hasMicrophoneToggle && hasSpeechInput)) && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    public var canSend: Bool { !preparationFailed && availability == .ready && activity == .idle && !isResponding && !isListening && (options.allowsTextInput || (options.hasMicrophoneToggle && hasSpeechInput)) && hasDraft }
     public var canReset: Bool { !messages.isEmpty || !draft.isEmpty || isResponding || isListening }
 
+    @ObservationIgnored private var preparationID: UUID?
+    @ObservationIgnored private var preparation: Task<Void, Never>?
+    public private(set) var preparationFailed = false
+
+    /// Prepare the model if necessary. Failure is recoverable without replacing
+    /// the assistant. A concurrent prewarm and presentation share the same work.
     public func prepare() async {
         refreshAvailability()
-        guard availability == .ready else { return }
-        do { try await assistant.prepare() }
-        catch is CancellationError { }
-        catch { if !Task.isCancelled { self.error = self.displayError(error.localizedDescription) } }
-        refreshAvailability()
+        if let preparation {
+            await preparation.value
+            return
+        }
+        guard !Task.isCancelled, availability == .ready,
+              activity == .idle || activity == .preparing else { return }
+        clearPreparationFailure()
+        guard !assistant.isModelPrepared else { return }
+        let id = UUID()
+        preparationID = id
+        let task = Task { @MainActor [weak self, assistant] in
+            defer {
+                if self?.preparationID == id {
+                    self?.preparationID = nil
+                    self?.preparation = nil
+                    self?.refreshAvailability()
+                }
+            }
+            do {
+                try Task.checkCancellation()
+                try await assistant.prepare()
+            } catch is CancellationError { }
+            catch {
+                if let self, self.preparationID == id && !Task.isCancelled {
+                    self.preparationFailed = true
+                    self.showError(error)
+                }
+            }
+        }
+        preparation = task
+        await task.value
+    }
+
+    private func cancelPreparation() {
+        preparationID = nil
+        preparation?.cancel()
+        preparation = nil
+    }
+
+    private func clearPreparationFailure() {
+        guard preparationFailed else { return }
+        preparationFailed = false
+    }
+
+    /// Run for the lifetime of a presentation, including custom compositions.
+    /// After cancellation a still-visible presentation can resume preparation.
+    public func monitorAvailability() async {
+        while !Task.isCancelled {
+            refreshAvailability()
+            if availability == .ready && !preparationFailed && !assistant.isModelPrepared && activity == .idle {
+                await prepare()
+            }
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+        }
+    }
+
+    /// Removing a presentation stops its audio, not its retained conversation.
+    public func endPresentation() {
+        cancelDictation()
+        stopSpeaking()
     }
 
     /// Providers need not be observable. Custom presentations may refresh independently.
-    public func refreshAvailability() { sampledAvailability = assistant.availability }
+    public func refreshAvailability() {
+        let next = assistant.availability
+        if sampledAvailability != next {
+            sampledAvailability = next
+            clearPreparationFailure()
+        } else if assistant.isModelPrepared {
+            clearPreparationFailure()
+        }
+    }
 
     public func send() {
         refreshAvailability()
@@ -78,7 +177,6 @@ public final class SBJAssistantViewModel<Root> {
         stopSpeaking()
         let expression = draft
         draft = ""
-        error = nil
         let id = UUID()
         submissionID = id
         submission = Task { @MainActor [weak self, assistant] in
@@ -89,20 +187,19 @@ public final class SBJAssistantViewModel<Root> {
                     self?.refreshAvailability()
                 }
             }
-            do {
-                try await assistant.send(expression)
-                if self?.submissionID == id, !Task.isCancelled, let message = assistant.messages.last, message.role == .assistant {
-                    self?.speak(message.text)
-                }
+            let previousMessageID = assistant.messages.last?.id
+            do { try await assistant.send(expression) }
+            catch is CancellationError { return }
+            catch { /* The assistant owns inference failure messages. */ }
+            if let self, self.submissionID == id, !Task.isCancelled {
+                self.speakNewMessage(after: previousMessageID)
             }
-            catch is CancellationError { }
-            catch { if self?.submissionID == id && !Task.isCancelled { self?.showError(error) } }
         }
     }
 
     public func stop() {
-        cancelDictation()
-        stopSpeaking()
+        cancelPreparation()
+        endPresentation()
         submissionID = nil
         submission?.cancel()
         submission = nil
@@ -112,33 +209,39 @@ public final class SBJAssistantViewModel<Root> {
 
     public func reset() {
         stop()
-        do { try assistant.reset(); draft = ""; error = nil }
+        do { try assistant.reset(); draft = "" }
         catch { showError(error) }
     }
 
     public var pendingReview: SBJAIReview? { assistant.pendingReview }
 
     public func review(_ id: UUID, decision: SBJAIReviewDecision) async {
+        guard pendingReview?.id == id, !Task.isCancelled else { return }
+        let previousMessageID = messages.last?.id
         do { try await assistant.review(id, decision: decision) }
-        catch { showError(error) }
+        catch is CancellationError { return }
+        catch { /* The assistant owns review failure messages. */ }
+        if !Task.isCancelled { speakNewMessage(after: previousMessageID) }
     }
 
     public func startDictation() {
         refreshAvailability()
         guard canListen, !isListening, let speechInput else { return }
         stopSpeaking()
-        error = nil
         let id = UUID()
         recognitionID = id
+        dictationState = .starting
         recognition = Task { @MainActor [weak self] in
             defer {
-                if self?.recognitionID == id { self?.recognitionID = nil; self?.recognition = nil; self?.recognitionStarted = false }
+                if self?.recognitionID == id { self?.recognitionID = nil; self?.recognition = nil; self?.dictationState = .idle }
             }
             do {
                 try Task.checkCancellation()
                 guard self?.recognitionID == id else { return }
-                self?.recognitionStarted = true
-                let text = try await speechInput.recognize()
+                let text = try await speechInput.recognize(onRecording: { [weak self] in
+                    guard let self, self.recognitionID == id, self.dictationState == .starting else { return }
+                    self.dictationState = .recording
+                })
                 guard let self, self.recognitionID == id, !Task.isCancelled, !text.isEmpty else { return }
                 self.draft += (self.draft.isEmpty ? "" : " ") + text
             } catch is CancellationError { }
@@ -147,14 +250,22 @@ public final class SBJAssistantViewModel<Root> {
     }
 
     public func finishDictation() {
-        if recognitionStarted { speechInput?.finish() } else { cancelDictation() }
+        guard dictationState == .recording else { return }
+        dictationState = .finishing
+        speechInput?.finish()
     }
     public func cancelDictation() {
         recognitionID = nil
-        recognitionStarted = false
+        dictationState = .idle
         recognition?.cancel()
         recognition = nil
         speechInput?.cancel()
+    }
+
+    private func speakNewMessage(after previousMessageID: UUID?) {
+        guard let message = messages.last, message.id != previousMessageID,
+              message.role == .assistant || message.role == .error else { return }
+        speak(displayText(for: message))
     }
 
     private func speak(_ text: String) {
@@ -163,7 +274,7 @@ public final class SBJAssistantViewModel<Root> {
         speech = Task { @MainActor [weak self] in
             do { try await speechOutput.speak(text) }
             catch is CancellationError { }
-            catch { if !Task.isCancelled { self?.showError(error) } }
+            catch { if !Task.isCancelled { self?.assistant.appendError(error) } }
         }
     }
     public func stopSpeaking() {
@@ -173,8 +284,8 @@ public final class SBJAssistantViewModel<Root> {
     }
 
     public func synchronize() {
-        cancelDictation()
-        stopSpeaking()
+        cancelPreparation()
+        endPresentation()
         submissionID = nil
         submission?.cancel()
         submission = nil
@@ -182,10 +293,23 @@ public final class SBJAssistantViewModel<Root> {
         catch { showError(error) }
     }
 
+    /// The default inspector rates only the latest completed response, never an older answer after a failure.
+    public var feedbackTarget: SBJAssistantMessage? {
+        guard options.hasFeedbackDialog, !isResponding,
+              let message = messages.last, message.role == .assistant else { return nil }
+        return message
+    }
+
+    /// Record against the displayed response only if it is still the current target.
+    public func recordFeedback(_ category: SBJAssistantFeedback.Category, messageID: UUID) {
+        guard feedbackTarget?.id == messageID else { return }
+        assistant.recordFeedback(category, messageID: messageID)
+    }
+
     /// Explicit user feedback, separate from audit; no document or transcript content.
     public func recordFeedback(_ category: SBJAssistantFeedback.Category) {
-        guard options.hasFeedbackDialog, let message = messages.last(where: { $0.role == .assistant }) else { return }
-        assistant.recordFeedback(category, messageID: message.id)
+        guard let message = feedbackTarget else { return }
+        recordFeedback(category, messageID: message.id)
     }
     public func deleteFeedback() { assistant.deleteFeedback() }
     public func exportFeedback() -> String {
@@ -194,12 +318,24 @@ public final class SBJAssistantViewModel<Root> {
         encoder.dateEncodingStrategy = .iso8601
         return (try? encoder.encode(feedback)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
     }
-    private func showError(_ error: Error) { self.error = displayError(error.localizedDescription) }
-    public func clearError() { error = nil }
+    private func showError(_ error: Error) {
+        let previousMessageID = messages.last?.id
+        assistant.appendError(error)
+        speakNewMessage(after: previousMessageID)
+    }
+    /// Apply application-specific error formatting only at the presentation boundary.
+    public func displayText(for message: SBJAssistantMessage) -> String {
+        message.role == .error ? displayError(message.text) : message.text
+    }
     public func exportTranscript() -> String {
         messages.map { message in
-            let name = message.role == .user ? vocabulary.speakerUser.title : vocabulary.speakerAssistant.title
-            return "\(name):\n\(message.text)"
+            let name: String
+            switch message.role {
+            case .user: name = vocabulary.speakerUser.title
+            case .assistant: name = vocabulary.speakerAssistant.title
+            case .error: name = vocabulary.speakerError.title
+            }
+            return "\(name):\n\(displayText(for: message))"
         }.joined(separator: "\n\n")
     }
     public func audit() -> SBJAIAudit { assistant.audit() }

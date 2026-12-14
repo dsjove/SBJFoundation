@@ -10,10 +10,7 @@ private struct SBJMultilineFieldModifier: ViewModifier {
 #if !os(watchOS) && !os(tvOS)
             .scrollContentBackground(.hidden)
 #endif
-            .padding(.horizontal, 7)
-            .padding(.vertical, 6)
-            .frame(minHeight: minHeight)
-            .sbjFieldChrome(isFocused.wrappedValue ? .focused : .standard)
+            .sbjMultilineFieldChrome(focused: isFocused.wrappedValue, minHeight: minHeight)
     }
 }
 
@@ -23,5 +20,16 @@ public extension View {
         minHeight: CGFloat = 84
     ) -> some View {
         modifier(SBJMultilineFieldModifier(isFocused: isFocused, minHeight: minHeight))
+    }
+}
+
+// Shared geometry for compact and expanding multiline fields. The editor owns
+// its visible height; the surrounding chrome does not constrain the draft.
+extension View {
+    func sbjMultilineFieldChrome(focused: Bool, minHeight: CGFloat?) -> some View {
+        padding(.horizontal, 7)
+            .padding(.vertical, 6)
+            .frame(minHeight: minHeight)
+            .sbjFieldChrome(focused ? .focused : .standard)
     }
 }

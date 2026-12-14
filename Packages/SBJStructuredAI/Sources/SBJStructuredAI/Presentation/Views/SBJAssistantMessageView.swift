@@ -5,9 +5,11 @@ import Foundation
 @MainActor
 public struct SBJAssistantMessageView: View {
     private let message: SBJAssistantMessage
+    private let displayText: String
     private let vocabulary: SBJAssistantVocabulary
-    public init(message: SBJAssistantMessage, vocabulary: SBJAssistantVocabulary = .init()) {
+    public init(message: SBJAssistantMessage, vocabulary: SBJAssistantVocabulary = .init(), displayText: String? = nil) {
         self.message = message
+        self.displayText = displayText ?? message.text
         self.vocabulary = vocabulary
     }
 
@@ -17,6 +19,8 @@ public struct SBJAssistantMessageView: View {
             VStack(alignment: .leading, spacing: 5) {
                 if message.role == .user {
                     Text(vocabulary.speakerUser.title).font(.caption).bold().foregroundStyle(.secondary)
+                } else if message.role == .error {
+                    Text(vocabulary.speakerError.title).font(.caption).bold().foregroundStyle(.secondary)
                 } else {
                     Text(vocabulary.speakerAssistant.title).font(.caption).bold().foregroundStyle(.secondary)
                 }
@@ -33,9 +37,9 @@ public struct SBJAssistantMessageView: View {
     }
 
     private var messageText: Text {
-        if message.role == .user { return Text(verbatim: message.text) }
+        if message.role != .assistant { return Text(verbatim: displayText) }
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        return Text((try? AttributedString(markdown: message.text, options: options)) ?? AttributedString(message.text))
+        return Text((try? AttributedString(markdown: displayText, options: options)) ?? AttributedString(displayText))
     }
 }
 #endif

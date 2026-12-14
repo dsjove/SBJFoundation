@@ -5,15 +5,26 @@ public struct SBJAssistantTranscriptView<Root>: View {
     private let viewModel: SBJAssistantViewModel<Root>
     public init(viewModel: SBJAssistantViewModel<Root>) { self.viewModel = viewModel }
     public var body: some View {
+        if viewModel.messages.isEmpty,
+           viewModel.assistant.commandAcknowledgments.isEmpty,
+           viewModel.provisionalText?.isEmpty != false,
+           !viewModel.isResponding {
+            Text(viewModel.vocabulary.emptyDescription.title)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            conversation
+        }
+    }
+
+    private var conversation: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
-                    if viewModel.messages.isEmpty {
-                        Text(viewModel.vocabulary.emptyDescription.title).foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity).padding(.vertical, 32)
-                    }
                     ForEach(viewModel.messages) { message in
-                        SBJAssistantMessageView(message: message, vocabulary: viewModel.vocabulary)
+                        SBJAssistantMessageView(message: message, vocabulary: viewModel.vocabulary, displayText: viewModel.displayText(for: message))
                     }
                     if !viewModel.assistant.commandAcknowledgments.isEmpty {
                         DisclosureGroup(viewModel.vocabulary.commandAcknowledgments.title) {
@@ -32,7 +43,9 @@ public struct SBJAssistantTranscriptView<Root>: View {
                         HStack { ProgressView().controlSize(.small); Text(viewModel.vocabulary.thinking.title).foregroundStyle(.secondary) }
                     }
                     Color.clear.frame(height: 1).id("conversation-end")
-                }.padding()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
             }
             .onChange(of: viewModel.messages.last?.id) { _, _ in proxy.scrollTo("conversation-end", anchor: .bottom) }
             .onChange(of: viewModel.provisionalText) { _, _ in proxy.scrollTo("conversation-end", anchor: .bottom) }

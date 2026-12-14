@@ -3,6 +3,7 @@ import Foundation
 import Observation
 import SwiftUI
 import SBJStructure
+import SBJLocalization
 import SBJStructuredAI
 
 /// A separate consumer of the public API. No domain-specific code enters the bridge.
@@ -78,8 +79,26 @@ private struct StructuredAssistantPlayground: View {
                 Text("Live servings: \(document.content.servings) · revision \(document.revision) · simulated printed copies: \(document.simulatedPrints)")
                 metrics(for: viewModel.assistant.audit())
                 Divider()
-                SBJAssistantView(viewModel: viewModel)
-                    .id(ObjectIdentifier(viewModel))
+                VStack(spacing: 0) {
+                    SBJAssistantTranscriptView(viewModel: viewModel)
+                    SBJAssistantMutationReviewView(viewModel: viewModel)
+                    SBJAssistantAvailabilityView(viewModel: viewModel)
+                    Divider()
+                    HStack(spacing: 10) {
+                        SBJAssistantActionView(.speech, viewModel: viewModel)
+                        SBJAssistantActionView(.cancelDictation, viewModel: viewModel)
+                        SBJAssistantActionView(.feedback, viewModel: viewModel)
+                        SBJAssistantPromptField(viewModel: viewModel)
+                        SBJAssistantSendButton(viewModel: viewModel)
+                    }.padding()
+                    HStack {
+                        SBJAssistantActionView(.audit, viewModel: viewModel)
+                        SBJAssistantActionView(.share, viewModel: viewModel)
+                        Spacer()
+                        SBJAssistantActionView(.reset, viewModel: viewModel)
+                    }.padding(.horizontal)
+                }
+                .sbjAssistantLifecycle(viewModel: viewModel)
                 if showingAudit { auditPanel(viewModel.assistant.audit()) }
             } else {
                 Spacer()
@@ -116,15 +135,21 @@ private struct StructuredAssistantPlayground: View {
                     completion(.executed("Simulated \(copies[0]) printed copies; no physical printer contacted."))
                 }, requiresReview: { _ in commandReview }) : nil
             let policy: SBJAIMutationAuthorization = access == .automaticMutations ? .automatic : .review
-            host = .init(read: { .init(id: "shared-recipe", revision: live.revision, content: live.content,
-                                       isolation: .valueSemantic, allowsEditing: editable) },
-                         commit: { candidate, expected in
-                             guard editable, expected.id == "shared-recipe", expected.revision == live.revision else { throw SBJAIError.operationInProgress }
-                             live.content = candidate
-                             live.revision += 1
-                         }, authorizeMethod: { _, effect in (allowCalculations && effect == .calculation) || (editable && effect == .documentMutation) || (commandEnabled && effect == .externalCommand) },
-                         commands: commandHandler,
-                         mutationAuthorization: { _ in editable ? policy : .prohibited })
+            if access == .readOnly {
+                host = .init(read: { .init(id: "shared-recipe", revision: live.revision, content: live.content) })
+            } else {
+                let commit: SBJAIHost<SBJStructureSampleModel>.Commit? = editable ? { candidate, expected in
+                    guard expected.id == "shared-recipe", expected.revision == live.revision else { throw SBJAIError.operationInProgress }
+                    live.content = candidate
+                    live.revision += 1
+                } : nil
+                host = .init(read: { .init(id: "shared-recipe", revision: live.revision, content: live.content,
+                                           isolation: .valueSemantic, allowsEditing: editable) },
+                             commit: commit,
+                             authorizeMethod: { _, effect in (allowCalculations && effect == .calculation) || (editable && effect == .documentMutation) || (commandEnabled && effect == .externalCommand) },
+                             commands: commandHandler,
+                             mutationAuthorization: { _ in editable ? policy : .prohibited })
+            }
         }
         let configuration = SBJAIConfiguration(communication: communication.policy, initialSchema: breadth.policy(depth: depth),
                                                nomenclature: meaning.policy, encoding: .yaml(anchors: anchors))

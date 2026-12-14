@@ -7,9 +7,11 @@ import SBJLocalization
 public struct SBJAssistantAuditView: View {
     private let audit: SBJAIAudit
     private let vocabulary: SBJAssistantVocabulary
-    public init(audit: SBJAIAudit, vocabulary: SBJAssistantVocabulary = .init()) {
+    private let onClose: (@MainActor () -> Void)?
+    public init(audit: SBJAIAudit, vocabulary: SBJAssistantVocabulary = .init(), onClose: (@MainActor () -> Void)? = nil) {
         self.audit = audit
         self.vocabulary = vocabulary
+        self.onClose = onClose
     }
     @Environment(\.dismiss) private var dismiss
 
@@ -19,29 +21,35 @@ public struct SBJAssistantAuditView: View {
                 Text(vocabulary.communicationAudit.title).font(.headline)
                 Spacer()
                 #if !os(watchOS) && !os(tvOS)
-                ShareLink(item: export) { Label(vocabulary.shareAudit) }
+                ShareLink(item: export) { Label(vocabulary.shareAudit).labelStyle(.iconOnly) }
                     .disabled(audit.events.isEmpty)
+                    .accessibility(vocabulary.shareAudit)
                 #endif
-                Button(vocabulary.done.title) { dismiss() }
+                SBJAssistantSymbolButton(vocabulary.done) {
+                    if let onClose { onClose() } else { dismiss() }
+                }
             }
+            .buttonStyle(.borderless)
             .padding()
             Text(vocabulary.auditPrivacy.title).font(.caption).padding(.horizontal)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    ForEach(audit.events) { event in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(event.kind.rawValue).font(.caption).bold()
-                            Text(event.timestamp, style: .time).font(.caption).foregroundStyle(.secondary)
-                            Text(verbatim: event.payload).font(.system(.caption, design: .monospaced))
-                            #if !os(watchOS) && !os(tvOS)
-                                .textSelection(.enabled)
-                            #endif
-                        }
-                        Divider()
-                    }
+            List(audit.events) { event in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(event.kind.rawValue).font(.caption).bold()
+                    Text(event.timestamp, style: .time).font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: event.payload)
+                        .font(.system(.caption, design: .monospaced))
+                        .fixedSize(horizontal: false, vertical: true)
+                    #if !os(watchOS) && !os(tvOS)
+                        .textSelection(.enabled)
+                    #endif
                 }
-                .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
             }
+            .listStyle(.plain)
+            .scrollIndicators(.visible)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
