@@ -1,7 +1,7 @@
 /// Instruction contribution for the canonical path contract. Native tool
 /// projections supply their own names and argument guides independently.
 struct SBJPathCommunicationInstructions {
-    static let revision = 5
+    static let revision = 7
     struct Context {
         let capabilities: SBJAIInstructions.Capabilities
         let communication: SBJAICommunication
@@ -21,7 +21,7 @@ struct SBJPathCommunicationInstructions {
         let capabilities = context.capabilities.intersection([.staticDiscovery, .runtimeSelection, .runtimeReads, .mutations])
         var guidance: [String] = []
         if capabilities.contains(.staticDiscovery) {
-            guidance.append("Resolve approximate explicit keys; refine ranked candidates using unmatched and unrecognized keys. A grouped candidate is not one address. In candidate paths, a list selects one key and a map selects one key followed by its dependent subpath. Describe a concrete resolved path to obtain declared meaning; explain it naturally to the User. An empty exact path denotes the root.")
+            guidance.append("For an application target, resolve its approximate explicit keys; refine ranked candidates using unmatched and unrecognized keys. A grouped candidate is not one address. In candidate paths, a list selects one key and a map selects one key followed by its dependent subpath. Describe a concrete resolved path to obtain declared meaning. An empty exact path denotes the root.")
         }
         if capabilities.contains(.staticDiscovery) {
             guidance.append("Tool path components are objects containing exactly one key (literal string) or ordinal (one-based integer). Evidence displays literal strings and ordinal objects; convert each literal string to a key object. Never treat a grouped alternative as an exact path.")
@@ -43,7 +43,7 @@ struct SBJPathCommunicationInstructions {
         }
         if !capabilities.isEmpty {
             switch context.communication {
-            case .autonomous: guidance.append("Use the available tools directly; do not narrate planned calls.")
+            case .autonomous: guidance.append("Use the available tools directly for required Source communication; do not narrate planned calls.")
             case .guided: guidance.append("Choose one available tool operation or one User response.")
             }
         }

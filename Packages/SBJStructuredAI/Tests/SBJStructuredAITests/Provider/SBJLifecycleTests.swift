@@ -154,8 +154,10 @@ struct SBJLifecycleTests {
         let lastOutput = try #require(events.last { $0.kind == .modelOutput })
         #expect(lastInput.exchangeID != nil)
         #expect(lastInput.exchangeID == lastOutput.exchangeID)
-        #expect(lastInput.payload.contains("Completed question"))
-        #expect(!lastInput.payload.contains("Failed question"))
+        let completedUser = try #require(events.first { $0.kind == .userInput && $0.payload == "Completed question" })
+        let failedUser = try #require(events.first { $0.kind == .userInput && $0.payload == "Failed question" })
+        #expect(lastInput.payload.contains(completedUser.id.uuidString))
+        #expect(!lastInput.payload.contains(failedUser.id.uuidString))
         #expect(events.contains { $0.kind == .sessionConfiguration && $0.exchangeID == lastInput.exchangeID })
     }
 
@@ -191,6 +193,9 @@ struct SBJLifecycleTests {
         #expect(exchange == output.exchangeID)
         #expect(input.payload.contains("Question"))
         #expect(output.payload == "Response 1")
+        let completed = try #require(events.first { $0.kind == .modelOutput && $0.exchangeID == exchange })
+        #expect(completed.payload.contains(output.id.uuidString))
+        #expect(events.filter { $0.payload == output.payload }.count == 1)
         #expect(events.contains { $0.kind == .resourceMeasurement && $0.payload == "contextCapacity: 4096" && $0.exchangeID == nil })
         #expect(events.contains { $0.kind == .resourceMeasurement && $0.payload == "tokenCount: unknown" })
         #expect(events.filter { $0.kind == .resourceMeasurement && $0.turnID == input.turnID }.count == 1)

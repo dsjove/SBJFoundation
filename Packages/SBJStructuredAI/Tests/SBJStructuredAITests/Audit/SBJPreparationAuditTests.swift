@@ -8,7 +8,12 @@ struct SBJPreparationAuditTests {
 
     @Test func optionalMeasurementsPreserveUnknownAndFailure() async throws {
         var events: [(SBJAIAudit.Event.Kind, String)] = []
-        let audit = SBJPreparationAudit(sink: { events.append(($0, $1)) })
+        var index = SBJAuditContentIndex()
+        let audit = SBJPreparationAudit(sink: { kind, summary, contents in
+            let id = UUID()
+            events.append((kind, index.render(summary, contents: contents, eventID: id)))
+            return id
+        })
         let known = try await audit.measure("known") { 12 }
         let unsupported = try await audit.measure("unsupported") { nil }
         let invalid = try await audit.measure("invalid") { -1 }
@@ -26,7 +31,12 @@ struct SBJPreparationAuditTests {
 
     @Test func stageFlushIsScopedAndDoesNotDuplicateMeasurements() {
         var events: [(SBJAIAudit.Event.Kind, String)] = []
-        let audit = SBJPreparationAudit(sink: { events.append(($0, $1)) })
+        var index = SBJAuditContentIndex()
+        let audit = SBJPreparationAudit(sink: { kind, summary, contents in
+            let id = UUID()
+            events.append((kind, index.render(summary, contents: contents, eventID: id)))
+            return id
+        })
         audit.metric("capacity", 4096)
         audit.metric("prompt", 9)
         audit.flush("Model")
@@ -40,7 +50,12 @@ struct SBJPreparationAuditTests {
 
     @Test func rejectedBudgetRetainsMeasuredComponentsAndReserve() {
         var events: [(SBJAIAudit.Event.Kind, String)] = []
-        let audit = SBJPreparationAudit(sink: { events.append(($0, $1)) })
+        var index = SBJAuditContentIndex()
+        let audit = SBJPreparationAudit(sink: { kind, summary, contents in
+            let id = UUID()
+            events.append((kind, index.render(summary, contents: contents, eventID: id)))
+            return id
+        })
         let policy = SBJCommunicationResourcePolicy(capacity: 4096, promptTokens: 8)
         let fits = audit.recordBudget(policy: policy, overhead: 4000, bytes: 2000, automatic: false, discovery: false)
         #expect(!fits)
@@ -58,9 +73,16 @@ struct SBJPreparationAuditTests {
         provider.measuredRegistrationTokens = 912
         let model = SBJModelLifecycle(configuration: .init(model: .provider(provider)))
         var events: [(SBJAIAudit.Event.Kind, String)] = []
-        let audit = SBJPreparationAudit(sink: { events.append(($0, $1)) })
-        let registration = SBJAIProviderSessionConfiguration(instructions: "Role", tools: [])
-        audit.recordRegistration(registration)
+        var index = SBJAuditContentIndex()
+        let audit = SBJPreparationAudit(sink: { kind, summary, contents in
+            let id = UUID()
+            events.append((kind, index.render(summary, contents: contents, eventID: id)))
+            return id
+        })
+        let instructions = SBJAIInstructions(context: .init(capabilities: [], domainInstructions: "", verbosity: .concise,
+            encodingGuidance: nil, strategyGuidance: nil, examples: nil, dataDefinition: nil))
+        let registration = SBJAIProviderSessionConfiguration(instructions: instructions.text, tools: [])
+        _ = audit.recordRegistration(registration, instructions: instructions, initialContext: nil)
         let count = try await audit.measureRegistration(registration, model: model)
         audit.flush("Native registration")
         #expect(count == 912)

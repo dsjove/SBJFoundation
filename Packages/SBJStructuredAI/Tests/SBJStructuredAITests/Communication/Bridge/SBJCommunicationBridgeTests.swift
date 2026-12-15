@@ -100,7 +100,7 @@ struct SBJCommunicationBridgeTests {
             configuration: .init(model: .provider(provider), communication: .autonomous, initialSchema: .dataDefinition))
         await #expect(throws: SBJAIError.contextLimit) { try await assistant.send("Hello") }
         let events = assistant.audit().events
-        let vocabulary = try #require(events.firstIndex { $0.payload.hasPrefix("Prepared DataDefinition") })
+        let vocabulary = try #require(events.firstIndex { $0.payload.contains("dataDefinitionInstruction:\n") })
         let rejection = try #require(events.firstIndex { $0.payload.hasPrefix("Initial registration budget rejected") })
         #expect(vocabulary < rejection)
         let measurements = events.filter { $0.kind == .resourceMeasurement }
@@ -122,10 +122,8 @@ struct SBJCommunicationBridgeTests {
         #expect(requested.payload.contains("Tooling revision: \(SBJStructuralTool.revision)"))
         #expect(requested.payload.contains("Audit reporting revision: \(SBJAIAudit.reportingRevision)"))
         let prepared = try #require(events.first { $0.payload.hasPrefix("Prepared registration candidate") })
-        #expect(prepared.payload.contains("Instruction revision: \(SBJAIInstructions.revision)"))
-        #expect(prepared.payload.contains("Tooling revision: \(SBJStructuralTool.revision)"))
-        #expect(prepared.payload.contains("Translate between User language and the Information Source."))
-        #expect(!prepared.payload.contains("Understand the User"))
+        #expect(prepared.id == events[vocabulary].id)
+        #expect(events.filter { $0.payload.contains("Finishing ingredient: [Garnish, Topping]") }.count == 1)
         #expect(events.contains { $0.payload.contains("Requested communication: autonomous") })
         #expect(!events.contains { $0.kind == .sessionConfiguration || $0.kind == .providerInput })
         #expect(!events.contains { $0.payload.contains("retrying once") })
@@ -157,7 +155,7 @@ struct SBJCommunicationBridgeTests {
             configuration: .init(model: .provider(provider), initialSchema: .automatic))
         try await assistant.send("Hello")
         let events = assistant.audit().events
-        #expect(events.contains { $0.payload.hasPrefix("Prepared DataDefinition") })
+        #expect(events.contains { $0.payload.contains("dataDefinitionInstruction:\n") })
         #expect(events.contains { $0.payload.hasPrefix("Initial registration budget rejected") })
         #expect(events.contains { $0.payload.contains("Requested schema: automatic; effective: discovery") })
         #expect(provider.sessions.count == 1)

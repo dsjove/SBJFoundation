@@ -2,6 +2,10 @@
 
 The core types are `SBJAIConfiguration`, `SBJAIHost<Root>`, `SBJAssistant<Root>` and `SBJAssistantViewModel<Root>`. `SBJAssistantSession<Root>` optionally manages application-owned asynchronous acquisition and retains the manager. A consumer retains its assistant and gives the default view or reusable components the same instance. See [Public API](PublicAPI.md) and [Presentation](Presentation.md). No prototype package is a runtime dependency.
 
+## Application-owned conversational behavior
+
+Supply domain, conversational tone, persona and style through `SBJAIConfiguration.domainInstructions`; select verbosity through the public configuration when needed. The framework owns structural communication and capability enforcement, not the application's conversational identity. See [Instruction contract](InstructionContract.md) for instruction ownership.
+
 ## Host lifecycle
 
 1. Determine model availability before presenting the assistant. `.unsupported`, `.disabled` and `.unavailable` are distinct; `.ready` permits preparation. Use `.none` for explicitly disabled inference. Native Foundation Models declarations are conditionally compiled off Intel.

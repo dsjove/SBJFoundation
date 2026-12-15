@@ -8,10 +8,16 @@ public struct SBJAssistantViewOptions: Sendable, Equatable {
     public let hasResetButton: Bool
     public let allowsTextInput: Bool
 
-    public init(hasSpeechToggle: Bool = false, hasMicrophoneToggle: Bool = false,
-                hasDiagnostics: Bool = false, hasShareDialog: Bool = false,
-                hasFeedbackDialog: Bool = false, simpleCommands: Bool = true,
-                hasResetButton: Bool = false, allowsTextInput: Bool = true) {
+    public init(
+		hasSpeechToggle: Bool = true,
+		hasMicrophoneToggle: Bool = true,
+		hasDiagnostics: Bool = true,
+		hasShareDialog: Bool = true,
+		hasFeedbackDialog: Bool = true,
+		simpleCommands: Bool = true,
+		hasResetButton: Bool = true,
+		allowsTextInput: Bool = true
+	) {
         self.hasSpeechToggle = hasSpeechToggle
         self.hasMicrophoneToggle = hasMicrophoneToggle
         self.hasDiagnostics = hasDiagnostics

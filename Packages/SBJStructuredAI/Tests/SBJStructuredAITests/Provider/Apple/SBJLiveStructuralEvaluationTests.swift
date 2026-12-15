@@ -41,11 +41,25 @@ struct SBJLiveStructuralEvaluationTests {
         let answer = failure == nil ? assistant.messages.last?.text : nil
         let audit = assistant.audit()
         let events = Array(audit.events.dropFirst(previous))
+        // Keep the turn delta self-contained when deduplicated audit bodies
+        // refer to earlier events. Include only referenced predecessors.
+        var dependencies: [SBJAIAudit.Event] = []
+        for event in audit.events.prefix(previous).reversed() {
+            if (events + dependencies).contains(where: { $0.payload.contains(event.id.uuidString) }) {
+                dependencies.append(event)
+            }
+        }
+        let evidenceObserved = events.contains { event in
+            guard event.kind == .encodedEvidence else { return false }
+            return event.payload.contains(scenario.expectedEvidence) || dependencies.contains {
+                $0.kind == .encodedEvidence && event.payload.contains($0.id.uuidString) && $0.payload.contains(scenario.expectedEvidence)
+            }
+        }
         return .init(configuration: label, question: scenario.question, answer: answer, expectedEvidence: scenario.expectedEvidence,
-                     evidenceObserved: events.contains { $0.kind == .encodedEvidence && $0.payload.contains(scenario.expectedEvidence) },
+                     evidenceObserved: evidenceObserved,
                      answerMarkerObserved: answer.map { text in scenario.answerMarkers.contains { text.lowercased().contains($0) } } ?? false,
                      elapsedSeconds: Double(duration.seconds) + Double(duration.attoseconds) / 1e18,
-                     toolCalls: events.filter { $0.kind == .toolRequest }.count, error: failure, audit: .init(events: events))
+                     toolCalls: events.filter { $0.kind == .toolRequest }.count, error: failure, audit: .init(events: Array(dependencies.reversed()) + events))
     }
     private func write(_ results: [Result], variable: String, fallback: String) throws {
         let path = SBJAITestEnvironment.current.value(for: variable) ?? fallback
@@ -112,8 +126,10 @@ struct SBJLiveStructuralEvaluationTests {
         }
         let continuity = try #require(results.first { $0.configuration == "system/autonomous/continuity" })
         #expect(continuity.answerMarkerObserved)
-        let firstInput = try #require(results.first?.audit.events.first { $0.kind == .providerInput })
-        #expect(firstInput.payload.hasPrefix("Native tool communication (registered tools: "))
+        let firstAudit = try #require(results.first?.audit)
+        let firstInput = try #require(firstAudit.events.first { $0.kind == .providerInput })
+        let firstUser = try #require(firstAudit.events.first { $0.kind == .userInput })
+        #expect(firstInput.turnID == firstUser.turnID)
         #expect(structural.toolCalls > 0)
         #expect(freshStructural.toolCalls > 0)
         // Manual review of answers is needed for semantic quality, appropriate
@@ -150,10 +166,12 @@ struct SBJLiveStructuralEvaluationTests {
         // New native sessions disclose the generation schema once. Subsequent
         // calls in the same session use it for decoding without prompt duplication.
         var needsSchema = true
+        var seen = Set<UUID>()
         for event in greeting.audit.events + read.audit.events + freshRead.audit.events {
+            guard seen.insert(event.id).inserted else { continue }
             if event.kind == .sessionConfiguration { needsSchema = true }
             if event.kind == .providerInput {
-                #expect(event.payload.contains(needsSchema ? "; included in prompt):" : "not repeated in prompt)."))
+                #expect(event.payload.contains(needsSchema ? "Native guided schema included" : "Native guided schema reused"))
                 needsSchema = false
             }
         }

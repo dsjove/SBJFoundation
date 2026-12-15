@@ -14,19 +14,41 @@ extension Data {
 }
 
 extension SBJAIProviderSessionConfiguration {
-    var auditDescription: String {
+    var auditRegistrationDescription: String {
         let path = !tools.isEmpty && tools.allSatisfy { SBJPathTool(rawValue: $0.name)?.definition == $0 }
-        return "Instruction revision: \(path ? SBJPathCommunicationInstructions.revision : SBJAIInstructions.revision)\nTooling revision: \(path ? SBJPathTool.revision : SBJStructuralTool.revision)\nRegistration mode: \(path ? "resolved-path contract" : "implemented contract")\nCommunication: \(communication)\nInstructions:\n\(instructions)\nTools:\n\(tools.map(\.auditDescription).joined(separator: "\n\n"))"
+        return "Registration mode: \(path ? "resolved-path contract" : "implemented contract")\nCommunication: \(communication)"
     }
 }
 
-private extension SBJAIToolDefinition {
+extension SBJAIToolDefinition {
+    var auditContents: [SBJAuditContent] {
+        [.init(name: "Neutral tool \(name) description", text: description),
+         .init(name: "Neutral tool \(name) schema", text: schema.providerAuditPayload)]
+    }
+
     var auditDescription: String {
         "Name: \(name.debugDescription), description: \(description.debugDescription), schema:\n\(schema.providerAuditPayload)"
     }
 }
 
 extension SBJAIModelInput {
+    var auditContents: [SBJAuditContent] {
+        var contents: [SBJAuditContent] = []
+        for message in messages {
+            switch message {
+            case .user(let text): contents.append(.init(name: "User", text: text))
+            case .context(let text): contents.append(.init(name: "Context", text: text))
+            case .historicalTurn(let user, let assistant):
+                contents.append(.init(name: "Prior user", text: user))
+                contents.append(.init(name: "Prior assistant", text: assistant))
+            case .toolResult(let id, let content): contents.append(.init(name: "Tool result \(id)", text: content))
+            }
+        }
+        contents.append(contentsOf: tools.flatMap(\.auditContents))
+        if let responseSchema { contents.append(.init(name: "Response schema", text: responseSchema.providerAuditPayload)) }
+        return contents
+    }
+
     var auditDescription: String {
         "Messages: \(String(reflecting: messages))\nTools:\n\(tools.map(\.auditDescription).joined(separator: "\n\n"))\nResponse schema:\n\(responseSchema?.providerAuditPayload ?? "none")"
     }

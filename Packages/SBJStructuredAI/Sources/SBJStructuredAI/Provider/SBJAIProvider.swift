@@ -41,6 +41,8 @@ public extension SBJAIProvider {
 /// Preflight observations. A prepared payload is not an actual inference submission.
 public enum SBJAIRegistrationObservation: Sendable {
     case preparedPayload(String)
+    /// A separately identifiable native registration contribution.
+    case preparedContent(name: String, text: String)
     case resourceMeasurement(name: String, value: Int?)
     case measurementFailure(name: String, reason: String)
 }
@@ -75,6 +77,9 @@ public protocol SBJAIProviderSession {
 
 public enum SBJAIProviderObservation: Sendable {
     case submittedPayload(String)
+    /// Native prompt fragments, concatenated verbatim in order. The optional
+    /// schema flag describes native generation configuration, not prompt text.
+    case submittedPrompt(parts: [String], guidedSchemaIncluded: Bool?)
     case receivedPayload(String)
     /// Complete provisional text snapshot, not a delta or completed response.
     case provisionalText(String)

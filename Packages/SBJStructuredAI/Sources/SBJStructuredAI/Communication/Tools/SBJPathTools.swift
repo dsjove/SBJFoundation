@@ -12,7 +12,7 @@ extension SBJAIConfiguration {
 }
 
 enum SBJPathTool: String, CaseIterable, Sendable {
-    static let revision = 5
+    static let revision = 6
     case resolve, describe, read, write, remove, insert, move, transform, ownership
 
     var capability: SBJAIInstructions.Capabilities {
@@ -34,9 +34,9 @@ enum SBJPathTool: String, CaseIterable, Sendable {
     }
     var explanation: String {
         switch self {
-        case .resolve: "Resolve approximate keys to authoritative paths."
-        case .describe: "Describe declared meaning at an exact path."
-        case .read: "Read current information at an exact path."
+        case .resolve: "Resolve an application target’s approximate keys to authoritative paths when Source access is required."
+        case .describe: "Obtain application declaration meaning at an exact path."
+        case .read: "Obtain current application information at an exact path."
         case .write: "Assign a typed value at an exact path."
         case .remove: "Clear an optional or collection, or remove one selected collection member."
         case .insert: "Insert a value or declared default into a collection."

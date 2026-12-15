@@ -110,6 +110,7 @@ public struct SBJAssistantAuditView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(event.kind.rawValue).font(.caption).bold()
                     Text(event.timestamp, style: .time).font(.caption).foregroundStyle(.secondary)
+                    Text(event.id.uuidString).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 #if os(macOS) || (canImport(UIKit) && !os(watchOS) && !os(tvOS))

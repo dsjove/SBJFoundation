@@ -74,14 +74,15 @@ struct SBJAppleAIProvider: SBJAIProvider {
         let decision = guided ? try SBJNativeGuidedDecision(definitions: configuration.tools) : nil
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        let toolDescriptions = nativeTools.map { tool in
+        observe(.preparedPayload("Prepared Apple native registration (not a created session): " +
+            (nativeTools.isEmpty ? "no native tools" : nativeTools.map { $0.name }.joined(separator: ", "))))
+        for tool in nativeTools {
             let schema = tool.parameters
             let parameters = (try? encoder.encode(schema)).map { String(decoding: $0, as: UTF8.self) } ?? schema.debugDescription
-            return "Tool: \(tool.name)\nDescription: \(tool.description)\nParameters: \(parameters)"
+            observe(.preparedContent(name: "Apple native tool \(tool.name) description", text: tool.description))
+            observe(.preparedContent(name: "Apple native tool \(tool.name) parameters", text: parameters))
         }
-        observe(.preparedPayload("Prepared Apple native registration (not a created session):\n" +
-            (nativeTools.isEmpty ? "No native tools registered." : toolDescriptions.joined(separator: "\n\n"))))
-        if let decision { observe(.preparedPayload("Prepared Apple guided generation schema:\n" + decision.auditDescription)) }
+        if let decision { observe(.preparedContent(name: "Prepared Apple guided generation schema", text: decision.auditDescription)) }
         observe(.resourceMeasurement(name: "nativeToolCount", value: nativeTools.count))
 
         func measure(_ name: String, operation: @MainActor () async throws -> Int?) async throws -> Int? {

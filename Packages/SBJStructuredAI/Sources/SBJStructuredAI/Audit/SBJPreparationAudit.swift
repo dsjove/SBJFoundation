@@ -5,11 +5,18 @@ import Foundation
 @MainActor
 final class SBJPreparationAudit {
     private var measurements: [String] = []
-    private let sink: @MainActor (SBJAIAudit.Event.Kind, String) -> Void
+    private let sink: @MainActor (SBJAIAudit.Event.Kind, String, [SBJAuditContent]) -> UUID?
 
-    init(sink: @escaping @MainActor (SBJAIAudit.Event.Kind, String) -> Void) { self.sink = sink }
+    init(sink: @escaping @MainActor (SBJAIAudit.Event.Kind, String, [SBJAuditContent]) -> UUID?) { self.sink = sink }
 
-    func record(_ kind: SBJAIAudit.Event.Kind, _ payload: String) { sink(kind, payload) }
+    func record(_ kind: SBJAIAudit.Event.Kind, _ payload: String) {
+        if kind == .resourceMeasurement { _ = sink(kind, payload, []) }
+        else { _ = sink(kind, "", [.init(name: "", text: payload)]) }
+    }
+
+    func recordContent(_ kind: SBJAIAudit.Event.Kind, name: String, text: String) {
+        _ = sink(kind, "", [.init(name: name, text: text)])
+    }
 
     func metric(_ name: String, _ value: Int?) {
         measurements.append("\(name): \(value.map(String.init) ?? "unknown")")
@@ -21,7 +28,7 @@ final class SBJPreparationAudit {
         guard !measurements.isEmpty else { return }
         let payload = stage + ":\n" + measurements.joined(separator: "\n")
         measurements.removeAll(keepingCapacity: true)
-        sink(.resourceMeasurement, payload)
+        record(.resourceMeasurement, payload)
     }
 
     /// Optional diagnostics must not turn an unsupported measurement into a known zero.
@@ -40,16 +47,21 @@ final class SBJPreparationAudit {
         }
     }
 
-    func recordRegistration(_ configuration: SBJAIProviderSessionConfiguration) {
-        record(.lifecycle, "Prepared registration candidate (not a created session):\n" + configuration.auditDescription)
+    func recordRegistration(_ configuration: SBJAIProviderSessionConfiguration,
+                            instructions: SBJAIInstructions, initialContext: String?) -> UUID? {
+        var contents = instructions.contributions.map { SBJAuditContent(name: $0.name, text: $0.text) }
+        contents.append(contentsOf: configuration.tools.flatMap(\.auditContents))
+        if let initialContext, !initialContext.isEmpty { contents.append(.init(name: "Prepared initial context (not submitted)", text: initialContext)) }
         metric("declaredToolCount", configuration.tools.count)
+        return sink(.lifecycle, "Prepared registration candidate (not a created session):\n" + configuration.auditRegistrationDescription, contents)
     }
 
     func measureRegistration(_ configuration: SBJAIProviderSessionConfiguration, model: SBJModelLifecycle) async throws -> Int? {
         try await measure("combinedRegistrationTokens") {
             try await model.sessionTokenCount(for: configuration, observe: { observation in
                 switch observation {
-                case .preparedPayload(let text): record(.lifecycle, text)
+                case .preparedPayload(let text): recordContent(.lifecycle, name: "", text: text)
+                case .preparedContent(let name, let text): recordContent(.lifecycle, name: name, text: text)
                 case .resourceMeasurement(let name, let value): metric(name, value.flatMap { $0 >= 0 ? $0 : nil })
                 case .measurementFailure(let name, let reason): record(.lifecycle, "Preparation measurement \(name) unavailable: \(reason)")
                 }

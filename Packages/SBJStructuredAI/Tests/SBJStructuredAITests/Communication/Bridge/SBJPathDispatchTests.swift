@@ -53,6 +53,25 @@ struct SBJPathDispatchTests {
         #expect(assistant.pendingReview == nil)
     }
 
+    @Test func discoveryAndDataDefinitionDoNotWrapTheInitialUserMessage() async throws {
+        for schema in [SBJAIInitialSchema.discovery, .dataDefinition] {
+            let provider = ControlledProvider()
+            provider.structuralToolsEnabled = true
+            provider.measuredRegistrationTokens = 500
+            provider.measuredTextTokens = 30
+            let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self),
+                configuration: .init(model: .provider(provider), initialSchema: schema, toolingStrategy: .specialized))
+            let prompt = "Hello"
+            try await assistant.send(prompt)
+            let input = try #require(provider.sessions.first?.inputs.first)
+            #expect(input.messages.count == 1)
+            guard case .user(let delivered)? = input.messages.first else {
+                Issue.record("Expected the unwrapped user message"); continue
+            }
+            #expect(delivered == prompt)
+        }
+    }
+
     @Test func staticPathSessionDoesNotAdvertiseReadOrTransform() async throws {
         let provider = ControlledProvider()
         provider.structuralToolsEnabled = true

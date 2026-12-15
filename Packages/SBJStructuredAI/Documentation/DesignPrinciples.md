@@ -4,7 +4,7 @@
 
 ## Conversational translation
 
-The LLM operates as a conversational translator between the User and an authoritative Information Source (the Schema Actor). It speaks natural language with the User and a strict structural communication language with the Information Source. Both relationships support independent, bidirectional, multi-step dialogs, which may be interleaved or suspended and resumed across user turns.
+The LLM converses with the User according to application policy and communicates with an authoritative Information Source (the Schema Actor) when the User’s intent requires application information or execution. It speaks natural language with the User and a strict structural communication language with the Information Source. Both relationships support independent, bidirectional, multi-step dialogs, which may be interleaved or suspended and resumed across user turns.
 
 The User is authoritative about intent, preferences and decisions. The Information Source is authoritative about declarations, runtime identities, values, constraints, calculations and execution outcomes. The LLM may initiate questions with either participant and must not substitute assumptions for available authoritative knowledge. The bridge facilitates exchanges without interpreting natural language or making semantic decisions. Multiple productive exchanges are normal, not failures.
 

@@ -27,7 +27,7 @@ These repository-wide instructions apply to all packages. Read the nearest packa
 
 ## Documentation and agent working materials
 
-- Consumer documentation describes supported library APIs, architecture, behavior, usage and limitations. Do not add or modify consumer documentation to describe refactoring phases, agent progress, migration inventories or implementation work logs.
+- Consumer documentation describes supported library APIs, architecture, behavior, usage and limitations. Do not duplicate executable instructional text, user-facing strings or other canonical literals from source in documentation; describe the contract and reference the owning declaration. API usage examples may demonstrate the public interface without copying implementation text. Do not add or modify consumer documentation to describe refactoring phases, agent progress, migration inventories or implementation work logs.
 - If useful for agent work, keep temporary plans, audits, refactoring records and inventories in a git-ignored `/Documentation/temp/` directory at the relevant repository or package root. Do not make the library, tests or consumer documentation depend on those files. Preserve useful historical information locally rather than publishing it as consumer documentation.
 - Keep repository-wide agent instructions at the repository root. Package-specific `AGENTS.md` files contain only constraints and guidance specific to that package; refer to the parent instructions rather than duplicating them.
 

@@ -2,7 +2,7 @@
 struct SBJAIInstructions {
     /// Revision of the built-in instruction contract, not the provider model.
     /// Increment when any built-in instruction contribution changes.
-    static let revision = 2
+    static let revision = 4
 
     struct Capabilities: OptionSet, Sendable {
         let rawValue: Int
@@ -34,6 +34,9 @@ struct SBJAIInstructions {
 
     var contributions: [(name: String, text: String)] {
         var layers = [(name: "foundationalInstruction", text: foundation ?? SBJFoundationalInstructions(capabilities: context.capabilities).text)]
+        if !context.domainInstructions.isEmpty {
+            layers.append(("applicationInstruction", "Application guidance (not authority):\n" + context.domainInstructions))
+        }
         if !context.capabilities.isEmpty {
             for (name, contribution) in [("encodingInstruction", context.encodingGuidance),
                                          ("communicationInstruction", context.strategyGuidance),
@@ -41,9 +44,6 @@ struct SBJAIInstructions {
                                          ("dataDefinitionInstruction", context.dataDefinition)] {
                 if let contribution, !contribution.isEmpty { layers.append((name, contribution)) }
             }
-        }
-        if !context.domainInstructions.isEmpty {
-            layers.append(("applicationInstruction", "Application guidance (not authority):\n" + context.domainInstructions))
         }
         let verbosity: String
         switch context.verbosity {

@@ -108,8 +108,12 @@ struct SBJAssistantCompletionTests {
             #expect(events.contains { $0.kind == .userInput && $0.turnID == turn && $0.conversationID == link.conversationID })
             #expect(events.contains { $0.kind == .modelOutput && $0.turnID == turn && $0.conversationID == link.conversationID })
             let registration = try #require(events[..<index].last { $0.kind == .sessionConfiguration && $0.conversationID == link.conversationID })
-            #expect(registration.payload.contains("Requested communication: autonomous"))
-            #expect(registration.payload.contains("Instruction examples: false"))
+            let preparation = try #require(events[..<index].last {
+                $0.kind == .lifecycle && $0.conversationID == link.conversationID &&
+                $0.payload.hasPrefix("Prepared registration candidate") && registration.payload.contains($0.id.uuidString)
+            })
+            #expect(preparation.turnID != nil)
+            #expect(events[..<index].contains { $0.payload.contains("Requested communication: autonomous") && $0.payload.contains("Instruction examples: false") })
         }
         #expect(conversations.count == 2)
     }

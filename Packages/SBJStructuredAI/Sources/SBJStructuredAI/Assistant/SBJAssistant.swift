@@ -21,6 +21,7 @@ public final class SBJAssistant<Root> {
     public let diagnostics = SBJAssistantDiagnostics()
     public private(set) var commandAcknowledgments: [UUID: SBJAICommandAcknowledgment] = [:]
     private var journal: [SBJAIAudit.Event] = []
+    @ObservationIgnored private var auditContentIndex = SBJAuditContentIndex()
     @ObservationIgnored private var lastAvailability: SBJAIAvailability?
     public private(set) var provisionalText: String? {
         didSet { if oldValue != provisionalText { publish(.provisionalTextChanged(provisionalText)) } }
@@ -94,7 +95,7 @@ public final class SBJAssistant<Root> {
         provisionalText = nil
         refreshActivity()
         appendMessage(role: .user, text: expression)
-        record(.userInput, expression, turn: id)
+        recordContent(.userInput, "", contents: [.init(name: "", text: expression)], turn: id, exchange: nil)
         let history = completedHistory
         let task = Task { @MainActor [weak self] in
             guard let self else { throw CancellationError() }
@@ -153,12 +154,12 @@ public final class SBJAssistant<Root> {
                 "Command \($0.key): \($0.value)"
             }.joined(separator: "\n"))]
         let input = SBJAIModelInput(messages: context + [.user(expression)], tools: [], responseSchema: nil)
-        let audit = SBJPreparationAudit(sink: { [weak self] kind, payload in
-            guard let self, self.operation == id else { return }
-            self.record(kind, payload, turn: id)
+        let audit = SBJPreparationAudit(sink: { [weak self] kind, payload, contents in
+            guard let self, self.operation == id else { return nil }
+            return self.recordContent(kind, payload, contents: contents, turn: id, exchange: nil)
         })
         defer { audit.flush("Incomplete turn preparation") }
-        audit.record(.lifecycle, "Requested configuration:\n" + configuration.auditSelectionDescription)
+        audit.recordContent(.lifecycle, name: "Requested configuration", text: configuration.auditSelectionDescription)
         audit.record(.lifecycle, "Preparing inference model.")
         try await model.prepare()
         try checkCurrent(id)
@@ -177,7 +178,7 @@ public final class SBJAssistant<Root> {
                 encodingGuidance: nil, strategyGuidance: nil, examples: nil, dataDefinition: nil))
             let identity = SBJSessionIdentity(configuration: .init(instructions: instructions.text, tools: []),
                 capabilities: capabilities, catalogNamespace: nil, initialContextIdentity: nil)
-            audit.recordRegistration(identity.configuration)
+            let registrationAuditID = audit.recordRegistration(identity.configuration, instructions: instructions, initialContext: nil)
             audit.flush("Registration size")
             let overhead = try await audit.measureRegistration(identity.configuration, model: model)
             audit.flush("Native registration")
@@ -199,7 +200,7 @@ public final class SBJAssistant<Root> {
                 let includesHistory = restored.contains { if case .historicalTurn = $0 { return true }; return false }
                 var inferenceStarted = false
                 do {
-                    return try await exchangeLoop(input: input, identity: identity, history: restored, turn: id, bridgeTurn: nil,
+                    return try await exchangeLoop(input: input, identity: identity, registrationAuditID: registrationAuditID, history: restored, turn: id, bridgeTurn: nil,
                                                   inferenceStarted: { inferenceStarted = true })
                 } catch SBJAIError.contextLimit {
                     try checkCurrent(id)
@@ -287,7 +288,8 @@ public final class SBJAssistant<Root> {
                         self.diagnostics.record(code, turnID: id)
                     })
                 defer { exchange.finish() }
-                return try await exchangeLoop(input: input, identity: plan.identity, history: [.context(plan.initialContext)] + restored.messages, turn: id, bridgeTurn: exchange,
+                let staticContext: [SBJAIModelInput.Message] = plan.initialContext.isEmpty ? [] : [.context(plan.initialContext)]
+                return try await exchangeLoop(input: input, identity: plan.identity, registrationAuditID: plan.registrationAuditID, history: staticContext + restored.messages, turn: id, bridgeTurn: exchange,
                                               inferenceStarted: { inferenceStarted = true })
             } catch SBJAIError.contextLimit {
                 audit.flush("Incomplete turn context preparation")
@@ -371,7 +373,7 @@ public final class SBJAssistant<Root> {
     }
 
     private func exchangeLoop(input first: SBJAIModelInput, identity: SBJSessionIdentity,
-                              history: [SBJAIModelInput.Message], turn id: UUID,
+                              registrationAuditID: UUID?, history: [SBJAIModelInput.Message], turn id: UUID,
                               bridgeTurn: SBJBridgeTurn<Root>?,
                               inferenceStarted: @MainActor () -> Void) async throws -> SBJAIModelOutput {
         var input = first
@@ -381,9 +383,9 @@ public final class SBJAssistant<Root> {
             try bridgeTurn?.checkActive()
             let exchange = UUID()
             provisionalText = nil
-            let exchangeAudit = SBJPreparationAudit(sink: { [weak self] kind, payload in
-                guard let self, self.operation == id else { return }
-                self.record(kind, payload, turn: id, exchange: exchange)
+            let exchangeAudit = SBJPreparationAudit(sink: { [weak self] kind, payload, contents in
+                guard let self, self.operation == id else { return nil }
+                return self.recordContent(kind, payload, contents: contents, turn: id, exchange: exchange)
             })
             defer { exchangeAudit.flush("Inference resources") }
             let output = try await session.respond(to: input, identity: identity, history: restored, observe: { [weak self] delivered, replacement in
@@ -391,17 +393,35 @@ public final class SBJAssistant<Root> {
                 inferenceStarted()
                 if replacement {
                     bridgeTurn?.markInitialDisclosure()
-                    self.record(.sessionConfiguration, identity.configuration.auditDescription + "\n" + self.configuration.auditSelectionDescription, turn: id, exchange: exchange)
+                    if let registrationAuditID {
+                        self.record(.sessionConfiguration, "Provider session uses prepared registration: audit event \(registrationAuditID.uuidString)", turn: id, exchange: exchange)
+                    } else {
+                        // A cancelled preparation must not claim that an absent audit record exists.
+                        self.recordContent(.sessionConfiguration, identity.configuration.auditRegistrationDescription,
+                            contents: [.init(name: "Instructions", text: identity.configuration.instructions)] + identity.configuration.tools.flatMap(\.auditContents), turn: id, exchange: exchange)
+                    }
                 }
-                self.record(.modelInput, delivered.auditDescription, turn: id, exchange: exchange)
+                self.recordContent(.modelInput, "", contents: delivered.auditContents, turn: id, exchange: exchange)
             }, observeProvider: { [weak self] observation in
                 guard let self, self.operation == id else { return }
                 switch observation {
-                case .submittedPayload(let payload): self.record(.providerInput, payload, turn: id, exchange: exchange)
-                case .receivedPayload(let payload): self.record(.providerOutput, payload, turn: id, exchange: exchange)
+                case .submittedPayload(let payload):
+                    self.recordContent(.providerInput, "", contents: [.init(name: "", text: payload)], turn: id, exchange: exchange)
+                case .submittedPrompt(let parts, let guidedSchemaIncluded):
+                    let summary = guidedSchemaIncluded.map { included in
+                        included ? "Native guided schema included in prompt." : "Native guided schema reused for decoding."
+                    } ?? "Native text prompt."
+                    let contents = parts.enumerated().map { offset, text in
+                        SBJAuditContent(name: parts.count == 1 ? "Prompt" : "Prompt fragment \(offset + 1)", text: text)
+                    }
+                    self.recordContent(.providerInput, summary, contents: contents, turn: id, exchange: exchange)
+                case .receivedPayload(let payload):
+                    self.recordContent(.providerOutput, "", contents: [.init(name: "", text: payload)], turn: id, exchange: exchange)
                 case .provisionalText(let text):
-                    self.provisionalText = text.isEmpty ? nil : text
-                    self.record(.providerProvisionalOutput, text, turn: id, exchange: exchange)
+                    let next = text.isEmpty ? nil : text
+                    guard self.provisionalText != next else { return }
+                    self.provisionalText = next
+                    self.recordContent(.providerProvisionalOutput, "", contents: [.init(name: "", text: text)], turn: id, exchange: exchange)
                 case .resourceMeasurement(let name, let value): exchangeAudit.metric(name, value)
                 }
             }, observeLifecycle: { [weak self] payload in
@@ -415,7 +435,7 @@ public final class SBJAssistant<Root> {
             try bridgeTurn?.checkActive()
             provisionalText = nil
             exchangeAudit.flush("Inference resources")
-            record(.modelOutput, output.auditDescription, turn: id, exchange: exchange)
+            recordContent(.modelOutput, "", contents: [.init(name: "", text: output.auditDescription)], turn: id, exchange: exchange)
             switch output {
             case .text: return output
             case .structured: throw SBJAIError.unexpectedModelOutput
@@ -569,8 +589,21 @@ public final class SBJAssistant<Root> {
     }
 
     private func record(_ kind: SBJAIAudit.Event.Kind, _ payload: String, turn: UUID?, exchange: UUID? = nil) {
-        let event = SBJAIAudit.Event(id: UUID(), conversationID: conversationID, turnID: turn,
+        if kind == .resourceMeasurement {
+            recordContent(kind, payload, contents: [], turn: turn, exchange: exchange)
+        } else {
+            recordContent(kind, "", contents: [.init(name: "", text: payload)], turn: turn, exchange: exchange)
+        }
+    }
+
+    @discardableResult
+    private func recordContent(_ kind: SBJAIAudit.Event.Kind, _ summary: String, contents: [SBJAuditContent],
+                               turn: UUID?, exchange: UUID?) -> UUID {
+        let id = UUID()
+        let payload = auditContentIndex.render(summary, contents: contents, eventID: id)
+        let event = SBJAIAudit.Event(id: id, conversationID: conversationID, turnID: turn,
                                      exchangeID: exchange, timestamp: Date(), kind: kind, payload: payload)
         event.append(to: &journal)
+        return id
     }
 }
