@@ -194,7 +194,7 @@ public struct SBJEditorEnumCase<Root> {
         self.sourceName = sourceName
         let caseInfo = (Root.self as? any SBJEnumCaseIdentifiable.Type)?
             .sbjCaseNomenclature(for: sourceName)
-        self.name = SBJStructuralSemanticCase(sourceName: sourceName, nomenclature: caseInfo).primaryName
+        self.name = SBJNomenclature.resolvedTitle(caseInfo, fallback: sourceName.uncamelCased)
         self.matchesValue = { structuralCase.matches($0) }
         self.createValue = { structuralCase.makeDefaultValue() }
         self.associatedValues = structuralCase.associatedValues.map { value in

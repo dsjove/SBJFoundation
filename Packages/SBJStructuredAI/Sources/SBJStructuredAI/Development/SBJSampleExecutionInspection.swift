@@ -1,4 +1,5 @@
 #if DEBUG
+import SBJStructuredSemantics
 import Foundation
 import Observation
 import SBJStructure

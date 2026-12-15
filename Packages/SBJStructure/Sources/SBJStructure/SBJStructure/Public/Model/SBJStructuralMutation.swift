@@ -16,7 +16,7 @@ public enum SBJStructuralMutationError: Error, Equatable {
     case collectionCollision
 }
 
-/// Apply a resolved *current location*, never an AI-generated key path.
+/// Apply a resolved *current location*, never an unresolved or approximate key path.
 /// The caller must resolve identity and guard positional revisions first.
 public enum SBJStructuralMutation {
     public static func replacing<Value>(
@@ -138,5 +138,19 @@ private final class SBJAssociatedMutationVisitor<Root>: SBJTypedAssociatedValueV
             set(&copy, next)
             return copy
         }
+    }
+}
+
+// Shared isolation and validation boundary for local staging and document transactions.
+extension SBJStructuralMutation {
+    static func detachedCandidate<Root>(
+        _ current: Root, isolation: SBJStructuralIsolation<Root>,
+        transform: (Root) throws -> Root
+    ) throws -> (original: Root, candidate: Root) {
+        let original = try isolation.snapshot(of: current)
+        let detached = try isolation.snapshot(of: original)
+        let candidate = try isolation.snapshot(of: transform(detached))
+        try SBJInvariantCheck.validate(candidate, at: .root)
+        return (original, candidate)
     }
 }

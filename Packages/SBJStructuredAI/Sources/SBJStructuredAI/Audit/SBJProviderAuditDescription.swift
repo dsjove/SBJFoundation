@@ -15,8 +15,8 @@ extension Data {
 
 extension SBJAIProviderSessionConfiguration {
     var auditDescription: String {
-        let prototype = SBJPathToolPrototype.matches(tools)
-        return "Instruction revision: \(prototype ? SBJPathToolPrototype.instructionRevision : SBJAIInstructions.revision)\nTooling revision: \(prototype ? SBJPathToolPrototype.toolingRevision : SBJStructuralTool.revision)\nRegistration mode: \(prototype ? "measurement-only prototype" : "implemented contract")\nCommunication: \(communication)\nInstructions:\n\(instructions)\nTools:\n\(tools.map(\.auditDescription).joined(separator: "\n\n"))"
+        let path = !tools.isEmpty && tools.allSatisfy { SBJPathTool(rawValue: $0.name)?.definition == $0 }
+        return "Instruction revision: \(path ? SBJPathCommunicationInstructions.revision : SBJAIInstructions.revision)\nTooling revision: \(path ? SBJPathTool.revision : SBJStructuralTool.revision)\nRegistration mode: \(path ? "resolved-path contract" : "implemented contract")\nCommunication: \(communication)\nInstructions:\n\(instructions)\nTools:\n\(tools.map(\.auditDescription).joined(separator: "\n\n"))"
     }
 }
 
@@ -59,7 +59,7 @@ extension SBJAIConfiguration {
         case .injected(let native): selection = "injected (\(String(reflecting: type(of: native.instance))))"
         #endif
         }
-        let prototype = usesPathRegistrationPrototype
-        return "Instruction revision: \(prototype ? SBJPathToolPrototype.instructionRevision : SBJAIInstructions.revision)\nTooling revision: \(prototype ? SBJPathToolPrototype.toolingRevision : SBJStructuralTool.revision)\nAudit reporting revision: \(SBJAIAudit.reportingRevision)\nRequested model: \(selection)\nRequested communication: \(communication)\nRequested schema: \(initialSchema)\nRequested nomenclature: \(nomenclature)\nDataDefinition: aliases=\(dataDefinition.aliases), summary=\(dataDefinition.summary), description=\(dataDefinition.description), structural=\(dataDefinition.structural), enumValues=\(dataDefinition.enumValues)\nEncoding: \(encoding)\nVerbosity: \(verbosity)\nInstruction examples: \(includesInstructionExamples)"
+        let path = effectivePathTooling != nil
+        return "Instruction revision: \(path ? SBJPathCommunicationInstructions.revision : SBJAIInstructions.revision)\nTooling revision: \(path ? SBJPathTool.revision : SBJStructuralTool.revision)\nAudit reporting revision: \(SBJAIAudit.reportingRevision)\nRequested model: \(selection)\nRequested communication: \(communication)\nTooling strategy: \(effectivePathTooling.map { String(describing: $0) } ?? "legacy custom provider")\nRequested schema: \(initialSchema)\nRequested nomenclature: \(nomenclature)\nDataDefinition: aliases=\(dataDefinition.aliases), summary=\(dataDefinition.summary), description=\(dataDefinition.description), structural=\(dataDefinition.structural), enumValues=\(dataDefinition.enumValues)\nEncoding: \(encoding)\nVerbosity: \(verbosity)\nInstruction examples: \(includesInstructionExamples)"
     }
 }

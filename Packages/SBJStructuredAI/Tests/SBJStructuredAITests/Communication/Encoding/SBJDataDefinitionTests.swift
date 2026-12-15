@@ -1,3 +1,4 @@
+import SBJStructuredSemantics
 import Testing
 @testable import SBJStructuredAI
 

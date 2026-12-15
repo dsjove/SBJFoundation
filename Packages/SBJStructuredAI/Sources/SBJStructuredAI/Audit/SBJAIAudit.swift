@@ -4,8 +4,15 @@ import Foundation
 public struct SBJAIAudit: Codable, Sendable {
     public let events: [Event]
 
+    /// Local inspector filtering; the exportable snapshot remains unchanged.
+    public func matchingEvents(_ query: String) -> [Event] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return events }
+        return events.filter { $0.kind.rawValue.localizedStandardContains(query) || $0.payload.localizedStandardContains(query) }
+    }
+
     /// Diagnostic implementation revision, not a persisted format version.
-    static let reportingRevision = 3
+    static let reportingRevision = 4
 
     public struct Event: Codable, Sendable, Identifiable {
         public enum Kind: String, Codable, Sendable {

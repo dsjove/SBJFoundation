@@ -9,6 +9,7 @@
   {
     public static let nomenclature = SBJNomenclature(
       title: "Course",
+      semanticType: "Meal Course",
       summary: "The meal category for a recipe.",
       details: "Breakfast, lunch, dinner, or dessert.",
       accessibilityHint: "Choose the meal category"

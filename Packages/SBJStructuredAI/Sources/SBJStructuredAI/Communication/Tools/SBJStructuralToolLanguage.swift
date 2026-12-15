@@ -1,3 +1,4 @@
+import SBJStructuredSemantics
 import Foundation
 import CoreFoundation
 import SBJStructure
@@ -248,7 +249,7 @@ struct SBJStructuralToolDecoder {
         do {
             let json = try JSONSerialization.jsonObject(with: arguments)
             let schema = try JSONSerialization.jsonObject(with: tool.definition.schema)
-            try validateShape(json, schema: schema, depth: 0)
+            try SBJToolArgumentShape.validate(json, schema: schema, depth: 0)
             switch tool {
             case .discover:
                 let a = try decoder.decode(SBJWireDiscovery.self, from: arguments)
@@ -370,34 +371,6 @@ struct SBJStructuralToolDecoder {
             }
         } catch let failure as SBJSchemaFailure { throw failure }
         catch { throw SBJSchemaFailure.invalidSelection("Invalid tool arguments: \(String(describing: error))") }
-    }
-
-    /// Validate only the simple closed JSON schema vocabulary we generate.
-    /// JSONDecoder alone would silently ignore unknown operation fields.
-    private func validateShape(_ value: Any, schema raw: Any, depth: Int) throws {
-        guard depth <= 12, let schema = raw as? [String: Any], let type = schema["type"] as? String else {
-            throw SBJSchemaFailure.invalidSelection("Invalid or overly nested tool argument.")
-        }
-        func invalid() -> SBJSchemaFailure { .invalidSelection("Tool arguments do not match the registered schema.") }
-        switch type {
-        case "object":
-            guard let object = value as? [String: Any], let fields = schema["properties"] as? [String: Any],
-                  let required = schema["required"] as? [String], required.allSatisfy({ object[$0] != nil }),
-                  object.keys.allSatisfy({ fields[$0] != nil }) else { throw invalid() }
-            for (key, item) in object { try validateShape(item, schema: fields[key]!, depth: depth + 1) }
-        case "array":
-            guard let items = value as? [Any], items.count <= 64, let itemSchema = schema["items"] else { throw invalid() }
-            for item in items { try validateShape(item, schema: itemSchema, depth: depth + 1) }
-        case "string":
-            guard let string = value as? String else { throw invalid() }
-            if let allowed = schema["enum"] as? [String], !allowed.contains(string) { throw invalid() }
-        case "boolean":
-            guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { throw invalid() }
-        case "integer":
-            guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-                  number.doubleValue.isFinite, number.doubleValue.rounded(.towardZero) == number.doubleValue else { throw invalid() }
-        default: throw invalid()
-        }
     }
 
     private func address(_ id: Int?) throws -> SBJDeclarationAddress {

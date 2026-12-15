@@ -38,7 +38,7 @@ public enum SBJStructuralMethodEffect: Sendable, Equatable {
     case documentMutation
     case externalCommand
 
-    var isStageable: Bool { self == .calculation || self == .documentMutation }
+    public var isStageable: Bool { self == .calculation || self == .documentMutation }
 }
 
 public enum SBJStructuralExecutionError: Error, Equatable {

@@ -43,4 +43,10 @@
    <FileRef
       location = "group:Packages/SBJStructuredReport">
    </FileRef>
+   <FileRef
+      location = "group:Packages/SBJImaging">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/SBJStructuredSemantics">
+   </FileRef>
 </Workspace>

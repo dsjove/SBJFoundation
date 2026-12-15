@@ -1,4 +1,5 @@
 #if DEBUG
+import SBJStructuredSemantics
 import Foundation
 import SBJStructure
 import Testing
@@ -17,7 +18,7 @@ struct SBJRuntimeSchemaActorTests {
         var permitsCalculations = true
         var allowsEditing = false
 
-        func read() -> SBJAIDocument<SBJStructureSampleModel>? {
+        func read() -> SBJStructuralDocument<SBJStructureSampleModel>? {
             readCount += 1
             guard available else { return nil }
             return .init(id: "recipe", revision: revision, content: content,
@@ -66,7 +67,7 @@ struct SBJRuntimeSchemaActorTests {
         try #require(try references(actor, selection(path, members: members)).only).address
     }
 
-    private func editingActor(policy: SBJAIMutationAuthorization = .review, rejectCommit: Bool = false) -> SBJRuntimeSchemaActor<SBJStructureSampleModel> {
+    private func editingActor(policy: SBJStructuralMutationAuthorization = .review, rejectCommit: Bool = false) -> SBJRuntimeSchemaActor<SBJStructureSampleModel> {
         let document = self.document
         document.allowsEditing = true
         let host = SBJAIHost(read: { document.read() }, commit: { candidate, expected in

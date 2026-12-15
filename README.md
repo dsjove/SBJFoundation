@@ -2,6 +2,12 @@
 
 SBJFoundation is an umbrella Swift package for Apple-platform applications. Add it when an application uses several SBJ libraries and you want a single package dependency and a coordinated set of local library versions. Import the individual modules that supply the functionality you use; the umbrella has no public API of its own. For smaller projects, choose the individual packages instead.
 
+## Architecture
+
+- [Package dependencies](Documentation/PackageDependencies.md) — the direct package dependency graph.
+- [Semantic hierarchy](Documentation/SemanticHierarchy.md) — the responsibilities and problems solved by each layer, illustrated with Chair.
+- [Testing](Documentation/Testing.md) — independent package testing and the shared workspace plan.
+
 ## Packages
 
 - [SBJLocalization](Packages/SBJLocalization/README.md) — Single source of truth for business vocabulary, semantic symbols, presentation text, accessibility and business rules.
@@ -9,6 +15,7 @@ SBJFoundation is an umbrella Swift package for Apple-platform applications. Add 
 - [SBJLocation](Packages/SBJLocation/README.md) — Observable location acquisition and Codable location measurements.
 - [SBJFileResources](Packages/SBJFileResources/README.md) — File content, resource references, scoped access, attachments and preferences.
 - [SBJStructure](Packages/SBJStructure/README.md) — Compile-time annotations, automatic property discovery, structural operations and reusable Codable values.
+- [SBJStructuredSemantics](Packages/SBJStructuredSemantics/README.md) — Human meaning, ownership, references, deterministic resolution and semantic operations.
 - [SBJStructuredAI](Packages/SBJStructuredAI/README.md) — Prototype natural-language interaction with annotated structures.
 - [SBJDocuments](Packages/SBJDocuments/README.md) — App-owned package document storage and SwiftData/Core Data lifecycle utilities.
 - [SBJHelp](Packages/SBJHelp/README.md) — Uniform in-app help with application information and semantic content injection.

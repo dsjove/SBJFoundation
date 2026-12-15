@@ -10,49 +10,47 @@ struct SBJNativeGuidedDecisionTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func defaultCommunicationUsesCapabilityScopedNativeTools() throws {
         #expect(SBJAIConfiguration().communication == .autonomous)
-        let definitions = [SBJStructuralTool.discover, .resolve, .read].map(\.definition)
+        let definitions = [SBJPathTool.describe, .resolve, .read].map(\.definition)
         let tools = try SBJNativeTools(definitions: definitions, relay: SBJNativeToolRelay())
         #expect(tools.map { $0.name } == definitions.map(\.name))
-        #expect(!tools.contains { $0.name == "mutate" || $0.name == "command" })
+        #expect(!tools.contains { $0.name == "transform" || $0.name == "write" })
         let empty = try SBJNativeTools(definitions: [], relay: SBJNativeToolRelay())
         #expect(empty.isEmpty)
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func constructsCapabilitySpecificSchemas() throws {
-        let discover = try SBJNativeGuidedDecision(definitions: [SBJStructuralTool.discover.definition])
-        #expect(discover.auditDescription.contains("Decision_discover"))
-        #expect(!discover.auditDescription.contains("Decision_mutate"))
-        let readOnly = try SBJNativeGuidedDecision(definitions: [SBJStructuralTool.discover, .resolve, .read].map(\.definition))
+        let describe = try SBJNativeGuidedDecision(definitions: [SBJPathTool.describe.definition])
+        #expect(describe.auditDescription.contains("Decision_describe"))
+        #expect(!describe.auditDescription.contains("Decision_transform"))
+        let readOnly = try SBJNativeGuidedDecision(definitions: [SBJPathTool.describe, .resolve, .read].map(\.definition))
         #expect(readOnly.auditDescription.contains("Decision_read"))
-        #expect(!readOnly.auditDescription.contains("Decision_command"))
+        #expect(!readOnly.auditDescription.contains("Decision_transform"))
         // In particular, the composed schema must accept all shared argument types.
-        _ = try SBJNativeGuidedDecision(definitions: SBJStructuralTool.allCases.map(\.definition))
+        _ = try SBJNativeGuidedDecision(definitions: SBJPathTool.allCases.map(\.definition))
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-    @Test func responseAndDiscoveryAreExclusiveAndTyped() throws {
-        let decision = try SBJNativeGuidedDecision(definitions: [SBJStructuralTool.discover.definition])
+    @Test func responseAndDescriptionAreExclusiveAndTyped() throws {
+        let decision = try SBJNativeGuidedDecision(definitions: [SBJPathTool.describe.definition])
         let response = try decision.output(GeneratedContent(json: #"{"response":"Hello!"}"#))
         guard case .text(let text) = response else { Issue.record("Expected a User response"); return }
         #expect(text == "Hello!")
-        let output = try decision.output(GeneratedContent(json: #"{"discover":{"action":"roots"}}"#))
+        let output = try decision.output(GeneratedContent(json: #"{"describe":{"path":[]}}"#))
         guard case .toolCalls(let calls, let accompanyingText) = output else { Issue.record("Expected a structural request"); return }
         let call = try #require(calls.first)
         #expect(calls.count == 1)
         #expect(accompanyingText == nil)
-        #expect(call.name == "discover")
-        let arguments = try JSONDecoder().decode(SBJWireDiscovery.self, from: call.arguments)
-        #expect(arguments.action == .roots)
-        #expect(arguments.declarationID == nil)
+        #expect(call.name == "describe")
+        #expect(try SBJPathTool.describe.request(arguments: call.arguments) == .describe(path: .init(keys: [])))
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func invalidDecisionsNeverBecomeToolCalls() throws {
-        let decision = try SBJNativeGuidedDecision(definitions: [SBJStructuralTool.discover.definition])
-        for json in [#"{"response":"Hello!","discover":{"action":"roots"}}"#,
-                     #"{"read":{"projection":"value","declarationID":0}}"#,
-                     #"{"discover":{"declarationID":0,"kind":"schema","nomenclature":"essential"}}"#,
+        let decision = try SBJNativeGuidedDecision(definitions: [SBJPathTool.describe.definition])
+        for json in [#"{"response":"Hello!","describe":{"path":[]}}"#,
+                     #"{"read":{"path":[]}}"#,
+                     #"{"describe":{"path":[{"ordinal":0}]}}"#,
                      #"{"response":" "}"#,
                      #"{}"#] {
             #expect(throws: (any Error).self) { try decision.output(GeneratedContent(json: json)) }

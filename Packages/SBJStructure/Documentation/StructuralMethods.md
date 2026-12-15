@@ -53,13 +53,7 @@ let projected = try projection.invoking(on: original, arguments: [5])
 
 The generated closure checks actual Swift argument types and counts before calling the method. A throwing call propagates its error; a mutating call validates the returned receiver's invariant when supported. Results are boxed as `Any`, including `Void` and typed optional nil. For consumers with serialized input, `definition.decodeArguments(fromJSON:)` accepts an ordered JSON array and decodes each entry into the declared Decodable type. Native Swift arguments do not need Codable conformance. Default argument source expressions are exposed as metadata but are not executed as strings: callers currently supply every argument explicitly.
 
-## Nested receivers and runtime identity
-
-`SBJStructuralSemanticCatalog.methods` describes methods independently of the property declarations. Each `SBJStructuralSemanticMethod` has an owner path, owner type, method definition, vocabulary and structural receiver writability. Use `methods(at:)` with a canonical owner path, including explicit optional and collection steps. The catalog describes possible receivers even if an optional is absent or a collection is empty. It does not invent runtime members.
-
-`catalog.invoking(method:in:arguments:matchingMember:)` resolves a concrete receiver against the supplied current root, then invokes its generated closure. A mutating call requires a writable location, replaces the receiver in the returned root and checks the root invariant. Missing or ambiguous members are errors; use the existing member predicate to identify the intended collection member. A read-only calculation can return its result without replacing the root. The property schema and its ordinals are not changed by method discovery.
-
-The recipe sample demonstrates scaling the whole recipe and scaling a specific dictionary ingredient, including ambiguity when two ingredients have the same display name. See `SBJStructureSampleMethodTests` for executable examples.
+See [Semantic method navigation](../../SBJStructuredSemantics/Documentation/StructuralMethods.md) for catalog-level discovery and nested receivers.
 
 ## Participation and limits
 

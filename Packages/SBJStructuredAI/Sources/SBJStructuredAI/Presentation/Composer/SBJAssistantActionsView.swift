@@ -72,11 +72,7 @@ public struct SBJAssistantActionView<Root>: View {
         return HStack(spacing: 0) {
             control
         }
-        .sheet(isPresented: presentation, onDismiss: {
-            #if DEBUG
-            print("SBJStructuredAI: \(action) sheet dismissed")
-            #endif
-        }) {
+        .sheet(isPresented: presentation) {
             switch action {
             case .audit:
                 SBJAssistantAuditView(audit: viewModel.audit(), vocabulary: viewModel.vocabulary,

@@ -58,6 +58,7 @@
       title: "Finishing ingredient", aliases: ["Garnish", "Topping"])
 
     public static let cookingMethodNomenclature = #SBJAutoNomenclature(
+      semanticType: "Cooking Approach",
       summary: "Choose automatic cooking or configure a complete cooking stage.",
       details:
         "The active case determines which parameters are available. Timed cooking includes a stage and a duration."

@@ -85,8 +85,7 @@ public struct SBJMethodParameter: Sendable {
 
     fileprivate func resolving(_ info: SBJNomenclature?) -> Self {
         let supplied = info ?? nomenclature
-        let defaults = (valueType as? any SBJNomenclatureProviding.Type)?.nomenclature
-        let resolved = defaults.map { supplied?.mergingDefaults(from: $0) ?? $0 } ?? supplied
+        let resolved = SBJNomenclatureResolver.resolve(supplied, for: valueType)
         return .init(name: name, label: label, valueType: valueType, defaultExpression: defaultExpression, nomenclature: resolved)
     }
 }
@@ -164,6 +163,11 @@ public struct SBJMethodArguments {
 public struct SBJMethodInvocationResult<Root> {
     public let receiver: Root
     public let value: Any
+
+    public init(receiver: Root, value: Any) {
+        self.receiver = receiver
+        self.value = value
+    }
 }
 
 /// Type-preserving receiver with a generated, checked invocation closure.
@@ -214,9 +218,9 @@ public enum SBJMethodInvocation {
         return try invoke(identifier, on: owner, arguments: arguments, requiredEffect: nil)
     }
 
-    // Used by an already isolated root operation. Recheck the actual receiver
-    // metadata rather than relying solely on an earlier catalog definition.
-    static func invokingLocal(_ identifier: SBJMethodIdentifier, on receiver: Any, arguments: [Any],
+    /// Used by an already isolated root operation. Rechecks actual receiver
+    /// metadata and the required stageable effect; callers own isolation and authorization.
+    public static func invokingLocal(_ identifier: SBJMethodIdentifier, on receiver: Any, arguments: [Any],
                               requiredEffect: SBJStructuralMethodEffect) throws -> SBJMethodInvocationResult<Any> {
         guard let owner = receiver as? any SBJMethodProviding else { throw SBJMethodInvocationError.unsupportedReceiver }
         return try invoke(identifier, on: owner, arguments: arguments, requiredEffect: requiredEffect)

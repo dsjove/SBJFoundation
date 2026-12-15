@@ -6,7 +6,7 @@ The metatype-only `SBJSchemaActor` owns the canonical SBJStructure catalog. The 
 classDiagram
     SBJRuntimeSchemaActor --> SBJSchemaActor : shared catalog and IDs
     SBJRuntimeSchemaActor --> SBJAIHost : on-demand document access
-    SBJAIHost --> SBJAIDocument : current content and revision
+    SBJAIHost --> SBJStructuralDocument : current content and revision
     SBJSchemaActor --> SBJStructuralSemanticCatalog
     SBJStaticSchemaProjection --> SBJSchemaActor : static records only
 ```

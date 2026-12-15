@@ -1,0 +1,66 @@
+#if DEBUG
+import Foundation
+import SBJStructure
+import SBJStructuredSemantics
+import Testing
+@testable import SBJStructuredAI
+
+@Suite("Resolved-path assistant dispatch")
+@MainActor
+struct SBJPathDispatchTests {
+    @MainActor private final class Document {
+        var content = SBJStructureSampleModel()
+        var revision = 1
+        var commits = 0
+        func read() -> SBJStructuralDocument<SBJStructureSampleModel> {
+            .init(id: "path-dispatch", revision: revision, content: content, isolation: .valueSemantic, allowsEditing: true)
+        }
+    }
+
+    @Test func registeredConsolidatedToolStagesAndCommitsThroughHostReview() async throws {
+        let provider = ControlledProvider()
+        provider.structuralToolsEnabled = true
+        provider.measuredRegistrationTokens = 500
+        provider.measuredTextTokens = 30
+        let document = Document()
+        let source = SBJSchemaActor(type: SBJStructureSampleModel.self, options: .all, maximumDepth: 64)
+        let title = try #require(source.catalog.declarations.first { $0.path == [.property("servings")] }).primaryName
+        let operation: [String: Any] = ["operation": "write", "path": [["key": title]], "value": ["kind": "signed", "value": "6"]]
+        let payload = try JSONSerialization.data(withJSONObject: ["operations": [operation]])
+        provider.responseScript = { _, exchange, input in
+            if exchange == 1 {
+                return .toolCalls([.init(id: "transform-1", name: "transform", arguments: payload)], accompanyingText: nil)
+            }
+            guard case .toolResult(let id, let evidence)? = input.messages.first else {
+                Issue.record("Expected authoritative path result")
+                return .text("Missing result")
+            }
+            #expect(id == "transform-1")
+            #expect(evidence.contains("awaitingReview"))
+            return .text("Awaiting review")
+        }
+        let host = SBJAIHost(read: { document.read() }, commit: { candidate, _ in
+            document.content = candidate; document.revision += 1; document.commits += 1
+        })
+        let assistant = SBJAssistant(host: host, configuration: .init(model: .provider(provider), initialSchema: .discovery, toolingStrategy: .consolidated))
+        try await assistant.send("Set servings to six")
+        #expect(provider.configurations.first?.tools.map(\.name) == ["resolve", "describe", "read", "transform"])
+        let review = try #require(assistant.pendingReview)
+        #expect(document.commits == 0)
+        try await assistant.review(review.id, decision: .approve)
+        #expect(document.commits == 1)
+        #expect(document.content.servings == 6)
+        #expect(assistant.pendingReview == nil)
+    }
+
+    @Test func staticPathSessionDoesNotAdvertiseReadOrTransform() async throws {
+        let provider = ControlledProvider()
+        provider.structuralToolsEnabled = true
+        provider.measuredRegistrationTokens = 500
+        provider.measuredTextTokens = 30
+        let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self), configuration: .init(model: .provider(provider), initialSchema: .discovery, toolingStrategy: .specialized))
+        try await assistant.send("Hello")
+        #expect(provider.configurations.first?.tools.map(\.name) == ["resolve", "describe"])
+    }
+}
+#endif

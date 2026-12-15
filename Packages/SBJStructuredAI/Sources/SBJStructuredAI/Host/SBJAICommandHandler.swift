@@ -1,3 +1,4 @@
+import SBJStructuredSemantics
 import Foundation
 import SBJStructure
 

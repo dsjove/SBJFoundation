@@ -1,3 +1,4 @@
+import SBJStructuredSemantics
 import Foundation
 import SBJStructure
 import SBJLocalization
@@ -24,7 +25,7 @@ private func encodeID(_ value: SBJDeclarationID, namespace: String?) -> N {
 private func address(_ value: SBJDeclarationAddress) -> N {
     switch value { case .path(let p): .tag("path", ["steps": encodePath(p)]); case .identifier(let i): .tag("identifier", ["id": encodeID(i, namespace: nil)]) }
 }
-private func revision(_ value: SBJDocumentRevision) -> N { .object(["documentID": .string(value.documentID), "revision": .integer(value.revision)]) }
+private func revision(_ value: SBJStructuralDocumentRevision) -> N { .object(["documentID": .string(value.documentID), "revision": .integer(value.revision)]) }
 private func instance(_ value: SBJInstanceAddress) -> N { .object(["declaration": encodePath(value.declaration), "identityPath": strings(value.identityPath), "observedAt": revision(value.observedAt), "isPositional": .boolean(value.isPositional)]) }
 private func reference(_ value: SBJResolvedReference) -> N { .object(["address": instance(value.address), "referenceID": .string(value.referenceID)]) }
 private func method(_ value: SBJMethodIdentifier) -> N { .object(["sourceName": .string(value.sourceName), "parameters": .list(value.parameters) { .object(["label": .optional($0.label, N.string), "type": .string($0.typeName)]) }, "returnType": .string(value.returnTypeName)]) }
@@ -33,46 +34,18 @@ private func page<T>(_ value: SBJSchemaPage<T>, _ encode: (T) throws -> N) rethr
     switch value.continuation { case .complete: continuation = .string("complete"); case .truncated: continuation = .string("truncated"); case .next(let offset): continuation = .tag("next", ["offset": .integer(offset)]) }
     return .object(["elements": .array(try value.elements.map(encode)), "offset": .integer(value.offset), "total": .optional(value.total) { .integer($0) }, "continuation": continuation])
 }
-private func encodeSymbol(_ symbol: SBJSymbol) -> N {
-    // A bundle reference is declaration metadata, not a local filesystem path.
-    switch symbol {
-    case .system(let name): .tag("system", ["name": .string(name)])
-    case .asset(let name, let bundle): .tag("asset", ["name": .string(name), "bundleIdentifier": .optional(bundle?.bundleIdentifier, N.string)])
-    case .bundleImage(let name, let ext, let directory, let bundle): .tag("bundleImage", ["name": .string(name), "extension": .optional(ext, N.string), "subdirectory": .optional(directory, N.string), "bundleIdentifier": .optional(bundle?.bundleIdentifier, N.string)])
-    }
-}
-private func encodeNomenclature(_ value: SBJNomenclature) -> N {
-    var fields: [String: N] = ["title": .string(value.title), "aliases": strings(value.aliases)]
-    if let summary = value.summary { fields["summary"] = .string(summary) }
-    if let details = value.details { fields["details"] = .string(details) }
-    if let symbol = value.symbol { fields["symbol"] = encodeSymbol(symbol) }
-    if let label = value.accessibilityLabel { fields["accessibilityLabel"] = .string(label) }
-    if let hint = value.accessibilityHint { fields["accessibilityHint"] = .string(hint) }
-    if !value.children.isEmpty { fields["children"] = .object(value.children.mapValues(encodeNomenclature)) }
-    return .object(fields)
-}
-extension SBJSchemaValue {
-    var encodingNode: SBJEncodingNode {
-        switch self {
-        case .null: .tag("null", [:])
-        case .bool(let v): .tag("bool", ["value": .boolean(v)])
-        case .signed(let v): .tag("signed", ["value": .integer(v)])
-        case .unsigned(let v): .tag("unsigned", ["value": .integer(v)])
-        case .number(let v): .tag("number", ["value": v.isFinite ? .number(String(v)) : s(v)])
-        case .decimal(let v): .tag("decimal", ["value": .string(NSDecimalNumber(decimal: v).stringValue)])
-        case .text(let v): .tag("text", ["value": .string(v)])
-        case .date(let v): .tag("date", ["secondsSince1970": v.timeIntervalSince1970.isFinite ? .number(String(v.timeIntervalSince1970)) : s(v.timeIntervalSince1970)])
-        case .url(let v): .tag("url", ["value": .string(v.absoluteString)])
-        case .data(let v): .tag("data", ["base64": .string(v.base64EncodedString())])
-        case .array(let v): .tag("array", ["value": .array(v.map(\.encodingNode))])
-        case .object(let v): .tag("object", ["value": .object(v.mapValues(\.encodingNode))])
-        case .dictionary(let v): .tag("dictionary", ["entries": .list(v) { .object(["key": $0.key.encodingNode, "value": $0.value.encodingNode]) }])
-        case .enumeration(let name, let payload): .tag("enumeration", ["case": .string(name), "payload": .object(payload.mapValues(\.encodingNode))])
-        case .measurement(let amount, let unit): .tag("measurement", ["amount": .string(NSDecimalNumber(decimal: amount).stringValue), "unit": .string(unit)])
-        }
-    }
-}
 extension SBJProjectedSchema {
+    /// Static declaration shape, not a runtime address or an invocation contract.
+    var pathOrientationNode: SBJEncodingNode {
+        .object(["schema": s(schema), "nomenclature": s(nomenclature), "catalogTruncated": .boolean(isCatalogTruncated),
+                 "declarations": .list(declarations) { declaration in
+            guard case .object(var fields) = declaration.encodingNode(namespace: nil) else { return .null }
+            fields.removeValue(forKey: "id")
+            fields.removeValue(forKey: "children")
+            fields.removeValue(forKey: "methods")
+            return .object(fields)
+        }])
+    }
     var encodingNode: SBJEncodingNode {
         let namespace = declarations.first?.id.namespace
         var fields: [String: N] = ["schema": s(schema), "nomenclature": s(nomenclature), "catalogTruncated": .boolean(isCatalogTruncated),
@@ -131,7 +104,7 @@ private func encodeRead(_ v: SBJReadEvidence) -> N {
 private func calculation(_ v: SBJCalculationEvidence) -> N {
     .object(["receiver": instance(v.receiver), "method": method(v.method), "value": .optional(v.value) { $0.encodingNode }])
 }
-private func change(_ v: SBJSchemaChange) -> N { .object(["address": instance(v.address), "before": .optional(v.before) { $0.encodingNode }, "after": .optional(v.after) { $0.encodingNode }]) }
+private func change(_ v: SBJSchemaChange) -> N { .object(["path": strings(v.path), "before": .optional(v.before) { $0.encodingNode }, "after": .optional(v.after) { $0.encodingNode }]) }
 private func encodeFailure(_ v: SBJSchemaFailure) -> N {
     switch v {
     case .unknownDeclaration(let a): .tag("unknownDeclaration", ["address": address(a)])
@@ -149,6 +122,7 @@ private func encodeFailure(_ v: SBJSchemaFailure) -> N {
     case .unavailable: .tag("unavailable", [:])
     case .runtimeState(let a, let st): .tag("runtimeState", ["declaration": address(a), "state": s(st)])
     case .resourceLimit: .tag("resourceLimit", [:])
+    case .commitIndeterminate: .tag("commitIndeterminate", ["retry": .boolean(false)])
     }
 }
 extension SBJSchemaResponse {
@@ -206,8 +180,9 @@ extension SBJSchemaResponse {
 // must be omitted; the complete receipt remains in the technical audit.
 extension SBJSchemaExecutionReceipt {
     func encodingNode(includeDetails: Bool) -> SBJEncodingNode {
-        var fields: [String: SBJEncodingNode] = ["proposalID": .string(proposalID.uuidString), "changeCount": .integer(changes.count)]
-        if includeDetails { fields["changes"] = .list(changes, change) }
+        var fields: [String: SBJEncodingNode] = ["proposalID": .string(proposalID.uuidString)]
+        if !detailsOmitted { fields["changeCount"] = .integer(changes.count) }
+        if includeDetails && !detailsOmitted { fields["changes"] = .list(changes, change) }
         else { fields["detailsOmitted"] = .boolean(true) }
         switch disposition {
         case .committed(let rev): fields["status"] = .string("committed"); fields["revision"] = revision(rev)

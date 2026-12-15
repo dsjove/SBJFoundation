@@ -23,3 +23,9 @@ Applications can explicitly establish independent document copies with `SBJStruc
 ## Structural inspection
 
 Structural inspection uses generated declarations, typed collection accessors and explicit value capabilities. Opaque values are leaves. Search uses declared fields or an explicit search/description contract; resource discovery visits structural members only. Collection identity uses the complete key path supplied by `uniqueBy`. Stable identities cannot be resolved by array position.
+
+Semantic catalogs, runtime semantic resolution and consumer-neutral address evidence belong to [SBJStructuredSemantics](../../SBJStructuredSemantics/README.md). SBJStructure supplies the generated metadata and typed access they use.
+
+## Structural document transactions
+
+[Structural transactions](StructuralTransactions.md) coordinate revision-bound typed transformations, isolated candidates, validation, candidate-specific approval and verified commit through an application-supplied host. This optional facility does not require human-oriented names, semantic resolution, presentation or persistent document management for ordinary structural edits.

@@ -43,7 +43,8 @@ struct SBJNomenclatureChildrenTests {
     @Test func absentChildrenInheritAndEqualityIncludesDescendants() {
         let defaults = NestedMeaning.nomenclature
         #expect(SBJNomenclature().mergingDefaults(from: defaults) == defaults)
-        #expect(SBJNomenclatureResolver.resolve(nil, for: NestedMeaning.self) == defaults)
+        let resolved = SBJNomenclatureResolver.resolve(nil, for: NestedMeaning.self)
+        #expect(resolved == defaults.mergingDefaults(from: .init(semanticType: "Nested Meaning")))
         let changed = SBJNomenclature(children: ["amount": .init(children: ["unit": .init(details: "Changed")])])
         #expect(changed.mergingDefaults(from: defaults) != defaults)
         #expect(SBJNomenclatureResolver.resolve(changed, for: Int.self) == changed)

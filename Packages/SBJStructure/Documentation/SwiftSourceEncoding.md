@@ -26,3 +26,7 @@ Initializer selection is a source-generation contract, not a proof that an initi
 The export API returns `String`. Unsupported types produce a diagnostic comment rather than an inferred constructor. Codable reconstruction expresses the encoded Codable representation, which may differ from all stored state for types with custom coding implementations. Generated expressions need the corresponding types in scope and Foundation for JSON decoding.
 
 Custom types participate in source export through `SBJSwiftExpressionRepresentable`. Structural export uses generated metadata and standard container capabilities. Opaque values are not inspected.
+
+## Possible future boundary
+
+The encoder remains here because structural protocol requirements reference it directly. Its eventual placement (including reporting) is undecided. See [construction metadata and formatting boundaries](../../SBJStructuredSemantics/Documentation/FutureArchitecture.md).

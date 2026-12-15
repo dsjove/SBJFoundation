@@ -1,3 +1,4 @@
+import SBJStructuredSemantics
 struct SBJReadRequest: Sendable {
     let selection: SBJStructuralSelection
     let projection: SBJReadProjection
@@ -12,10 +13,6 @@ enum SBJReadProjection: Sendable {
     case children
     /// Paths relative to each selected declaration/instance.
     case properties([SBJDeclarationPath])
-}
-
-enum SBJRuntimeState: Sendable {
-    case unset, inactive, missing, empty
 }
 
 enum SBJReadContent: Sendable {

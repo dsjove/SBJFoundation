@@ -2,7 +2,7 @@ import SBJLocalization
 
 /// Source-level case identity of an enum, independently of its raw values or
 /// localized display text. Generated for every enum annotated @SBJStructure.
-public protocol SBJEnumCaseIdentifiable: SBJMethodProviding {
+public protocol SBJEnumCaseIdentifiable: SBJNomenclatureProviding, SBJMethodProviding {
     static var sbjCaseNames: [String] { get }
     var sbjCaseName: String { get }
     static func sbjCaseNomenclature(for caseName: String) -> SBJNomenclature?
@@ -13,7 +13,7 @@ public extension SBJEnumCaseIdentifiable {
 
     /// The same resolved static case name used by structural catalogs and presentations.
     static func sbjCasePrimaryName(for caseName: String) -> String {
-        SBJStructuralSemanticCase(sourceName: caseName, nomenclature: sbjCaseNomenclature(for: caseName)).primaryName
+        SBJNomenclature.resolvedTitle(sbjCaseNomenclature(for: caseName), fallback: caseName.uncamelCased)
     }
 
     var sbjCasePrimaryName: String { Self.sbjCasePrimaryName(for: sbjCaseName) }
@@ -47,7 +47,7 @@ public struct SBJAssociatedValue<Root> {
     public let valueType: Any.Type
     public let constructorLabel: String?
     public var nomenclature: SBJNomenclature? {
-        (valueType as? any SBJNomenclatureProviding.Type)?.nomenclature
+        SBJNomenclatureResolver.resolve(nil, for: valueType)
     }
     public var primaryName: String {
         SBJNomenclature.resolvedTitle(nomenclature, fallback: name.uncamelCased)

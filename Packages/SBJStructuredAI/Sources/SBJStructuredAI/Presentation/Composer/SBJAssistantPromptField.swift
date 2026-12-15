@@ -33,7 +33,19 @@ public struct SBJAssistantPromptField<Root>: View {
     }
 
     public var body: some View {
-        field
+        HStack(spacing: 4) {
+            field
+            VStack(spacing: 2) {
+                SBJAssistantSymbolButton(viewModel.vocabulary.previousPrompt) {
+                    viewModel.recallPreviousPrompt()
+                    focusRequest += 1
+                }.disabled(!viewModel.canRecallPreviousPrompt)
+                SBJAssistantSymbolButton(viewModel.vocabulary.nextPrompt) {
+                    viewModel.recallNextPrompt()
+                    focusRequest += 1
+                }.disabled(!viewModel.canRecallNextPrompt)
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibility(viewModel.vocabulary.prompt)
         .onChange(of: viewModel.isResponding) { _, responding in

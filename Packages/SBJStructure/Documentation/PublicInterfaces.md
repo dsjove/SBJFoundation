@@ -33,6 +33,10 @@ Import `SBJLocalization` directly if all you need is to give a value a domain na
 
 Structural adapters, such as introspection through generated property metadata and rules attached through macros, remain in `SBJStructure`. `SBJDefaultValueCreatable` also remains here: default construction is a programming convenience, not a domain-meaning protocol.
 
+### Type-level and property-level nomenclature
+
+Both structured models and annotated enums participate in `SBJNomenclatureProviding`. Declare `static var nomenclature` or `static let nomenclature` on the type to supply its shared meaning. The generated conformances use SBJLocalization's default descriptor if the type has none. `SBJNomenclatureResolver` fills a missing semantic type from the readable nominal type name; explicit type meaning takes precedence over that fallback, and explicit property meaning takes precedence over type defaults. Property metadata, enum payloads and method parameters use this shared resolver. `#SBJAutoNomenclature(semanticType: ...)` can override the domain kind while continuing to derive the property title at compile time. Optional and many-valued ownership propagate the owned meaning as defined by SBJLocalization, without using a member title as the collection's title. Semantic type is distinct from the primary name, the actual metatype and storage type. Unannotated scalar types do not acquire invented semantic meaning.
+
 ### Macros and products
 
 The public runtime product is `SBJStructure`. `SBJStructureMacroSupport` contains host-side SwiftSyntax generation helpers for macro clients; `SBJStructureMacros` is the Swift compiler macro plugin used by the annotations. These are implementation/tooling concerns, not runtime models for applications to adopt.
@@ -78,3 +82,9 @@ The generator is metadata, not a validation rule, and never regenerates keys whe
 ## Structural methods
 
 Methods with explicit nomenclature are discovered separately from property values. Their typed signatures and nomenclature support parameterized calculations and domain operations without changing the property schema. See [Structural methods](StructuralMethods.md) for participation, invocation, nested receiver resolution and side-effect boundaries.
+
+Semantic catalogs, runtime semantic resolution and consumer-neutral address evidence belong to [SBJStructuredSemantics](../../SBJStructuredSemantics/README.md). SBJStructure supplies the generated metadata and typed access they use.
+
+## Structural document transactions
+
+For live content requiring revision checks and application authorization, use `SBJStructuralDocument`, `SBJStructuralTransactionHost` and `SBJStructuralTransaction`. Ordinary local typed edits do not require these abstractions. See [Structural transactions](StructuralTransactions.md) for the complete host and review contracts.

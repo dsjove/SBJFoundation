@@ -1,3 +1,4 @@
+import SBJStructuredSemantics
 import Foundation
 import SBJStructure
 
@@ -38,6 +39,18 @@ struct SBJSchemaActor: Sendable {
         case .discovery(let discovery): discover(discovery)
         case .selection, .read, .execute: .failure(.unsupportedOperation)
         }
+    }
+
+    /// Static path requests never construct or read a document.
+    func respond(toPath request: SBJPathRequest) -> SBJPathResponse {
+        let navigation = SBJPathNavigation(catalog: catalog, source: .declarations, limit: 10_000)
+        do throws(SBJPathFailure.Reason) {
+            switch request {
+            case .resolve(let keys): return .resolve(try SBJPathResolution(navigation: navigation, limits: .standard).resolve(keys))
+            case .describe(let path): return .describe(try navigation.describe(path))
+            case .read, .write, .transform: return .failure(.init(path: request.exactPath, reason: .unsupportedOperation))
+            }
+        } catch { return .failure(.init(path: request.exactPath, reason: error)) }
     }
 
     /// Internal static input to projection. No host or live document is present.

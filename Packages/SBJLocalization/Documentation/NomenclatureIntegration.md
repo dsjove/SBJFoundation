@@ -128,3 +128,7 @@ The portable integration checker  validates HTML nomenclature references, regist
 ## Resolved primary titles
 
 `SBJNomenclature.resolvedTitle(_:fallback:)` chooses the nonempty declared title or the caller's supplied fallback. SBJLocalization does not own a structural key or address. SBJStructure owns the readable structural fallback and provides resolved primary names for its consumers. Missing titles remain empty in the original descriptor; supplying a fallback for presentation does not mutate or invent nomenclature.
+
+## Semantic type
+
+`SBJNomenclature.semanticType` is the domain kind, independent of the contextual title. A type supplies its single-sourced defaults through `SBJNomenclatureProviding.nomenclature`; the default implementation permits a type to omit an explicit descriptor. `SBJNomenclatureResolver.resolve(_:for:)` merges explicit property attributes over explicit type attributes and derives a readable nominal type name for missing semantic type on participating types. Unannotated primitives do not acquire invented meaning. Optional wrappers inherit owned meaning; array, dictionary-value and set wrappers inherit owned meaning without replacing the owning property's title or explicit accessibility overrides with the member's. Explicit domain labels override generated labels.

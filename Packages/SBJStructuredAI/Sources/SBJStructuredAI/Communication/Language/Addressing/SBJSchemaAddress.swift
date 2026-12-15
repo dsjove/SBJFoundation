@@ -1,7 +1,5 @@
+import SBJStructuredSemantics
 import SBJStructure
-
-/// Canonical compile-time steps, including optional layers and enum payload ownership.
-typealias SBJDeclarationPath = [SBJStructuralSemanticStep]
 
 /// Compact references are issued by the Information Source, not invented by the model.
 struct SBJDeclarationID: Hashable, Sendable {
@@ -19,17 +17,12 @@ struct SBJPartialDeclarationPath: Sendable {
     let components: [String]
 }
 
-struct SBJDocumentRevision: Hashable, Sendable {
-    let documentID: String
-    let revision: Int
-}
-
 /// The canonical identity path is not a mutable traversal location.
 /// Positional addresses are only valid at their observed revision.
 struct SBJInstanceAddress: Hashable, Sendable {
     let declaration: SBJDeclarationPath
     let identityPath: [String]
-    let observedAt: SBJDocumentRevision
+    let observedAt: SBJStructuralDocumentRevision
     let isPositional: Bool
 }
 

@@ -4,6 +4,8 @@ import Foundation
 /// Runtime accessibility values belong to SBJTextPresentable, not to this descriptor.
 public struct SBJNomenclature: Sendable, Equatable {
     public let title: String
+    /// The domain kind represented by this information, independent of its title and storage.
+    public let semanticType: String?
     public let summary: String?
     /// Canonical longer explanation, including instructions where appropriate.
     public let details: String?
@@ -18,6 +20,7 @@ public struct SBJNomenclature: Sendable, Equatable {
 
     public init(
         title: String = "",
+        semanticType: String? = nil,
         summary: String? = nil,
         details: String? = nil,
         aliases: [String] = [],
@@ -27,6 +30,7 @@ public struct SBJNomenclature: Sendable, Equatable {
         children: [String: SBJNomenclature] = [:]
     ) {
         self.title = title
+        self.semanticType = semanticType
         self.summary = summary
         self.details = details
         self.aliases = aliases

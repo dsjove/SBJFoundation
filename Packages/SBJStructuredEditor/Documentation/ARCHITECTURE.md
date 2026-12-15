@@ -13,3 +13,7 @@ See [Public interfaces](PublicInterfaces.md) for usage and [API reference](APIRe
 Binding erasure and parsed text draft state come from SBJUIVocabulary. Numeric editing formatters, runtime case discovery and collision-safe collection replacement come from SBJLocalization. Measurement-system unit filtering and structural mutation semantics come from SBJStructure. The editor owns control choice, draft lifetime and commit policy, not the generic primitives.
 
 Editor labels consume SBJStructure's resolved primary names, including ordinary properties, enum cases and associated payloads. Explicit presentation overrides are still presentation-only. Source identity and ordinal/typed paths remain independent of these labels.
+
+## Structural transactions
+
+Direct typed bindings and local editing do not require document transactions or semantic address resolution. For live, revision-sensitive content, the optional [SBJStructure transaction contract](../../SBJStructure/Documentation/StructuralTransactions.md) provides candidate isolation, application-policy enforcement and verified commit; the host supplies persistence and the editor handles review presentation if required. This is an available foundational facility, not an assertion that existing editor bindings already invoke it. A future dependency on semantic member naming or ownership capabilities should be justified independently.

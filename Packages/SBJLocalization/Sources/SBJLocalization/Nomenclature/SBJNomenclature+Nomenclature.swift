@@ -5,6 +5,9 @@ public extension SBJNomenclature {
     static let titleNomenclature = SBJNomenclature(
         title: "Title", summary: "The primary human-readable name of the item."
     )
+    static let semanticTypeNomenclature = SBJNomenclature(
+        title: "Semantic Type", summary: "The domain kind of information represented by this item."
+    )
     static let summaryNomenclature = SBJNomenclature(
         title: "Summary", summary: "A concise explanation of the item."
     )

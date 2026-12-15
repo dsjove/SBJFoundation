@@ -1,3 +1,4 @@
+import SBJStructuredSemantics
 import Foundation
 
 struct SBJEncodingContext: Sendable {
@@ -109,6 +110,7 @@ struct SBJStructuralEncoder {
     }
     var instructions: String { strategy.instructions }
     func encode(_ schema: SBJProjectedSchema) throws -> SBJEncodedEvidence { try render(schema.encodingNode) }
+    func encodePathOrientation(_ schema: SBJProjectedSchema) throws -> SBJEncodedEvidence { try render(schema.pathOrientationNode) }
     func encode(_ definition: SBJProjectedDataDefinition) throws -> SBJEncodedEvidence {
         try render(definition.encodingNode, compactDataDefinition: true)
     }
@@ -116,6 +118,7 @@ struct SBJStructuralEncoder {
     func encode(_ response: SBJSchemaResponse, projection: SBJStaticSchemaProjection) throws -> SBJEncodedEvidence {
         try render(response.encodingNode(projection: projection, nomenclature: context.nomenclature))
     }
+    func encode(_ response: SBJPathResponse) throws -> SBJEncodedEvidence { try render(response.encodingNode) }
     func encodeReceiptStatus(_ receipt: SBJSchemaExecutionReceipt) throws -> SBJEncodedEvidence {
         try render(receipt.encodingNode(includeDetails: false))
     }

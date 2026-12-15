@@ -1,28 +1,45 @@
+import SBJStructuredSemantics
 import Foundation
 import SBJStructure
 import SBJLocalization
 
 /// Live extension of the static source. One synchronous, main-actor exchange
-/// reads one host revision. Neither the metatype-only source nor projection
-/// receives the document. No inference or mutation is performed here.
+/// observes a host revision. Neither the metatype-only source nor projection
+/// receives the document. No inference is performed here; mutations are
+/// staged on detached candidates and committed only through host authority.
 @MainActor
 final class SBJRuntimeSchemaActor<Root> {
-    private var pending: Pending?
+    /// Only consumer-facing correlation is retained here. The structural
+    /// coordinator owns the candidate, proposal validity and commit lifecycle.
+    private struct PresentedProposal {
+        let evidence: SBJSchemaProposal
+        let pathWrite: PathWrite?
+        let isTransformation: Bool
+    }
+    private struct PathWrite {
+        let path: SBJResolvedKeyPath
+        let target: SBJInstanceAddress
+        let location: [String]
+    }
+    private var presentedProposal: PresentedProposal?
+    private var transaction: SBJStructuralTransaction<Root>
     private var pendingCommand: (proposal: SBJSchemaProposal, request: SBJAICommandRequest)?
     private let commandLifecycle: SBJCommandLifecycle
     var commandAcknowledged: (@MainActor (UUID, SBJAICommandAcknowledgment) -> Void)? { get { commandLifecycle.observer } set { commandLifecycle.observer = newValue } }
-    private var committing = false
-    private struct Pending {
-        let proposal: SBJSchemaProposal
-        let original: Root
-        let candidate: Root
-        let changes: [SBJSchemaChange]
-    }
+    // Coordinate mutually exclusive consumer effects, including external
+    // commands which deliberately do not use the structural coordinator.
+    private var performingEffect = false
     private let source: SBJSchemaActor
     private let host: SBJAIHost<Root>
     private var references: [String: SBJInstanceAddress] = [:]
     private var referenceIDs: [SBJInstanceAddress: String] = [:]
-    private var referenceRevision: SBJDocumentRevision?
+    private var referenceRevision: SBJStructuralDocumentRevision?
+    // No cross-revision continuity contract is available from the host. Keep
+    // bounded grouped evidence rather than expanding every candidate path.
+    private var pathEvidenceRevision: SBJStructuralDocumentRevision?
+    private var pathEvidenceRequired = false
+    private var disclosedPaths: Set<SBJResolvedKeyPath> = []
+    private var disclosedCandidates: [SBJResolutionCandidate] = []
     // A structural work bound, not a model token budget. Never report a
     // complete page or unique selection from a truncated candidate search.
     private let resolutionLimit = 10_000
@@ -31,6 +48,7 @@ final class SBJRuntimeSchemaActor<Root> {
     init(source: SBJSchemaActor, host: SBJAIHost<Root>) {
         self.source = source
         self.host = host
+        transaction = host.transaction(options: source.catalog.options)
         commandLifecycle = SBJCommandLifecycle()
         evidenceByteLimit = 256 * 1024
     }
@@ -38,6 +56,7 @@ final class SBJRuntimeSchemaActor<Root> {
     init(source: SBJSchemaActor, host: SBJAIHost<Root>, evidenceByteLimit: Int) {
         self.source = source
         self.host = host
+        transaction = host.transaction(options: source.catalog.options)
         commandLifecycle = SBJCommandLifecycle()
         self.evidenceByteLimit = evidenceByteLimit
     }
@@ -45,6 +64,7 @@ final class SBJRuntimeSchemaActor<Root> {
     init(source: SBJSchemaActor, host: SBJAIHost<Root>, commandLifecycle: SBJCommandLifecycle) {
         self.source = source
         self.host = host
+        transaction = host.transaction(options: source.catalog.options)
         self.commandLifecycle = commandLifecycle
         evidenceByteLimit = 256 * 1024
     }
@@ -63,7 +83,7 @@ final class SBJRuntimeSchemaActor<Root> {
             referenceRevision = nil
             return .failure(.unavailable)
         }
-        let revision = SBJDocumentRevision(documentID: document.id, revision: document.revision)
+        let revision = document.version
         if referenceRevision != revision {
             references.removeAll()
             referenceIDs.removeAll()
@@ -81,14 +101,171 @@ final class SBJRuntimeSchemaActor<Root> {
             }
         } catch let failure as SBJSchemaFailure {
             return .failure(failure)
+        } catch let error as SBJStructuralTransactionError {
+            if error == .commitIndeterminate { invalidatePathEvidence() }
+            return .failure(schemaFailure(error))
+        } catch is SBJSemanticValueError {
+            return .failure(.resourceLimit)
         } catch {
             return .failure(.validationFailed([.init(address: nil, code: "structuralExecution", description: String(describing: error))]))
         }
     }
 
+    /// All path requests share one authoritative snapshot. Transformation
+    /// staging and commit independently revalidate the host revision.
+    func respond(toPath request: SBJPathRequest) -> SBJPathResponse {
+        guard host.schemaType != nil else { return .failure(.init(path: request.exactPath, reason: .unavailable)) }
+        guard host.supportsRuntimeAccess else { return source.respond(toPath: request) }
+        if request.isTransformationRequest {
+            guard host.mutationEnabled, presentedProposal == nil, pendingCommand == nil, !performingEffect, !transaction.hasIndeterminateCommit else {
+                return .failure(.init(path: request.exactPath, reason: .unauthorized))
+            }
+        }
+        guard let schemaType = host.schemaType,
+              ObjectIdentifier(schemaType) == ObjectIdentifier(source.catalog.rootType),
+              let document = host.readDocument() else {
+            invalidatePathEvidence()
+            return .failure(.init(path: request.exactPath, reason: .unavailable))
+        }
+        let revision = document.version
+        if let previous = pathEvidenceRevision, previous != revision { invalidatePathEvidence() }
+        pathEvidenceRevision = revision
+        let context = Context(document: document, revision: revision)
+        let navigation = SBJPathNavigation(catalog: source.catalog, source: .snapshot(document.content), limit: resolutionLimit)
+        do {
+            switch request {
+            case .resolve(let keys):
+                let result = try SBJPathResolution(navigation: navigation, limits: .standard).resolve(keys)
+                disclosedCandidates.append(contentsOf: result.candidates.filter(\.resolved))
+                disclosedCandidates = Array(disclosedCandidates.suffix(256))
+                return .resolve(result)
+            case .describe(let path):
+                // Root description is the explicit entry into a new document.
+                guard path.components.isEmpty || pathIsCurrent(path) else { throw SBJPathFailure.Reason.stalePath }
+                let description = try navigation.describe(path)
+                remember(description)
+                return .describe(description)
+            case .read(let path):
+                guard pathIsCurrent(path) else { throw SBJPathFailure.Reason.stalePath }
+                let node = try navigation.locate(path)
+                guard node.enumCase == nil else { throw SBJPathFailure.Reason.unsupportedOperation }
+                guard let occurrence = node.occurrence else { throw SBJPathFailure.Reason.unavailable }
+                var budget = SBJRuntimeEvidenceBudget(nodes: resolutionLimit, bytes: evidenceByteLimit)
+                guard let value = try SBJSchemaValue.readBounded(occurrence.value, options: source.catalog.options, budget: &budget) else {
+                    throw SBJPathFailure.Reason.unavailable
+                }
+                rememberRead(path, value: value, ordered: node.declaration.kind == .array)
+                return .read(.init(path: path, content: .value(value)))
+            case .write(let path, let value):
+                guard pathIsCurrent(path) else { throw SBJPathFailure.Reason.stalePath }
+                guard document.allowsEditing else { throw SBJPathFailure.Reason.unauthorized }
+                let node = try navigation.locate(path)
+                guard node.enumCase == nil else { throw SBJPathFailure.Reason.unsupportedOperation }
+                guard let occurrence = node.occurrence else { throw SBJPathFailure.Reason.unavailable }
+                guard let location = occurrence.locationPath, occurrence.isWritable else { throw SBJPathFailure.Reason.unauthorized }
+                let write = PathWrite(path: path, target: address(occurrence, context: context), location: location)
+                return try stagePathWrite(write, value: value, context: context)
+            case .transform(let operations):
+                guard document.allowsEditing else { throw SBJPathFailure.Reason.unauthorized }
+                // After invalidation, supplied targets require current evidence. The semantic
+                // transaction interprets each target in sequential candidate state.
+                guard request.exactPaths.allSatisfy({ pathIsCurrent($0) }) else {
+                    throw SBJPathFailure.Reason.stalePath
+                }
+                return try stagePathTransformations(operations, context: context)
+            }
+        } catch SBJStructuralTransactionError.commitIndeterminate {
+            invalidatePathEvidence()
+            if case .transform = request { return .transform(.init(outcome: .indeterminate)) }
+            guard let path = request.exactPath else { return .failure(.init(path: nil, reason: .unavailable)) }
+            return .write(.init(path: path, outcome: .indeterminate))
+        } catch let failure as SBJPathFailure {
+            return .failure(failure)
+        } catch {
+            return .failure(.init(path: request.exactPath, reason: pathFailure(error)))
+        }
+    }
+
+    private func pathIsCurrent(_ path: SBJResolvedKeyPath) -> Bool {
+        !pathEvidenceRequired || disclosedPaths.contains(path) || disclosedCandidates.contains { $0.containsResolvedPath(path) }
+    }
+
+    private func remember(_ description: SBJPathDescription) {
+        if disclosedPaths.count >= resolutionLimit { disclosedPaths.removeAll() }
+        disclosedPaths.insert(description.path)
+        guard description.complete else { return }
+        let counts = Dictionary(grouping: description.children, by: { $0 }).mapValues(\.count)
+        for key in description.children where counts[key] == 1 {
+            guard disclosedPaths.count < resolutionLimit else { break }
+            disclosedPaths.insert(.init(components: description.path.components + [.key(key)]))
+        }
+    }
+
+    /// Reading an ordered collection discloses its immediate positions, not
+    /// arbitrary descendant paths. Describe a selected member to discover those.
+    private func rememberRead(_ path: SBJResolvedKeyPath, value: SBJSchemaValue, ordered: Bool) {
+        if disclosedPaths.count < resolutionLimit { disclosedPaths.insert(path) }
+        guard ordered, case .array(let members) = value else { return }
+        for index in members.indices {
+            guard disclosedPaths.count < resolutionLimit else { break }
+            disclosedPaths.insert(.init(components: path.components + [.ordinal(index + 1)]))
+        }
+    }
+
+    private func invalidatePathEvidence() {
+        pathEvidenceRevision = nil
+        pathEvidenceRequired = true
+        disclosedPaths.removeAll()
+        disclosedCandidates.removeAll()
+    }
+
+    private func pathFailure(_ error: any Error) -> SBJPathFailure.Reason {
+        if let reason = error as? SBJPathFailure.Reason { return reason }
+        if let failure = error as? SBJPathFailure { return failure.reason }
+        if error is SBJSemanticValueError { return .resourceLimit }
+        if let transactionError = error as? SBJStructuralTransactionError {
+            if transactionError == .changedWithoutRevision { return .stalePath }
+            return pathFailure(schemaFailure(transactionError))
+        }
+        if let validation = error as? SBJValidationError {
+            return .validationFailed([.init(path: nil, code: "invariant", description: validation.message)])
+        }
+        guard let failure = error as? SBJSchemaFailure else {
+            return .validationFailed([.init(path: nil, code: "structuralExecution", description: "The structural operation failed validation.")])
+        }
+        switch failure {
+        case .unknownDeclaration, .unresolvedAddress: return .invalidPath
+        case .ambiguousSelection: return .ambiguousPath
+        case .staleReference, .staleRevision: return .stalePath
+        case .unsupportedOperation: return .unsupportedOperation
+        case .unauthorized: return .unauthorized
+        case .unavailable: return .unavailable
+        case .runtimeState(_, let state): return .runtimeState(state)
+        case .resourceLimit: return .resourceLimit
+        case .commitIndeterminate: return .unavailable
+        case .invalidArgument(_, let type, _): return .invalidValue(expectedType: type)
+        case .validationFailed(let issues):
+            return .validationFailed(issues.map { .init(path: nil, code: $0.code, description: $0.description) })
+        case .invalidSelection, .invalidPagination, .memberRequired:
+            return .validationFailed([.init(path: nil, code: "structuralExecution", description: "The selected operation could not be validated.")])
+        }
+    }
+
+    private func schemaFailure(_ error: SBJStructuralTransactionError) -> SBJSchemaFailure {
+        switch error {
+        case .prohibited, .busy, .unknownProposal: return .unauthorized
+        case .staleRevision(let expected, let actual): return .staleRevision(expected: expected, actual: actual)
+        case .changedWithoutRevision: return .unauthorized
+        case .noObservableChanges: return .invalidSelection("No observable changes")
+        case .indeterminateDifferences: return .unavailable
+        case .unsupportedRoot: return .unsupportedOperation
+        case .commitIndeterminate: return .commitIndeterminate
+        }
+    }
+
     private struct Context {
-        let document: SBJAIDocument<Root>
-        let revision: SBJDocumentRevision
+        let document: SBJStructuralDocument<Root>
+        let revision: SBJStructuralDocumentRevision
     }
 
     private typealias Occurrence = SBJStructuralSemanticOccurrence
@@ -518,7 +695,7 @@ final class SBJRuntimeSchemaActor<Root> {
         }
         guard let structured = context.document.content as? any SBJStructured else { throw SBJSchemaFailure.unsupportedOperation }
         let result = try apply(structured)
-        let actual = host.readDocument().map { SBJDocumentRevision(documentID: $0.id, revision: $0.revision) }
+        let actual = host.readDocument().map { $0.version }
         guard actual == context.revision else {
             throw SBJSchemaFailure.staleRevision(expected: context.revision, actual: actual)
         }
@@ -532,180 +709,341 @@ final class SBJRuntimeSchemaActor<Root> {
 extension SBJRuntimeSchemaActor {
     var pendingReview: SBJAIReview? {
         if let command = pendingCommand { return .init(id: command.request.id, content: .command(command.request)) }
-        return pending.map { review(for: $0.proposal) }
+        return presentedProposal.map { review(for: $0.evidence) }
     }
 
     private func review(for proposal: SBJSchemaProposal) -> SBJAIReview {
         guard case .document(let changes) = proposal.content else { preconditionFailure("Document proposal required") }
+        let counts = Dictionary(grouping: changes, by: \.path).mapValues(\.count)
         return .init(id: proposal.id, content: .document(changes.map {
-            .init(address: String(describing: $0.address.declaration) + " " + $0.address.identityPath.joined(separator: "/"),
-                  before: $0.before.map { String(reflecting: $0) }, after: $0.after.map { String(reflecting: $0) })
+            let label = $0.path.isEmpty ? "Root" : $0.path.joined(separator: " / ")
+            let address = counts[$0.path] == 1 ? label : label + " (" + $0.location.joined(separator: "/") + ")"
+            return .init(address: address, before: $0.before.map { String(reflecting: $0) }, after: $0.after.map { String(reflecting: $0) })
         }))
     }
 
-    func discardProposal() { pending = nil; pendingCommand = nil }
+    func discardProposal() {
+        guard !performingEffect else { return }
+        if let proposal = presentedProposal {
+            _ = try? transaction.resolve(proposal.evidence.id, decision: .reject)
+        }
+        presentedProposal = nil
+        pendingCommand = nil
+    }
 
+    /// Explicit host synchronization invalidates address evidence. The host
+    /// must reconcile an uncertain persistence outcome before synchronizing.
     func invalidateRuntime() {
+        guard !performingEffect else { return }
         discardProposal()
         references.removeAll()
         referenceIDs.removeAll()
         referenceRevision = nil
+        invalidatePathEvidence()
+        if transaction.hasIndeterminateCommit {
+            transaction = host.transaction(options: source.catalog.options)
+        }
     }
 
     func resolveReview(_ id: UUID, decision: SBJAIReviewDecision) throws -> SBJSchemaExecutionReceipt {
-        if !committing, let staged = pendingCommand, staged.request.id == id {
+        guard !performingEffect else { throw SBJSchemaFailure.unauthorized }
+        performingEffect = true
+        defer { performingEffect = false }
+        if let staged = pendingCommand, staged.request.id == id {
             pendingCommand = nil
             if case .reject = decision { return .init(proposalID: id, disposition: .rejected) }
-            committing = true
-            defer { committing = false }
             return try dispatchCommand(staged.request, proposal: staged.proposal)
         }
-        guard !committing, let staged = pending, staged.proposal.id == id else { throw SBJSchemaFailure.unauthorized }
-        pending = nil // Consume before invoking any host code, including failing commits.
-        if case .reject = decision { return .init(proposalID: id, disposition: .rejected) }
-        committing = true
-        defer { committing = false }
-        let current = host.readDocument()
-        let revision = current.map { SBJDocumentRevision(documentID: $0.id, revision: $0.revision) }
-        guard let current, revision == staged.proposal.basedOn else {
-            throw SBJSchemaFailure.staleRevision(expected: staged.proposal.basedOn, actual: revision)
+        guard let presentation = presentedProposal, presentation.evidence.id == id else { throw SBJSchemaFailure.unauthorized }
+        // This is presentation correlation only; the coordinator consumes and
+        // validates the candidate-specific decision, including on failure.
+        presentedProposal = nil
+        do {
+            let receipt = try transaction.resolve(id, decision: decision == .approve ? .approve : .reject)
+            let changes: [SBJSchemaChange]
+            if case .document(let evidence) = presentation.evidence.content { changes = evidence }
+            else { changes = [] }
+            return executionReceipt(receipt, changes: changes, detailsOmitted: false)
+        } catch SBJStructuralTransactionError.commitIndeterminate {
+            invalidatePathEvidence()
+            throw SBJSchemaFailure.commitIndeterminate
+        } catch let error as SBJStructuralTransactionError {
+            throw schemaFailure(error)
         }
-        guard SBJStructuralCompare.equals(current.content, staged.original), current.allowsEditing, host.mutationEnabled,
-              host.authorizeMutation(review(for: staged.proposal)) != .prohibited else { throw SBJSchemaFailure.unauthorized }
-        for operation in staged.proposal.operations {
-            if case .method(let invocation) = operation {
-                guard let method = source.catalog.methods(at: invocation.receiver.declaration).first(where: { $0.definition.identifier == invocation.method }), host.permitsMutation(method) else { throw SBJSchemaFailure.unauthorized }
-            }
-        }
-        try SBJInvariantCheck.validate(staged.candidate, at: .root)
-        try host.commitCandidate(staged.candidate, expected: current)
-        guard let updated = host.readDocument(), updated.id == current.id, updated.revision != current.revision, SBJStructuralCompare.equals(updated.content, staged.candidate) else { throw SBJSchemaFailure.validationFailed([.init(address: nil, code: "commitUnverified", description: "Host accepted commit but resulting document could not be verified. Do not retry automatically.")]) }
-        let actualChanges = try documentChanges(before: staged.original, after: updated.content, revision: staged.proposal.basedOn)
-        return .init(proposalID: id, disposition: .committed(.init(documentID: updated.id, revision: updated.revision)), changes: actualChanges)
     }
 
-    private func stage(_ request: SBJExecutionRequest, context: Context) throws -> SBJExecutionResult {
-        guard pending == nil, pendingCommand == nil, !committing, host.mutationEnabled, context.document.allowsEditing else { throw SBJSchemaFailure.unauthorized }
-        let operations: [SBJExecutionRequest]
-        if case .transaction(let items) = request { operations = items } else { operations = [request] }
-        guard !operations.isEmpty, operations.count <= 64 else { throw SBJSchemaFailure.resourceLimit }
-        let original = try context.document.isolation.snapshot(of: context.document.content)
-        var candidate = try context.document.isolation.snapshot(of: original)
-        var priorTargets: [SBJDeclarationPath] = []
-        var invokedMutationMethod = false
-        for operation in operations {
-            let target: SBJInstanceAddress
-            switch operation {
-            case .value(let address, _), .collection(let address, _): target = address
-            case .method(let invocation): target = invocation.receiver
-            case .transaction: throw SBJSchemaFailure.unsupportedOperation
+    /// Host-owned approval only. No model request can invoke this method.
+    func resolvePathReview(_ id: UUID, decision: SBJAIReviewDecision) -> SBJPathResponse {
+        if let presentation = presentedProposal, presentation.evidence.id == id, presentation.isTransformation {
+            do { return transformationReceipt(try resolveReview(id, decision: decision)) }
+            catch SBJSchemaFailure.commitIndeterminate { return .transform(.init(outcome: .indeterminate)) }
+            catch {
+                let reason = pathFailure(error)
+                if reason == .stalePath { return .transform(.init(outcome: .invalidated)) }
+                return .failure(.init(path: nil, reason: reason))
             }
-            let originalOccurrence = try exact(target, context: context)
-            // A preceding write to a disjoint declaration cannot move or
-            // replace this member through a structural collection operation.
-            // Mutation methods may have indirect effects, so remain conservative.
-            let boundary = target.declaration.firstIndex(where: { step in
-                switch step {
-                case .member, .optionalMember, .enumPayload: true
-                default: false
-                }
-            }).map { Array(target.declaration.prefix($0)) }
-            func touched(_ path: SBJDeclarationPath) -> Bool {
-                invokedMutationMethod || priorTargets.contains { $0.starts(with: path) || path.starts(with: $0) }
-            }
-            if let boundary, touched(boundary) {
-                throw SBJSchemaFailure.invalidSelection("Earlier operation may have changed target identity; resolve in a separate proposal.")
-            }
-            let stagedDocument = SBJAIDocument(id: context.document.id, revision: context.document.revision, content: candidate, isolation: context.document.isolation, allowsEditing: true)
-            let stagedContext = Context(document: stagedDocument, revision: context.revision)
-            let occurrence = try exact(target, context: stagedContext)
-            if !priorTargets.isEmpty, boundary != nil {
-                guard originalOccurrence.locationPath == occurrence.locationPath,
-                      SBJStructuralCompare.equals(originalOccurrence.value, occurrence.value) else {
-                    throw SBJSchemaFailure.invalidSelection("Earlier operation changed the selected member; resolve in a separate proposal.")
-                }
-            }
-            guard occurrence.isWritable, let location = occurrence.locationPath else { throw SBJSchemaFailure.unauthorized }
-            switch operation {
-            case .value(_, let transformation):
-                let replacement = try transformation.applying(to: occurrence.value)
-                candidate = try SBJStructuralMutation.replacing(candidate, at: location[...], with: replacement)
-            case .collection(_, let transformation):
-                if touched(target.declaration) || (!priorTargets.isEmpty && !SBJStructuralCompare.equals(originalOccurrence.value, occurrence.value)) {
-                    switch transformation {
-                    case .remove, .replace, .move, .duplicate, .replaceMember, .removeMember:
-                        throw SBJSchemaFailure.invalidSelection("Earlier operation may have changed collection member identity.")
-                    default: break
-                    }
-                }
-                let replacement = try collectionReplacement(transformation, occurrence: occurrence, context: stagedContext)
-                candidate = try SBJStructuralMutation.replacing(candidate, at: location[...], with: replacement)
-            case .method(let invocation):
-                let methods = source.catalog.methods(at: target.declaration).filter { $0.definition.identifier == invocation.method }
-                guard invocation.intent == .propose, methods.count == 1, let method = methods.first, method.definition.effect == .documentMutation, host.permitsMutation(method), invocation.arguments.count == method.definition.parameters.count else { throw SBJSchemaFailure.unauthorized }
-                let arguments = try zip(invocation.arguments, method.definition.parameters).map { value, parameter in
-                    guard let operand = value.swiftOperand(as: parameter.valueType) else { throw SBJSchemaFailure.unsupportedOperation }; return operand
-                }
-                func invoke<T: SBJStructured>(_ root: T) throws -> Root {
-                    let isolation = SBJStructuralIsolation<T> { value in
-                        guard let typed = value as? Root, let detached = try context.document.isolation.snapshot(of: typed) as? T else { throw SBJSchemaFailure.unsupportedOperation }; return detached
-                    }
-                    let result = try source.catalog.invokingIsolated(method: method, in: root, arguments: arguments, isolation: isolation, options: source.catalog.options) { member in
-                        occurrence.members.contains { $0.declarationPath == member.declarationPath && $0.identity == member.identity && $0.location == member.location }
-                    }
-                    guard let updated = result.receiver as? Root else { throw SBJSchemaFailure.unsupportedOperation }; return updated
-                }
-                guard let root = candidate as? any SBJStructured else { throw SBJSchemaFailure.unsupportedOperation }
-                candidate = try invoke(root)
-                invokedMutationMethod = true
-            case .transaction: throw SBJSchemaFailure.unsupportedOperation
-            }
-            priorTargets.append(target.declaration)
         }
-        try SBJInvariantCheck.validate(candidate, at: .root)
-        let changes = try documentChanges(before: original, after: candidate, revision: context.revision)
-        guard !changes.isEmpty else { throw SBJSchemaFailure.invalidSelection("No observable changes") }
-        let proposal = SBJSchemaProposal(id: UUID(), basedOn: context.revision, content: .document(changes), operations: operations)
-        let policy = host.authorizeMutation(review(for: proposal))
-        guard policy != .prohibited else { throw SBJSchemaFailure.unauthorized }
-        let actual = host.readDocument().map { SBJDocumentRevision(documentID: $0.id, revision: $0.revision) }
-        guard actual == context.revision else { throw SBJSchemaFailure.staleRevision(expected: context.revision, actual: actual) }
-        pending = .init(proposal: proposal, original: original, candidate: candidate, changes: changes)
-        if policy == .automatic { return .receipt(try resolveReview(proposal.id, decision: .approve)) }
-        return .proposal(proposal)
+        guard let presentation = presentedProposal, presentation.evidence.id == id, let write = presentation.pathWrite else {
+            return .failure(.init(path: nil, reason: .unauthorized))
+        }
+        do { return pathReceipt(try resolveReview(id, decision: decision), write: write) }
+        catch SBJSchemaFailure.commitIndeterminate { return .write(.init(path: write.path, outcome: .indeterminate)) }
+        catch {
+            let reason = pathFailure(error)
+            if reason == .stalePath { return .write(.init(path: write.path, outcome: .invalidated)) }
+            return .failure(.init(path: write.path, reason: reason))
+        }
     }
 
-    private func documentChanges(before: Root, after: Root, revision: SBJDocumentRevision) throws -> [SBJSchemaChange] {
-        func differences<T: SBJStructured>(_ old: T) throws -> [SBJStructuralDifference] {
+    private func pathReceipt(_ receipt: SBJSchemaExecutionReceipt, write: PathWrite) -> SBJPathResponse {
+        let outcome: SBJPathWriteResult.Outcome
+        switch receipt.disposition {
+        case .committed(let revision):
+            outcome = .committed(value: readback(write, revision: revision))
+        case .rejected: outcome = .rejected
+        case .invalidated: outcome = .invalidated
+        case .dispatched, .acknowledged: outcome = .indeterminate
+        }
+        return .write(.init(path: write.path, outcome: outcome))
+    }
+
+    /// Read only the previously selected structural occurrence in the verified
+    /// revision. A changed identity or unavailable readback cannot undo commit.
+    private func readback(_ write: PathWrite, revision: SBJStructuralDocumentRevision) -> SBJSchemaValue? {
+        guard let document = host.readDocument(), document.version == revision else { return nil }
+        let result = source.catalog.resolve(in: document.content, path: write.target.declaration, limit: resolutionLimit) { member in
+            write.target.identityPath.contains(member.identity) || write.location.contains(member.location)
+        }
+        let matches = result.occurrences.filter { $0.identityPath == write.target.identityPath && $0.locationPath == write.location }
+        guard !result.truncated, matches.count == 1, let selected = matches.first else { return nil }
+        var budget = SBJRuntimeEvidenceBudget(nodes: resolutionLimit, bytes: evidenceByteLimit)
+        return try? SBJSchemaValue.readBounded(selected.value, options: source.catalog.options, budget: &budget)
+    }
+
+    /// Semantics resolves the exact address on the detached candidate and
+    /// delegates the entire structural transaction to Structure.
+    private func stagePathWrite(_ write: PathWrite, value: SBJSchemaValue, context: Context) throws -> SBJPathResponse {
+        guard presentedProposal == nil, pendingCommand == nil, !performingEffect else { throw SBJPathFailure.Reason.unauthorized }
+        performingEffect = true
+        defer { performingEffect = false }
+        let result = try transaction.stageWrite(path: write.path, value: value, expected: context.revision,
+            catalog: source.catalog, limit: resolutionLimit,
+            valueBudget: .init(nodes: resolutionLimit, bytes: evidenceByteLimit))
+        switch try consume(result, pathWrite: write, isTransformation: false, original: nil) {
+        case .proposal: return .write(.init(path: write.path, outcome: .awaitingReview))
+        case .receipt(let receipt): return pathReceipt(receipt, write: write)
+        case .calculation, .preview: throw SBJPathFailure.Reason.unsupportedOperation
+        }
+    }
+
+    private func stagePathTransformations(_ operations: [SBJSemanticTransformation], context: Context) throws -> SBJPathResponse {
+        guard presentedProposal == nil, pendingCommand == nil, !performingEffect else {
+            throw SBJPathFailure.Reason.unauthorized
+        }
+        performingEffect = true
+        defer { performingEffect = false }
+        let result = try transaction.stageTransformations(operations, expected: context.revision,
+            catalog: source.catalog, limit: resolutionLimit,
+            valueBudget: .init(nodes: resolutionLimit, bytes: evidenceByteLimit))
+        switch try consume(result, pathWrite: nil, isTransformation: true, original: nil) {
+        case .proposal: return .transform(.init(outcome: .awaitingReview))
+        case .receipt(let receipt): return transformationReceipt(receipt)
+        case .calculation, .preview: throw SBJPathFailure.Reason.unsupportedOperation
+        }
+    }
+
+    private func transformationReceipt(_ receipt: SBJSchemaExecutionReceipt) -> SBJPathResponse {
+        let outcome: SBJPathTransformationResult.Outcome
+        switch receipt.disposition {
+        case .committed: outcome = .committed
+        case .rejected: outcome = .rejected
+        case .invalidated: outcome = .invalidated
+        case .dispatched, .acknowledged: outcome = .indeterminate
+        }
+        return .transform(.init(outcome: outcome))
+    }
+
+    /// Adapt authoritative structural outcomes to consumer evidence. A failure
+    /// to encode a committed change is never a failed or retryable commit.
+    private func consume(_ result: SBJStructuralTransactionResult, pathWrite: PathWrite?, isTransformation: Bool, original: Root?) throws -> SBJExecutionResult {
+        switch result {
+        case .awaitingReview(let proposal):
+            do {
+                let changes = try projectChanges(proposal.differences)
+                let evidence = SBJSchemaProposal(id: proposal.id, basedOn: proposal.basedOn, content: .document(changes))
+                presentedProposal = .init(evidence: evidence, pathWrite: pathWrite, isTransformation: isTransformation)
+                return .proposal(evidence)
+            } catch {
+                // Never leave an unpresentable candidate waiting for approval.
+                _ = try transaction.resolve(proposal.id, decision: .reject)
+                throw error
+            }
+        case .receipt(let receipt):
+            var changes: [SBJSchemaChange] = []
+            var omitted = false
+            if case .committed(let revision) = receipt.disposition {
+                if let original, let observed = host.readDocument(), observed.version == revision,
+                   let projected = try? committedChanges(before: original, after: observed.content) {
+                    changes = projected
+                } else { omitted = true }
+            }
+            return .receipt(executionReceipt(receipt, changes: changes, detailsOmitted: omitted))
+        }
+    }
+
+    private func executionReceipt(_ receipt: SBJStructuralTransactionReceipt, changes: [SBJSchemaChange], detailsOmitted: Bool) -> SBJSchemaExecutionReceipt {
+        switch receipt.disposition {
+        case .rejected: return .init(proposalID: receipt.proposalID, disposition: .rejected)
+        case .committed(let version):
+            invalidatePathEvidence()
+            return .init(proposalID: receipt.proposalID, disposition: .committed(version), changes: changes, detailsOmitted: detailsOmitted)
+        }
+    }
+
+    private func projectChanges(_ differences: [SBJStructuralDifference]) throws -> [SBJSchemaChange] {
+        guard differences.count <= resolutionLimit else { throw SBJSchemaFailure.resourceLimit }
+        var budget = SBJRuntimeEvidenceBudget(nodes: resolutionLimit, bytes: evidenceByteLimit)
+        return try differences.map { difference in
+            guard difference.kind != .indeterminate, let occurrence = difference.after ?? difference.before else {
+                throw SBJSchemaFailure.unavailable
+            }
+            func value(_ occurrence: SBJStructuralValueOccurrence?) throws -> SBJSchemaValue? {
+                guard let occurrence else { return nil }
+                guard let value = try SBJSchemaValue.readBounded(occurrence.value, options: source.catalog.options, budget: &budget) else {
+                    throw SBJSchemaFailure.unavailable
+                }
+                return value
+            }
+            let before = try value(difference.before)
+            let after = try value(difference.after)
+            return .init(path: occurrence.displayPath, location: occurrence.locationPath, before: before, after: after)
+        }
+    }
+
+    /// The shared receipt intentionally carries only the verified outcome.
+    /// Legacy automatic execution may additionally project differences from
+    /// its detached witness, but never treat unavailable details as failure.
+    private func committedChanges(before: Root, after: Root) throws -> [SBJSchemaChange] {
+        func structure<T: SBJStructured>(_ old: T) throws -> [SBJStructuralDifference] {
             guard let new = after as? T else { throw SBJSchemaFailure.unsupportedOperation }
             return SBJStructuralDifferences.between(old, new, options: source.catalog.options)
         }
-        guard let root = before as? any SBJStructured else { throw SBJSchemaFailure.unsupportedOperation }
-        let changes = try differences(root)
-        guard changes.count <= resolutionLimit else { throw SBJSchemaFailure.resourceLimit }
-        var budget = SBJRuntimeEvidenceBudget(nodes: resolutionLimit, bytes: evidenceByteLimit)
-        return try changes.map { difference in
-            guard difference.kind != .indeterminate, let occurrence = difference.after ?? difference.before else { throw SBJSchemaFailure.unavailable }
-            let snapshot = difference.after == nil ? before : after
-            // Match the traversal's concrete location to its canonical declaration.
-            var matches: [Occurrence] = []
-            for declaration in source.catalog.declarations {
-                let result = source.catalog.resolve(in: snapshot, path: declaration.path, limit: resolutionLimit) { member in
-                    occurrence.identityPath.contains(member.identity) || occurrence.locationPath.contains(member.location)
-                }
-                guard !result.truncated else { throw SBJSchemaFailure.resourceLimit }
-                matches += result.occurrences.filter { $0.locationPath == occurrence.locationPath && $0.identityPath == occurrence.identityPath && ObjectIdentifier(type(of: $0.value)) == ObjectIdentifier(type(of: occurrence.value)) }
-            }
-            guard matches.count == 1, let resolved = matches.first else { throw SBJSchemaFailure.invalidSelection("Cannot uniquely identify changed declaration") }
-            func value(_ occurrence: SBJStructuralValueOccurrence?) throws -> SBJSchemaValue? {
-                guard let occurrence else { return nil }
-                guard let value = try SBJSchemaValue.readBounded(occurrence.value, options: source.catalog.options, budget: &budget) else { throw SBJSchemaFailure.unavailable }
-                return value
-            }
-            let old = try value(difference.before)
-            let new = try value(difference.after)
-            return .init(address: .init(declaration: resolved.declarationPath, identityPath: resolved.identityPath, observedAt: revision, isPositional: resolved.isPositional), before: old, after: new)
+        func enumeration<T: SBJStructuredEnum>(_ old: T) throws -> [SBJStructuralDifference] {
+            guard let new = after as? T else { throw SBJSchemaFailure.unsupportedOperation }
+            return SBJStructuralDifferences.between(old, new, options: source.catalog.options)
         }
+        let differences: [SBJStructuralDifference]
+        if let root = before as? any SBJStructured { differences = try structure(root) }
+        else if let root = before as? any SBJStructuredEnum { differences = try enumeration(root) }
+        else { throw SBJSchemaFailure.unsupportedOperation }
+        return try projectChanges(differences)
+    }
+
+    private func stage(_ request: SBJExecutionRequest, context: Context) throws -> SBJExecutionResult {
+        guard presentedProposal == nil, pendingCommand == nil, !performingEffect,
+              !transaction.hasIndeterminateCommit, host.mutationEnabled, context.document.allowsEditing else {
+            throw SBJSchemaFailure.unauthorized
+        }
+        let operations: [SBJExecutionRequest]
+        if case .transaction(let items) = request { operations = items } else { operations = [request] }
+        guard !operations.isEmpty, operations.count <= 64 else { throw SBJSchemaFailure.resourceLimit }
+        // Operation-specific permission is rechecked by the structural coordinator
+        // on approval/automatic commit. Do not capture the consumer in its closure.
+        let catalog = source.catalog
+        let host = self.host
+        let authorizeOperation = {
+            operations.allSatisfy { operation in
+                guard case .method(let invocation) = operation else { return true }
+                let methods = catalog.methods(at: invocation.receiver.declaration).filter { $0.definition.identifier == invocation.method }
+                return methods.count == 1 && methods[0].definition.effect == .documentMutation && host.permitsMutation(methods[0])
+            }
+        }
+        performingEffect = true
+        defer { performingEffect = false }
+        // The shared coordinator owns isolation and invariant checking. This
+        // additional witness is only needed by the legacy compound-address
+        // continuity rule and optional automatic-receipt evidence projection.
+        var original: Root?
+        let result = try transaction.stage(expected: context.revision, authorizeOperation: authorizeOperation) { initialCandidate in
+            let before = try context.document.isolation.snapshot(of: initialCandidate)
+            original = before
+            let originalContext = Context(document: .init(id: context.document.id, revision: context.document.revision,
+                content: before, isolation: context.document.isolation, allowsEditing: context.document.allowsEditing), revision: context.revision)
+            var candidate = initialCandidate
+            var priorTargets: [SBJDeclarationPath] = []
+            var invokedMutationMethod = false
+            for operation in operations {
+                let target: SBJInstanceAddress
+                switch operation {
+                case .value(let address, _), .collection(let address, _): target = address
+                case .method(let invocation): target = invocation.receiver
+                case .transaction: throw SBJSchemaFailure.unsupportedOperation
+                }
+                let originalOccurrence = try exact(target, context: originalContext)
+                // A preceding write to a disjoint declaration cannot move or
+                // replace this member through a structural collection operation.
+                // Mutation methods may have indirect effects, so remain conservative.
+                let boundary = target.declaration.firstIndex(where: { step in
+                    switch step {
+                    case .member, .optionalMember, .enumPayload: true
+                    default: false
+                    }
+                }).map { Array(target.declaration.prefix($0)) }
+                func touched(_ path: SBJDeclarationPath) -> Bool {
+                    invokedMutationMethod || priorTargets.contains { $0.starts(with: path) || path.starts(with: $0) }
+                }
+                if let boundary, touched(boundary) {
+                    throw SBJSchemaFailure.invalidSelection("Earlier operation may have changed target identity; resolve in a separate proposal.")
+                }
+                let stagedDocument = SBJStructuralDocument(id: context.document.id, revision: context.document.revision, content: candidate, isolation: context.document.isolation, allowsEditing: true)
+                let stagedContext = Context(document: stagedDocument, revision: context.revision)
+                let occurrence = try exact(target, context: stagedContext)
+                if !priorTargets.isEmpty, boundary != nil {
+                    guard originalOccurrence.locationPath == occurrence.locationPath,
+                          SBJStructuralCompare.equals(originalOccurrence.value, occurrence.value) else {
+                        throw SBJSchemaFailure.invalidSelection("Earlier operation changed the selected member; resolve in a separate proposal.")
+                    }
+                }
+                guard occurrence.isWritable, let location = occurrence.locationPath else { throw SBJSchemaFailure.unauthorized }
+                switch operation {
+                case .value(_, let transformation):
+                    let replacement = try transformation.applying(to: occurrence.value)
+                    candidate = try SBJStructuralMutation.replacing(candidate, at: location[...], with: replacement)
+                case .collection(_, let transformation):
+                    if touched(target.declaration) || (!priorTargets.isEmpty && !SBJStructuralCompare.equals(originalOccurrence.value, occurrence.value)) {
+                        switch transformation {
+                        case .remove, .replace, .move, .duplicate, .replaceMember, .removeMember:
+                            throw SBJSchemaFailure.invalidSelection("Earlier operation may have changed collection member identity.")
+                        default: break
+                        }
+                    }
+                    let replacement = try collectionReplacement(transformation, occurrence: occurrence, context: stagedContext)
+                    candidate = try SBJStructuralMutation.replacing(candidate, at: location[...], with: replacement)
+                case .method(let invocation):
+                    let methods = source.catalog.methods(at: target.declaration).filter { $0.definition.identifier == invocation.method }
+                    guard invocation.intent == .propose, methods.count == 1, let method = methods.first, method.definition.effect == .documentMutation, host.permitsMutation(method), invocation.arguments.count == method.definition.parameters.count else { throw SBJSchemaFailure.unauthorized }
+                    let arguments = try zip(invocation.arguments, method.definition.parameters).map { value, parameter in
+                        guard let operand = value.swiftOperand(as: parameter.valueType) else { throw SBJSchemaFailure.unsupportedOperation }; return operand
+                    }
+                    func invoke<T: SBJStructured>(_ root: T) throws -> Root {
+                        let isolation = SBJStructuralIsolation<T> { value in
+                            guard let typed = value as? Root, let detached = try context.document.isolation.snapshot(of: typed) as? T else { throw SBJSchemaFailure.unsupportedOperation }; return detached
+                        }
+                        let result = try source.catalog.invokingIsolated(method: method, in: root, arguments: arguments, isolation: isolation, options: source.catalog.options) { member in
+                            occurrence.members.contains { $0.declarationPath == member.declarationPath && $0.identity == member.identity && $0.location == member.location }
+                        }
+                        guard let updated = result.receiver as? Root else { throw SBJSchemaFailure.unsupportedOperation }; return updated
+                    }
+                    guard let root = candidate as? any SBJStructured else { throw SBJSchemaFailure.unsupportedOperation }
+                    candidate = try invoke(root)
+                    invokedMutationMethod = true
+                case .transaction: throw SBJSchemaFailure.unsupportedOperation
+                }
+                priorTargets.append(target.declaration)
+            }
+            return candidate
+        }
+        return try consume(result, pathWrite: nil, isTransformation: false, original: original)
     }
 
     private func collectionReplacement(_ transformation: SBJCollectionTransformation, occurrence: Occurrence, context: Context) throws -> Any {
@@ -781,10 +1119,10 @@ private extension SBJValueTransformation {
 
 private extension SBJRuntimeSchemaActor {
     private func stageCommand(_ invocation: SBJMethodInvocation, context: Context) throws -> SBJExecutionResult {
-        guard pending == nil, pendingCommand == nil, !committing, commandLifecycle.canDispatch,
+        guard presentedProposal == nil, pendingCommand == nil, !performingEffect, commandLifecycle.canDispatch,
               let handler = host.commands else { throw SBJSchemaFailure.unauthorized }
-        committing = true
-        defer { committing = false }
+        performingEffect = true
+        defer { performingEffect = false }
         let receiver = try exact(invocation.receiver, context: context)
         let methods = source.catalog.methods(at: receiver.declarationPath).filter { $0.definition.identifier == invocation.method }
         guard methods.count == 1, let method = methods.first, method.definition.effect == .externalCommand,
@@ -818,16 +1156,25 @@ private extension SBJRuntimeSchemaActor {
     func dispatchCommand(_ request: SBJAICommandRequest, proposal: SBJSchemaProposal) throws -> SBJSchemaExecutionReceipt {
         guard let handler = host.commands, host.permitsCommand(request.selection.method), commandLifecycle.canDispatch else { throw SBJSchemaFailure.unauthorized }
         let document = host.readDocument()
-        let revision = document.map { SBJDocumentRevision(documentID: $0.id, revision: $0.revision) }
+        let revision = document.map { $0.version }
         guard let document, revision == proposal.basedOn else { throw SBJSchemaFailure.staleRevision(expected: proposal.basedOn, actual: revision) }
         guard case .command(let command) = proposal.content else { throw SBJSchemaFailure.unsupportedOperation }
         let receiver = try exact(command.receiver, context: .init(document: document, revision: proposal.basedOn))
         guard receiver.locationPath == request.selection.instancePath, receiver.identityPath == request.selection.receiverIdentityPath else { throw SBJSchemaFailure.unauthorized }
         try handler.revalidate(request)
-        let latest = host.readDocument().map { SBJDocumentRevision(documentID: $0.id, revision: $0.revision) }
+        let latest = host.readDocument().map { $0.version }
         guard latest == proposal.basedOn else { throw SBJSchemaFailure.staleRevision(expected: proposal.basedOn, actual: latest) }
         try commandLifecycle.dispatch(request, handler: handler)
         let disposition: SBJExecutionDisposition = commandLifecycle.acknowledgment(for: request.id).map { .acknowledged($0) } ?? .dispatched
         return .init(proposalID: request.id, disposition: disposition)
+    }
+}
+
+private extension SBJPathRequest {
+    var isTransformationRequest: Bool {
+        switch self {
+        case .write, .transform: true
+        case .resolve, .describe, .read: false
+        }
     }
 }

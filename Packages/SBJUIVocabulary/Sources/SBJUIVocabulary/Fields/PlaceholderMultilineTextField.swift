@@ -25,6 +25,7 @@ public struct PlaceholderMultilineTextField<Placeholder: View>: View {
     private let sheetAccessories: @MainActor () -> AnyView
     private let onSheetDismiss: () -> Void
     @State private var nativeFocusRequest = 0
+    @State private var nativeIsFocused = false
     @State private var showSheet = false
     @FocusState private var isFocused: Bool
     @FocusState private var sheetIsFocused: Bool
@@ -143,7 +144,7 @@ public struct PlaceholderMultilineTextField<Placeholder: View>: View {
     private var compactField: some View {
         HStack(alignment: .center, spacing: 4) {
             ZStack(alignment: .topLeading) {
-                SBJNativeMultilineEditor(draft: $text, focusRequest: nativeFocusRequest,
+                SBJNativeMultilineEditor(draft: $text, focused: $nativeIsFocused, focusRequest: nativeFocusRequest,
                                          presentation: presentation, send: onSubmit,
                                          showsVerticalScrollIndicator: numberOfLines > 1)
                     .frame(maxWidth: .infinity)
@@ -160,7 +161,7 @@ public struct PlaceholderMultilineTextField<Placeholder: View>: View {
             SBJSymbolButton(SBJCommonNomenclature.editInSheet) { showSheet = true }
                 .disabled(!canExpand)
         }
-        .sbjMultilineFieldChrome(focused: isFocused, minHeight: nil)
+        .sbjMultilineFieldChrome(focused: nativeIsFocused && isTextEditable, minHeight: nil)
     }
 
     private var compactEditorHeight: CGFloat {

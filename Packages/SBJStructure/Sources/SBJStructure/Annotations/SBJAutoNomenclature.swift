@@ -7,6 +7,7 @@ import SBJLocalization
 /// as well as enum-case nomenclature declarations.
 @freestanding(expression)
 public macro SBJAutoNomenclature(
+    semanticType: String? = nil,
     summary: String? = nil,
     details: String? = nil,
     aliases: [String] = [],

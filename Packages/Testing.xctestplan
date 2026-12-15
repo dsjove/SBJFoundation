@@ -1,18 +1,119 @@
 {
-  "configurations" : [
+  "configurations": [
     {
-      "id" : "906721E6-F35E-4C17-9384-D8303DADDD7C",
-      "name" : "Configuration 1",
-      "options" : {
-
+      "id": "906721E6-F35E-4C17-9384-D8303DADDD7C",
+      "name": "Configuration 1",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {},
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:Packages/SBJCamera",
+        "identifier": "SBJCameraTests",
+        "name": "SBJCameraTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SBJDocuments",
+        "identifier": "SBJDocumentsTests",
+        "name": "SBJDocumentsTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SBJFileResources",
+        "identifier": "SBJFileResourcesTests",
+        "name": "SBJFileResourcesTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SBJHelp",
+        "identifier": "SBJHelpTests",
+        "name": "SBJHelpTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SBJImaging",
+        "identifier": "SBJImagingTests",
+        "name": "SBJImagingTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SBJLayout",
+        "identifier": "SBJLayoutTests",
+        "name": "SBJLayoutTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SBJLocalization",
+        "identifier": "SBJLocalizationTests",
+        "name": "SBJLocalizationTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SBJLocation",
+        "identifier": "SBJLocationTests",
+        "name": "SBJLocationTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SBJStructure",
+        "identifier": "SBJStructureTests",
+        "name": "SBJStructureTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SBJStructuredAI",
+        "identifier": "SBJStructuredAITests",
+        "name": "SBJStructuredAITests"
+      },
+      "enabled": false
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SBJStructuredEditor",
+        "identifier": "SBJStructuredEditorTests",
+        "name": "SBJStructuredEditorTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SBJStructuredReport",
+        "identifier": "SBJStructuredReportTests",
+        "name": "SBJStructuredReportTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SBJStructuredSemantics",
+        "identifier": "SBJStructuredSemanticsTests",
+        "name": "SBJStructuredSemanticsTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SBJTags",
+        "identifier": "SBJTagsTests",
+        "name": "SBJTagsTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Packages/SBJUIVocabulary",
+        "identifier": "SBJUIVocabularyTests",
+        "name": "SBJUIVocabularyTests"
       }
     }
   ],
-  "defaultOptions" : {
-
-  },
-  "testTargets" : [
-
-  ],
-  "version" : 1
+  "version": 1
 }

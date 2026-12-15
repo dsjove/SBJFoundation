@@ -55,3 +55,7 @@ while containing no meaningful information for the user. Primitive and container
 
 Context-sensitive naming and layered vocabularies remain future capabilities;
 the existing nomenclature APIs do not provide an automatic localized resolver.
+
+## Semantic type
+
+`SBJNomenclature.semanticType` is the domain kind, independent of the contextual title. A type supplies its single-sourced defaults through `SBJNomenclatureProviding.nomenclature`; the default implementation permits a type to omit an explicit descriptor. `SBJNomenclatureResolver.resolve(_:for:)` merges explicit property attributes over explicit type attributes and derives a readable nominal type name for missing semantic type on participating types. Unannotated primitives do not acquire invented meaning. Optional wrappers inherit owned meaning; array, dictionary-value and set wrappers inherit owned meaning without replacing the owning property's title or explicit accessibility overrides with the member's. Explicit domain labels override generated labels.

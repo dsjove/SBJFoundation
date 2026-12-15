@@ -1,3 +1,4 @@
+import SBJStructuredSemantics
 enum SBJSelectionRequest: Sendable {
     case enumerate(SBJInstanceAddress, page: SBJSchemaPageRequest)
     case resolve(SBJStructuralSelection, page: SBJSchemaPageRequest)

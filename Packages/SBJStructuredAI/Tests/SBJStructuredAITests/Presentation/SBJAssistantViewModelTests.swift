@@ -12,6 +12,48 @@ struct SBJAssistantViewModelTests {
         throw SBJAIError.operationInProgress
     }
 
+    @Test func promptHistoryAndConversationFilter() async throws {
+        let provider = ControlledProvider()
+        let assistant = SBJAssistant<Void>(host: .init(read: { nil }), configuration: .init(model: .provider(provider)))
+        let manager = SBJAssistantViewModel(assistant: assistant)
+        await manager.prepare()
+        for prompt in ["First question", "Second question"] {
+            manager.draft = prompt
+            manager.send()
+            try await waitUntil { !manager.isResponding }
+        }
+        manager.draft = "unfinished"
+        manager.recallPreviousPrompt()
+        #expect(manager.draft == "Second question")
+        manager.recallPreviousPrompt()
+        #expect(manager.draft == "First question")
+        #expect(!manager.canRecallPreviousPrompt)
+        manager.recallNextPrompt()
+        #expect(manager.draft == "Second question")
+        manager.recallNextPrompt()
+        #expect(manager.draft == "unfinished")
+        #expect(!manager.canRecallNextPrompt)
+        manager.recallPreviousPrompt()
+        manager.draft = "edited recall"
+        #expect(!manager.canRecallNextPrompt)
+        manager.recallPreviousPrompt()
+        manager.recallNextPrompt()
+        #expect(manager.draft == "edited recall")
+        let original = manager.messages.map(\.id)
+        #expect(manager.matchingMessages(" FIRST ").map(\.text) == ["First question"])
+        #expect(manager.matchingMessages(" ").map(\.id) == original)
+        #expect(manager.matchingMessages("not in conversation").isEmpty)
+        #expect(manager.messages.map(\.id) == original)
+        let audit = manager.audit()
+        let matching = audit.matchingEvents("first question")
+        #expect(!matching.isEmpty)
+        #expect(matching.allSatisfy { $0.payload.localizedStandardContains("first question") })
+        #expect(audit.matchingEvents("").map(\.id) == audit.events.map(\.id))
+        manager.reset()
+        #expect(!manager.canRecallPreviousPrompt)
+        #expect(!manager.canRecallNextPrompt)
+    }
+
     @Test func sharedPresentationSubmitsOnceAndResets() async throws {
         let provider = ControlledProvider()
         let assistant = SBJAssistant<Void>(host: .init(read: { nil }), configuration: .init(model: .provider(provider)))

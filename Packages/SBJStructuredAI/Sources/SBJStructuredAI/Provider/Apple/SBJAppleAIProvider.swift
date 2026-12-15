@@ -52,7 +52,6 @@ struct SBJAppleAIProvider: SBJAIProvider {
 
     func makeSession(configuration: SBJAIProviderSessionConfiguration) async throws -> any SBJAIProviderSession {
         try Task.checkCancellation()
-        guard !SBJPathToolPrototype.matches(configuration.tools) else { throw SBJAIError.notImplemented }
         let relay = SBJNativeToolRelay()
         let registered = try SBJNativeTools(definitions: configuration.tools, relay: relay)
         let guided = configuration.communication == .guided && !registered.isEmpty

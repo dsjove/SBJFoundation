@@ -1,3 +1,4 @@
+import SBJStructuredSemantics
 import SBJStructure
 
 /// Pagination is a structural argument, independent of provider budgets.

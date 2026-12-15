@@ -21,8 +21,10 @@ struct Note {
 - [Architecture](Documentation/Architecture.md)
 - [API reference](Documentation/APIReference.md)
 
-- [Semantic structural discovery](Documentation/SemanticStructure.md)
+- [Semantic structural discovery](../SBJStructuredSemantics/Documentation/SemanticStructure.md)
 
 - [Structural methods: discovery and invocation](Documentation/StructuralMethods.md)
 
 - [Structural isolation and resulting changes](Documentation/StructuralIsolation.md)
+
+- [Structural document transactions](Documentation/StructuralTransactions.md)

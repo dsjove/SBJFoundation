@@ -146,13 +146,13 @@ private struct StructuredAssistantPlayground: View {
                     live.simulatedPrints += copies[0]
                     completion(.executed("Simulated \(copies[0]) printed copies; no physical printer contacted."))
                 }, requiresReview: { _ in commandReview }) : nil
-            let policy: SBJAIMutationAuthorization = access == .automaticMutations ? .automatic : .review
+            let policy: SBJStructuralMutationAuthorization = access == .automaticMutations ? .automatic : .review
             if access == .readOnly {
                 host = .init(read: { .init(id: "shared-recipe", revision: live.revision, content: live.content) })
             } else {
                 let commit: SBJAIHost<SBJStructureSampleModel>.Commit?
                 if editable {
-                    commit = { @MainActor (candidate: SBJStructureSampleModel, expected: SBJAIDocument<SBJStructureSampleModel>) throws -> Void in
+                    commit = { @MainActor (candidate: SBJStructureSampleModel, expected: SBJStructuralDocument<SBJStructureSampleModel>) throws -> Void in
                         guard expected.id == "shared-recipe", expected.revision == live.revision else { throw SBJAIError.operationInProgress }
                         live.content = candidate
                         live.revision += 1

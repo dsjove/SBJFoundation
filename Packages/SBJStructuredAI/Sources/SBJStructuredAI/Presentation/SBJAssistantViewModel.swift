@@ -10,6 +10,34 @@ public final class SBJAssistantViewModel<Root> {
     public let vocabulary: SBJAssistantVocabulary
     @ObservationIgnored private let displayError: @MainActor (String) -> String
     public var draft = ""
+    private var promptHistory = SBJAssistantPromptHistory()
+
+    private var submittedPrompts: [String] { messages.filter { $0.role == .user }.map(\.text) }
+    public var canRecallPreviousPrompt: Bool {
+        canEdit && promptHistory.canPrevious(draft: draft, prompts: submittedPrompts)
+    }
+    public var canRecallNextPrompt: Bool {
+        canEdit && promptHistory.canNext(draft: draft, prompts: submittedPrompts)
+    }
+    public func recallPreviousPrompt() {
+        guard canRecallPreviousPrompt else { return }
+        let prompts = submittedPrompts
+        let currentDraft = draft
+        if let value = promptHistory.previous(draft: currentDraft, prompts: prompts) { draft = value }
+    }
+    public func recallNextPrompt() {
+        guard canRecallNextPrompt else { return }
+        let prompts = submittedPrompts
+        let currentDraft = draft
+        if let value = promptHistory.next(draft: currentDraft, prompts: prompts) { draft = value }
+    }
+
+    /// Search displayed completed messages without altering the conversation.
+    public func matchingMessages(_ query: String) -> [SBJAssistantMessage] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return messages }
+        return messages.filter { displayText(for: $0).localizedStandardContains(query) }
+    }
     private var submissionID: UUID?
     @ObservationIgnored private var submission: Task<Void, Never>?
     @ObservationIgnored private let speechInput: (any SBJSpeechInput)?
@@ -176,6 +204,7 @@ public final class SBJAssistantViewModel<Root> {
         guard canSend else { return }
         stopSpeaking()
         let expression = draft
+        promptHistory = .init()
         draft = ""
         let id = UUID()
         submissionID = id
@@ -209,7 +238,7 @@ public final class SBJAssistantViewModel<Root> {
 
     public func reset() {
         stop()
-        do { try assistant.reset(); draft = "" }
+        do { try assistant.reset(); promptHistory = .init(); draft = "" }
         catch { showError(error) }
     }
 

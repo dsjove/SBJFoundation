@@ -62,7 +62,7 @@ public struct SBJDefinitionCase {
     public let declarationIndex: Int
 
     public var primaryName: String {
-        SBJStructuralSemanticCase(sourceName: swiftIdentifier, nomenclature: info).primaryName
+        SBJNomenclature.resolvedTitle(info, fallback: swiftIdentifier.uncamelCased)
     }
     public var title: String { primaryName }
 }

@@ -69,20 +69,7 @@ struct SBJRecipeIsolationTests {
         #expect(SBJStructuralDifferences.between(recipe, result.receiver, options: .all).isEmpty)
     }
 
-    @Test func isolatedNestedMethodUsesExactMemberAndReportsItsResult() throws {
-        let recipe = SBJStructureSampleModel()
-        let catalog = SBJStructuralSemanticCatalog(type: SBJStructureSampleModel.self)
-        let owner: [SBJStructuralSemanticStep] = [.property("pantryByID"), .member, .dictionaryValue]
-        let method = try #require(catalog.methods(at: owner).first { $0.definition.sourceName == "scaleQuantity" })
-        let result = try catalog.invokingIsolated(method: method, in: recipe, arguments: [Decimal(3)],
-            isolation: .valueSemantic, options: .all) { $0.dictionaryKey as? String == "stock-002" }
-        #expect(recipe.pantryByID["stock-002"]?.quantity == 2)
-        #expect(result.receiver.pantryByID["stock-002"]?.quantity == 6)
-        #expect(result.receiver.pantryByID["stock-001"]?.quantity == 1)
-        #expect(result.differences.count == 1)
-        #expect(result.differences.first?.identityPath.first == "property:pantryByID")
-        #expect(result.differences.first?.identityPath.last == "property:quantity")
-    }
+
 
     @Test func atomicAndAssociatedEnumRootsAreComparable() {
         let volume = UnitValue<VolumeUnit>(1, unit: .cup)

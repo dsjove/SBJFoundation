@@ -1,3 +1,4 @@
+import SBJStructuredSemantics
 import Foundation
 import SBJStructure
 
@@ -102,7 +103,9 @@ struct SBJCalculationEvidence: Sendable {
 }
 
 struct SBJSchemaChange: Sendable {
-    let address: SBJInstanceAddress
+    /// Descriptive change evidence, never an executable address.
+    let path: [String]
+    let location: [String]
     let before: SBJSchemaValue?
     let after: SBJSchemaValue?
 }
@@ -110,9 +113,8 @@ struct SBJSchemaChange: Sendable {
 /// An actor-owned candidate identity, not an authorization or an execution.
 struct SBJSchemaProposal: Sendable {
     let id: UUID
-    let basedOn: SBJDocumentRevision
+    let basedOn: SBJStructuralDocumentRevision
     let content: Content
-    var operations: [SBJExecutionRequest] = []
 
     enum Content: Sendable {
         case document([SBJSchemaChange])
@@ -130,7 +132,7 @@ struct SBJSchemaCommandCandidate: Sendable {
 }
 
 enum SBJExecutionDisposition: Sendable {
-    case committed(SBJDocumentRevision)
+    case committed(SBJStructuralDocumentRevision)
     case rejected
     case invalidated
     case dispatched
@@ -141,6 +143,7 @@ struct SBJSchemaExecutionReceipt: Sendable {
     let proposalID: UUID
     let disposition: SBJExecutionDisposition
     var changes: [SBJSchemaChange] = []
+    var detailsOmitted = false
 }
 
 enum SBJExecutionResult: Sendable {

@@ -1,3 +1,4 @@
+import SBJStructuredSemantics
 import SBJLocalization
 import SBJStructure
 
@@ -88,16 +89,20 @@ enum SBJStaticProjectionError: Error, Equatable {
 /// to the future communication layer; it may request and measure candidates
 /// from this same implementation without changing the actor or the encoder.
 struct SBJStaticSchemaProjection {
+    private let catalog: SBJStructuralSemanticCatalog
     private let records: [SBJDeclarationRecord]
     private let byID: [SBJDeclarationID: SBJDeclarationRecord]
 
     init(source: SBJSchemaActor) {
+        catalog = source.catalog
         let records = source.staticRecords
         self.records = records
         byID = Dictionary(uniqueKeysWithValues: records.map { ($0.id, $0) })
     }
 
-    var staticDeclarations: [SBJStructuralSemanticDeclaration] { records.map(\.declaration) }
+    func dataDefinition(options: SBJDataDefinitionOptions) -> SBJProjectedDataDefinition {
+        catalog.dataDefinition(options: options)
+    }
 
     func project(schema: SBJAIInitialSchema, nomenclature: SBJAINomenclatureDisclosure) throws -> SBJProjectedSchema {
         guard schema != .automatic, nomenclature != .automatic else {

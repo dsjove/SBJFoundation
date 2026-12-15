@@ -15,6 +15,7 @@ public struct SBJAssistantAuditView: View {
     private let onClose: (@MainActor () -> Void)?
     private let onReset: (@MainActor () -> Void)?
     @State private var confirmsReset = false
+    @State private var query = ""
     @Environment(\.dismiss) private var dismiss
 
     public init(audit: SBJAIAudit, vocabulary: SBJAssistantVocabulary = .init(), onClose: (@MainActor () -> Void)? = nil, onReset: (@MainActor () -> Void)? = nil) {
@@ -25,27 +26,46 @@ public struct SBJAssistantAuditView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-                .background(.background)
-                .zIndex(1)
-            Divider()
-            // Audit payloads can be very tall. Keep scroll interaction inside
-            // the viewport, without selectable-text gestures or List row hosts
-            // competing with the sheet header's controls.
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(audit.events) { event in
-                        eventRow(event)
-                        Divider()
+        ScrollViewReader { proxy in
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                    .background(.background)
+                    .zIndex(1)
+                #if !os(watchOS) && !os(tvOS)
+                HStack {
+                    TextField(vocabulary.searchAudit.title, text: $query).textFieldStyle(.roundedBorder)
+                    SBJAssistantSymbolButton(vocabulary.firstAuditEvent) {
+                        if let first = audit.matchingEvents(query).first { proxy.scrollTo(first.id, anchor: .top) }
+                    }.disabled(audit.matchingEvents(query).isEmpty)
+                    SBJAssistantSymbolButton(vocabulary.lastAuditEvent) {
+                        if let last = audit.matchingEvents(query).last { proxy.scrollTo(last.id, anchor: .bottom) }
+                    }.disabled(audit.matchingEvents(query).isEmpty)
+                }.padding(.horizontal).padding(.bottom, 8)
+                #endif
+                Divider()
+                // Audit payloads can be very tall. Keep scroll interaction inside
+                // the viewport, without selectable-text gestures or List row hosts
+                // competing with the sheet header's controls.
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        let matches = audit.matchingEvents(query)
+                        if matches.isEmpty && !query.isEmpty {
+                            Text(vocabulary.noSearchResults.title).foregroundStyle(.secondary).padding()
+                        }
+                        ForEach(matches) { event in
+                            eventRow(event).id(event.id)
+                            Divider()
+                        }
                     }
+                    .padding(.horizontal)
                 }
-                .padding(.horizontal)
+                .scrollIndicators(.visible)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+                .onChange(of: query) { _, _ in
+                    if let first = audit.matchingEvents(query).first { proxy.scrollTo(first.id, anchor: .top) }
+                }
             }
-            .scrollIndicators(.visible)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipped()
-            .contentShape(Rectangle())
         }
         .alert(vocabulary.resetConfirmationTitle.title, isPresented: $confirmsReset) {
             Button(vocabulary.newSession.title, role: .destructive) {
@@ -72,8 +92,8 @@ public struct SBJAssistantAuditView: View {
                     }
                 }
                 .buttonStyle(.borderless)
-                Button(vocabulary.done.title, action: close)
-                    .buttonStyle(.borderedProminent)
+                SBJAssistantSymbolButton(vocabulary.done, action: close)
+                    .buttonStyle(.borderless)
                     .accessibilityIdentifier("SBJAssistantAudit.Done")
                     #if os(macOS) || os(iOS) || os(visionOS)
                     .keyboardShortcut(.cancelAction)
@@ -124,9 +144,6 @@ public struct SBJAssistantAuditView: View {
     #endif
 
     private func close() {
-        #if DEBUG
-        print("SBJStructuredAI: audit close invoked (explicit callback: \(onClose != nil))")
-        #endif
         if let onClose { onClose() } else { dismiss() }
     }
 

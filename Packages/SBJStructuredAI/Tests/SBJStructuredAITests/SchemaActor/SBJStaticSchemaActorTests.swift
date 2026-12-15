@@ -1,4 +1,5 @@
 #if DEBUG
+import SBJStructuredSemantics
 import SBJStructure
 import Testing
 @testable import SBJStructuredAI

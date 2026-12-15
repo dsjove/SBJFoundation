@@ -8,6 +8,19 @@ import AppKit
 @MainActor
 final class SBJCommandTextView: NSTextView {
     var send: (() -> Void)?
+    var focusChanged: ((Bool) -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        if accepted { focusChanged?(true) }
+        return accepted
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let accepted = super.resignFirstResponder()
+        if accepted { focusChanged?(false) }
+        return accepted
+    }
 
     override func keyDown(with event: NSEvent) {
         let modifiers = event.modifierFlags.intersection([.shift, .control, .option, .command])
@@ -26,14 +39,16 @@ final class SBJCommandTextView: NSTextView {
 @MainActor
 struct SBJNativeMultilineEditor: NSViewRepresentable {
     @Binding var draft: String
+    @Binding var focused: Bool
     let focusRequest: Int
     let send: (() -> Void)?
     let presentation: SBJStringPresentationValue
     private let showsVerticalScrollIndicator: Bool
     @Environment(\.isEnabled) private var isEnabled
 
-    init(draft: Binding<String>, focusRequest: Int, presentation: SBJStringPresentationValue, send: (() -> Void)?, showsVerticalScrollIndicator: Bool) {
+    init(draft: Binding<String>, focused: Binding<Bool>, focusRequest: Int, presentation: SBJStringPresentationValue, send: (() -> Void)?, showsVerticalScrollIndicator: Bool) {
         _draft = draft
+        _focused = focused
         self.focusRequest = focusRequest
         self.send = send
         self.presentation = presentation
@@ -47,6 +62,10 @@ struct SBJNativeMultilineEditor: NSViewRepresentable {
         init(_ parent: SBJNativeMultilineEditor) {
             self.parent = parent
             focusRequest = parent.focusRequest
+        }
+        func reportFocus(_ value: Bool) {
+            // A focus request may be fulfilled during updateNSView.
+            Task { @MainActor [weak self] in self?.parent.focused = value }
         }
         func textDidChange(_ notification: Notification) {
             guard let editor = notification.object as? NSTextView else { return }
@@ -63,6 +82,7 @@ struct SBJNativeMultilineEditor: NSViewRepresentable {
         scroll.autohidesScrollers = true
         let editor = SBJCommandTextView(frame: scroll.contentView.bounds)
         editor.delegate = context.coordinator
+        editor.focusChanged = { [weak coordinator = context.coordinator] value in coordinator?.reportFocus(value) }
         editor.isRichText = false
         editor.allowsUndo = true
         editor.drawsBackground = false
@@ -144,14 +164,16 @@ final class SBJCommandTextView: UITextView {
 @MainActor
 struct SBJNativeMultilineEditor: UIViewRepresentable {
     @Binding var draft: String
+    @Binding var focused: Bool
     let focusRequest: Int
     let send: (() -> Void)?
     let presentation: SBJStringPresentationValue
     private let showsVerticalScrollIndicator: Bool
     @Environment(\.isEnabled) private var isEnabled
 
-    init(draft: Binding<String>, focusRequest: Int, presentation: SBJStringPresentationValue, send: (() -> Void)?, showsVerticalScrollIndicator: Bool) {
+    init(draft: Binding<String>, focused: Binding<Bool>, focusRequest: Int, presentation: SBJStringPresentationValue, send: (() -> Void)?, showsVerticalScrollIndicator: Bool) {
         _draft = draft
+        _focused = focused
         self.focusRequest = focusRequest
         self.send = send
         self.presentation = presentation
@@ -165,6 +187,11 @@ struct SBJNativeMultilineEditor: UIViewRepresentable {
         init(_ parent: SBJNativeMultilineEditor) {
             self.parent = parent
             focusRequest = parent.focusRequest
+        }
+        func textViewDidBeginEditing(_ textView: UITextView) { reportFocus(true) }
+        func textViewDidEndEditing(_ textView: UITextView) { reportFocus(false) }
+        private func reportFocus(_ value: Bool) {
+            Task { @MainActor [weak self] in self?.parent.focused = value }
         }
         func textViewDidChange(_ textView: UITextView) { parent.draft = textView.text }
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {

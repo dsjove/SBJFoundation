@@ -18,6 +18,7 @@ let package = Package(
     dependencies: [
         .package(path: "../SBJLocalization"),
         .package(path: "../SBJStructure"),
+        .package(path: "../SBJStructuredSemantics"),
         .package(path: "../SBJUIVocabulary"),
         // Disabled: coreai-models requires iOS/macOS 27 deployment targets.
         // Revisit SwiftPM compatibility and pin a reviewed revision before enabling.
@@ -29,17 +30,20 @@ let package = Package(
                      condition: .when(platforms: [.macOS, .macCatalyst, .iOS, .visionOS])),
             .product(name: "SBJLocalization", package: "SBJLocalization"),
             .product(name: "SBJStructure", package: "SBJStructure"),
+            .product(name: "SBJStructuredSemantics", package: "SBJStructuredSemantics"),
             // .product(name: "CoreAILM", package: "coreai-models", condition: .when(platforms: [.iOS, .macOS])),
         ]),
         .target(name: "SBJStructuredAIPlaygrounds", dependencies: [
             "SBJStructuredAI",
             .product(name: "SBJLocalization", package: "SBJLocalization"),
             .product(name: "SBJStructure", package: "SBJStructure"),
+            .product(name: "SBJStructuredSemantics", package: "SBJStructuredSemantics"),
         ], path: "Playgrounds"),
         .testTarget(name: "SBJStructuredAITests", dependencies: [
             "SBJStructuredAI",
             .product(name: "SBJLocalization", package: "SBJLocalization"),
             .product(name: "SBJStructure", package: "SBJStructure"),
+            .product(name: "SBJStructuredSemantics", package: "SBJStructuredSemantics"),
         ]),
     ]
 )

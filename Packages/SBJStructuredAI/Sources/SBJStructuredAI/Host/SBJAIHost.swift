@@ -1,42 +1,13 @@
+import SBJStructuredSemantics
 import SBJStructure
 
-/// Host-owned document state. Revisions must change whenever relevant content changes.
-public struct SBJAIDocument<Root> {
-    public let id: String
-    public let revision: Int
-    public let content: Root
-    public let isolation: SBJStructuralIsolation<Root>
-    public let allowsEditing: Bool
-
-    public init(id: String, revision: Int, content: Root,
-                isolation: SBJStructuralIsolation<Root>, allowsEditing: Bool) {
-        self.id = id
-        self.revision = revision
-        self.content = content
-        self.isolation = isolation
-        self.allowsEditing = allowsEditing
-    }
-
-    /// A live read-only document. No detached invocation or mutation is permitted.
-    public init(id: String, revision: Int, content: Root) {
-        self.init(id: id, revision: revision, content: content,
-                  isolation: SBJStructuralIsolation<Root> { _ in throw SBJSchemaFailure.unauthorized },
-                  allowsEditing: false)
-    }
-
-}
-
 /// Application Information Source configuration. A type-only host has no live
-/// access or execution capability. A live host must atomically compare the
-/// expected document and commit, or throw. Persistence belongs to the host.
-public enum SBJAIMutationAuthorization: Sendable, Equatable {
-    case prohibited, review, automatic
-}
-
+/// access or execution capability. Document policy and atomic persistence are
+/// supplied through the structural transaction contracts.
 @MainActor
 public struct SBJAIHost<Root> {
-    public typealias Read = @MainActor () -> SBJAIDocument<Root>?
-    public typealias Commit = @MainActor (Root, SBJAIDocument<Root>) throws -> Void
+    public typealias Read = @MainActor () -> SBJStructuralDocument<Root>?
+    public typealias Commit = @MainActor (Root, SBJStructuralDocument<Root>) throws -> Void
 
     /// Side-effect-free permission to propose or invoke a declared method.
     /// External commands additionally require a dispatch contract and host-selected review policy.
@@ -51,16 +22,23 @@ public struct SBJAIHost<Root> {
     let schemaType: Root.Type?
     var supportsRuntimeAccess: Bool { read != nil }
     private let commit: Commit?
-    private let mutationAuthorization: @MainActor (SBJAIReview?) -> SBJAIMutationAuthorization
+    private let mutationAuthorization: @MainActor (SBJStructuralTransactionProposal?) -> SBJStructuralMutationAuthorization
     var mutationEnabled: Bool { supportsCommit && mutationAuthorization(nil) != .prohibited }
-    func authorizeMutation(_ review: SBJAIReview) -> SBJAIMutationAuthorization { mutationAuthorization(review) }
     func permitsMutation(_ method: SBJStructuralSemanticMethod) -> Bool { authorizeMethod(method, .documentMutation) }
-    func commitCandidate(_ candidate: Root, expected: SBJAIDocument<Root>) throws {
-        guard let commit else { throw SBJSchemaFailure.unauthorized }; try commit(candidate, expected)
+    /// The coordinator and these synchronous callbacks are confined to the
+    /// Schema Actor's MainActor isolation domain. The host retains authority.
+    func transaction(options: SBJTraversalOptions) -> SBJStructuralTransaction<Root> {
+        let reader = read
+        let authorizer = mutationAuthorization
+        let writer: SBJStructuralTransactionHost<Root>.Commit? = commit.map { commit in
+            { candidate, expected in try commit(candidate, expected) }
+        }
+        return .init(host: .init(read: { reader?() }, commit: writer,
+                                 authorize: { authorizer($0) }), options: options)
     }
     var supportsCommit: Bool { commit != nil }
 
-    func readDocument() -> SBJAIDocument<Root>? { read?() }
+    func readDocument() -> SBJStructuralDocument<Root>? { read?() }
 
     func permitsCalculation(_ method: SBJStructuralSemanticMethod) -> Bool {
         authorizeMethod(method, .calculation)
@@ -69,7 +47,7 @@ public struct SBJAIHost<Root> {
     public init(read: @escaping Read, commit: Commit? = nil,
                 authorizeMethod: @escaping AuthorizeMethod = { _, _ in false },
                 commands: SBJAICommandHandler? = nil,
-                mutationAuthorization: @escaping @MainActor (SBJAIReview?) -> SBJAIMutationAuthorization = { _ in .review }) {
+                mutationAuthorization: @escaping @MainActor (SBJStructuralTransactionProposal?) -> SBJStructuralMutationAuthorization = { _ in .review }) {
         self.mutationAuthorization = mutationAuthorization
         schemaType = Root.self
         self.commands = commands

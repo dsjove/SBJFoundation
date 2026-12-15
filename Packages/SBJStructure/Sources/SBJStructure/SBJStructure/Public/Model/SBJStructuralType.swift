@@ -5,7 +5,7 @@ import SBJLocalization
 public enum SBJStructuralType {
     /// The declared type's presentation name; type identity remains the metatype.
     public static func primaryName(of type: Any.Type) -> String {
-        let info = (type as? any SBJNomenclatureProviding.Type)?.nomenclature
+        let info = SBJNomenclatureResolver.resolve(nil, for: type)
         let name = String(describing: type)
         return SBJNomenclature.resolvedTitle(info, fallback: name.uncamelCased)
     }

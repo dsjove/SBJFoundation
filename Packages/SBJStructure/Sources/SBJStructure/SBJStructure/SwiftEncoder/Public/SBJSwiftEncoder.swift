@@ -80,6 +80,13 @@ public struct SBJSwiftArgument {
 /// Exports populated `@SBJStructure` values as reconstructable Swift source.
 ///
 /// Formatting is kept independent of initializer selection and reconstruction.
+///
+/// Future design review: the encoder's package ownership is intentionally open.
+/// SBJStructured currently requires SBJSwiftExpressionRepresentable, which takes
+/// this concrete encoder. Before moving source formatting to a reporting or
+/// encoding layer, separate shared construction metadata from formatting and
+/// review the typed runtime construction contract. Do not make SBJStructure
+/// depend on SBJStructuredSemantics or a report consumer.
 public struct SBJSwiftEncoder {
     public init() {}
 

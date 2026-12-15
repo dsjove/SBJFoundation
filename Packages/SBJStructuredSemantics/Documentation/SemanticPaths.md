@@ -1,0 +1,15 @@
+# Semantic paths
+
+`SBJResolvedKeyPath` is an ordered exact path relative to the connected root; `[]` denotes the root. `SBJPathNavigation` validates each component, supports static or supplied snapshot navigation, and describes immediate children and nomenclature. Exact navigation never substitutes approximate names. Ambiguous names and incomplete evidence are explicit failures. Optional layers may be transparent; an enumeration payload retains the case key. Runtime collection ownership is preserved.
+
+`SBJPathResolution` matches literal keys case-insensitively. Coverage ranks first, then a normalized score comprising coverage (70%), relative order (20%), endpoint matching (10%). Order is omitted and weights normalized when fewer than two occurrences match. Depth, missing intermediate levels and collection expansion do not reduce rank. Matching does not perform spelling correction, synonym expansion or linguistic inference.
+
+`SBJResolutionComponent` groups concrete paths using literal keys, alternatives and dependent branch maps. Each branch consumes its own key and subpath before the common suffix. `containsResolvedPath` checks membership without generating Cartesian products. A grouped candidate is evidence, never an executable address. Completeness is independent of whether disclosed alternatives were addressable. Unrecognized keys are definitive only after complete search. Limits bound traversal, correspondence work, candidate groups and expansion.
+
+Semantic type is disclosed in descriptions, not an alternate execution key or automatic scoring bonus. Programmer-defined structural ordering is separate design work. Typed ordinal navigation does not change the current scoring algorithm.
+
+Exact navigation establishes addressability against the supplied snapshot only. Consumers must revalidate freshness, identity and authority before operations.
+
+## Typed positional paths
+
+`SBJResolvedKeyPath(components:)` accepts `.key(String)` and `.ordinal(Int)` at each level. Ordinals are one-based and select array members in the supplied snapshot; they never imply a numeric literal title. A later component can select a property or another array member. Incomplete collection evidence, out-of-range ordinals, and non-array ordinal selection are rejected. Description and value navigation share the same exact contract. `init(keys:)` remains source-compatible. `literalKeys` returns nil for a mixed path; `keys` is a legacy display projection for mixed paths, never a lossless execution encoding. Use `components` to compose or transport mixed paths. Grouped resolution evidence still describes literal keys only; `containsResolvedPath` deliberately rejects mixed paths. Optional-wrapped collection ordinal navigation is not added here.

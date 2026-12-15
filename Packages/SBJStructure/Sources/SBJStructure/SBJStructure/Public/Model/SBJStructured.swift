@@ -6,7 +6,7 @@ import SBJLocalization
 /// SBJStructure declarations describe the model; they do not intercept property
 /// access or automatically enforce invariants. Consumers explicitly choose when
 /// to inspect metadata, content state, or validation rules.
-public protocol SBJStructured: SBJMethodProviding, HasContentCheckable, SBJStructuralComparable, SBJSwiftExpressionRepresentable {
+public protocol SBJStructured: SBJNomenclatureProviding, SBJMethodProviding, HasContentCheckable, SBJStructuralComparable, SBJSwiftExpressionRepresentable {
     /// Canonical discoverable stored and computed properties, in declaration order.
     static var sbjProperties: [SBJPropertyMetadata<Self>] { get }
     /// Primary declaration's contribution; structural extensions append to it.

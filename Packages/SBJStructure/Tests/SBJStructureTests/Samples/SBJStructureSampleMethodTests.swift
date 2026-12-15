@@ -72,27 +72,7 @@ struct SBJStructureSampleMethodTests {
         #expect(try extensionMethod.invoking(on: original, arguments: [2]).value as? Int == 70)
     }
 
-    @Test func methodCatalogResolvesLiveMembersWithoutInventingPropertyPaths() throws {
-        let original = SBJStructureSampleModel()
-        let catalog = SBJStructuralSemanticCatalog(type: SBJStructureSampleModel.self)
-        let owner: [SBJStructuralSemanticStep] = [.property("pantryByID"), .member, .dictionaryValue]
-        let method = try #require(catalog.methods(at: owner).first { $0.definition.sourceName == "scaleQuantity" })
-        #expect(method.vocabulary.contains("adjust quantity"))
-        #expect(method.isReceiverWritable)
-        #expect(catalog.declarations.allSatisfy { $0.sourceName != "scaleQuantity" })
-        #expect(throws: SBJMethodInvocationError.ambiguousReceiver) {
-            try catalog.invoking(method: method, in: original, arguments: [Decimal(3)]) { $0.semanticKey == "Olive oil" }
-        }
-        let changed = try catalog.invoking(method: method, in: original, arguments: [Decimal(3)]) { $0.dictionaryKey as? String == "stock-002" }
-        #expect(changed.receiver.pantryByID["stock-002"]?.quantity == 6)
-        #expect(changed.receiver.pantryByID["stock-001"]?.quantity == 1)
-        #expect(original.pantryByID["stock-002"]?.quantity == 2)
-        let absentOwner: [SBJStructuralSemanticStep] = [.property("optionalGarnish"), .optionalMember]
-        let absent = try #require(catalog.methods(at: absentOwner).first { $0.definition.sourceName == "scaleQuantity" })
-        #expect(throws: SBJMethodInvocationError.missingReceiver) {
-            try catalog.invoking(method: absent, in: original, arguments: [Decimal(2)])
-        }
-    }
+
 
     @Test func enumMethodsAndNestedInvariantValidation() throws {
         let method = try #require(SBJStructureSampleCookingInstruction.sbjMethods.first { $0.definition.sourceName == "isOvenInstruction" })

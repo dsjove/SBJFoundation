@@ -2,7 +2,7 @@
 
 ## Ownership
 
-SBJStructure supplies typed metadata, local transformations, validation and comparison. The application owns the isolation guarantee, live document revisions, authorization, atomic persistence and command dispatch. Nothing in the structural metadata proves that copying a Swift value isolates its references, or that a getter, setter or method has no external effects.
+SBJStructure supplies typed metadata, local transformations, validation and comparison. The application owns the isolation guarantee, live document revisions, authorization policy, atomic persistence and command dispatch. SBJStructure also supplies optional [revision-bound transaction coordination](StructuralTransactions.md), which enforces the host policy and verifies commit outcomes; it does not replace host ownership. Nothing in the structural metadata proves that copying a Swift value isolates its references, or that a getter, setter or method has no external effects.
 
 ## Isolation contract
 
@@ -34,7 +34,7 @@ Methods remain discoverable through nomenclature. Models now explicitly classify
 - `.documentMutation`: isolated document change; no external side effects.
 - `.externalCommand`: separate host-authorized execution; never preview or stage.
 
-`SBJMethodMetadata.invokingIsolated` and `SBJStructuralSemanticCatalog.invokingIsolated` reject external and unclassified methods. The catalog path resolves the receiver on a detached document and returns the actual root differences. It rechecks the method effect against the concrete receiver metadata before invoking it. Calculations must establish that the receiver/root has not changed using structural equivalence. Neither classification nor structural comparison replaces authorization or proves absence of external side effects. Direct invocation is a typed execution primitive; callers own authorization and execution policy.
+`SBJMethodMetadata.invokingIsolated` rejects external and unclassified methods. For nested catalog-level receiver selection, see [semantic method navigation](../../SBJStructuredSemantics/Documentation/StructuralMethods.md). The underlying typed local invocation entry point rechecks the method effect against the concrete receiver metadata before invoking it. Calculations must establish that the receiver/root has not changed using structural equivalence. Neither classification nor structural comparison replaces authorization or proves absence of external side effects. Direct invocation is a typed execution primitive; callers own authorization and execution policy.
 
 ## Recipe sample
 

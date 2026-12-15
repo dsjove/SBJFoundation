@@ -126,11 +126,7 @@ public extension SBJStructuralMutation {
         _ current: Root, isolation: SBJStructuralIsolation<Root>, options: SBJTraversalOptions,
         transform: (Root) throws -> Root
     ) throws -> SBJStructuralMutationResult<Root> {
-        let before = try isolation.snapshot(of: current)
-        let detached = try isolation.snapshot(of: current)
-        let updated = try transform(detached)
-        let candidate = try isolation.snapshot(of: updated)
-        try candidate.invariant(at: .root)
+        let (before, candidate) = try detachedCandidate(current, isolation: isolation, transform: transform)
         return .init(candidate: candidate, differences: SBJStructuralDifferences.between(before, candidate, options: options))
     }
 }

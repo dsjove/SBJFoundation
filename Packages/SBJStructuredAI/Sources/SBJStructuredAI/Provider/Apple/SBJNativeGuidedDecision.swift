@@ -14,16 +14,19 @@ struct SBJNativeGuidedDecision {
         guard tools.count == definitions.count else { throw SBJAIError.unsupportedModelInput }
         var choices = [Self.choice(name: "response", description: "Answer the User with sufficient information, or ask about unclear User intent or a required decision; not missing structural knowledge", type: String.self)]
         for definition in definitions {
-            guard let tool = SBJStructuralTool(rawValue: definition.name), definition == tool.definition else {
+            guard let tool = SBJPathTool(rawValue: definition.name), definition == tool.definition else {
                 throw SBJAIError.unsupportedModelInput
             }
             switch tool {
-            case .discover: choices.append(Self.choice(name: definition.name, description: "Ask the Information Source for missing structural knowledge. Start with roots when the target declaration is unknown; inspect, navigate or match explicit primary names or canonical keys as needed.", type: SBJNativeDiscoverTool.Arguments.self))
-            case .resolve: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativeResolveTool.Arguments.self))
-            case .read: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativeReadTool.Arguments.self))
-            case .calculate: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativeCalculateTool.Arguments.self))
-            case .mutate: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativeMutationTool.Arguments.self))
-            case .command: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativeCommandTool.Arguments.self))
+            case .resolve: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativePathResolveTool.Arguments.self))
+            case .describe: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativePathDescribeTool.Arguments.self))
+            case .read: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativePathReadTool.Arguments.self))
+            case .write: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativePathWriteTool.Arguments.self))
+            case .remove: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativePathRemoveTool.Arguments.self))
+            case .insert: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativePathInsertTool.Arguments.self))
+            case .move: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativePathMoveTool.Arguments.self))
+            case .transform: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativePathTransformTool.Arguments.self))
+            case .ownership: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativePathOwnershipTool.Arguments.self))
             }
         }
         schema = try GenerationSchema(root: .init(name: "GuidedDecision", description: "Choose one Information Source operation when evidence is missing, otherwise one User response", anyOf: choices), dependencies: [])
@@ -50,16 +53,20 @@ struct SBJNativeGuidedDecision {
             guard let text = object[name] as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw SBJAIError.unexpectedModelOutput }
             return .text(text)
         }
-        guard tools.contains(name), let tool = SBJStructuralTool(rawValue: name) else { throw SBJAIError.unexpectedModelOutput }
+        guard tools.contains(name), let tool = SBJPathTool(rawValue: name) else { throw SBJAIError.unexpectedModelOutput }
         let arguments: Data
         switch tool {
-        case .discover: arguments = try encode(content.value(SBJNativeDiscoverTool.Arguments.self, forProperty: name))
-        case .resolve: arguments = try encode(content.value(SBJNativeResolveTool.Arguments.self, forProperty: name))
-        case .read: arguments = try encode(content.value(SBJNativeReadTool.Arguments.self, forProperty: name))
-        case .calculate: arguments = try encode(content.value(SBJNativeCalculateTool.Arguments.self, forProperty: name))
-        case .mutate: arguments = try encode(content.value(SBJNativeMutationTool.Arguments.self, forProperty: name))
-        case .command: arguments = try encode(content.value(SBJNativeCommandTool.Arguments.self, forProperty: name))
+            case .resolve: arguments = try encode(content.value(SBJNativePathResolveTool.Arguments.self, forProperty: name))
+            case .describe: arguments = try encode(content.value(SBJNativePathDescribeTool.Arguments.self, forProperty: name))
+            case .read: arguments = try encode(content.value(SBJNativePathReadTool.Arguments.self, forProperty: name))
+            case .write: arguments = try encode(content.value(SBJNativePathWriteTool.Arguments.self, forProperty: name))
+            case .remove: arguments = try encode(content.value(SBJNativePathRemoveTool.Arguments.self, forProperty: name))
+            case .insert: arguments = try encode(content.value(SBJNativePathInsertTool.Arguments.self, forProperty: name))
+            case .move: arguments = try encode(content.value(SBJNativePathMoveTool.Arguments.self, forProperty: name))
+            case .transform: arguments = try encode(content.value(SBJNativePathTransformTool.Arguments.self, forProperty: name))
+            case .ownership: arguments = try encode(content.value(SBJNativePathOwnershipTool.Arguments.self, forProperty: name))
         }
+        _ = try tool.request(arguments: arguments)
         return .toolCalls([.init(id: UUID().uuidString, name: name, arguments: arguments)], accompanyingText: nil)
     }
 

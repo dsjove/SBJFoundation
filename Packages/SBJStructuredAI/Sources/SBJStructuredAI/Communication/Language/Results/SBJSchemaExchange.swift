@@ -1,3 +1,5 @@
+import SBJStructure
+import SBJStructuredSemantics
 /// The common, typed language for guided and autonomous exchanges. It contains
 /// no provider schemas, encoding, prompts, or executable closures.
 enum SBJSchemaRequest: Sendable {
@@ -22,7 +24,7 @@ enum SBJSchemaFailure: Error, Sendable {
     case unresolvedAddress(SBJInstanceAddress)
     case ambiguousSelection(SBJSchemaPage<SBJResolvedReference>)
     case staleReference(SBJResolvedReference)
-    case staleRevision(expected: SBJDocumentRevision, actual: SBJDocumentRevision?)
+    case staleRevision(expected: SBJStructuralDocumentRevision, actual: SBJStructuralDocumentRevision?)
     case memberRequired(SBJMemberRequirement)
     case invalidArgument(index: Int, expectedType: String, diagnostic: String)
     case invalidSelection(String)
@@ -33,6 +35,8 @@ enum SBJSchemaFailure: Error, Sendable {
     case unavailable
     case runtimeState(declaration: SBJDeclarationAddress, state: SBJRuntimeState)
     case resourceLimit
+    /// An invoked commit could not be verified. Never replay it automatically.
+    case commitIndeterminate
 }
 
 /// A projection of domain validation evidence; domain-specific issue kinds

@@ -48,3 +48,11 @@ These repository-wide instructions apply to all packages. Read the nearest packa
 ## Verification
 
 Preserve legitimate regression assertions and document actual verification limits. Do not weaken tests or architectural rules merely to make a change pass. Report changes in public contracts and any unresolved build or runtime issues. Do not claim build/test success without running the relevant checks.
+
+## Umbrella documentation and testing
+
+- Keep `Documentation/PackageDependencies.md` synchronized with the actual local package manifests. Maintain the distinct conceptual hierarchy in `Documentation/SemanticHierarchy.md`; do not depict proposed integrations as existing dependencies. Update the umbrella package manifest, shared test plan and testing workspace when package membership changes.
+
+## Structural transaction ownership
+
+Keep consumer-independent document identity, revision, isolation, validation, candidate authorization enforcement and verified commit coordination in SBJStructure. Application policy and persistence remain host-owned. Semantic address continuity belongs to SBJStructuredSemantics; consumer approval interaction belongs to the consumer. Do not require live-document transactions for ordinary detached transformations or direct local editing. Keep the shared recipe transaction regression tests in SBJStructure and consumer integration tests with their owners.

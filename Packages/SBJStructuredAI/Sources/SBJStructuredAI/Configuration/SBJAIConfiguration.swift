@@ -1,3 +1,4 @@
+import SBJStructuredSemantics
 import Foundation
 #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
 import FoundationModels
@@ -50,6 +51,11 @@ public enum SBJAICommunication: Sendable, Equatable {
     case autonomous
 }
 
+/// Model-facing projection of the shared semantic execution contract.
+public enum SBJAIToolingStrategy: Sendable, Equatable {
+    case specialized, consolidated, hybrid
+}
+
 public enum SBJAIEncoding: Sendable {
     case yaml(anchors: Bool)
     case jsonSchema
@@ -71,25 +77,6 @@ public enum SBJAIInitialSchema: Sendable, Equatable {
     case automatic
 }
 
-/// Independent data-definition disclosure options. Primary names are always included.
-/// Structural definitions retain hierarchy; dictionaries consolidate identical meanings.
-public struct SBJAIDataDefinition: Sendable, Equatable {
-    public let aliases: Bool
-    public let summary: Bool
-    public let description: Bool
-    public let structural: Bool
-    /// Include static enum case names and their selected nomenclature (off by default).
-    public let enumValues: Bool
-
-    public init(aliases: Bool = true, summary: Bool = false, description: Bool = false, structural: Bool = false, enumValues: Bool = false) {
-        self.aliases = aliases
-        self.summary = summary
-        self.description = description
-        self.structural = structural
-        self.enumValues = enumValues
-    }
-}
-
 /// Initial static nomenclature for declarations selected by the schema policy.
 /// DataDefinition has its own independent options.
 public enum SBJAINomenclatureDisclosure: Sendable, Equatable {
@@ -107,8 +94,9 @@ public struct SBJAIConfiguration {
     public let model: SBJLanguageModel
     public let isEnabled: Bool
     public let communication: SBJAICommunication
+    public let toolingStrategy: SBJAIToolingStrategy?
     public let initialSchema: SBJAIInitialSchema
-    public let dataDefinition: SBJAIDataDefinition
+    public let dataDefinition: SBJDataDefinitionOptions
     public let nomenclature: SBJAINomenclatureDisclosure
     public let encoding: SBJAIEncoding
     public let domainInstructions: String
@@ -120,13 +108,15 @@ public struct SBJAIConfiguration {
         isEnabled: Bool = true,
         communication: SBJAICommunication = .autonomous,
         initialSchema: SBJAIInitialSchema = .automatic,
-        dataDefinition: SBJAIDataDefinition = .init(),
+        dataDefinition: SBJDataDefinitionOptions = .init(),
         nomenclature: SBJAINomenclatureDisclosure = .essential,
         encoding: SBJAIEncoding = .yaml(anchors: false),
         domainInstructions: String = "",
         verbosity: SBJAIVerbosity = .concise,
-        includesInstructionExamples: Bool = false
+        includesInstructionExamples: Bool = false,
+        toolingStrategy: SBJAIToolingStrategy? = nil
     ) {
+        self.toolingStrategy = toolingStrategy
         self.model = model
         self.isEnabled = isEnabled
         self.communication = communication
