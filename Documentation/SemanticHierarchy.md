@@ -1,8 +1,13 @@
 # Semantic hierarchy
+*From Localized Strings to AI Integration*
 
-A product has meaning before it has a screen, a storage representation or a conversational interface. SBJFoundation separates the definition of that meaning from the mechanisms that distribute, inspect, edit and operate on it. The objective is a single source of truth for the application’s declared data definition: a shared account of what its information means, how it is organized and which operations and constraints are represented. Reports, editors and conversational interfaces consume that definition rather than maintaining competing versions. They need not use the same interface or representation, and the declared definition remains distinct from current instance values, external requirements and the behavior of the shipped product.
+The Oak Dining Chair is nearly ready for the catalog. Its dimensions are in, the components are listed, and the box for load rating is blank. Can we publish it?
 
-Chair is a running example of a hypothetical furniture product. Names, business rules and values below illustrate how an application could use the packages; they are not a furniture model supplied by the libraries. The shared recipe remains the canonical structural test model.
+It’s a simple question until we try to answer it. What does the supplier mean by “load rating”? Does the catalog allow us to leave it blank? If it does, can we still offer the chair for sale? And what should an assistant tell a customer who asks how much weight this particular chair can hold?
+
+We’d like the people answering those questions to be working from the same definition of Chair. In SBJFoundation, we declare that definition alongside the implementation. We can then hand it to a reviewer, build a form from it, or use it to answer a question about a chair in the catalog. Each use asks something different of the definition.
+
+The furniture company and its rules are hypothetical. The libraries supply the machinery for describing a product. The shared recipe remains the canonical structural test model.
 
 ```mermaid
 flowchart BT
@@ -23,13 +28,15 @@ flowchart BT
     M -. intended consumer contract .-> A
 ```
 
-Arrows here indicate the flow of meaning, not Swift package dependency direction. Report and Editor are complementary consumers of the definition, not prerequisites for Semantics. The dashed relationship is the intended semantic consumer boundary; see [Package dependencies](PackageDependencies.md) for the actual manifest graph. The semantic catalog, navigation and resolution are available independently; the ownership-operation and model integration design includes work not yet supported by the current API.
+Read the arrows from the bottom up to follow how meaning travels. Once we’ve described Chair, we can generate a report, build an editor or navigate the definition directly. We can use semantic navigation without building either of the other two. The dashed connection shows where model interaction is intended to fit. Some ownership operations and model integrations are still in development. For the actual Swift manifest graph, see [Package dependencies](PackageDependencies.md).
 
 ## 1. SBJLocalization — define meaning once
 
 **Problem:** people across departments, external partners and software systems must agree on what Chair means, but each sees only part of the product. If the definition is duplicated in a database schema, API description, design file, test plan, help article and application code, each copy can drift. A translation alone does not solve that problem: it can faithfully translate the wrong definition.
 
-Consider a furniture company that designs, manufactures and distributes chairs through its own applications and outside suppliers. A Chair may have different identifiers, names and useful attributes in each context. These are legitimate perspectives, not necessarily competing definitions.
+Start with the supplier’s specification. It calls our chair a “seating unit.” Marketing lists it under “Dining Chairs.” On an order form, “Chair” may be all the customer needs to see. We can live quite happily with three names. We’re in trouble if two people use the same name for measurements taken under different conditions.
+
+Who gets a say in what Chair means? Quite a few people, as it turns out.
 
 | Participant | Concerns about Chair |
 | --- | --- |
@@ -44,21 +51,27 @@ Consider a furniture company that designs, manufactures and distributes chairs t
 | Manufacturing and vendors | Dimensions, tolerances, materials, part identifiers, unit conventions and agreed exchange definitions. |
 | Support and accessibility specialists | Definitions understandable in context, assistive labels and hints, localized help and alternatives to visual-only meaning. |
 
-A supplier might call the same model a seating unit, marketing might call it a dining chair, and a client screen might simply label it Chair. A title, a stable domain kind, aliases, explanatory text, symbols and accessibility information can express the useful distinctions without requiring every participant to redefine the business concept. A load-bearing specification must not acquire a new meaning because a screen changes its label. Conversely, a legal claim or vendor-specific specification is not automatically an alias for a universal Chair definition.
+Suppose the supplier gives us a figure from a load test. Can we put that number in the catalog as the maximum weight a customer can safely put on the chair? We need someone who understands the specification to settle that question. Adding an alias would only make it easier to find the number.
 
-SBJLocalization supplies nomenclature and domain meaning as reusable, type-level and contextual declarations. A type can supply its own `SBJNomenclatureProviding.nomenclature`; a property overlays only the attributes that differ. `semanticType` identifies the kind of information independently of the contextual title. For example, a Chair definition might be reused by a property titled Dining Chairs, while preserving the semantic type Chair. The resolver derives a readable nominal type name where appropriate; explicit domain definitions take precedence. Keep shared meaning close to its authoritative declaration instead of copying descriptive strings into each consumer.
+Once we agree on the meaning, where do we put it? The Chair type can describe itself through `SBJNomenclatureProviding.nomenclature`. A property that groups chairs for the dining room can supply the title “Dining Chairs” and inherit the rest. Its `semanticType` still identifies Chair. The resolver can derive a readable name from the type when that’s enough. An explicit domain definition takes precedence.
 
-Humanization is a separate responsibility from storage: a chair's height might be represented internally in a canonical unit but displayed using the reader's preferred units and locale; unavailable height should not be presented as zero. Numeric precision, pluralization, localized text, symbols and accessible alternatives should convey the meaning faithfully. Contextual help and adaptable presentation can reuse this vocabulary without inventing new definitions. The package supplies mechanisms and contracts; an application still owns its translation resources, policies and context-specific decisions. It does not automatically reconcile external systems, grant security permissions or certify legal compliance.
+That small distinction pays off when we change the catalog. We can rename a section without changing what it contains. We can also share the explanation of a rating across the form, contextual help and an accessible description, while choosing a symbol or a shorter label where space is tight.
 
-Ultimately, the distributed product is the operational truth of what the company actually supplies and the software actually permits. A specification that contradicts shipped behavior is evidence of a defect or stale definition, not an excuse to ignore the discrepancy. Maintain definitions alongside the implementation, review changes with the affected departments and vendors, and distribute version-appropriate evidence. Single-sourcing reduces maintenance and makes disagreements visible; it does not eliminate the need to reconcile requirements, shipped versions and external contracts.
+Now consider the chair’s height. We can store one measurement and show it in the reader’s preferred units, with appropriate precision and localized wording. If the measurement hasn’t arrived, displaying zero would tell the reader something quite specific and quite wrong. Deciding how to express an unavailable value is part of making the information human-readable. The application supplies its translations and presentation policies, including how it handles plurals and accessible alternatives.
+
+The company still has to check its terminology against supplier agreements and legal requirements. If the shipping app presents a test result as a safety claim, we need to look at the version customers actually received, reconcile the discrepancy with the people involved and correct the definition or its use. Shared vocabulary gives us a place to make that correction. It can’t certify compliance, reconcile outside systems or grant access.
 
 ## 2. SBJStructure — attach meaning to information
 
 **Problem:** a glossary cannot tell us what information a Chair actually owns, how it can be traversed, or whether an operation leaves it valid. A plain programming type supplies storage and type checks but often does not communicate the business interpretation of those values.
 
-SBJStructure attaches nomenclature to actual declarations through generated metadata and typed access. A hypothetical Chair owns a model name, dimensions, an optional load rating and a collection of components. The definition expresses whole ownership relationships, including nested structures and alternative cases, rather than a list of unrelated fields. A component may itself own a material or finish. Type-level meaning is inherited and contextual property information specializes it. Structural metadata describes the declared shape; a current Chair instance supplies actual values and presence.
+We can now explain a load rating to someone looking at the catalog. We still can’t tell them whether the Oak Dining Chair has one.
 
-The distinction between programming constraints and business constraints is essential:
+To answer that, we need two things. The Chair declaration tells us where a rating belongs and that it may be absent. The particular Chair we open tells us whether anyone has entered it. SBJStructure connects the vocabulary to those declarations through generated descriptors and typed access.
+
+We can follow the same trail further into the chair. If we want the finish on a front leg, we start with the chair’s components, find the leg and inspect its finish. The owner matters. A finish on the frame can differ from the finish on the leg. The structure preserves those relationships through nested values, collections and alternative cases.
+
+Once we can inspect the chair, it’s tempting to answer business questions with whatever check is easiest to write. Consider how often that would answer a slightly different question.
 
 | Programming question | Business question |
 | --- | --- |
@@ -68,37 +81,49 @@ The distinction between programming constraints and business constraints is esse
 | Is a load rating absent? | Is the rating unknown, not applicable, or required before sale? The domain must define the distinction. |
 | Can a stored property technically be mutated? | Is that change permitted by the domain and the caller's authorization? |
 
-`isEmpty` is not the same as having no meaningful content. Structural equivalence compares complete logical stored information under the structural comparison contract; it is not business equivalence, identity or equality by appearance. Content checking, comparison and invariants are distinct contracts, supplied in the foundational libraries and applied to the structure. A Chair with an empty component list may still have content; two chairs with the same catalog identity may differ structurally in finish or private stored state.
+Take the prototype we measured before the parts list arrived. Its components collection passes `isEmpty`, yet we’d be sorry to lose the measurements. A content check lets the domain say what’s worth keeping. A structural comparison asks whether two values agree across all logical stored information covered by the comparison contract, including private state. Even two chairs with the same catalog identity can differ there.
 
-Annotations, generated descriptors, key paths and typed access support deterministic inspection, traversal and search without depending on presentation. Existing construction policies, collection identity, mutation primitives, constraints, declared methods, validation and structural isolation support higher-level consumers. A declared invariant can optionally be executed to validate a Chair or a detached candidate after a change; an undocumented business rule is not automatically executable. Domain-defined construction and validation remain authoritative, and application authorization policy and persistence are separate concerns. SBJStructure also provides optional revision-bound transaction coordination: isolate a proposed Chair change, validate invariants, produce differences, enforce the host policy, obtain candidate-specific approval if required, and verify the atomic commit. The application supplies the policy, isolation and persistence. Direct local edits remain supported.
+Now suppose our company allows a draft to omit the rating but requires one before sale. Making the rating optional handles the draft. What stops us from offering it for sale too soon? We have to express that rule as an executable invariant and arrange to check it when the chair changes. A note in the supplier agreement won’t run when we press Save.
 
-Together SBJLocalization and SBJStructure provide the declared data definition: what Chair means, what it owns, what values and operations the application exposes, and which rules are represented. They do not by themselves prove that every external contract or requirement has been modeled. See [Structure architecture](../Packages/SBJStructure/Documentation/Architecture.md).
+The form and other consumers can follow the same annotated declarations and key paths to find a property, inspect its constraints and discover declared methods. When adding a component, they can use the model’s construction policy and typed mutations. When editing it later, collection identity helps them keep track of which component they’re changing.
+
+We can check an invariant on a local edit or try the proposed change on an isolated copy. If other people can edit the live catalog, we’ll also need to know whether the chair has changed since we opened it. We’ll come back to that when we follow an edit through to a save.
+
+Together, SBJLocalization and SBJStructure describe what the application knows about Chair. How do we find out whether we left something out? See [Structure architecture](../Packages/SBJStructure/Documentation/Architecture.md) for the underlying contracts.
 
 ## 3. SBJStructuredReport — distribute the definition
 
 **Problem:** a correct code definition is still inaccessible to many of the people who need to review it. Manually maintaining an independent requirements spreadsheet or field catalog can recreate the very inconsistencies that single-sourcing was intended to prevent.
 
-SBJStructuredReport produces a human-readable, distributable representation of the declared definition supplied by Localization and Structure. A Chair report can show the domain terms, contextual labels, property hierarchy, declared types, descriptions, constraints and annotations represented by the model. The programming declaration can remain available for engineers without being the only way to understand the information. The existing report design provides type-level reports and uses layout and presentation support to make the information suitable for distribution.
+Imagine handing the product owner a report that says “Load rating — optional.” She circles *optional* and writes, “Even when it’s for sale?”
 
-A product owner can check that load rating has the intended meaning; a vendor can review the dimensional specification; testers can identify declared validation boundaries; accessibility and legal reviewers can detect missing or inconsistent terminology. All are reviewing evidence generated from the same implementation rather than competing documents. A report should communicate what the code believes is true, including limitations, not assert that every business requirement is correct or implemented. Distribute the report corresponding to the relevant product version and reconcile differences through normal product maintenance.
+That’s exactly the kind of question we want the report to provoke. SBJStructuredReport lays out the Chair type so a reviewer can follow the property hierarchy, read the labels and descriptions in context, and see which types, constraints and annotations the application declares. An engineer can refer back to the declaration. A supplier can go straight to the dimensions and check the units.
 
-This is a communication and review surface, not a runtime editing system or a guarantee of enforcement of every reported rule. See [StructuredReport](../Packages/SBJStructuredReport/README.md).
+If the only thing we’ve declared is an optional rating, the reviewer has spotted a gap. If we’ve also declared a rule about offering a chair for sale, the tester has a useful next question. What actually happens when we try it?
+
+Generate the [report](../Packages/SBJStructuredReport/README.md) from the version under review. It describes the type in that version. To see what happens with a particular unrated chair, we need to open one.
 
 ## 4. SBJStructuredEditor — make the definition interactive
 
 **Problem:** developers and domain specialists need to inspect and exercise a model before a polished product interface exists. Hand-writing a form for every field and nested structure is expensive, duplicates labels and constraints, and makes it difficult to see the complete model during testing.
 
-SBJStructuredEditor generates extensive form-oriented UI from the same nomenclature and structural metadata. A Chair editor can expose dimensions, optional ratings, components, alternative values, nested information and supported collection actions. It can use the available titles, descriptions, symbols, help, accessibility, validation and structural presentation conventions rather than a separate hand-maintained definition. The editor provides an interaction surface for exploring and changing actual information, subject to the model and host's capabilities.
+Let’s open the Oak Dining Chair, leave the rating blank and try to offer it for sale. Does the model accept the change? If it refuses, can the person using the form tell what to fix?
 
-This is useful as a prototype to evaluate the domain, an interactive testing and debugging tool, an in-house maintenance interface, or in suitable circumstances a production UI. A tester can exercise valid and invalid chair configurations; a product owner can inspect a proposed field grouping; a developer can investigate a nested component without implementing a bespoke screen. A purpose-built production experience may still be necessary for particular workflows, accessibility requirements or business needs. Generated UI is not a substitute for testing the interaction or for application-specific access policy.
+With SBJStructuredEditor we can try that before anyone has designed the catalog screen. The generated form takes its field names, help, symbols and accessibility information from the declarations we’ve already reviewed. We can enter a rating, clear it and try again. If the problem turns out to be a missing finish on a component, we can follow the form down to that component, inspect the alternatives and use the collection actions the model and host support.
 
-Editor is a conventional visual interface. A direct binding already has a typed target and need not resolve a semantic path. When revision-bound editing is needed, the structural transaction coordinator is available independently of semantic resolution; integration into a particular editor is a consumer decision. It does not need to define an independent language for ownership or infer natural-language intentions. See [StructuredEditor](../Packages/SBJStructuredEditor/README.md).
+A developer might use that form for an afternoon to track down a validation failure. The catalog team might keep it as their maintenance interface. Whether it belongs in the customer-facing product depends on how well the interaction works for customers, including those using assistive technology. The application still controls who can make changes.
+
+There’s a useful shortcut here. When we type into the rating field, the form already knows exactly which chair and which property we mean. Its binding has a typed target. The [editor](../Packages/SBJStructuredEditor/README.md) can use a structural transaction if the workflow calls for one, without ever having to resolve a name.
+
+What happens when we take the form away?
 
 ## 5. SBJStructuredSemantics — express human concepts without a UI
 
 **Problem:** a person does not ordinarily think of a chair as a Swift struct with Optional, Array, Dictionary and Set properties. They think of a chair as having a height, perhaps a load rating, and owning components such as legs and cushions. They refer to possessions by names or positions and expect actions appropriate to those relationships. A consumer that works only with storage types has to repeatedly translate those implementation details into human concepts.
 
-SBJStructuredSemantics applies those concepts to the existing structure without requiring a user interface, language processing or scripting. It distinguishes declared meaning from a current occurrence. For example, the semantic type Chair tells us what an owned chair represents; an actual chair named Oak Dining Chair has current values. Describing the declared meaning of Chairs differs from obtaining the current inventory. A consumer explicitly requests which information it needs; the library does not decide the distinction from a sentence.
+“What information do we keep about chairs?” and “Which chairs do we have?” sound close enough that we might expect to answer them the same way. Try asking both on the day we open an empty catalog. We can give a full answer to the first question. The answer to the second is “none yet.”
+
+SBJStructuredSemantics lets a consumer ask explicitly for the declaration or for current occurrences. Once we’ve added the Oak Dining Chair, we can follow what it owns using the same terms a person would use to describe it. We don’t need a screen or a language model to do that.
 
 | Human ownership concept | Chair example |
 | --- | --- |
@@ -109,14 +134,17 @@ SBJStructuredSemantics applies those concepts to the existing structure without 
 | Ordinal reference | When position is meaningful, the third component is ordinal 3, independently of the implementation index. |
 | Permitted operations | Assign a height, establish a rating, add a component, remove a component, clear a possession or change an allowed position. |
 
-The current implementation supplies semantic catalogs, exact navigation, bounded weighted partial-key resolution, compact grouped alternatives preserving dependent ownership, typed value conversion, semantic method discovery and vocabulary projection. Partial keys may omit intermediate owners or appear in a different order; ranking measures structural correspondence rather than intent. Case-insensitive comparison and explicitly applicable trimming are the extent of lexical adaptation. It must not parse prose, repair spelling, invent synonyms, perform semantic language search or run scripts. Exact execution addresses remain canonical and ambiguous names must not select an arbitrary member.
+Suppose we want the finish of the Front Leg on the Oak Dining Chair. The form gave us a target for free. Here we have three clues, and the chair may have *two* components called Front Leg.
 
-The broader ownership-specific operation design includes one-based ordinals, bounded member-reference disclosure, construction policy reuse and permitted human operations such as write, remove, insert and move. Those concepts describe the intended contract; not all are implemented by the current library. Likewise, configurable programmer-defined structural priority (ownership-first versus sibling-first) is a planned strategy, not an implicit depth penalty in the current matcher. Bounds, completeness and uncertainty must remain explicit. A semantic address is not permission to change a Chair. Semantic operations select typed transformations; live-document transaction coordination belongs to SBJStructure, with host-supplied authorization and persistence. The semantic operation retains responsibility for member identity and address continuity.
+A consumer can start with the semantic catalog to discover the available vocabulary and methods. If it already has the exact address, it can navigate directly and convert the value using its declared type. Otherwise it can supply partial keys. The keys can come in a different order or skip an intermediate owner such as Components.
 
-Two existing features require separate architectural review:
+The resolver ranks matches by how well the keys fit the structure. It keeps each possible leg together with the chair that owns it, so we don’t accidentally pair one chair with another chair’s leg. The search is bounded. A consumer needs to know when the results are incomplete, and a high score alone can’t tell us which leg someone intended. If both legs fit, we still need a way to distinguish them before choosing an exact address.
 
-- **Swift Code Encoding** is primarily a development aid for exporting runtime structure instances as Swift initializer calls that can be reused in source code. Its appropriate home may be StructuredReport or another developer-facing facility. Source generation is not a prerequisite for semantic navigation or natural-language interaction.
-- **Structural Search** originated as a conventional lexical search facility. It needs to be reconsidered against the newer semantic model: declared meaning, ownership relationships, contextual nomenclature and deterministic matching. That review must distinguish lexical search, semantic resolution and model-mediated interpretation rather than treating them as interchangeable. It does not imply introducing an LLM dependency into StructuredSemantics.
+This is where the distinction between finding a word and finding a target matters. **Structural Search** began as a lexical search facility. Its design still needs review against contextual names and ownership. The current resolver can ignore case and trim text where explicitly allowed. It doesn’t correct spelling, invent synonyms, interpret a sentence or run a script. Language interpretation belongs with the consumer.
+
+What if someone says “the third component”? For an ordered collection, the intended design counts from one. It would let a consumer disclose just enough member information to distinguish the choices, then use the owner’s rules to decide whether a value can be assigned, inserted, removed or moved. Creating a member would reuse the domain’s construction policy. Parts of that design remain open, including a configurable preference for following ownership before considering siblings or vice versa. The current matcher has no implicit depth penalty.
+
+Even after we’ve found the leg, we have to keep track of it. If someone reorders the components, the third position may now belong to a different part. The semantic operation is responsible for preserving member identity and address continuity. SBJStructure coordinates the live change, and the application decides whether to allow and persist it.
 
 See [Semantics architecture](../Packages/SBJStructuredSemantics/Documentation/Architecture.md) and [Ownership](../Packages/SBJStructuredSemantics/Documentation/Ownership.md).
 
@@ -124,22 +152,17 @@ See [Semantics architecture](../Packages/SBJStructuredSemantics/Documentation/Ar
 
 **Problem:** language models can interpret natural language and contribute domain knowledge, but their answers cannot establish application truth. SBJStructuredAI bridges probabilistic interpretation with deterministic semantic access and execution. This limits the consequences of hallucination without eliminating it.
 
-The primary target is Apple's private, resource-limited on-device model. Local inference reduces network, privacy, latency and third-party service dependencies. Larger remote models do not eliminate hallucination. Provider-independent contracts accommodate other models without redefining application semantics; current live acceptance focuses on Apple.
+Ask “What is a chair?” and a language model can give a perfectly good answer before we’ve opened the catalog. Add just a few words and the evidence we need changes.
 
-The strategy-centric design adapts knowledge disclosure, instructions, communication, tooling and encoding to the model and application. Resource management bounds the interaction. Application-defined conversational tone and presentation remain independent of these strategies.
+“What information do **we** keep about a chair?” Now the model’s familiarity with furniture can get in the way. It might reasonably expect a price. If our definition doesn’t include one, the assistant has no basis for listing it as a field. SBJStructuredAI starts with the application’s vocabulary, including aliases, and discovers more of the structure and its descriptions as needed. The declarations settle what belongs where.
 
-Application knowledge comprises addressing vocabulary, aliases, structural relationships, extended nomenclature and runtime values. The model combines its inherent domain knowledge with declared meaning, using vocabulary-first disclosure and further discovery as needed. Declared structure overrides inferred relationships; nomenclature refines their meaning. Current values and execution outcomes require authoritative evidence. A merged explanation is not a structural address or proof of current state.
+“Describe **my Oak Dining Chair**.” Even a complete account of the Chair type won’t tell us the height of this one. We need to resolve the name, read the selected chair and use the values we actually find. If the rating is still blank, the assistant can explain what a load rating means and say that we don’t have one recorded. A plausible estimate would undo all the care we took over that empty field.
 
-For example:
+Starting with vocabulary also keeps the conversation small enough for the primary target, Apple’s on-device model. We can ask for the relevant part of the catalog as we go. Running locally reduces reliance on network access and outside services and helps keep information on the device. Context and resource limits still matter.
 
-- “What is a chair?” draws on inherent domain knowledge.
-- “What information describes a chair?” integrates declared meaning and structural discovery without reading current values.
-- “Describe my Oak Dining Chair” requires current information about a particular occurrence.
-- “Remove the third chair” requires an unambiguous address, a permitted operation and a verified outcome.
+Different models may need different instructions, tools, encodings and limits on how much information we send at once. SBJStructuredAI lets those strategies vary independently of the application’s voice and presentation. The same evidence requirements apply to a larger remote model. Live acceptance testing currently focuses on Apple’s model.
 
-The user need not select the knowledge source. SBJStructuredAI owns interpretation and knowledge integration; SBJStructuredSemantics supplies deterministic projections, resolution and semantic operations; SBJStructure coordinates transactions. The host owns authorization, live state and persistence. Resolution alone does not grant permission to mutate.
-
-See [Domain knowledge integration](../Packages/SBJStructuredAI/Documentation/KnowledgeIntegration.md). The effectiveness of model integration remains under active acceptance testing.
+Here’s how the request for a description moves from the words someone used to the information we can stand behind.
 
 ```mermaid
 sequenceDiagram
@@ -159,11 +182,9 @@ sequenceDiagram
     A-->>U: Human-readable description
 ```
 
-This sequence describes the intended responsibility boundary, not a claim that the current consumer integration or every collection operation has been implemented. Native model availability, context limits and host capabilities determine the operations that can actually be offered. See [StructuredAI](../Packages/SBJStructuredAI/README.md).
+The sequence shows the intended division of work. Which steps a host can offer depends on model availability, context limits and the integrations it supports. [Domain knowledge integration](../Packages/SBJStructuredAI/Documentation/KnowledgeIntegration.md) remains under active acceptance testing. See [StructuredAI](../Packages/SBJStructuredAI/README.md) for current capabilities.
 
-## The shared result
-
-One Chair definition supports human review, conventional editing, deterministic semantic access and model-mediated interaction. The layers solve different problems without each redefining the product. The delivered product and its implemented behavior remain the evidence against which definitions are maintained and validated.
+Now try “Remove the third chair.” We’ve crossed an important line. We need to know which collection the person means, whether its order is meaningful and whether removal is supported. Even if we resolve all three, the assistant still needs the application’s permission and a verified result before it can say “I removed it.”
 
 ## Shared transaction boundary
 
@@ -176,4 +197,16 @@ flowchart TD
     P --> O[Verified outcome or indeterminate failure]
 ```
 
-For a Chair material change the transaction guarantees are the same regardless of request origin. Structural writability, business validity and application permission remain separate. This diagram describes the shared architectural contract, not completed integrations into every consumer. See [Structural transactions](../Packages/SBJStructure/Documentation/StructuralTransactions.md).
+Suppose we open the Oak Dining Chair to change a leg’s material. While we’re reviewing the change, someone replaces the leg. Should our edit go through just because the chair still has a component in that position?
+
+For a live edit that needs revision checks, SBJStructure can coordinate a transaction whether the request came from a form or a semantic operation. The host supplies isolation so we can try the change away from the live document. The coordinator checks the proposed chair against its invariants and produces a difference the reviewer can inspect. The application decides whether this person may make that change. If approval is required, the consumer asks for it on that specific proposal.
+
+Replacing the leg changes the revision. Approval of the earlier proposal can’t carry over to the replacement. We need to look again at what we’re changing. When the revision still matches, the host can persist the change atomically and the coordinator verifies the outcome. If it can’t establish what happened, the consumer must report that uncertainty.
+
+This [transaction contract](../Packages/SBJStructure/Documentation/StructuralTransactions.md) is available independently of semantic resolution. Direct local edits remain possible, and individual consumers decide where to integrate it.
+
+## The shared result
+
+So, can we publish the Oak Dining Chair? Under our example rule we can save it as a draft. If publishing offers it for sale, we need the rating first.
+
+The useful part is how we got there. A reviewer could question the word *optional*, a tester could try the sale with the field empty, and an assistant could explain why the chair is still a draft. If the shipping app lets it go on sale anyway, we have a specific discrepancy to investigate in that release. We know which rule to look for and which chair to try it on.

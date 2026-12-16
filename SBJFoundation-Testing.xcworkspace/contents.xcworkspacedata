@@ -2,7 +2,7 @@
 <Workspace
    version = "1.0">
    <FileRef
-      location = "group:Packages/Testing.xctestplan">
+      location = "group:Testing.xctestplan">
    </FileRef>
    <FileRef
       location = "group:Packages/SBJStructuredAI">

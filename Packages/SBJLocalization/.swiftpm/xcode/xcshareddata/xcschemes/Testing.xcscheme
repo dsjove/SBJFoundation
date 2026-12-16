@@ -29,7 +29,7 @@
       shouldUseLaunchSchemeArgsEnv = "YES">
       <TestPlans>
          <TestPlanReference
-            reference = "container:../Testing.xctestplan"
+            reference = "container:../../Testing.xctestplan"
             default = "YES">
          </TestPlanReference>
       </TestPlans>
