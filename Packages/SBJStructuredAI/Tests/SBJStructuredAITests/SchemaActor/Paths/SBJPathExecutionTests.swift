@@ -56,8 +56,8 @@ struct SBJPathExecutionTests {
         try #require(source.catalog.declarations.first { $0.path == path }).primaryName
     }
 
-    private func read(_ path: SBJResolvedKeyPath, actor: SBJRuntimeSchemaActor<SBJStructureSampleModel>) throws -> SBJSchemaValue {
-        guard case .read(let result) = actor.respond(toPath: .read(path: path)), case .value(let value) = result.content else { throw TestFailure.unexpectedResponse }
+    private func read(_ path: SBJResolvedKeyPath, actor: SBJRuntimeSchemaActor<SBJStructureSampleModel>) async throws -> SBJSchemaValue {
+        guard case .read(let result) = await actor.respond(toPath: .read(path: path)), case .value(let value) = result.content else { throw TestFailure.unexpectedResponse }
         #expect(result.path == path)
         return value
     }
@@ -66,7 +66,7 @@ struct SBJPathExecutionTests {
         .failure(.init(path: path, reason: reason))
     }
 
-    @Test func compoundOwnershipAndWriteCommitAsOneReviewedCandidate() throws {
+    @Test func compoundOwnershipAndWriteCommitAsOneReviewedCandidate() async throws {
         let actor = makeActor(editable: true, evidenceBytes: 256 * 1024)
         let collection = SBJResolvedKeyPath(keys: [try title([.property("ingredients")])])
         let quantity = try title([.property("ingredients"), .member, .property("quantity")])
@@ -79,26 +79,26 @@ struct SBJPathExecutionTests {
             .insert(collection: collection, destination: .last, value: .object(["name": .text("Additional ingredient")])),
             .removeMember(collection: collection, member: .ordinal(2))
         ]
-        #expect(actor.respond(toPath: .transform(operations)) == .transform(.init(outcome: .awaitingReview)))
+        #expect(await actor.respond(toPath: .transform(operations)) == .transform(.init(outcome: .awaitingReview)))
         let review = try #require(actor.pendingReview)
         #expect(document.commits == 0 && document.content.ingredients.map(\.id) == ids)
-        #expect(actor.resolvePathReview(review.id, decision: .approve) == .transform(.init(outcome: .committed)))
+        #expect(await actor.resolvePathReview(review.id, decision: .approve) == .transform(.init(outcome: .committed)))
         #expect(document.commits == 1)
         #expect(document.content.ingredients.first?.id == ids[2])
         #expect(document.content.ingredients.first?.quantity == amount)
         #expect(document.content.ingredients.last?.name == "Additional ingredient")
         #expect(!document.content.ingredients.map(\.id).contains(ids[0]))
         #expect(actor.pendingReview == nil)
-        #expect(actor.resolvePathReview(review.id, decision: .approve) == .failure(.init(path: nil, reason: .unauthorized)))
+        #expect(await actor.resolvePathReview(review.id, decision: .approve) == .failure(.init(path: nil, reason: .unauthorized)))
     }
 
-    @Test func invalidBatchReturnsFailingAddressAndDoesNotCommit() throws {
+    @Test func invalidBatchReturnsFailingAddressAndDoesNotCommit() async throws {
         document.policy = .automatic
         let actor = makeActor(editable: true, evidenceBytes: 256 * 1024)
         let collection = SBJResolvedKeyPath(keys: [try title([.property("ingredients")])])
         let missing = SBJResolvedKeyPath(components: collection.components + [.ordinal(999)])
         let ids = document.content.ingredients.map(\.id)
-        #expect(actor.respond(toPath: .transform([
+        #expect(await actor.respond(toPath: .transform([
             .move(collection: collection, member: .ordinal(2), destination: .first),
             .write(path: missing, value: .signed(1))
         ])) == failure(missing, .invalidPath))
@@ -106,97 +106,97 @@ struct SBJPathExecutionTests {
         #expect(document.content.ingredients.map(\.id) == ids)
     }
 
-    @Test func ordinalEvidenceCanBeRefreshedAfterRevisionChange() throws {
+    @Test func ordinalEvidenceCanBeRefreshedAfterRevisionChange() async throws {
         let actor = makeActor(editable: true, evidenceBytes: 256 * 1024)
         let collection = SBJResolvedKeyPath(keys: [try title([.property("ingredients")])])
         let quantity = try title([.property("ingredients"), .member, .property("quantity")])
         let member = SBJResolvedKeyPath(components: collection.components + [.ordinal(1)])
         let target = SBJResolvedKeyPath(components: member.components + [.key(quantity)])
-        _ = try read(target, actor: actor)
+        _ = try await read(target, actor: actor)
         document.revision += 1
-        #expect(actor.respond(toPath: .read(path: target)) == failure(target, .stalePath))
-        _ = actor.respond(toPath: .resolve(keys: collection.keys))
-        _ = try read(collection, actor: actor)
-        guard case .describe = actor.respond(toPath: .describe(path: member)) else { throw TestFailure.unexpectedResponse }
-        #expect(try read(target, actor: actor) == .decimal(document.content.ingredients[0].quantity))
+        #expect(await actor.respond(toPath: .read(path: target)) == failure(target, .stalePath))
+        _ = await actor.respond(toPath: .resolve(keys: collection.keys))
+        _ = try await read(collection, actor: actor)
+        guard case .describe = await actor.respond(toPath: .describe(path: member)) else { throw TestFailure.unexpectedResponse }
+        #expect(try await read(target, actor: actor) == .decimal(document.content.ingredients[0].quantity))
     }
 
-    @Test func liveResolveAndReadUseOneSnapshotAndOnlyExactCanonicalKeys() throws {
+    @Test func liveResolveAndReadUseOneSnapshotAndOnlyExactCanonicalKeys() async throws {
         let actor = makeActor(editable: false, evidenceBytes: 256 * 1024)
         let servings = try title([.property("servings")])
         let path = SBJResolvedKeyPath(keys: [servings])
-        guard case .resolve(let resolution) = actor.respond(toPath: .resolve(keys: [servings.lowercased()])) else { throw TestFailure.unexpectedResponse }
+        guard case .resolve(let resolution) = await actor.respond(toPath: .resolve(keys: [servings.lowercased()])) else { throw TestFailure.unexpectedResponse }
         #expect(document.reads == 1)
         #expect(resolution.candidates.contains { $0.containsResolvedPath(path) })
-        #expect(try read(path, actor: actor) == .signed(Int64(document.content.servings)))
+        #expect(try await read(path, actor: actor) == .signed(Int64(document.content.servings)))
         #expect(document.reads == 2)
         let wrongCase = SBJResolvedKeyPath(keys: [servings.lowercased()])
         #expect(wrongCase != path)
-        #expect(actor.respond(toPath: .read(path: wrongCase)) == failure(wrongCase, .invalidPath))
+        #expect(await actor.respond(toPath: .read(path: wrongCase)) == failure(wrongCase, .invalidPath))
         let ingredients = try title([.property("ingredients")])
         let quantity = try title([.property("ingredients"), .member, .property("quantity")])
         let item = document.content.ingredients[0]
         let concrete = SBJResolvedKeyPath(keys: [ingredients, item.name, quantity])
-        #expect(try read(concrete, actor: actor) == .decimal(item.quantity))
+        #expect(try await read(concrete, actor: actor) == .decimal(item.quantity))
         let partial = SBJResolvedKeyPath(keys: [ingredients, quantity])
-        #expect(actor.respond(toPath: .read(path: partial)) == failure(partial, .invalidPath))
+        #expect(await actor.respond(toPath: .read(path: partial)) == failure(partial, .invalidPath))
         let note = SBJResolvedKeyPath(keys: [try title([.property("optionalChefNote")])])
-        #expect(try read(note, actor: actor) == .null)
+        #expect(try await read(note, actor: actor) == .null)
         let batch = SBJResolvedKeyPath(keys: [try title([.property("optionalIngredientBatch")])])
-        #expect(try read(batch, actor: actor) == .array([]))
+        #expect(try await read(batch, actor: actor) == .array([]))
         let readsBeforeDenied = document.reads
-        #expect(actor.respond(toPath: .write(path: path, value: .signed(6))) == failure(path, .unauthorized))
+        #expect(await actor.respond(toPath: .write(path: path, value: .signed(6))) == failure(path, .unauthorized))
         #expect(document.reads == readsBeforeDenied && document.commits == 0)
         #expect(actor.pendingReview == nil)
     }
 
-    @Test func boundedReadAndOperandRejectWithoutReturningPartialValues() throws {
+    @Test func boundedReadAndOperandRejectWithoutReturningPartialValues() async throws {
         let actor = makeActor(editable: true, evidenceBytes: 8)
         let summary = SBJResolvedKeyPath(keys: [try title([.property("summary")])])
-        #expect(actor.respond(toPath: .read(path: summary)) == failure(summary, .resourceLimit))
-        #expect(actor.respond(toPath: .write(path: summary, value: .text("more than eight bytes"))) == failure(summary, .resourceLimit))
+        #expect(await actor.respond(toPath: .read(path: summary)) == failure(summary, .resourceLimit))
+        #expect(await actor.respond(toPath: .write(path: summary, value: .text("more than eight bytes"))) == failure(summary, .resourceLimit))
         #expect(actor.pendingReview == nil && document.commits == 0)
     }
 
-    @Test func exactWriteStagesHostReviewAndApprovalCommitsAtMostOnce() throws {
+    @Test func exactWriteStagesHostReviewAndApprovalCommitsAtMostOnce() async throws {
         let actor = makeActor(editable: true, evidenceBytes: 256 * 1024)
         let path = SBJResolvedKeyPath(keys: [try title([.property("servings")])])
         let initial = document.content.servings
-        #expect(actor.respond(toPath: .write(path: path, value: .signed(6))) == .write(.init(path: path, outcome: .awaitingReview)))
+        #expect(await actor.respond(toPath: .write(path: path, value: .signed(6))) == .write(.init(path: path, outcome: .awaitingReview)))
         let first = try #require(actor.pendingReview)
         #expect(document.content.servings == initial && document.commits == 0)
-        #expect(actor.resolvePathReview(first.id, decision: .reject) == .write(.init(path: path, outcome: .rejected)))
+        #expect(await actor.resolvePathReview(first.id, decision: .reject) == .write(.init(path: path, outcome: .rejected)))
         #expect(actor.pendingReview == nil && document.commits == 0)
-        #expect(actor.respond(toPath: .write(path: path, value: .signed(6))) == .write(.init(path: path, outcome: .awaitingReview)))
+        #expect(await actor.respond(toPath: .write(path: path, value: .signed(6))) == .write(.init(path: path, outcome: .awaitingReview)))
         let review = try #require(actor.pendingReview)
-        let committed = actor.resolvePathReview(review.id, decision: .approve)
+        let committed = await actor.resolvePathReview(review.id, decision: .approve)
         guard case .write(let result) = committed, case .committed(let value) = result.outcome else { throw TestFailure.unexpectedResponse }
         #expect(result.path == path)
         #expect(value == .signed(6))
         #expect(document.content.servings == 6 && document.commits == 1)
         #expect(actor.pendingReview == nil)
-        #expect(actor.resolvePathReview(review.id, decision: .approve) == .failure(.init(path: nil, reason: .unauthorized)))
+        #expect(await actor.resolvePathReview(review.id, decision: .approve) == .failure(.init(path: nil, reason: .unauthorized)))
         #expect(document.commits == 1)
     }
 
-    @Test func automaticAssignmentToSelectedCollectionMemberDoesNotChangeSiblings() throws {
+    @Test func automaticAssignmentToSelectedCollectionMemberDoesNotChangeSiblings() async throws {
         document.policy = .automatic
         let actor = makeActor(editable: true, evidenceBytes: 256 * 1024)
         let ingredients = try title([.property("ingredients")])
         let quantity = try title([.property("ingredients"), .member, .property("quantity")])
         let old = document.content.ingredients.map(\.quantity)
         let path = SBJResolvedKeyPath(keys: [ingredients, document.content.ingredients[0].name, quantity])
-        guard case .write(let result) = actor.respond(toPath: .write(path: path, value: .decimal(3))), case .committed = result.outcome else { throw TestFailure.unexpectedResponse }
+        guard case .write(let result) = await actor.respond(toPath: .write(path: path, value: .decimal(3))), case .committed = result.outcome else { throw TestFailure.unexpectedResponse }
         #expect(document.content.ingredients[0].quantity == 3)
         #expect(Array(document.content.ingredients.dropFirst().map(\.quantity)) == Array(old.dropFirst()))
         #expect(document.commits == 1 && actor.pendingReview == nil)
     }
 
-    @Test func incompatibleValuesInvalidInvariantsAndAmbiguousNamesCannotStage() throws {
+    @Test func incompatibleValuesInvalidInvariantsAndAmbiguousNamesCannotStage() async throws {
         let actor = makeActor(editable: true, evidenceBytes: 256 * 1024)
         let path = SBJResolvedKeyPath(keys: [try title([.property("servings")])])
-        guard case .failure(let invalid) = actor.respond(toPath: .write(path: path, value: .text("6"))), case .invalidValue = invalid.reason else { throw TestFailure.unexpectedResponse }
-        guard case .failure(let outsideRange) = actor.respond(toPath: .write(path: path, value: .signed(0))), case .validationFailed = outsideRange.reason else { throw TestFailure.unexpectedResponse }
+        guard case .failure(let invalid) = await actor.respond(toPath: .write(path: path, value: .text("6"))), case .invalidValue = invalid.reason else { throw TestFailure.unexpectedResponse }
+        guard case .failure(let outsideRange) = await actor.respond(toPath: .write(path: path, value: .signed(0))), case .validationFailed = outsideRange.reason else { throw TestFailure.unexpectedResponse }
         #expect(document.content.servings == 4 && document.commits == 0 && actor.pendingReview == nil)
         document.content.ingredients[1].name = document.content.ingredients[0].name
         document.revision += 1
@@ -205,69 +205,69 @@ struct SBJPathExecutionTests {
         let name = document.content.ingredients[0].name
         let freshActor = makeActor(editable: true, evidenceBytes: 256 * 1024)
         let ambiguous = SBJResolvedKeyPath(keys: [ingredients, name, quantity])
-        #expect(freshActor.respond(toPath: .write(path: ambiguous, value: .decimal(7))) == failure(ambiguous, .ambiguousPath))
+        #expect(await freshActor.respond(toPath: .write(path: ambiguous, value: .decimal(7))) == failure(ambiguous, .ambiguousPath))
         #expect(document.commits == 0 && freshActor.pendingReview == nil)
     }
 
-    @Test func reusedMemberNameRequiresFreshEvidenceAfterRevisionChange() throws {
+    @Test func reusedMemberNameRequiresFreshEvidenceAfterRevisionChange() async throws {
         let actor = makeActor(editable: true, evidenceBytes: 256 * 1024)
         let ingredients = try title([.property("ingredients")])
         let quantity = try title([.property("ingredients"), .member, .property("quantity")])
         let servings = try title([.property("servings")])
         let name = document.content.ingredients[0].name
         let path = SBJResolvedKeyPath(keys: [ingredients, name, quantity])
-        guard case .resolve(let previous) = actor.respond(toPath: .resolve(keys: [ingredients, quantity])) else { throw TestFailure.unexpectedResponse }
+        guard case .resolve(let previous) = await actor.respond(toPath: .resolve(keys: [ingredients, quantity])) else { throw TestFailure.unexpectedResponse }
         #expect(previous.candidates.contains { $0.containsResolvedPath(path) })
         let oldQuantity = document.content.ingredients[0].quantity
-        #expect(try read(path, actor: actor) == .decimal(oldQuantity))
+        #expect(try await read(path, actor: actor) == .decimal(oldQuantity))
         document.content.ingredients[0] = .init(name: name, quantity: 9)
         document.revision += 1
-        #expect(actor.respond(toPath: .read(path: path)) == failure(path, .stalePath))
-        #expect(actor.respond(toPath: .write(path: path, value: .decimal(4))) == failure(path, .stalePath))
-        _ = actor.respond(toPath: .resolve(keys: [servings]))
-        #expect(actor.respond(toPath: .read(path: path)) == failure(path, .stalePath))
-        _ = actor.respond(toPath: .resolve(keys: [ingredients, name, quantity]))
-        #expect(try read(path, actor: actor) == .decimal(9))
+        #expect(await actor.respond(toPath: .read(path: path)) == failure(path, .stalePath))
+        #expect(await actor.respond(toPath: .write(path: path, value: .decimal(4))) == failure(path, .stalePath))
+        _ = await actor.respond(toPath: .resolve(keys: [servings]))
+        #expect(await actor.respond(toPath: .read(path: path)) == failure(path, .stalePath))
+        _ = await actor.respond(toPath: .resolve(keys: [ingredients, name, quantity]))
+        #expect(try await read(path, actor: actor) == .decimal(9))
         #expect(document.commits == 0)
     }
 
-    @Test func staleReviewAndAuthorizationChangesFailWithoutCommit() throws {
+    @Test func staleReviewAndAuthorizationChangesFailWithoutCommit() async throws {
         let actor = makeActor(editable: true, evidenceBytes: 256 * 1024)
         let path = SBJResolvedKeyPath(keys: [try title([.property("servings")])])
-        _ = actor.respond(toPath: .write(path: path, value: .signed(6)))
+        _ = await actor.respond(toPath: .write(path: path, value: .signed(6)))
         let review = try #require(actor.pendingReview)
         document.revision += 1
-        #expect(actor.resolvePathReview(review.id, decision: .approve) == .write(.init(path: path, outcome: .invalidated)))
+        #expect(await actor.resolvePathReview(review.id, decision: .approve) == .write(.init(path: path, outcome: .invalidated)))
         #expect(document.commits == 0 && actor.pendingReview == nil)
-        _ = actor.respond(toPath: .resolve(keys: path.keys))
-        _ = actor.respond(toPath: .write(path: path, value: .signed(6)))
+        _ = await actor.respond(toPath: .resolve(keys: path.keys))
+        _ = await actor.respond(toPath: .write(path: path, value: .signed(6)))
         let denied = try #require(actor.pendingReview)
         document.policy = .prohibited
-        #expect(actor.resolvePathReview(denied.id, decision: .approve) == failure(path, .unauthorized))
+        #expect(await actor.resolvePathReview(denied.id, decision: .approve) == failure(path, .unauthorized))
         #expect(document.commits == 0 && actor.pendingReview == nil)
         document.policy = .automatic
         document.policyAfterProposal = .review
-        #expect(actor.respond(toPath: .write(path: path, value: .signed(6))) == failure(path, .unauthorized))
+        #expect(await actor.respond(toPath: .write(path: path, value: .signed(6))) == failure(path, .unauthorized))
         #expect(document.commits == 0 && actor.pendingReview == nil)
     }
 
-    @Test func uncertainCommitIsNotRetriedAndRequiresExplicitSynchronization() throws {
+    @Test func uncertainCommitIsNotRetriedAndRequiresExplicitSynchronization() async throws {
         document.policy = .automatic
         document.failAfterCommit = true
         let actor = makeActor(editable: true, evidenceBytes: 256 * 1024)
         let path = SBJResolvedKeyPath(keys: [try title([.property("servings")])])
-        #expect(actor.respond(toPath: .write(path: path, value: .signed(6))) == .write(.init(path: path, outcome: .indeterminate)))
+        #expect(await actor.respond(toPath: .write(path: path, value: .signed(6))) == .write(.init(path: path, outcome: .indeterminate)))
         #expect(document.commits == 1 && actor.pendingReview == nil)
-        _ = actor.respond(toPath: .resolve(keys: path.keys))
-        #expect(try read(path, actor: actor) == .signed(6))
-        #expect(actor.respond(toPath: .write(path: path, value: .signed(7))) == failure(path, .unauthorized))
+        _ = await actor.respond(toPath: .resolve(keys: path.keys))
+        #expect(try await read(path, actor: actor) == .signed(6))
+        #expect(await actor.respond(toPath: .write(path: path, value: .signed(7))) == failure(path, .unauthorized))
         #expect(document.commits == 1)
         // Host synchronization, not a model-issued review or retry.
         document.failAfterCommit = false
         actor.invalidateRuntime()
-        #expect(actor.respond(toPath: .write(path: path, value: .signed(7))) == failure(path, .stalePath))
-        _ = actor.respond(toPath: .resolve(keys: path.keys))
-        guard case .write(let result) = actor.respond(toPath: .write(path: path, value: .signed(7))), case .committed = result.outcome else { throw TestFailure.unexpectedResponse }
+        #expect(await actor.respond(toPath: .write(path: path, value: .signed(7))) == failure(path, .stalePath))
+        _ = await actor.respond(toPath: .resolve(keys: path.keys))
+        guard case .write(let result) = await actor.respond(toPath: .write(path: path, value: .signed(7))), case .committed = result.outcome else { throw TestFailure.unexpectedResponse }
         #expect(document.commits == 2 && document.content.servings == 7)
     }
 }

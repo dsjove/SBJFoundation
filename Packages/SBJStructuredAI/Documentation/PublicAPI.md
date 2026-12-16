@@ -1,6 +1,6 @@
 # Public API
 
-The public integration surface is intentionally small. The LLM is a conversational translator between User and Information Source. The Schema Actor, structural requests and responses, projection, transaction validation and bridge are not public APIs. Model preparation, resource measurements, general conversation and structural sessions and candidate-bound review are implemented. Synchronization invalidates live references and proposals, cancels active inference, and retains completed conversation and static schema. Model preparation does not access the application document; connected runtime operations use the host reader on demand. URL resource loading throws `resourceLoadingNotSupported` when enabled, without attempting filesystem access.
+The public integration surface is intentionally small. The LLM integrates inherent domain knowledge with application semantics and communicates with the User and Information Source. The Schema Actor, structural requests and responses, projection, transaction validation and bridge are not public APIs. Model preparation, resource measurements, general conversation and structural sessions and candidate-bound review are implemented. Synchronization invalidates live references and proposals, cancels active inference, and retains completed conversation and static schema. Model preparation does not access the application document; connected runtime operations use the host reader on demand. URL resource loading throws `resourceLoadingNotSupported` when enabled, without attempting filesystem access.
 
 ## Host integration
 
@@ -15,8 +15,6 @@ let host = SBJAIHost(read: readDocument, commit: commitDocument)
 let assistant = SBJAssistant(host: host, configuration: .init(
     model: .system,
     communication: .autonomous,
-    initialSchema: .automatic,
-    nomenclature: .essential,
     encoding: .yaml(anchors: false),
     domainInstructions: "Application-specific semantic guidance."
 ))
@@ -29,44 +27,40 @@ try await assistant.send("Hello.")
 
 `SBJLanguageModel` selects no inference, system model, private cloud, an injected native model where supported, a model resource URL, or a custom provider. Native inference is isolated from the Schema Actor. The URL is representable on all platforms. No CoreAI dependency is linked: the dependency declares OS 27 minimums incompatible with our earlier deployment targets; no fallback is permitted. The injected native case is available only where the SDK and architecture allow it.
 
-`SBJAIConfiguration` independently selects model, guided/autonomous communication, YAML (anchors opt-in), schema disclosure, nomenclature, domain instructions and verbosity. JSON Schema and expanded paths are reserved, explicitly unsupported evidence encodings. Strategy and encoding implementation interfaces are internal. Domain instructions and verbosity are application-owned choices and apply to text-only and structurally connected sessions. See [Instruction contract](InstructionContract.md). Defaults are the system model, enabled, autonomous communication, automatic schema, essential nomenclature, YAML without anchors, empty domain guidance and concise verbosity. These choices target the on-device model provisionally, not an empirically established optimum. Initial schema breadth and nomenclature detail are public, independent policies; their implementation and resource management remain internal. No custom projection protocol is exposed.
+`SBJAIConfiguration` selects model and availability, communication, knowledge integration, encoding, domain guidance, verbosity, and optional examples. The default uses the system model, autonomous communication, vocabulary-preferred knowledge integration and YAML without anchors. Domain guidance and conversational tone are application decisions. JSON Schema and expanded paths are reserved encodings. See [Instruction contract](InstructionContract.md).
 
-### Initial static disclosure
+### Knowledge integration
 
-`SBJAIInitialSchema` selects declaration breadth and structural detail:
+The default requires no explicit knowledge configuration:
 
-| Case | Intended disclosure |
-| --- | --- |
-| `dataDefinition` | Static title/key vocabulary in session instructions, independently configurable. No runtime values or declaration addresses. |
-| `discovery` | No initial application declarations; discover through dialog. |
-| `outline(depth:)` | Coherent outline to positive declaration depth (root children = 1). |
-| `catalog` | Complete accessible declaration topology with abbreviated structural metadata; detailed constraints and method arguments on demand. |
-| `complete` | Complete accessible static structural metadata, subject to nomenclature policy. Report a resource limitation if it cannot fit. |
-| `automatic` (default) | Select coherent static projection within provider resources, reserving capacity for dialog. Be conservative if capacity is unknown. |
+```swift
+let configuration = SBJAIConfiguration(domainInstructions: "The business domain is cooking.")
+```
 
-For `.dataDefinition`, `SBJAIDataDefinition` selects independently which fields are included and whether relationships are preserved:
+For applications requiring a particular initial disclosure:
 
 ```swift
 let configuration = SBJAIConfiguration(
-    communication: .autonomous,
-    initialSchema: .dataDefinition,
-    dataDefinition: .init(aliases: true, summary: false,
-                          description: false, structural: false, enumValues: false)
+    knowledgeIntegration: .init(initialDisclosure: .vocabulary())
 )
 ```
 
-These are the default DataDefinition options. A primary name is always included: use the resolved declared title or the readable structural key if none exists. Default YAML is a dictionary from each distinct primary name to the union of its aliases (a bare mapping key when there are no aliases or definitions). Nonstructural projection omits synthetic collection slots. Static enum case names and case nomenclature are omitted by default; `enumValues: true` includes them. DataDefinition primarily supplies vocabulary for resolution, rather than comprehensive structural disclosure. Declared associated-value fields remain available in either mode. When summary and/or description are enabled, equal disclosed definitions consolidate; conflicting definitions are retained separately. Structural mode preserves relationships and repeated names. Description is the existing `SBJNomenclature.details`, not a new metadata field. `.automatic` considers DataDefinition first within its resource budget; an explicit `.dataDefinition` request is not silently replaced. The separate nomenclature policy still controls on-demand declaration evidence and other initial schema projections.
+`SBJAIKnowledgeIntegration.InitialDisclosure` associates each selection with its applicable options:
 
-`SBJAINomenclatureDisclosure` selects semantic vocabulary for the disclosed declarations:
-
-| Case | Intended disclosure |
+| Selection | Initial knowledge |
 | --- | --- |
-| `onDemand` | Structural keys only; request nomenclature explicitly. |
-| `essential` (default) | Declared titles and aliases. |
-| `complete` | All declared nomenclature, including supplementary descriptions and terminology. |
-| `automatic` | Prioritize titles and aliases, then adapt supplementary detail to model usefulness and resources. |
+| `vocabularyPreferred(options:)` (default) | Vocabulary projection, with resource-aware fallback to discovery. |
+| `vocabulary(options:)` | Required vocabulary projection; report resource failure if it cannot fit. |
+| `discovery` | No initial vocabulary or descendant topology; acquire declared meaning on demand. |
+| `outline(depth:nomenclature:)` | Declared hierarchy to the specified positive depth. |
+| `catalog(nomenclature:)` | Complete accessible topology with abbreviated structural metadata. |
+| `complete(nomenclature:)` | Complete static declarations with the selected nomenclature detail. |
 
-All strategies disclose only static compile-time information. Runtime collection member names, identities, and leaf values are always on demand. No runtime preloading configuration exists. Structural keys remain authoritative for addressing. Omitted information remains discoverable through dialog. Concrete static projections and depth validation are implemented independently of inference. YAML representation of projected static knowledge and requested runtime evidence is implemented internally, with anchors opt-in. JSON Schema and expanded paths remain reserved strategies. Automatic resource selection, model-facing request adaptation and effective disclosure auditing are implemented by the bridge. See [Structural representation](StructuralRepresentation.md).
+Vocabulary options are `SBJDataDefinitionOptions` from SBJStructuredSemantics. The default projection uses primary names and combined aliases, omitting additional descriptions, hierarchy and static enum case names. Structural disclosure associates its nomenclature selection with the selected hierarchy, catalog or complete projection; `SBJAINomenclatureDisclosure` selects keys only, essential nomenclature, complete nomenclature or resource-adaptive supplementary detail. See [Static Information Source](StaticInformationSource.md) for projection behavior.
+
+The former independent top-level `initialSchema`, `dataDefinition` and `nomenclature` configuration parameters are replaced by `knowledgeIntegration`. Default-only applications require no change. Callers explicitly configuring disclosure select the corresponding associated case; the source-level migration is intentional so there is only one public policy input.
+
+All projections are static. Omitted information remains discoverable. The LLM combines discovered application knowledge with its inherent understanding without changing structural or runtime authority. No runtime preloading or separate summary inference is implied. See [Domain knowledge integration](KnowledgeIntegration.md).
 
 ## Conversation and presentation
 

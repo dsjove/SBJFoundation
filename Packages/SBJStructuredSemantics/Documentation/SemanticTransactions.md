@@ -25,7 +25,7 @@ flowchart TD
 Construct `SBJStructuralTransaction<Root>` with the host and traversal options as described in [Structural transactions](../../SBJStructure/Documentation/StructuralTransactions.md). Supply a catalog for the same root type, the canonical literal path and the revision of the snapshot from which that path was selected. The path must be unique, complete and writable. The caller supplies navigation and typed-value bounds and may supply an effect-free operation authorization predicate; this supplements rather than replaces the host's authorization policy.
 
 ```swift
-let result = try transaction.stageWrite(
+let result = try await transaction.stageWrite(
     path: selectedPath,
     value: .decimal(2),
     expected: selectedRevision,
@@ -38,11 +38,11 @@ let result = try transaction.stageWrite(
 
 Here `selectedPath` identifies the ingredient's quantity, and `selectedRevision` is the version of the document used to select it. The path is not a durable identity. A different revision requires the caller to select the target again; the adapter does not automatically refresh or redirect the request. The host must advance its revision for relevant state changes and provide genuine isolation.
 
-The return value is `SBJStructuralTransactionResult`: either `.awaitingReview` with a structural proposal or `.receipt` with the authoritative outcome. Use the same coordinator's `pendingProposal()` and `resolve(_:decision:)` for review. A pending proposal is not a committed mutation. The coordinator's indeterminate-commit protection remains in effect for subsequent semantic and typed operations. Do not retry an indeterminate commit; reconcile with the host.
+The return value is `SBJStructuralTransactionResult`: either `.awaitingReview` with a structural proposal or `.receipt` with the authoritative outcome. Use the same coordinator's synchronous `pendingProposal()` and asynchronous `resolve(_:decision:)` for review. All staging entry points are asynchronous and preserve the caller's isolation domain. Automatic commits and approved proposals await the host commit before returning a receipt. A pending proposal is not a committed mutation. The coordinator's indeterminate-commit protection remains in effect for subsequent semantic and typed operations. Do not retry an indeterminate commit; reconcile with the host.
 
 ## Boundaries and failures
 
-The adapter rejects a mismatched catalog root, missing or ambiguous keys, incomplete navigation, virtual enumeration-case targets and nonwritable occurrences. Existing typed operand conversion determines whether the supplied value is representable; no text-to-value interpretation is added. Semantic navigation and operand failures use `SBJPathFailure`; structural mutation, validation and transaction failures propagate unchanged. The adapter does not perform persistence or implement its own validation, review or authorization state machine.
+The adapter rejects a mismatched catalog root, missing or ambiguous keys, incomplete navigation, virtual enumeration-case targets and nonwritable occurrences. Existing typed operand conversion determines whether the supplied value is representable; no text-to-value interpretation is added. Semantic navigation and operand failures use `SBJPathFailure`; structural mutation, validation and transaction failures propagate unchanged. A host commit failure propagates as `SBJStructuralCommitFailure`, retaining the underlying error; the structural coordinator owns indeterminate-outcome protection. The adapter does not perform persistence or implement its own validation, review or authorization state machine.
 
 Assignment remains distinct from possession insertion or movement. Existing full typed composite replacement is not equivalent to those operations. All single-operation staging APIs now delegate to the same semantic transformation implementation.
 
@@ -63,7 +63,7 @@ The existing coordinator now supports the following semantic extensions, each st
 `SBJSemanticMemberReference` distinguishes `.key(String)` from `.ordinal(Int)`. `SBJPathNavigation.locateMember` selects an immediate member of an exact collection path. Ordinals are supported only for arrays; named references must be unique. No string parsing interprets a numeric title as an ordinal. Selection occurs against the detached candidate, not a cached location. Insertion accepts positions 1 through count + 1; move accepts final positions 1 through count. A move to the existing position (including first/up and last/down) propagates the coordinator's existing `noObservableChanges` outcome without a commit. Invalid positions propagate the structural collection engine's `invalidIndex` error.
 
 ```swift
-let result = try transaction.stageMove(
+let result = try await transaction.stageMove(
     collection: selectedCollectionPath,
     member: .ordinal(3),
     destination: .first,

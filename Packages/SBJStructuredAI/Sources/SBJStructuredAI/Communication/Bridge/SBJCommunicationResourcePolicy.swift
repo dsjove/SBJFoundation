@@ -26,12 +26,20 @@ struct SBJCommunicationResourcePolicy: Sendable {
         return available
     }
 
-    func fitsInitial(overhead: Int?, initialContextBytes: Int, automatic: Bool, discovery: Bool) -> Bool {
+    func initialReserve(automatic: Bool, schema: SBJAIInitialSchema?) -> Int {
+        guard automatic, schema != .discovery else { return responseReserve }
+        // A vocabulary is compact, not structural evidence. Leave space for
+        // a discovery exchange as well as the final response, instead of
+        // reserving half the window before any conversation has begun.
+        if schema == .dataDefinition { return min(dialogueReserve, responseReserve + 384) }
+        return dialogueReserve
+    }
+
+    func fitsInitial(overhead: Int?, initialContextBytes: Int, automatic: Bool, schema: SBJAIInitialSchema?) -> Bool {
         if capacity != nil, let overhead, let promptTokens {
-            let reserve = automatic && !discovery ? dialogueReserve : responseReserve
-            return remaining([overhead, promptTokens, reserve]) != nil
+            return remaining([overhead, promptTokens, initialReserve(automatic: automatic, schema: schema)]) != nil
         }
-        return !automatic || discovery || initialContextBytes <= 2_048
+        return !automatic || schema == .discovery || initialContextBytes <= 2_048
     }
 
     func shouldReplace(occupied: Int?, exchanges: Int) -> Bool {

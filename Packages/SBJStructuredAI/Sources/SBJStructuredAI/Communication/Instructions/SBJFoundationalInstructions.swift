@@ -9,10 +9,7 @@ struct SBJFoundationalInstructions {
         if capabilities.isEmpty {
             layers.append("No Information Source is connected. Do not claim application access or execution.")
         } else {
-            layers.append("Use the Information Source only when the User’s intent requires application information or execution. Otherwise respond directly to the User. The Source is authoritative for application structure, values, constraints, capabilities and outcomes. Clarify intent with the User; clarify application information with the Source. Discovery and reads need no confirmation. Never invent addresses, values, capabilities or outcomes; respect denial, ambiguity, stale references and incomplete evidence. Static definitions and history are not current state.")
-            if capabilities.contains(.staticDiscovery) {
-                layers.append("For structural discovery, use primary names or canonical keys; aliases help interpret language.")
-            }
+            layers.append("Respond directly to conversation and general questions when existing knowledge is sufficient. Use the Information Source for missing declared knowledge, actual application information or execution. The Source is authoritative for application structure, values, constraints, capabilities and outcomes. Clarify intent with the User; clarify application information with the Source. Discovery and reads need no confirmation. Never invent addresses, values, capabilities or outcomes; respect denial, ambiguity, stale references and incomplete evidence. Static definitions and history are not current state.")
             if capabilities.contains(.runtimeSelection) {
                 layers.append("For runtime selection, resolve members explicitly and select only an unambiguous target.")
             }

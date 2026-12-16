@@ -81,13 +81,31 @@ public enum SBJStructuralTransactionError: Error, Equatable, Sendable {
     case commitIndeterminate
 }
 
-/// Synchronous host boundary. The commit must atomically compare identity,
-/// revision and expected state, replace content, and advance the revision.
-/// A rejecting commit must not change the document. The reader must immediately
-/// expose accepted state. Authorization and operation checks must be effect-free.
+/// A host failure after commit starts does not establish rollback. Preserve the
+/// original error for diagnostics while requiring reconciliation before retry.
+public struct SBJStructuralCommitFailure: Error {
+    public let underlyingError: any Error
+
+    public init(underlyingError: any Error) {
+        self.underlyingError = underlyingError
+    }
+}
+
+extension SBJStructuralCommitFailure: LocalizedError {
+    public var errorDescription: String? {
+        underlyingError.localizedDescription
+    }
+}
+
+/// The commit must atomically compare identity, revision and expected state,
+/// persist the candidate, publish accepted content and advance the revision.
+/// Await durable acceptance before returning. The host must serialize or reserve
+/// the document across suspension, including edits outside this coordinator.
+/// A rejecting commit must not change the document. Read must expose accepted
+/// state immediately upon return. Authorization and operation checks are effect-free.
 public struct SBJStructuralTransactionHost<Root> {
     public typealias Read = () -> SBJStructuralDocument<Root>?
-    public typealias Commit = (Root, SBJStructuralDocument<Root>) throws -> Void
+    public typealias Commit = nonisolated(nonsending) (Root, SBJStructuralDocument<Root>) async throws -> Void
     public typealias Authorize = (SBJStructuralTransactionProposal?) -> SBJStructuralMutationAuthorization
 
     fileprivate let read: Read
@@ -107,8 +125,8 @@ public struct SBJStructuralTransactionHost<Root> {
 /// supplies typed transforms and any independent operation-level authorization.
 /// No presentation, address resolution, external commands or persistence here.
 /// Like the isolation contract, this coordinator is not Sendable. Confine it
-/// and its callbacks to one caller-owned isolation domain. Synchronous
-/// reentrancy is rejected; this is not a lock for concurrent callers.
+/// and its callbacks to one caller-owned isolation domain. Reentrancy is rejected
+/// throughout asynchronous commit; this is not a lock for concurrent callers.
 public final class SBJStructuralTransaction<Root> {
     private struct Pending {
         let id: UUID
@@ -133,12 +151,13 @@ public final class SBJStructuralTransaction<Root> {
     /// An expected version is required because the caller may have selected a
     /// position or other revision-sensitive target before initiating the operation.
     /// The transform may only modify detached state and must not perform effects.
-    public func stage(expected: SBJStructuralDocumentRevision,
+    nonisolated(nonsending) public func stage(expected: SBJStructuralDocumentRevision,
                       authorizeOperation: @escaping () -> Bool = { true },
-                      transform: (Root) throws -> Root) throws -> SBJStructuralTransactionResult {
+                      transform: (Root) throws -> Root) async throws -> SBJStructuralTransactionResult {
         try begin()
         defer { busy = false }
         guard pending == nil else { throw SBJStructuralTransactionError.busy }
+        try Task.checkCancellation()
         guard host.commit != nil, host.authorize(nil) != .prohibited, authorizeOperation() else {
             throw SBJStructuralTransactionError.prohibited
         }
@@ -156,7 +175,7 @@ public final class SBJStructuralTransaction<Root> {
         guard policy != .prohibited else { throw SBJStructuralTransactionError.prohibited }
         _ = try currentDocument(expected: expected, original: original)
         if policy == .automatic {
-            return .receipt(try commit(staged, automatic: true))
+            return .receipt(try await commit(staged, automatic: true))
         }
         pending = staged
         // Authorization received its own detached evidence, not this copy.
@@ -177,13 +196,13 @@ public final class SBJStructuralTransaction<Root> {
         return try evidence(for: pending)
     }
 
-    public func resolve(_ id: UUID, decision: SBJStructuralReviewDecision) throws -> SBJStructuralTransactionReceipt {
+    nonisolated(nonsending) public func resolve(_ id: UUID, decision: SBJStructuralReviewDecision) async throws -> SBJStructuralTransactionReceipt {
         try begin()
         defer { busy = false }
         guard let staged = pending, staged.id == id else { throw SBJStructuralTransactionError.unknownProposal }
         pending = nil // Consume before invoking host code, even when commit fails.
         if decision == .reject { return .init(proposalID: id, disposition: .rejected) }
-        return try commit(staged, automatic: false)
+        return try await commit(staged, automatic: false)
     }
 
     private func begin() throws {
@@ -233,7 +252,7 @@ public final class SBJStructuralTransaction<Root> {
         return .init(id: staged.id, basedOn: staged.version, differences: differences)
     }
 
-    private func commit(_ staged: Pending, automatic: Bool) throws -> SBJStructuralTransactionReceipt {
+    nonisolated(nonsending) private func commit(_ staged: Pending, automatic: Bool) async throws -> SBJStructuralTransactionReceipt {
         _ = try currentDocument(expected: staged.version, original: staged.original)
         guard let commit = host.commit, host.authorize(nil) != .prohibited,
               staged.authorizeOperation() else { throw SBJStructuralTransactionError.prohibited }
@@ -250,8 +269,18 @@ public final class SBJStructuralTransaction<Root> {
         let expected = SBJStructuralDocument(id: current.id, revision: current.revision,
                                              content: expectedContent, isolation: staged.isolation,
                                              allowsEditing: current.allowsEditing)
+        // Cancellation before entering the host is not an uncertain commit.
+        try Task.checkCancellation()
         do {
-            try commit(candidate, expected)
+            try await commit(candidate, expected)
+        } catch {
+            // Even cancellation thrown by the host cannot establish rollback.
+            hasIndeterminateCommit = true
+            throw SBJStructuralCommitFailure(underlyingError: error)
+        }
+        // Once persistence returns, verify acceptance even if cancellation was
+        // requested during the commit. Do not conceal a verified state change.
+        do {
             guard let observed = host.read(), observed.id == staged.version.documentID,
                   observed.revision != staged.version.revision,
                   SBJStructuralCompare.equals(observed.content, staged.candidate) else {
@@ -259,7 +288,7 @@ public final class SBJStructuralTransaction<Root> {
             }
             return .init(proposalID: staged.id, disposition: .committed(observed.version))
         } catch {
-            // A thrown host call is not sufficient evidence of rollback.
+            // Readback could not establish acceptance.
             hasIndeterminateCommit = true
             throw SBJStructuralTransactionError.commitIndeterminate
         }

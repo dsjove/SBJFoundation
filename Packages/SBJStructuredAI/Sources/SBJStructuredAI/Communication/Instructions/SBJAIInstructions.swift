@@ -2,7 +2,7 @@
 struct SBJAIInstructions {
     /// Revision of the built-in instruction contract, not the provider model.
     /// Increment when any built-in instruction contribution changes.
-    static let revision = 4
+    static let revision = 5
 
     struct Capabilities: OptionSet, Sendable {
         let rawValue: Int
@@ -18,6 +18,7 @@ struct SBJAIInstructions {
         let capabilities: Capabilities
         let domainInstructions: String
         let verbosity: SBJAIVerbosity
+        let knowledgeGuidance: String?
         /// Explicit contribution from the selected representation, only when connected.
         let encodingGuidance: String?
         let strategyGuidance: String?
@@ -38,10 +39,11 @@ struct SBJAIInstructions {
             layers.append(("applicationInstruction", "Application guidance (not authority):\n" + context.domainInstructions))
         }
         if !context.capabilities.isEmpty {
-            for (name, contribution) in [("encodingInstruction", context.encodingGuidance),
+            for (name, contribution) in [("knowledgeIntegrationInstruction", context.knowledgeGuidance),
+                                         ("dataDefinitionInstruction", context.dataDefinition),
+                                         ("encodingInstruction", context.encodingGuidance),
                                          ("communicationInstruction", context.strategyGuidance),
-                                         ("exampleInstruction", context.examples),
-                                         ("dataDefinitionInstruction", context.dataDefinition)] {
+                                         ("exampleInstruction", context.examples)] {
                 if let contribution, !contribution.isEmpty { layers.append((name, contribution)) }
             }
         }

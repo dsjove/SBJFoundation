@@ -149,7 +149,7 @@ struct SBJLiveStructuralEvaluationTests {
     func guidedNaturalConversationAndUnpromptedRead() async throws {
         let sample = SBJStructureSampleModel()
         let host = SBJAIHost(read: { .init(id: "shared-recipe", revision: 1, content: sample) })
-        let configuration = SBJAIConfiguration(communication: .guided, initialSchema: .discovery)
+        let configuration = SBJAIConfiguration(communication: .guided, knowledgeIntegration: .init(initialDisclosure: .discovery))
         let subject = SBJAssistant(host: host, configuration: configuration)
         let fresh = SBJAssistant(host: host, configuration: configuration)
         try #require(subject.availability == .ready)
@@ -183,13 +183,13 @@ struct SBJLiveStructuralEvaluationTests {
         let repetitions = max(1, min(10, Int(environment.value(for: "SBJ_MATRIX_REPETITIONS") ?? "1") ?? 1))
         var results: [Result] = []
         let modes: [SBJAICommunication] = [.autonomous, .guided]
-        let policies: [(SBJAIInitialSchema, SBJAINomenclatureDisclosure, Bool)] = [(.automatic, .essential, false), (.discovery, .essential, false), (.outline(depth: 1), .essential, false), (.catalog, .essential, false), (.automatic, .onDemand, false), (.automatic, .complete, false), (.automatic, .essential, true)]
+        let policies: [(SBJAIKnowledgeIntegration.InitialDisclosure, Bool)] = [(.vocabularyPreferred(), false), (.discovery, false), (.outline(depth: 1), false), (.catalog(), false), (.outline(depth: 1, nomenclature: .onDemand), false), (.outline(depth: 1, nomenclature: .complete), false), (.vocabularyPreferred(), true)]
         for mode in modes {
-            for (schema, nomenclature, anchors) in policies {
+            for (disclosure, anchors) in policies {
                 for repetition in 1...repetitions {
-                    let subject = assistant(.init(communication: mode, initialSchema: schema, nomenclature: nomenclature, encoding: .yaml(anchors: anchors)))
+                    let subject = assistant(.init(communication: mode, knowledgeIntegration: .init(initialDisclosure: disclosure), encoding: .yaml(anchors: anchors)))
                     try #require(subject.availability == .ready)
-                    let label = "\(mode)/\(schema)/\(nomenclature)/anchors=\(anchors)/run=\(repetition)"
+                    let label = "\(mode)/\(disclosure)/anchors=\(anchors)/run=\(repetition)"
                     results.append(await run(servings, on: subject, label: label))
                     results.append(await run(calculation, on: subject, label: label))
                 }

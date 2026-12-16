@@ -6,7 +6,7 @@ struct SBJPathCommunicationInstructionsTests {
     private func compose(_ capabilities: SBJAIInstructions.Capabilities, examples: Bool) -> SBJAIInstructions {
         SBJPathCommunicationInstructions(context: .init(capabilities: capabilities,
             communication: .autonomous, tooling: .consolidated, domainInstructions: "", verbosity: .standard,
-            encodingGuidance: nil, dataDefinition: nil, includesExamples: examples)).instructions
+            knowledgeGuidance: nil, encodingGuidance: nil, dataDefinition: nil, includesExamples: examples)).instructions
     }
 
     @Test func examplesAreIndependentOfRequiredGuidance() {

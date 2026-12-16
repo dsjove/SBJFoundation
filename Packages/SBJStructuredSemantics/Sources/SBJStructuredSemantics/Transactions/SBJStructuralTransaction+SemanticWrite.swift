@@ -6,12 +6,12 @@ public extension SBJStructuralTransaction {
     /// location or an approximate resolution result. Review and commit remain the
     /// responsibility of this structural coordinator.
     /// The caller must supply the revision at which the address was selected.
-    func stageWrite(path: SBJResolvedKeyPath, value: SBJSchemaValue,
+    nonisolated(nonsending) func stageWrite(path: SBJResolvedKeyPath, value: SBJSchemaValue,
                     expected: SBJStructuralDocumentRevision,
                     catalog: SBJStructuralSemanticCatalog, limit: Int,
                     valueBudget: SBJRuntimeEvidenceBudget,
-                    authorizeOperation: @escaping () -> Bool = { true }) throws -> SBJStructuralTransactionResult {
-        try stageTransformations([.write(path: path, value: value)], expected: expected,
+                    authorizeOperation: @escaping () -> Bool = { true }) async throws -> SBJStructuralTransactionResult {
+        try await stageTransformations([.write(path: path, value: value)], expected: expected,
                                  catalog: catalog, limit: limit, valueBudget: valueBudget,
                                  authorizeOperation: authorizeOperation)
     }

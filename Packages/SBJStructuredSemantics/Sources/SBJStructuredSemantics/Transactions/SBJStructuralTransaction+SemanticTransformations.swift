@@ -29,11 +29,11 @@ public extension SBJStructuralTransaction {
     /// One proposal, one validation and one commit for the entire ordered sequence.
     /// The operand budget is shared across the sequence; limit bounds each traversal
     /// and the operation count. Any failure discards the candidate.
-    func stageTransformations(_ operations: [SBJSemanticTransformation], expected: SBJStructuralDocumentRevision,
+    nonisolated(nonsending) func stageTransformations(_ operations: [SBJSemanticTransformation], expected: SBJStructuralDocumentRevision,
                               catalog: SBJStructuralSemanticCatalog, limit: Int,
                               valueBudget: SBJRuntimeEvidenceBudget,
-                              authorizeOperation: @escaping () -> Bool = { true }) throws -> SBJStructuralTransactionResult {
-        try stage(expected: expected, authorizeOperation: authorizeOperation) { candidate in
+                              authorizeOperation: @escaping () -> Bool = { true }) async throws -> SBJStructuralTransactionResult {
+        try await stage(expected: expected, authorizeOperation: authorizeOperation) { candidate in
             guard !operations.isEmpty else { throw SBJPathFailure(path: nil, reason: .invalidPath) }
             guard operations.count <= max(1, limit) else {
                 throw SBJPathFailure(path: nil, reason: .resourceLimit)

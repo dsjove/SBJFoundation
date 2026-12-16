@@ -63,7 +63,7 @@ public enum SBJAIEncoding: Sendable {
 }
 
 /// Initial disclosure of static declarations only. Runtime data is always requested on demand.
-public enum SBJAIInitialSchema: Sendable, Equatable {
+package enum SBJAIInitialSchema: Sendable, Equatable {
     /// Static application terminology in session instructions; no declaration IDs or runtime values.
     case dataDefinition
     case discovery
@@ -77,8 +77,8 @@ public enum SBJAIInitialSchema: Sendable, Equatable {
     case automatic
 }
 
-/// Initial static nomenclature for declarations selected by the schema policy.
-/// DataDefinition has its own independent options.
+/// Initial nomenclature facets for an explicit structural disclosure.
+/// Vocabulary disclosure has its own associated projection options.
 public enum SBJAINomenclatureDisclosure: Sendable, Equatable {
     case onDemand
     /// Declared titles and aliases.
@@ -95,9 +95,7 @@ public struct SBJAIConfiguration {
     public let isEnabled: Bool
     public let communication: SBJAICommunication
     public let toolingStrategy: SBJAIToolingStrategy?
-    public let initialSchema: SBJAIInitialSchema
-    public let dataDefinition: SBJDataDefinitionOptions
-    public let nomenclature: SBJAINomenclatureDisclosure
+    public let knowledgeIntegration: SBJAIKnowledgeIntegration
     public let encoding: SBJAIEncoding
     public let domainInstructions: String
     public let verbosity: SBJAIVerbosity
@@ -107,9 +105,7 @@ public struct SBJAIConfiguration {
         model: SBJLanguageModel = .system,
         isEnabled: Bool = true,
         communication: SBJAICommunication = .autonomous,
-        initialSchema: SBJAIInitialSchema = .automatic,
-        dataDefinition: SBJDataDefinitionOptions = .init(),
-        nomenclature: SBJAINomenclatureDisclosure = .essential,
+        knowledgeIntegration: SBJAIKnowledgeIntegration = .init(),
         encoding: SBJAIEncoding = .yaml(anchors: false),
         domainInstructions: String = "",
         verbosity: SBJAIVerbosity = .concise,
@@ -120,9 +116,7 @@ public struct SBJAIConfiguration {
         self.model = model
         self.isEnabled = isEnabled
         self.communication = communication
-        self.initialSchema = initialSchema
-        self.dataDefinition = dataDefinition
-        self.nomenclature = nomenclature
+        self.knowledgeIntegration = knowledgeIntegration
         self.encoding = encoding
         self.domainInstructions = domainInstructions
         self.verbosity = verbosity

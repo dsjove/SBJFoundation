@@ -175,7 +175,7 @@ public final class SBJAssistant<Root> {
             let capabilities: SBJAIInstructions.Capabilities = []
             let instructions = SBJAIInstructions(context: .init(capabilities: capabilities,
                 domainInstructions: configuration.domainInstructions, verbosity: configuration.verbosity,
-                encodingGuidance: nil, strategyGuidance: nil, examples: nil, dataDefinition: nil))
+                knowledgeGuidance: nil, encodingGuidance: nil, strategyGuidance: nil, examples: nil, dataDefinition: nil))
             let identity = SBJSessionIdentity(configuration: .init(instructions: instructions.text, tools: []),
                 capabilities: capabilities, catalogNamespace: nil, initialContextIdentity: nil)
             let registrationAuditID = audit.recordRegistration(identity.configuration, instructions: instructions, initialContext: nil)
@@ -185,7 +185,7 @@ public final class SBJAssistant<Root> {
             try await audit.measureInstructions(instructions, model: model)
             audit.flush("Instruction contributions")
             try checkCurrent(id)
-            guard audit.recordBudget(policy: policy, overhead: overhead, bytes: 0, automatic: false, discovery: false) else {
+            guard audit.recordBudget(policy: policy, overhead: overhead, bytes: 0, automatic: false, schema: nil) else {
                 audit.record(.lifecycle, "Registration context limit; no session or inference was attempted.")
                 throw SBJAIError.contextLimit
             }
@@ -242,7 +242,7 @@ public final class SBJAssistant<Root> {
             var includesHistory = false
             var inferenceStarted = false
             do {
-                record(.disclosurePolicy, "Requested schema: \(configuration.initialSchema); effective: \(plan.schema); requested nomenclature: \(configuration.nomenclature); effective: \(plan.nomenclature)", turn: id)
+                record(.disclosurePolicy, "Requested schema: \(configuration.knowledgeIntegration.schema); effective: \(plan.schema); requested nomenclature: \(configuration.knowledgeIntegration.nomenclature); effective: \(plan.nomenclature)", turn: id)
                 audit.metric("registrationAndInitialSchemaTokens", plan.overheadTokens)
                 var occupied = try await measuredOccupancy(for: plan.identity, turn: id)
                 audit.metric("transcriptTokensBeforeTurn", occupied)
@@ -294,7 +294,7 @@ public final class SBJAssistant<Root> {
             } catch SBJAIError.contextLimit {
                 audit.flush("Incomplete turn context preparation")
                 try checkCurrent(id)
-                let smallerDisclosure = configuration.initialSchema == .automatic && plan.schema != .discovery
+                let smallerDisclosure = configuration.knowledgeIntegration.schema == .automatic && plan.schema != .discovery
                 guard attempt == 0, permitsRetry, connected.capabilities().intersection([.mutations, .commands]).isEmpty,
                       (inferenceStarted && (reused || includesHistory)) || smallerDisclosure else {
                     record(.lifecycle, "Context limit; no safe retry with a reduced context (or retry already used).", turn: id)
@@ -460,7 +460,7 @@ public final class SBJAssistant<Root> {
         defer { pendingReview = nil; refreshActivity(); session.invalidate() }
         record(.review, "Review \(id): \(decision)", turn: nil)
         do {
-            let receipt = try bridge.resolveReview(id, decision: decision)
+            let receipt = try await bridge.resolveReview(id, decision: decision)
             record(.execution, String(reflecting: receipt), turn: nil)
             let outcome: SBJAIReviewOutcome
             let text: String

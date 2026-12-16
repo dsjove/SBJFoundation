@@ -2,7 +2,7 @@ import Foundation
 
 /// A named, exact audit payload. Repeated observations retain their event and
 /// provenance, but refer to the first recorded body rather than copying it.
-struct SBJAuditContent {
+struct SBJAuditContent: Equatable {
     let name: String
     let text: String
 }

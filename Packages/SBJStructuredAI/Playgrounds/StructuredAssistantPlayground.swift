@@ -5,6 +5,7 @@ import SwiftUI
 import SBJStructure
 import SBJLocalization
 import SBJStructuredAI
+import SBJStructuredSemantics
 
 /// A separate consumer of the public API. No domain-specific code enters the bridge.
 @MainActor
@@ -21,8 +22,15 @@ private struct StructuredAssistantPlayground: View {
     private enum Breadth: String, CaseIterable, Identifiable {
         case automatic, dataDefinition, discovery, outline, catalog, complete
         var id: Self { self }
-        func policy(depth: Int) -> SBJAIInitialSchema {
-            switch self { case .automatic: .automatic; case .dataDefinition: .dataDefinition; case .discovery: .discovery; case .outline: .outline(depth: depth); case .catalog: .catalog; case .complete: .complete }
+        func policy(depth: Int, vocabulary: SBJDataDefinitionOptions, nomenclature: SBJAINomenclatureDisclosure) -> SBJAIKnowledgeIntegration.InitialDisclosure {
+            switch self {
+            case .automatic: .vocabularyPreferred(options: vocabulary)
+            case .dataDefinition: .vocabulary(options: vocabulary)
+            case .discovery: .discovery
+            case .outline: .outline(depth: depth, nomenclature: nomenclature)
+            case .catalog: .catalog(nomenclature: nomenclature)
+            case .complete: .complete(nomenclature: nomenclature)
+            }
         }
     }
     private enum Meaning: String, CaseIterable, Identifiable {
@@ -60,9 +68,11 @@ private struct StructuredAssistantPlayground: View {
                 Button("Start new session", action: start)
             }
             HStack {
-                Picker("Schema", selection: $breadth) { ForEach(Breadth.allCases) { Text($0.rawValue).tag($0) } }
+                Picker("Initial knowledge", selection: $breadth) { ForEach(Breadth.allCases) { Text($0.rawValue).tag($0) } }
                 if breadth == .outline { Stepper("Depth: \(depth)", value: $depth, in: 1...8) }
-                Picker("Nomenclature", selection: $meaning) { ForEach(Meaning.allCases) { Text($0.rawValue).tag($0) } }
+                if breadth == .outline || breadth == .catalog || breadth == .complete {
+                    Picker("Nomenclature", selection: $meaning) { ForEach(Meaning.allCases) { Text($0.rawValue).tag($0) } }
+                }
                 Toggle("YAML anchors", isOn: $anchors)
             }
             if breadth == .automatic || breadth == .dataDefinition {
@@ -168,9 +178,10 @@ private struct StructuredAssistantPlayground: View {
                              mutationAuthorization: { _ in editable ? policy : .prohibited })
             }
         }
-        let configuration = SBJAIConfiguration(communication: communication.policy, initialSchema: breadth.policy(depth: depth),
-                                               dataDefinition: .init(aliases: definitionAliases, summary: definitionSummary, description: definitionDescription, structural: definitionStructural),
-                                               nomenclature: meaning.policy, encoding: .yaml(anchors: anchors))
+        let vocabulary = SBJDataDefinitionOptions(aliases: definitionAliases, summary: definitionSummary, description: definitionDescription, structural: definitionStructural)
+        let disclosure = breadth.policy(depth: depth, vocabulary: vocabulary, nomenclature: meaning.policy)
+        let configuration = SBJAIConfiguration(communication: communication.policy,
+                                               knowledgeIntegration: .init(initialDisclosure: disclosure), encoding: .yaml(anchors: anchors))
         viewModel = .init(assistant: .init(host: host, configuration: configuration),
                           options: .init(hasSpeechToggle: true, hasMicrophoneToggle: true, hasDiagnostics: true, hasShareDialog: true, hasFeedbackDialog: true, hasResetButton: true))
         showingAudit = false

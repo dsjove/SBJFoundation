@@ -57,14 +57,14 @@ struct SBJPreparationAuditTests {
             return id
         })
         let policy = SBJCommunicationResourcePolicy(capacity: 4096, promptTokens: 8)
-        let fits = audit.recordBudget(policy: policy, overhead: 4000, bytes: 2000, automatic: false, discovery: false)
+        let fits = audit.recordBudget(policy: policy, overhead: 4000, bytes: 2000, automatic: false, schema: nil)
         #expect(!fits)
         #expect(events.contains { $0.1.contains("reservedResponseTokens: 768") })
         #expect(events.contains { $0.1.contains("availableContextTokens: 0") })
         #expect(events.contains { $0.1.contains("initialTotalRequiredTokens: 4776") })
         #expect(events.contains { $0.0 == .disclosurePolicy && $0.1.contains("rejected") && $0.1.contains("registrationPlusInitialContext=4000") })
         let unknown = SBJCommunicationResourcePolicy(capacity: nil, promptTokens: nil)
-        #expect(audit.recordBudget(policy: unknown, overhead: nil, bytes: 2000, automatic: false, discovery: false))
+        #expect(audit.recordBudget(policy: unknown, overhead: nil, bytes: 2000, automatic: false, schema: nil))
         #expect(events.contains { $0.1.contains("availableContextTokens: unknown") })
     }
 
@@ -80,7 +80,7 @@ struct SBJPreparationAuditTests {
             return id
         })
         let instructions = SBJAIInstructions(context: .init(capabilities: [], domainInstructions: "", verbosity: .concise,
-            encodingGuidance: nil, strategyGuidance: nil, examples: nil, dataDefinition: nil))
+            knowledgeGuidance: nil, encodingGuidance: nil, strategyGuidance: nil, examples: nil, dataDefinition: nil))
         let registration = SBJAIProviderSessionConfiguration(instructions: instructions.text, tools: [])
         _ = audit.recordRegistration(registration, instructions: instructions, initialContext: nil)
         let count = try await audit.measureRegistration(registration, model: model)

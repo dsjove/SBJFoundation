@@ -82,6 +82,8 @@ extension SBJAIConfiguration {
         #endif
         }
         let path = effectivePathTooling != nil
-        return "Instruction revision: \(path ? SBJPathCommunicationInstructions.revision : SBJAIInstructions.revision)\nTooling revision: \(path ? SBJPathTool.revision : SBJStructuralTool.revision)\nAudit reporting revision: \(SBJAIAudit.reportingRevision)\nRequested model: \(selection)\nRequested communication: \(communication)\nTooling strategy: \(effectivePathTooling.map { String(describing: $0) } ?? "legacy custom provider")\nRequested schema: \(initialSchema)\nRequested nomenclature: \(nomenclature)\nDataDefinition: aliases=\(dataDefinition.aliases), summary=\(dataDefinition.summary), description=\(dataDefinition.description), structural=\(dataDefinition.structural), enumValues=\(dataDefinition.enumValues)\nEncoding: \(encoding)\nVerbosity: \(verbosity)\nInstruction examples: \(includesInstructionExamples)"
+        let knowledge = knowledgeIntegration
+        let vocabulary = knowledge.vocabularyOptions.map { "aliases=\($0.aliases), summary=\($0.summary), description=\($0.description), structural=\($0.structural), enumValues=\($0.enumValues)" }
+        return "Instruction revision: \(path ? SBJPathCommunicationInstructions.revision : SBJAIInstructions.revision)\nTooling revision: \(path ? SBJPathTool.revision : SBJStructuralTool.revision)\nAudit reporting revision: \(SBJAIAudit.reportingRevision)\nRequested model: \(selection)\nRequested communication: \(communication)\nTooling strategy: \(effectivePathTooling.map { String(describing: $0) } ?? "legacy custom provider")\nKnowledge integration: \(knowledge.schema)\nRequested nomenclature: \(knowledge.nomenclature)\(vocabulary.map { "\nDataDefinition: " + $0 } ?? "")\nEncoding: \(encoding)\nVerbosity: \(verbosity)\nInstruction examples: \(includesInstructionExamples)"
     }
 }

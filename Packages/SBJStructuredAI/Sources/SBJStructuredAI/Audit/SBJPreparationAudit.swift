@@ -5,6 +5,12 @@ import Foundation
 @MainActor
 final class SBJPreparationAudit {
     private var measurements: [String] = []
+    private struct RecordedSections {
+        let eventID: UUID
+        let contents: [SBJAuditContent]
+    }
+    private var firstRegistration: RecordedSections?
+    private var firstNativeRegistration: RecordedSections?
     private let sink: @MainActor (SBJAIAudit.Event.Kind, String, [SBJAuditContent]) -> UUID?
 
     init(sink: @escaping @MainActor (SBJAIAudit.Event.Kind, String, [SBJAuditContent]) -> UUID?) { self.sink = sink }
@@ -53,15 +59,49 @@ final class SBJPreparationAudit {
         contents.append(contentsOf: configuration.tools.flatMap(\.auditContents))
         if let initialContext, !initialContext.isEmpty { contents.append(.init(name: "Prepared initial context (not submitted)", text: initialContext)) }
         metric("declaredToolCount", configuration.tools.count)
-        return sink(.lifecycle, "Prepared registration candidate (not a created session):\n" + configuration.auditRegistrationDescription, contents)
+        let summary = "Prepared registration candidate (not a created session):\n" + configuration.auditRegistrationDescription
+        let id = recordSections(summary: summary, contents: contents, baseline: firstRegistration)
+        if firstRegistration == nil, let id { firstRegistration = .init(eventID: id, contents: contents) }
+        return id
+    }
+
+    /// A candidate has an ordered list of sections. Group unchanged sections
+    /// under one baseline reference and emit only the actual differences.
+    /// Numbered positions disambiguate repeated labels and preserve ordering.
+    private func recordSections(summary: String, contents: [SBJAuditContent], baseline: RecordedSections?) -> UUID? {
+        guard let baseline else { return sink(.lifecycle, summary, contents) }
+        var shared: [String] = []
+        var changes: [SBJAuditContent] = []
+        var positions: [String] = []
+        for (index, content) in contents.enumerated() {
+            let label = content.name.isEmpty ? "payload" : content.name
+            positions.append("\(index + 1): \(label)")
+            if let previous = baseline.contents.firstIndex(of: content) {
+                shared.append("\(index + 1)→\(previous + 1)")
+            } else {
+                changes.append(.init(name: "Section \(index + 1) — \(label)", text: content.text))
+            }
+        }
+        if contents == baseline.contents {
+            return sink(.lifecycle, summary + "\nUnchanged sections: See audit event \(baseline.eventID.uuidString)", [])
+        }
+        let reference = shared.isEmpty ? "" : "\nShared sections (candidate→baseline): \(shared.joined(separator: ", ")); See audit event \(baseline.eventID.uuidString)"
+        return sink(.lifecycle, summary + "\nSection order: \(positions.joined(separator: "; "))" + reference, changes)
     }
 
     func measureRegistration(_ configuration: SBJAIProviderSessionConfiguration, model: SBJModelLifecycle) async throws -> Int? {
-        try await measure("combinedRegistrationTokens") {
+        var contents: [SBJAuditContent] = []
+        defer {
+            if !contents.isEmpty {
+                let id = recordSections(summary: "Observed prepared native registration (not a created session)", contents: contents, baseline: firstNativeRegistration)
+                if firstNativeRegistration == nil, let id { firstNativeRegistration = .init(eventID: id, contents: contents) }
+            }
+        }
+        return try await measure("combinedRegistrationTokens") {
             try await model.sessionTokenCount(for: configuration, observe: { observation in
                 switch observation {
-                case .preparedPayload(let text): recordContent(.lifecycle, name: "", text: text)
-                case .preparedContent(let name, let text): recordContent(.lifecycle, name: name, text: text)
+                case .preparedPayload(let text): contents.append(.init(name: "", text: text))
+                case .preparedContent(let name, let text): contents.append(.init(name: name, text: text))
                 case .resourceMeasurement(let name, let value): metric(name, value.flatMap { $0 >= 0 ? $0 : nil })
                 case .measurementFailure(let name, let reason): record(.lifecycle, "Preparation measurement \(name) unavailable: \(reason)")
                 }
@@ -79,9 +119,9 @@ final class SBJPreparationAudit {
     }
 
     @discardableResult
-    func recordBudget(policy: SBJCommunicationResourcePolicy, overhead: Int?, bytes: Int, automatic: Bool, discovery: Bool) -> Bool {
-        let fits = policy.fitsInitial(overhead: overhead, initialContextBytes: bytes, automatic: automatic, discovery: discovery)
-        let reserve = automatic && !discovery ? policy.dialogueReserve : policy.responseReserve
+    func recordBudget(policy: SBJCommunicationResourcePolicy, overhead: Int?, bytes: Int, automatic: Bool, schema: SBJAIInitialSchema?) -> Bool {
+        let fits = policy.fitsInitial(overhead: overhead, initialContextBytes: bytes, automatic: automatic, schema: schema)
+        let reserve = policy.initialReserve(automatic: automatic, schema: schema)
         metric("reservedResponseTokens", policy.responseReserve)
         metric("reservedInitialTokens", reserve)
         metric("availableContextTokens", policy.evidenceTokens(overhead: overhead, occupied: nil))
@@ -93,7 +133,7 @@ final class SBJPreparationAudit {
             metric("initialBudgetHeadroomTokens", inputOverflow || reserveOverflow ? nil : capacity - required)
             reason = "capacity=\(capacity), registrationPlusInitialContext=\(overhead), prompt=\(prompt), reserve=\(reserve)"
         } else {
-            reason = "token budget not fully measured; initialDisclosureUTF8Bytes=\(bytes); automatic=\(automatic); discovery=\(discovery)"
+            reason = "token budget not fully measured; initialDisclosureUTF8Bytes=\(bytes); automatic=\(automatic); schema=\(String(describing: schema))"
         }
         flush("Initial budget")
         record(.disclosurePolicy, "Initial registration budget \(fits ? "accepted" : "rejected"): \(reason)")

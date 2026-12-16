@@ -14,7 +14,7 @@ struct SBJStructuralEncodingTests {
                   context: .init(nomenclature: nomenclature, maximumUTF8Bytes: 1_000_000))
     }
 
-    @Test func staticProjectionContainsOnlySelectedMetadataAndScopedIDs() throws {
+    @Test func staticProjectionContainsOnlySelectedMetadataAndScopedIDs() async throws {
         let projection = SBJStaticSchemaProjection(source: source)
         let essential = try projection.project(schema: .catalog, nomenclature: .essential)
         let complete = try projection.project(schema: .complete, nomenclature: .complete)
@@ -32,7 +32,7 @@ struct SBJStructuralEncodingTests {
         #expect(try encoder(nomenclature: .essential).encode(essential).text == a.text)
     }
 
-    @Test func discoveryResponsePhysicallyExcludesUnrequestedMetadata() throws {
+    @Test func discoveryResponsePhysicallyExcludesUnrequestedMetadata() async throws {
         let projection = SBJStaticSchemaProjection(source: source)
         let encoder = try encoder(nomenclature: .complete)
         let address = SBJDeclarationAddress.path([.property("servings")])
@@ -49,7 +49,7 @@ struct SBJStructuralEncodingTests {
     }
 
     @MainActor
-    @Test func actualRuntimeResponsesPreserveIdentityRevisionAndFailureKind() throws {
+    @Test func actualRuntimeResponsesPreserveIdentityRevisionAndFailureKind() async throws {
         var sample = SBJStructureSampleModel()
         sample.servings = 6
         let content = sample
@@ -58,13 +58,13 @@ struct SBJStructuralEncodingTests {
         let projection = SBJStaticSchemaProjection(source: source)
         let encoder = try encoder(nomenclature: .essential)
         let page = SBJSchemaPageRequest(offset: 0, limit: 1)
-        let response = runtime.respond(to: .read(.init(selection: .declaration(.path([.property("servings")]), members: []), projection: .value, page: page)))
+        let response = await runtime.respond(to: .read(.init(selection: .declaration(.path([.property("servings")]), members: []), projection: .value, page: page)))
         let encoded = try encoder.encode(response, projection: projection)
         #expect(encoded.text.contains(#""kind": "signed", "value": 6"#))
         #expect(encoded.text.contains(#""documentID": "recipe""#))
         #expect(encoded.text.contains(#""revision": 23"#))
         #expect(encoded.text.contains(#""continuation": "complete""#))
-        let requirement = runtime.respond(to: .read(.init(selection: .declaration(.path([.property("ingredients"), .member, .property("name")]), members: []), projection: .value, page: page)))
+        let requirement = await runtime.respond(to: .read(.init(selection: .declaration(.path([.property("ingredients"), .member, .property("name")]), members: []), projection: .value, page: page)))
         let failure = try encoder.encode(requirement, projection: projection)
         #expect(failure.text.contains("memberRequired"))
         #expect(failure.text.contains(#""stepIndex": 1"#))

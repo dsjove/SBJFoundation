@@ -1,13 +1,14 @@
 /// Instruction contribution for the canonical path contract. Native tool
 /// projections supply their own names and argument guides independently.
 struct SBJPathCommunicationInstructions {
-    static let revision = 7
+    static let revision = 8
     struct Context {
         let capabilities: SBJAIInstructions.Capabilities
         let communication: SBJAICommunication
         let tooling: SBJAIToolingStrategy
         let domainInstructions: String
         let verbosity: SBJAIVerbosity
+        let knowledgeGuidance: String?
         let encodingGuidance: String?
         let dataDefinition: String?
         let includesExamples: Bool
@@ -52,7 +53,7 @@ struct SBJPathCommunicationInstructions {
             : nil
         return SBJAIInstructions(context: .init(capabilities: capabilities,
             domainInstructions: context.domainInstructions, verbosity: context.verbosity,
-            encodingGuidance: context.encodingGuidance,
+            knowledgeGuidance: context.knowledgeGuidance, encodingGuidance: context.encodingGuidance,
             strategyGuidance: guidance.isEmpty ? nil : guidance.joined(separator: "\n"),
             examples: example, dataDefinition: context.dataDefinition))
     }

@@ -112,7 +112,7 @@ package struct SBJStaticSchemaInspection {
     /// still do not retain or receive a live instance during static inspection.
     @MainActor
     package func runtime<Root>(ordinal: Int, instance: Root, operation: RuntimeOperation,
-                               allMembers: Bool, offset: Int, limit: Int) -> RuntimeResult {
+                               allMembers: Bool, offset: Int, limit: Int) async -> RuntimeResult {
         guard ids.indices.contains(ordinal),
               let path = source.declarationPath(for: .identifier(ids[ordinal])) else {
             return .init(status: "Unknown declaration", rows: [], nextOffset: nil)
@@ -132,13 +132,13 @@ package struct SBJStaticSchemaInspection {
         let response: SBJSchemaResponse
         switch operation {
         case .members:
-            let resolved = actor.respond(to: .selection(.resolve(selection, page: .init(offset: 0, limit: 2))))
+            let resolved = await actor.respond(to: .selection(.resolve(selection, page: .init(offset: 0, limit: 2))))
             guard case .selection(.resolved(let result)) = resolved,
                   result.total == 1, let parent = result.elements.first else {
                 if case .failure(let failure) = resolved { return runtimeFailure(failure) }
                 return .init(status: "Choose one concrete collection declaration to enumerate.", rows: [], nextOffset: nil)
             }
-            response = actor.respond(to: .selection(.enumerate(parent.address, page: page)))
+            response = await actor.respond(to: .selection(.enumerate(parent.address, page: page)))
         case .value, .count, .presence:
             let projection: SBJReadProjection
             switch operation {
@@ -147,7 +147,7 @@ package struct SBJStaticSchemaInspection {
             case .presence: projection = .presence
             case .members: return .init(status: "Unsupported request", rows: [], nextOffset: nil)
             }
-            response = actor.respond(to: .read(.init(selection: selection, projection: projection, page: page)))
+            response = await actor.respond(to: .read(.init(selection: selection, projection: projection, page: page)))
         }
         switch response {
         case .read(let result):

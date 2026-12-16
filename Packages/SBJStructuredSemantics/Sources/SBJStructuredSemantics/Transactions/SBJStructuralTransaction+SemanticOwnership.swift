@@ -28,49 +28,49 @@ public enum SBJSemanticMoveDestination: Sendable, Equatable, Hashable {
 
 public extension SBJStructuralTransaction {
     /// Remove one member of an array, set or dictionary, selected in the detached snapshot.
-    func stageRemove(collection path: SBJResolvedKeyPath, member: SBJSemanticMemberReference,
+    nonisolated(nonsending) func stageRemove(collection path: SBJResolvedKeyPath, member: SBJSemanticMemberReference,
                      expected: SBJStructuralDocumentRevision, catalog: SBJStructuralSemanticCatalog,
-                     limit: Int, authorizeOperation: @escaping () -> Bool = { true }) throws -> SBJStructuralTransactionResult {
-        try stageTransformations([.removeMember(collection: path, member: member)], expected: expected,
+                     limit: Int, authorizeOperation: @escaping () -> Bool = { true }) async throws -> SBJStructuralTransactionResult {
+        try await stageTransformations([.removeMember(collection: path, member: member)], expected: expected,
                                  catalog: catalog, limit: limit, valueBudget: .init(nodes: 0, bytes: 0),
                                  authorizeOperation: authorizeOperation)
     }
 
     /// Clear an optional or all members of a collection. The possession itself remains declared.
-    func stageRemove(path: SBJResolvedKeyPath, expected: SBJStructuralDocumentRevision,
+    nonisolated(nonsending) func stageRemove(path: SBJResolvedKeyPath, expected: SBJStructuralDocumentRevision,
                      catalog: SBJStructuralSemanticCatalog, limit: Int,
-                     authorizeOperation: @escaping () -> Bool = { true }) throws -> SBJStructuralTransactionResult {
-        try stageTransformations([.remove(path: path)], expected: expected,
+                     authorizeOperation: @escaping () -> Bool = { true }) async throws -> SBJStructuralTransactionResult {
+        try await stageTransformations([.remove(path: path)], expected: expected,
                                  catalog: catalog, limit: limit, valueBudget: .init(nodes: 0, bytes: 0),
                                  authorizeOperation: authorizeOperation)
     }
 
     /// Insert a typed value into an ordered possession. Nil requests the declared element factory.
     /// The insertion ordinal is one-based, including count + 1 (append).
-    func stageInsert(collection path: SBJResolvedKeyPath, ordinal: Int, value: SBJSchemaValue?,
+    nonisolated(nonsending) func stageInsert(collection path: SBJResolvedKeyPath, ordinal: Int, value: SBJSchemaValue?,
                      expected: SBJStructuralDocumentRevision, catalog: SBJStructuralSemanticCatalog,
                      limit: Int, valueBudget: SBJRuntimeEvidenceBudget,
-                     authorizeOperation: @escaping () -> Bool = { true }) throws -> SBJStructuralTransactionResult {
-        try stageInsert(collection: path, destination: .ordinal(ordinal), value: value, expected: expected,
+                     authorizeOperation: @escaping () -> Bool = { true }) async throws -> SBJStructuralTransactionResult {
+        try await stageInsert(collection: path, destination: .ordinal(ordinal), value: value, expected: expected,
                         catalog: catalog, limit: limit, valueBudget: valueBudget, authorizeOperation: authorizeOperation)
     }
 
     /// Reorder an existing member without changing its ownership or reconstructing its value.
-    func stageMove(collection path: SBJResolvedKeyPath, member: SBJSemanticMemberReference,
+    nonisolated(nonsending) func stageMove(collection path: SBJResolvedKeyPath, member: SBJSemanticMemberReference,
                    destination: SBJSemanticMoveDestination, expected: SBJStructuralDocumentRevision,
                    catalog: SBJStructuralSemanticCatalog, limit: Int,
-                   authorizeOperation: @escaping () -> Bool = { true }) throws -> SBJStructuralTransactionResult {
-        try stageTransformations([.move(collection: path, member: member, destination: destination)], expected: expected,
+                   authorizeOperation: @escaping () -> Bool = { true }) async throws -> SBJStructuralTransactionResult {
+        try await stageTransformations([.move(collection: path, member: member, destination: destination)], expected: expected,
                                  catalog: catalog, limit: limit, valueBudget: .init(nodes: 0, bytes: 0),
                                  authorizeOperation: authorizeOperation)
     }
 
     /// Insert at a position or append without first reading cardinality.
-    func stageInsert(collection path: SBJResolvedKeyPath, destination: SBJSemanticInsertDestination,
+    nonisolated(nonsending) func stageInsert(collection path: SBJResolvedKeyPath, destination: SBJSemanticInsertDestination,
                      value: SBJSchemaValue?, expected: SBJStructuralDocumentRevision,
                      catalog: SBJStructuralSemanticCatalog, limit: Int, valueBudget: SBJRuntimeEvidenceBudget,
-                     authorizeOperation: @escaping () -> Bool = { true }) throws -> SBJStructuralTransactionResult {
-        try stageTransformations([.insert(collection: path, destination: destination, value: value)],
+                     authorizeOperation: @escaping () -> Bool = { true }) async throws -> SBJStructuralTransactionResult {
+        try await stageTransformations([.insert(collection: path, destination: destination, value: value)],
                                  expected: expected, catalog: catalog, limit: limit, valueBudget: valueBudget,
                                  authorizeOperation: authorizeOperation)
     }

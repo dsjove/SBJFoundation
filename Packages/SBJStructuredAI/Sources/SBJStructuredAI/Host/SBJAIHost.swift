@@ -7,7 +7,7 @@ import SBJStructure
 @MainActor
 public struct SBJAIHost<Root> {
     public typealias Read = @MainActor () -> SBJStructuralDocument<Root>?
-    public typealias Commit = @MainActor (Root, SBJStructuralDocument<Root>) throws -> Void
+    public typealias Commit = @MainActor (Root, SBJStructuralDocument<Root>) async throws -> Void
 
     /// Side-effect-free permission to propose or invoke a declared method.
     /// External commands additionally require a dispatch contract and host-selected review policy.
@@ -25,13 +25,13 @@ public struct SBJAIHost<Root> {
     private let mutationAuthorization: @MainActor (SBJStructuralTransactionProposal?) -> SBJStructuralMutationAuthorization
     var mutationEnabled: Bool { supportsCommit && mutationAuthorization(nil) != .prohibited }
     func permitsMutation(_ method: SBJStructuralSemanticMethod) -> Bool { authorizeMethod(method, .documentMutation) }
-    /// The coordinator and these synchronous callbacks are confined to the
+    /// The coordinator and these callbacks are confined to the
     /// Schema Actor's MainActor isolation domain. The host retains authority.
     func transaction(options: SBJTraversalOptions) -> SBJStructuralTransaction<Root> {
         let reader = read
         let authorizer = mutationAuthorization
         let writer: SBJStructuralTransactionHost<Root>.Commit? = commit.map { commit in
-            { candidate, expected in try commit(candidate, expected) }
+            { candidate, expected in try await commit(candidate, expected) }
         }
         return .init(host: .init(read: { reader?() }, commit: writer,
                                  authorize: { authorizer($0) }), options: options)

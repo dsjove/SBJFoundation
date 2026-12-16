@@ -7,7 +7,7 @@ import Testing
 @MainActor
 @Suite("Ordered-path actor boundary")
 struct SBJPathActorBoundaryTests {
-    @Test func staticResolveDoesNotAccessHostAndTypeOnlyRejectsRuntimeOperations() throws {
+    @Test func staticResolveDoesNotAccessHostAndTypeOnlyRejectsRuntimeOperations() async throws {
         let source = SBJSchemaActor(type: SBJStructureSampleModel.self, options: .all, maximumDepth: 64)
         let actor = SBJRuntimeSchemaActor(source: source, host: SBJAIHost(type: SBJStructureSampleModel.self))
         let title = try #require(source.catalog.declarations.first { $0.path == [.property("servings")] }).primaryName
@@ -17,15 +17,15 @@ struct SBJPathActorBoundaryTests {
             Issue.record("Expected static resolution"); return
         }
         #expect(result.candidates.contains { $0.containsResolvedPath(path) })
-        #expect(actor.respond(toPath: request) == .resolve(result))
+        #expect(await actor.respond(toPath: request) == .resolve(result))
         for request in [SBJPathRequest.read(path: path), .write(path: path, value: .signed(6))] {
             let failure = SBJPathResponse.failure(.init(path: path, reason: .unsupportedOperation))
             #expect(source.respond(toPath: request) == failure)
-            #expect(actor.respond(toPath: request) == failure)
+            #expect(await actor.respond(toPath: request) == failure)
         }
         #expect(actor.pendingReview == nil)
     }
-    @Test func describeUsesOneSnapshotAndNeverCommits() throws {
+    @Test func describeUsesOneSnapshotAndNeverCommits() async throws {
         let source = SBJSchemaActor(type: SBJStructureSampleModel.self, options: .all, maximumDepth: 64)
         let state = AccessState()
         let recipe = SBJStructureSampleModel()
@@ -42,7 +42,7 @@ struct SBJPathActorBoundaryTests {
         #expect(!staticDescription.complete)
         #expect(staticDescription.children.isEmpty)
         #expect(state.reads == 0)
-        guard case .describe(let liveDescription) = actor.respond(toPath: .describe(path: path)) else {
+        guard case .describe(let liveDescription) = await actor.respond(toPath: .describe(path: path)) else {
             Issue.record("Expected current member names"); return
         }
         #expect(liveDescription.children == recipe.ingredients.map(\.name))
@@ -51,9 +51,9 @@ struct SBJPathActorBoundaryTests {
         #expect(state.commits == 0)
         #expect(actor.pendingReview == nil)
         let typeOnly = SBJRuntimeSchemaActor(source: source, host: SBJAIHost(type: SBJStructureSampleModel.self))
-        #expect(typeOnly.respond(toPath: .describe(path: path)) == .describe(staticDescription))
+        #expect(await typeOnly.respond(toPath: .describe(path: path)) == .describe(staticDescription))
         let unavailable = SBJRuntimeSchemaActor(source: source, host: SBJAIHost<SBJStructureSampleModel>(read: { nil }))
-        #expect(unavailable.respond(toPath: .describe(path: path)) == .failure(.init(path: path, reason: .unavailable)))
+        #expect(await unavailable.respond(toPath: .describe(path: path)) == .failure(.init(path: path, reason: .unavailable)))
     }
 
     @MainActor private final class AccessState {

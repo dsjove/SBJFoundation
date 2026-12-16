@@ -7,18 +7,18 @@ import Testing
 struct SBJCommunicationResourceTests {
     @Test func automaticDisclosureReservesDialogueAndUnknownCountsRemainUnknown() {
         let measured = SBJCommunicationResourcePolicy(capacity: 4096, promptTokens: 100)
-        #expect(measured.fitsInitial(overhead: 1800, initialContextBytes: 900, automatic: true, discovery: false))
-        #expect(!measured.fitsInitial(overhead: 2200, initialContextBytes: 900, automatic: true, discovery: false))
-        #expect(measured.fitsInitial(overhead: 2200, initialContextBytes: 900, automatic: false, discovery: false))
+        #expect(measured.fitsInitial(overhead: 1800, initialContextBytes: 900, automatic: true, schema: .catalog))
+        #expect(!measured.fitsInitial(overhead: 2200, initialContextBytes: 900, automatic: true, schema: .catalog))
+        #expect(measured.fitsInitial(overhead: 2200, initialContextBytes: 900, automatic: false, schema: nil))
         #expect(measured.evidenceTokens(overhead: 1800, occupied: 2500) == 728)
         let unknown = SBJCommunicationResourcePolicy(capacity: nil, promptTokens: nil)
         #expect(unknown.evidenceTokens(overhead: nil, occupied: nil) == nil)
-        #expect(!unknown.fitsInitial(overhead: nil, initialContextBytes: 4096, automatic: true, discovery: false))
-        #expect(unknown.fitsInitial(overhead: nil, initialContextBytes: 4096, automatic: false, discovery: false))
+        #expect(!unknown.fitsInitial(overhead: nil, initialContextBytes: 4096, automatic: true, schema: .catalog))
+        #expect(unknown.fitsInitial(overhead: nil, initialContextBytes: 4096, automatic: false, schema: nil))
     }
     @Test func resourceCostsCannotOverflowOrFabricateKnownCapacity() {
         let measured = SBJCommunicationResourcePolicy(capacity: 4096, promptTokens: Int.max)
-        #expect(!measured.fitsInitial(overhead: Int.max, initialContextBytes: 1, automatic: false, discovery: false))
+        #expect(!measured.fitsInitial(overhead: Int.max, initialContextBytes: 1, automatic: false, schema: nil))
         #expect(measured.evidenceTokens(overhead: Int.max, occupied: Int.max) == 0)
         #expect(measured.historyBudget(overhead: Int.max) == 0)
         #expect(measured.shouldReplace(occupied: Int.max, exchanges: 0))
@@ -55,7 +55,7 @@ struct SBJCommunicationBridgeTests {
             let provider = ControlledProvider()
             provider.structuralToolsEnabled = true
             for enabled in [false, true] {
-                let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self), configuration: .init(model: .provider(provider), communication: mode, initialSchema: .discovery, includesInstructionExamples: enabled))
+                let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self), configuration: .init(model: .provider(provider), communication: mode, knowledgeIntegration: .init(initialDisclosure: .discovery), includesInstructionExamples: enabled))
                 try await assistant.send("Hello")
             }
             let without = try #require(provider.configurations.first)
@@ -75,7 +75,7 @@ struct SBJCommunicationBridgeTests {
         provider.measuredRegistrationTokens = 900
         provider.measuredTextTokens = 20
         let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self),
-            configuration: .init(model: .provider(provider), communication: .autonomous, initialSchema: .dataDefinition))
+            configuration: .init(model: .provider(provider), communication: .autonomous, knowledgeIntegration: .init(initialDisclosure: .vocabulary())))
         try await assistant.send("Hello")
         let configuration = try #require(provider.configurations.first)
         #expect(configuration.tools.map(\.name) == ["discover"])
@@ -97,7 +97,7 @@ struct SBJCommunicationBridgeTests {
         provider.measuredRegistrationTokens = 4000
         provider.measuredTextTokens = 20
         let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self),
-            configuration: .init(model: .provider(provider), communication: .autonomous, initialSchema: .dataDefinition))
+            configuration: .init(model: .provider(provider), communication: .autonomous, knowledgeIntegration: .init(initialDisclosure: .vocabulary())))
         await #expect(throws: SBJAIError.contextLimit) { try await assistant.send("Hello") }
         let events = assistant.audit().events
         let vocabulary = try #require(events.firstIndex { $0.payload.contains("dataDefinitionInstruction:\n") })
@@ -138,7 +138,7 @@ struct SBJCommunicationBridgeTests {
         provider.measuredTextTokens = 20
         provider.responseScript = { _, _, _ in throw SBJAIError.contextLimit }
         let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self),
-            configuration: .init(model: .provider(provider), communication: .autonomous, initialSchema: .dataDefinition))
+            configuration: .init(model: .provider(provider), communication: .autonomous, knowledgeIntegration: .init(initialDisclosure: .vocabulary())))
         await #expect(throws: SBJAIError.contextLimit) { try await assistant.send("Hello") }
         #expect(provider.sessions.count == 1)
         #expect(provider.registrationMeasurements == 1)
@@ -149,20 +149,24 @@ struct SBJCommunicationBridgeTests {
     @Test func automaticRejectionAuditsVocabularyBeforeSelectingDiscovery() async throws {
         let provider = ControlledProvider()
         provider.structuralToolsEnabled = true
-        provider.measuredRegistrationTokens = 2500
+        provider.measuredRegistrationTokens = 3150
         provider.measuredTextTokens = 20
         let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self),
-            configuration: .init(model: .provider(provider), initialSchema: .automatic))
+            configuration: .init(model: .provider(provider), knowledgeIntegration: .init()))
         try await assistant.send("Hello")
         let events = assistant.audit().events
         #expect(events.contains { $0.payload.contains("dataDefinitionInstruction:\n") })
         #expect(events.contains { $0.payload.hasPrefix("Initial registration budget rejected") })
         #expect(events.contains { $0.payload.contains("Requested schema: automatic; effective: discovery") })
+        #expect(provider.registrationMeasurements == 2)
+        #expect(events.filter { $0.payload.hasPrefix("Prepared registration candidate") }.count == 2)
+        #expect(events.contains { $0.payload.contains("Shared sections (candidate→baseline)") })
+        #expect(events.filter { $0.payload.contains("Finishing ingredient: [Garnish, Topping]") }.count == 1)
         #expect(provider.sessions.count == 1)
     }
 
     @Test func discoveryContextIdentifiesConnectedRootWithoutDisclosingDescendants() async throws {
-        for nomenclature in [SBJAINomenclatureDisclosure.essential, .onDemand] {
+        do {
             let provider = ControlledProvider()
             provider.structuralToolsEnabled = true
             provider.responseScript = { _, _, input in
@@ -175,12 +179,12 @@ struct SBJCommunicationBridgeTests {
                 #expect(context.contains("SBJStructureSampleModel"))
                 #expect(context.contains(#""declarations": []"#))
                 #expect(!context.contains("stock-001"))
-                #expect(context.contains("Root declaration title:") == (nomenclature == .essential))
+                #expect(context.contains("Root declaration title:"))
                 return .text("Ready")
             }
             let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self),
                 configuration: .init(model: .provider(provider), communication: .guided,
-                                     initialSchema: .discovery, nomenclature: nomenclature))
+                                     knowledgeIntegration: .init(initialDisclosure: .discovery)))
             try await assistant.send("Hello")
             #expect(provider.configurations.first?.tools.map(\.name) == ["discover"])
         }
@@ -217,7 +221,7 @@ struct SBJCommunicationBridgeTests {
                 default: throw Failure.unexpectedExchange
                 }
             }
-            let assistant = SBJAssistant(host: host, configuration: .init(model: .provider(provider), communication: mode, initialSchema: .discovery))
+            let assistant = SBJAssistant(host: host, configuration: .init(model: .provider(provider), communication: mode, knowledgeIntegration: .init(initialDisclosure: .discovery)))
             try await assistant.prepare()
             #expect(reads == 0)
             try await assistant.send("How many servings?")
@@ -249,7 +253,7 @@ struct SBJCommunicationBridgeTests {
             default: throw Failure.unexpectedExchange
             }
         }
-        let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self), configuration: .init(model: .provider(provider), initialSchema: .discovery))
+        let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self), configuration: .init(model: .provider(provider), knowledgeIntegration: .init(initialDisclosure: .discovery)))
         try await assistant.send("What are the servings?")
         #expect(provider.configurations.first?.tools.map(\.name) == ["discover"])
         #expect(assistant.audit().events.filter { $0.kind == .actorRequest }.isEmpty)
@@ -277,7 +281,7 @@ struct SBJCommunicationBridgeTests {
             default: throw Failure.unexpectedExchange
             }
         }
-        let assistant = SBJAssistant(host: host, configuration: .init(model: .provider(provider), initialSchema: .discovery))
+        let assistant = SBJAssistant(host: host, configuration: .init(model: .provider(provider), knowledgeIntegration: .init(initialDisclosure: .discovery)))
         try await assistant.send("How long for three batches?")
         #expect(provider.configurations.first?.tools.map(\.name) == ["discover", "resolve", "read", "calculate"])
         #expect(commits == 0)
@@ -335,7 +339,7 @@ struct SBJCommunicationBridgeTests {
                 default: throw Failure.unexpectedExchange
                 }
             }
-            let assistant = SBJAssistant(host: host, configuration: .init(model: .provider(provider), communication: mode, initialSchema: .discovery))
+            let assistant = SBJAssistant(host: host, configuration: .init(model: .provider(provider), communication: mode, knowledgeIntegration: .init(initialDisclosure: .discovery)))
             try await assistant.send("Discover a reference")
             #expect(assistant.messages.last?.text == "Reference recovered")
         }

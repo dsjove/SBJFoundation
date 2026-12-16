@@ -12,7 +12,7 @@ Direct local edits and detached staging remain valid without a document host. No
 | --- | --- |
 | `SBJStructuralDocumentRevision` | Document identity and logical revision |
 | `SBJStructuralDocument<Root>` | Current content, isolation policy and editing capability |
-| `SBJStructuralTransactionHost<Root>` | Synchronous read, optional atomic commit and candidate authorization callbacks |
+| `SBJStructuralTransactionHost<Root>` | Synchronous read, optional asynchronous throwing atomic commit and candidate authorization callbacks |
 | `SBJStructuralMutationAuthorization` | Prohibited, review or automatic policy |
 | `SBJStructuralTransaction<Root>` | One candidate at a time, stage and resolve |
 | `SBJStructuralTransactionProposal` | Unique candidate ID, base revision and detached difference evidence |
@@ -21,7 +21,7 @@ Direct local edits and detached staging remain valid without a document host. No
 | `SBJStructuralTransactionReceipt` | Rejected or verified committed revision |
 | `SBJStructuralTransactionError` | Explicit failure including uncertain commit |
 
-The host provides genuine detachment for reference-containing roots. A read-only document can omit editing capability; a host without commit capability cannot stage a transaction. The default authorization policy is review, not automatic. The coordinator and callbacks must be confined to a single caller-owned isolation domain; synchronous reentrancy is rejected, but this is not a concurrent lock or a Sendable service.
+The host provides genuine detachment for reference-containing roots. A read-only document can omit editing capability; a host without commit capability cannot stage a transaction. The default authorization policy is review, not automatic. The coordinator and callbacks must be confined to a single caller-owned isolation domain; reentrancy is rejected throughout an asynchronous commit, but this is not a concurrent lock or a Sendable service.
 
 ## Execution
 
@@ -37,7 +37,7 @@ flowchart TD
     G -->|Reject| X
     G -->|Approve| H[Recheck state, policy and invariants]
     F -->|Automatic| H
-    H --> I[Host atomic compare and replace]
+    H --> I[Await host atomic persistence and replacement]
     I --> J{Readback verifies accepted state}
     J -->|Yes| K[Committed receipt]
     J -->|No or commit throws| L[Indeterminate; block further transactions]
@@ -47,14 +47,14 @@ Call `stage(expected:authorizeOperation:transform:)` with a typed, effect-free t
 
 If review is required, `pendingProposal()` supplies fresh detached evidence and `resolve(_:decision:)` consumes the exact proposal ID. A wrong ID does not approve another candidate. Approval does not rerun the transform. Reference values in evidence must be treated as read-only. Rejecting a proposal does not invoke persistence. An automatic operation cannot bypass a newly required review; a changed policy, changed content or stale revision fails before persistence.
 
-The synchronous commit callback receives the candidate and expected document. It must atomically compare identity, revision and expected state, replace the content, advance revision and immediately expose the accepted state through read. It must not partially commit on rejection. The coordinator rechecks authorization and invariants before invoking commit and verifies identity, a changed revision and full stored-state equivalence after it returns. A thrown commit or unverifiable readback cannot establish rollback: the coordinator marks the result indeterminate and blocks subsequent transactions. Reconcile actual state with the application before constructing a new coordinator; never automatically retry. A receipt is not a promise of external durable persistence beyond the host contract.
+The asynchronous throwing commit callback receives the candidate and expected document. It must atomically compare identity, revision and expected state, persist the candidate, publish the accepted content, advance revision and immediately expose the accepted state through read. The host must serialize or reserve the expected document across suspension, including independent edits and persistence operations, and must not return before durable acceptance. It must not partially commit on rejection. The coordinator rechecks authorization and invariants before invoking commit and verifies identity, a changed revision and full stored-state equivalence after it returns. A thrown commit or unverifiable readback cannot establish rollback: the coordinator marks the result indeterminate and blocks subsequent transactions. Reconcile actual state with the application before constructing a new coordinator; never automatically retry. A thrown host error is preserved in `SBJStructuralCommitFailure.underlyingError`; an unverifiable readback throws `commitIndeterminate`. Both quarantine the coordinator. Cancellation before commit does not imply an uncertain outcome; cancellation during commit is handled according to the actual host outcome. The coordinator verifies returned acceptance even if cancellation was requested during persistence. The caller must await `stage` and `resolve` within its isolation domain.
 
 ## Example
 
 For a host configured with the shared recipe, a consumer can stage a compound scale operation without knowing any presentation mechanism:
 
 ```swift
-let result = try transaction.stage(expected: currentRecipe.version) { recipe in
+let result = try await transaction.stage(expected: currentRecipe.version) { recipe in
     var candidate = recipe
     _ = try candidate.scaleRecipe(toServings: 8)
     return candidate
@@ -71,4 +71,4 @@ case .receipt(let receipt):
 
 ## Regression coverage
 
-`SBJStructuralTransactionTests` exercises the actual coordinator using the canonical recipe and a minimal synchronous persistence boundary. Coverage includes automatic compound commit, review evidence and derived values, rejection and proposal identity, capability denial, invalid and no-op changes, stale identity and revision, changed state without revision, policy changes, reentrant callbacks, and rejected or unverifiable commits without retry. Run the normal `SBJStructureTests` target in Debug using the supported Swift toolchain. See [Structural isolation](StructuralIsolation.md) for the prerequisite detachment and comparison contracts.
+`SBJStructuralTransactionTests` exercises the actual coordinator using the canonical recipe and a minimal asynchronous persistence boundary. Coverage includes automatic compound commit, review evidence and derived values, rejection and proposal identity, capability denial, invalid and no-op changes, stale identity and revision, changed state without revision, policy changes, reentrant callbacks across suspension, document replacement during commit, preservation of host failure provenance, and rejected or unverifiable commits without retry. Run the normal `SBJStructureTests` target in Debug using the supported Swift toolchain. See [Structural isolation](StructuralIsolation.md) for the prerequisite detachment and comparison contracts.

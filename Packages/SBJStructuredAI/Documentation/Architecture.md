@@ -147,31 +147,33 @@ One internal typed request/response language is intended to serve guided and aut
 
 Knowledge includes structural declarations and relationships; semantic nomenclature and aliases; runtime identity and presence; constraints, mutability and method effects; and current evidence. These have different lifetimes. Static knowledge can be reused, runtime identities and evidence require snapshot/revision awareness. Partial pages disclose completeness and continuation. Communicated knowledge state records what was supplied to a session, not what the model actually understands.
 
-Projection chooses what to communicate; encoding chooses its representation; communication strategy controls the dialog; provider implements inference. These are separate responsibilities. The auditor records observed exchanges, actual context, correlations, resource measurements and outcomes. Historical evidence may be deliberately projected back to the LLM after appropriate revalidation; audit never grants authority.
+Knowledge integration selects initial application knowledge and guides synthesis with the model’s inherent knowledge. Semantic projection determines the evidence, encoding represents it, communication strategy controls the dialog, and the provider implements inference. These are separate responsibilities. The auditor records observed exchanges, actual context, correlations, resource measurements and outcomes. Historical evidence may be deliberately projected back to the LLM after appropriate revalidation; audit never grants authority.
 
-## Static schema disclosure
+## Domain knowledge integration
 
-Initial projection receives static declarations only, never live document content. Schema breadth and nomenclature detail are independent policies. Titles and aliases form essential nomenclature; supplementary metadata is selected according to configuration, model capabilities and resources. Runtime names, identities and leaf values are always requested explicitly through the Information Source. Even complete disclosure is static. The provider supplies resource measurements; projection selects coherent static knowledge and encoding represents it. No projection interprets natural language.
+Initial projection receives only static declarations. The knowledge integration strategy prefers the vocabulary projection and adapts disclosure to provider measurements. The model receives declaration discovery evidence through the communication contract and integrates it with inherent knowledge in its response. The structural catalog remains authoritative; a generated merged summary is not an execution address or runtime evidence.
 
 ```mermaid
 flowchart TD
-    C[Configuration: schema and nomenclature] --> P[Static projection]
-    S[Static declarations] --> P
-    R[Provider resource measurements] --> P
+    C[Knowledge integration policy] --> K[Knowledge integration strategy]
+    R[Provider resource measurements] --> K
+    S[Application semantic catalog] --> P[Static projection]
+    K --> P
+    K --> L[LLM with inherent knowledge]
     P --> E[Encoding]
-    E --> L[LLM]
-    L -->|Explicit structured request| B[Bridge]
+    E --> L
+    L -->|Typed discovery request| B[Communication bridge]
     B --> A[Schema Actor]
-    A --> D[Live application data]
-    A -->|Requested evidence| B
+    A -->|Declaration evidence| B
     B --> L
+    L --> M[Merged explanation to User]
 ```
 
-See [Design principles](DesignPrinciples.md) and [Public API](PublicAPI.md) for policy details.
+See [Domain knowledge integration](KnowledgeIntegration.md), [Design principles](DesignPrinciples.md), and [Public API](PublicAPI.md).
 
 ## Presentation and configuration
 
-The assistant coordinates lifecycle and explicit host integration. Presentation consumes assistant state and events, with independent text, audio and host consumers; speech is not part of structural reasoning. Structured review and cancellation remain accessible without an LLM interpreting UI actions. Configuration separates provider/availability, communication strategy, projection, encoding, retrieval, resource policy and presentation preferences. Public APIs expose only supported integration and substitution contracts; internal implementation details remain private wherever practical.
+The assistant coordinates lifecycle and explicit host integration. Presentation consumes assistant state and events, with independent text, audio and host consumers; speech is not part of structural reasoning. Structured review and cancellation remain accessible without an LLM interpreting UI actions. Configuration separates provider/availability, communication strategy, knowledge integration, encoding, retrieval, resource policy and presentation preferences. Public APIs expose only supported integration and substitution contracts; internal implementation details remain private wherever practical.
 
 The SwiftUI presentation observes authoritative assistant state using Observation, not Combine. Draft, focus, sheets and submission ownership are presentation state. Availability may originate outside Observation and is sampled while the view is active. The audit inspector is optional and separate from the transcript. The assistant owns typed error entries in the visible conversation; failed turns and presentation failures are not successful provider history. The presentation manager owns the primary-action and dictation states, not a separate error store.
 

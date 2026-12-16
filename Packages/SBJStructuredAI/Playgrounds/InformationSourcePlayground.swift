@@ -91,9 +91,9 @@ private struct InformationSourcePlayground: View {
                 Text("Independent deterministic sample execution").font(.headline)
                 Text("Servings: \(execution.sample.servings) · Revision: \(execution.revision) · Simulated printed copies: \(execution.simulatedPrints)")
                 Stepper("Target servings: \(targetServings)", value: $targetServings, in: 0...25)
-                Button("Propose servings assignment") { execution.proposeServings(targetServings) }.disabled(execution.review != nil)
+                Button("Propose servings assignment") { Task { await execution.proposeServings(targetServings) } }.disabled(execution.review != nil)
                 Stepper("Print copies: \(printCopies)", value: $printCopies, in: 0...6)
-                Button("Propose simulated print") { execution.proposePrint(printCopies) }.disabled(execution.review != nil)
+                Button("Propose simulated print") { Task { await execution.proposePrint(printCopies) } }.disabled(execution.review != nil)
                 if let review = execution.review {
                     switch review.content {
                     case .document(let changes):
@@ -104,8 +104,8 @@ private struct InformationSourcePlayground: View {
                         Text(verbatim: request.destination.title + " · " + String(decoding: request.selection.arguments, as: UTF8.self))
                     }
                     HStack {
-                        Button("Reject") { execution.resolve(.reject) }
-                        Button("Approve") { execution.resolve(.approve) }
+                        Button("Reject") { Task { await execution.resolve(.reject) } }
+                        Button("Approve") { Task { await execution.resolve(.approve) } }
                     }
                 }
                 Button("Invalidate by external revision change") { execution.externalChange() }
@@ -185,10 +185,10 @@ private struct InformationSourcePlayground: View {
             }
             Toggle("Select all members at every collection layer", isOn: $allMembers)
             HStack {
-                Button("Request") { requestRuntime(ordinal: ordinal, offset: 0) }
+                Button("Request") { Task { await requestRuntime(ordinal: ordinal, offset: 0) } }
                 Button("Clear") { runtimeResult = nil }.disabled(runtimeResult == nil)
                 if let offset = runtimeResult?.nextOffset {
-                    Button("Next page") { requestRuntime(ordinal: ordinal, offset: offset) }
+                    Button("Next page") { Task { await requestRuntime(ordinal: ordinal, offset: offset) } }
                 }
             }
             if let result = runtimeResult {
@@ -202,8 +202,8 @@ private struct InformationSourcePlayground: View {
         .padding()
     }
 
-    private func requestRuntime(ordinal: Int, offset: Int) {
-        runtimeResult = inspector.runtime(ordinal: ordinal, instance: sample, operation: runtimeOperation,
+    private func requestRuntime(ordinal: Int, offset: Int) async {
+        runtimeResult = await inspector.runtime(ordinal: ordinal, instance: sample, operation: runtimeOperation,
                                           allMembers: allMembers, offset: offset, limit: 10)
     }
 

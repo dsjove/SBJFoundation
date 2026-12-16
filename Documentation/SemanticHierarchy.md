@@ -1,6 +1,6 @@
 # Semantic hierarchy
 
-A product has meaning before it has a screen, a storage representation or a conversational interface. SBJFoundation separates the definition of that meaning from the mechanisms that distribute, inspect, edit and operate on it. The purpose is not to make every consumer use the same interface. It is to make different interfaces express the same domain truth, while respecting their own responsibilities.
+A product has meaning before it has a screen, a storage representation or a conversational interface. SBJFoundation separates the definition of that meaning from the mechanisms that distribute, inspect, edit and operate on it. The objective is a single source of truth for the application’s declared data definition: a shared account of what its information means, how it is organized and which operations and constraints are represented. Reports, editors and conversational interfaces consume that definition rather than maintaining competing versions. They need not use the same interface or representation, and the declared definition remains distinct from current instance values, external requirements and the behavior of the shipped product.
 
 Chair is a running example of a hypothetical furniture product. Names, business rules and values below illustrate how an application could use the packages; they are not a furniture model supplied by the libraries. The shared recipe remains the canonical structural test model.
 
@@ -27,7 +27,7 @@ Arrows here indicate the flow of meaning, not Swift package dependency direction
 
 ## 1. SBJLocalization — define meaning once
 
-**Problem:** many people and systems must agree on what Chair means, but each sees only part of the product. If the definition is duplicated in a database schema, API description, design file, test plan, help article and application code, each copy can drift. A translation alone does not solve that problem: it can faithfully translate the wrong definition.
+**Problem:** people across departments, external partners and software systems must agree on what Chair means, but each sees only part of the product. If the definition is duplicated in a database schema, API description, design file, test plan, help article and application code, each copy can drift. A translation alone does not solve that problem: it can faithfully translate the wrong definition.
 
 Consider a furniture company that designs, manufactures and distributes chairs through its own applications and outside suppliers. A Chair may have different identifiers, names and useful attributes in each context. These are legitimate perspectives, not necessarily competing definitions.
 
@@ -113,22 +113,33 @@ The current implementation supplies semantic catalogs, exact navigation, bounded
 
 The broader ownership-specific operation design includes one-based ordinals, bounded member-reference disclosure, construction policy reuse and permitted human operations such as write, remove, insert and move. Those concepts describe the intended contract; not all are implemented by the current library. Likewise, configurable programmer-defined structural priority (ownership-first versus sibling-first) is a planned strategy, not an implicit depth penalty in the current matcher. Bounds, completeness and uncertainty must remain explicit. A semantic address is not permission to change a Chair. Semantic operations select typed transformations; live-document transaction coordination belongs to SBJStructure, with host-supplied authorization and persistence. The semantic operation retains responsibility for member identity and address continuity.
 
-Swift encoding and structural search remain subject to separate architectural review. They are not prerequisites for the human-concept boundary. See [Semantics architecture](../Packages/SBJStructuredSemantics/Documentation/Architecture.md) and [Ownership](../Packages/SBJStructuredSemantics/Documentation/Ownership.md).
+Two existing features require separate architectural review:
 
-## 6. SBJStructuredAI — make semantic information available to a language model
+- **Swift Code Encoding** is primarily a development aid for exporting runtime structure instances as Swift initializer calls that can be reused in source code. Its appropriate home may be StructuredReport or another developer-facing facility. Source generation is not a prerequisite for semantic navigation or natural-language interaction.
+- **Structural Search** originated as a conventional lexical search facility. It needs to be reconsidered against the newer semantic model: declared meaning, ownership relationships, contextual nomenclature and deterministic matching. That review must distinguish lexical search, semantic resolution and model-mediated interpretation rather than treating them as interchangeable. It does not imply introducing an LLM dependency into StructuredSemantics.
 
-**Problem:** a person may ask about a chair using incomplete information, everyday terminology, corrections and follow-up questions. A model can interpret that language, but it cannot be assumed to know the application's current information, exact addresses, constraints or permission to make changes. The model's answer is not the authoritative product definition.
+See [Semantics architecture](../Packages/SBJStructuredSemantics/Documentation/Architecture.md) and [Ownership](../Packages/SBJStructuredSemantics/Documentation/Ownership.md).
 
-SBJStructuredAI is the consumer-facing orchestration layer for language model interaction. Its intended boundary is to expose the semantic information and operations through a highly strategized tooling contract. The configuration can adapt to the combination of model, domain and schema complexity: instruction composition, vocabulary disclosure, optional examples, provider-native tool schemas, structural evidence encoding, bounded context use, resolution dialogs and operation outcomes. Provider-specific techniques should preserve the same semantic responsibilities. Instructions explain how to use the tools, not replicate the entire application definition. Audit evidence and deterministic tests help establish what was actually disclosed and executed; model evaluations assess conversational behavior separately.
+## 6. SBJStructuredAI — integrate model and application domain knowledge
+
+**Problem:** language models can interpret natural language and contribute domain knowledge, but their answers cannot establish application truth. SBJStructuredAI bridges probabilistic interpretation with deterministic semantic access and execution. This limits the consequences of hallucination without eliminating it.
+
+The primary target is Apple's private, resource-limited on-device model. Local inference reduces network, privacy, latency and third-party service dependencies. Larger remote models do not eliminate hallucination. Provider-independent contracts accommodate other models without redefining application semantics; current live acceptance focuses on Apple.
+
+The strategy-centric design adapts knowledge disclosure, instructions, communication, tooling and encoding to the model and application. Resource management bounds the interaction. Application-defined conversational tone and presentation remain independent of these strategies.
+
+Application knowledge comprises addressing vocabulary, aliases, structural relationships, extended nomenclature and runtime values. The model combines its inherent domain knowledge with declared meaning, using vocabulary-first disclosure and further discovery as needed. Declared structure overrides inferred relationships; nomenclature refines their meaning. Current values and execution outcomes require authoritative evidence. A merged explanation is not a structural address or proof of current state.
 
 For example:
 
-- “Describe chairs” asks for declared meaning and characteristics. The model can resolve relevant semantic keys and request a description.
-- “Describe my chairs” asks for current owned information. The model can resolve the possession and obtain current member references and pertinent values.
-- “Describe Oak Dining Chair” asks about a particular occurrence. The model can obtain its current information, using descriptions where needed to explain it.
-- “Remove the third chair” requires the model to identify the intended possession and ordinal, resolve a valid address, and request the supported operation. It must clarify ambiguity rather than guess, and report a change only when the authoritative outcome confirms it.
+- “What is a chair?” draws on inherent domain knowledge.
+- “What information describes a chair?” integrates declared meaning and structural discovery without reading current values.
+- “Describe my Oak Dining Chair” requires current information about a particular occurrence.
+- “Remove the third chair” requires an unambiguous address, a permitted operation and a verified outcome.
 
-The model owns interpretation, including the distinction between those requests, the use of declared aliases, linguistic clarification and iterative selection of candidate paths. The semantic layer owns structural evidence and deterministic matching. SBJStructure owns structural transaction coordination and enforcement of the application-supplied policy. The application owns live state and atomic persistence; the consumer owns approval interaction. A successful resolution is not authorization to mutate. An absent value or failed operation is not permission to invent an answer.
+The user need not select the knowledge source. SBJStructuredAI owns interpretation and knowledge integration; SBJStructuredSemantics supplies deterministic projections, resolution and semantic operations; SBJStructure coordinates transactions. The host owns authorization, live state and persistence. Resolution alone does not grant permission to mutate.
+
+See [Domain knowledge integration](../Packages/SBJStructuredAI/Documentation/KnowledgeIntegration.md). The effectiveness of model integration remains under active acceptance testing.
 
 ```mermaid
 sequenceDiagram

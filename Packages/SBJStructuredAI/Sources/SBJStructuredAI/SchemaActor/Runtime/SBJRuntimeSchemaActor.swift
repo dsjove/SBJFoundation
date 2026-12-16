@@ -69,7 +69,7 @@ final class SBJRuntimeSchemaActor<Root> {
         evidenceByteLimit = 256 * 1024
     }
 
-    func respond(to request: SBJSchemaRequest) -> SBJSchemaResponse {
+    func respond(to request: SBJSchemaRequest) async -> SBJSchemaResponse {
         switch request {
         case .discovery: return source.respond(to: request)
         case .execute: break
@@ -97,10 +97,13 @@ final class SBJRuntimeSchemaActor<Root> {
             case .read(let read): return .read(try readValues(read, context: context))
             case .execute(.method(let invocation)) where invocation.intent == .calculate: return .execution(try calculate(invocation, context: context))
             case .execute(.method(let invocation)) where invocation.intent == .command: return .execution(try stageCommand(invocation, context: context))
-            case .execute(let operation): return .execution(try stage(operation, context: context))
+            case .execute(let operation): return .execution(try await stage(operation, context: context))
             }
         } catch let failure as SBJSchemaFailure {
             return .failure(failure)
+        } catch is SBJStructuralCommitFailure {
+            invalidatePathEvidence()
+            return .failure(.commitIndeterminate)
         } catch let error as SBJStructuralTransactionError {
             if error == .commitIndeterminate { invalidatePathEvidence() }
             return .failure(schemaFailure(error))
@@ -113,7 +116,7 @@ final class SBJRuntimeSchemaActor<Root> {
 
     /// All path requests share one authoritative snapshot. Transformation
     /// staging and commit independently revalidate the host revision.
-    func respond(toPath request: SBJPathRequest) -> SBJPathResponse {
+    func respond(toPath request: SBJPathRequest) async -> SBJPathResponse {
         guard host.schemaType != nil else { return .failure(.init(path: request.exactPath, reason: .unavailable)) }
         guard host.supportsRuntimeAccess else { return source.respond(toPath: request) }
         if request.isTransformationRequest {
@@ -164,7 +167,7 @@ final class SBJRuntimeSchemaActor<Root> {
                 guard let occurrence = node.occurrence else { throw SBJPathFailure.Reason.unavailable }
                 guard let location = occurrence.locationPath, occurrence.isWritable else { throw SBJPathFailure.Reason.unauthorized }
                 let write = PathWrite(path: path, target: address(occurrence, context: context), location: location)
-                return try stagePathWrite(write, value: value, context: context)
+                return try await stagePathWrite(write, value: value, context: context)
             case .transform(let operations):
                 guard document.allowsEditing else { throw SBJPathFailure.Reason.unauthorized }
                 // After invalidation, supplied targets require current evidence. The semantic
@@ -172,8 +175,13 @@ final class SBJRuntimeSchemaActor<Root> {
                 guard request.exactPaths.allSatisfy({ pathIsCurrent($0) }) else {
                     throw SBJPathFailure.Reason.stalePath
                 }
-                return try stagePathTransformations(operations, context: context)
+                return try await stagePathTransformations(operations, context: context)
             }
+        } catch is SBJStructuralCommitFailure {
+            invalidatePathEvidence()
+            if case .transform = request { return .transform(.init(outcome: .indeterminate)) }
+            guard let path = request.exactPath else { return .failure(.init(path: nil, reason: .unavailable)) }
+            return .write(.init(path: path, outcome: .indeterminate))
         } catch SBJStructuralTransactionError.commitIndeterminate {
             invalidatePathEvidence()
             if case .transform = request { return .transform(.init(outcome: .indeterminate)) }
@@ -724,8 +732,12 @@ extension SBJRuntimeSchemaActor {
 
     func discardProposal() {
         guard !performingEffect else { return }
-        if let proposal = presentedProposal {
-            _ = try? transaction.resolve(proposal.evidence.id, decision: .reject)
+        if presentedProposal != nil {
+            // Discard the uncommitted coordinator and its pending candidate synchronously.
+            // Never clear an indeterminate commit through cancellation.
+            if !transaction.hasIndeterminateCommit {
+                transaction = host.transaction(options: source.catalog.options)
+            }
         }
         presentedProposal = nil
         pendingCommand = nil
@@ -745,7 +757,7 @@ extension SBJRuntimeSchemaActor {
         }
     }
 
-    func resolveReview(_ id: UUID, decision: SBJAIReviewDecision) throws -> SBJSchemaExecutionReceipt {
+    func resolveReview(_ id: UUID, decision: SBJAIReviewDecision) async throws -> SBJSchemaExecutionReceipt {
         guard !performingEffect else { throw SBJSchemaFailure.unauthorized }
         performingEffect = true
         defer { performingEffect = false }
@@ -759,11 +771,14 @@ extension SBJRuntimeSchemaActor {
         // validates the candidate-specific decision, including on failure.
         presentedProposal = nil
         do {
-            let receipt = try transaction.resolve(id, decision: decision == .approve ? .approve : .reject)
+            let receipt = try await transaction.resolve(id, decision: decision == .approve ? .approve : .reject)
             let changes: [SBJSchemaChange]
             if case .document(let evidence) = presentation.evidence.content { changes = evidence }
             else { changes = [] }
             return executionReceipt(receipt, changes: changes, detailsOmitted: false)
+        } catch let failure as SBJStructuralCommitFailure {
+            invalidatePathEvidence()
+            throw failure
         } catch SBJStructuralTransactionError.commitIndeterminate {
             invalidatePathEvidence()
             throw SBJSchemaFailure.commitIndeterminate
@@ -773,9 +788,10 @@ extension SBJRuntimeSchemaActor {
     }
 
     /// Host-owned approval only. No model request can invoke this method.
-    func resolvePathReview(_ id: UUID, decision: SBJAIReviewDecision) -> SBJPathResponse {
+    func resolvePathReview(_ id: UUID, decision: SBJAIReviewDecision) async -> SBJPathResponse {
         if let presentation = presentedProposal, presentation.evidence.id == id, presentation.isTransformation {
-            do { return transformationReceipt(try resolveReview(id, decision: decision)) }
+            do { return transformationReceipt(try await resolveReview(id, decision: decision)) }
+            catch is SBJStructuralCommitFailure { return .transform(.init(outcome: .indeterminate)) }
             catch SBJSchemaFailure.commitIndeterminate { return .transform(.init(outcome: .indeterminate)) }
             catch {
                 let reason = pathFailure(error)
@@ -786,7 +802,8 @@ extension SBJRuntimeSchemaActor {
         guard let presentation = presentedProposal, presentation.evidence.id == id, let write = presentation.pathWrite else {
             return .failure(.init(path: nil, reason: .unauthorized))
         }
-        do { return pathReceipt(try resolveReview(id, decision: decision), write: write) }
+        do { return pathReceipt(try await resolveReview(id, decision: decision), write: write) }
+        catch is SBJStructuralCommitFailure { return .write(.init(path: write.path, outcome: .indeterminate)) }
         catch SBJSchemaFailure.commitIndeterminate { return .write(.init(path: write.path, outcome: .indeterminate)) }
         catch {
             let reason = pathFailure(error)
@@ -822,30 +839,30 @@ extension SBJRuntimeSchemaActor {
 
     /// Semantics resolves the exact address on the detached candidate and
     /// delegates the entire structural transaction to Structure.
-    private func stagePathWrite(_ write: PathWrite, value: SBJSchemaValue, context: Context) throws -> SBJPathResponse {
+    private func stagePathWrite(_ write: PathWrite, value: SBJSchemaValue, context: Context) async throws -> SBJPathResponse {
         guard presentedProposal == nil, pendingCommand == nil, !performingEffect else { throw SBJPathFailure.Reason.unauthorized }
         performingEffect = true
         defer { performingEffect = false }
-        let result = try transaction.stageWrite(path: write.path, value: value, expected: context.revision,
+        let result = try await transaction.stageWrite(path: write.path, value: value, expected: context.revision,
             catalog: source.catalog, limit: resolutionLimit,
             valueBudget: .init(nodes: resolutionLimit, bytes: evidenceByteLimit))
-        switch try consume(result, pathWrite: write, isTransformation: false, original: nil) {
+        switch try await consume(result, pathWrite: write, isTransformation: false, original: nil) {
         case .proposal: return .write(.init(path: write.path, outcome: .awaitingReview))
         case .receipt(let receipt): return pathReceipt(receipt, write: write)
         case .calculation, .preview: throw SBJPathFailure.Reason.unsupportedOperation
         }
     }
 
-    private func stagePathTransformations(_ operations: [SBJSemanticTransformation], context: Context) throws -> SBJPathResponse {
+    private func stagePathTransformations(_ operations: [SBJSemanticTransformation], context: Context) async throws -> SBJPathResponse {
         guard presentedProposal == nil, pendingCommand == nil, !performingEffect else {
             throw SBJPathFailure.Reason.unauthorized
         }
         performingEffect = true
         defer { performingEffect = false }
-        let result = try transaction.stageTransformations(operations, expected: context.revision,
+        let result = try await transaction.stageTransformations(operations, expected: context.revision,
             catalog: source.catalog, limit: resolutionLimit,
             valueBudget: .init(nodes: resolutionLimit, bytes: evidenceByteLimit))
-        switch try consume(result, pathWrite: nil, isTransformation: true, original: nil) {
+        switch try await consume(result, pathWrite: nil, isTransformation: true, original: nil) {
         case .proposal: return .transform(.init(outcome: .awaitingReview))
         case .receipt(let receipt): return transformationReceipt(receipt)
         case .calculation, .preview: throw SBJPathFailure.Reason.unsupportedOperation
@@ -865,7 +882,7 @@ extension SBJRuntimeSchemaActor {
 
     /// Adapt authoritative structural outcomes to consumer evidence. A failure
     /// to encode a committed change is never a failed or retryable commit.
-    private func consume(_ result: SBJStructuralTransactionResult, pathWrite: PathWrite?, isTransformation: Bool, original: Root?) throws -> SBJExecutionResult {
+    private func consume(_ result: SBJStructuralTransactionResult, pathWrite: PathWrite?, isTransformation: Bool, original: Root?) async throws -> SBJExecutionResult {
         switch result {
         case .awaitingReview(let proposal):
             do {
@@ -875,7 +892,7 @@ extension SBJRuntimeSchemaActor {
                 return .proposal(evidence)
             } catch {
                 // Never leave an unpresentable candidate waiting for approval.
-                _ = try transaction.resolve(proposal.id, decision: .reject)
+                _ = try await transaction.resolve(proposal.id, decision: .reject)
                 throw error
             }
         case .receipt(let receipt):
@@ -939,7 +956,7 @@ extension SBJRuntimeSchemaActor {
         return try projectChanges(differences)
     }
 
-    private func stage(_ request: SBJExecutionRequest, context: Context) throws -> SBJExecutionResult {
+    private func stage(_ request: SBJExecutionRequest, context: Context) async throws -> SBJExecutionResult {
         guard presentedProposal == nil, pendingCommand == nil, !performingEffect,
               !transaction.hasIndeterminateCommit, host.mutationEnabled, context.document.allowsEditing else {
             throw SBJSchemaFailure.unauthorized
@@ -964,7 +981,7 @@ extension SBJRuntimeSchemaActor {
         // additional witness is only needed by the legacy compound-address
         // continuity rule and optional automatic-receipt evidence projection.
         var original: Root?
-        let result = try transaction.stage(expected: context.revision, authorizeOperation: authorizeOperation) { initialCandidate in
+        let result = try await transaction.stage(expected: context.revision, authorizeOperation: authorizeOperation) { initialCandidate in
             let before = try context.document.isolation.snapshot(of: initialCandidate)
             original = before
             let originalContext = Context(document: .init(id: context.document.id, revision: context.document.revision,
@@ -1043,7 +1060,7 @@ extension SBJRuntimeSchemaActor {
             }
             return candidate
         }
-        return try consume(result, pathWrite: nil, isTransformation: false, original: original)
+        return try await consume(result, pathWrite: nil, isTransformation: false, original: original)
     }
 
     private func collectionReplacement(_ transformation: SBJCollectionTransformation, occurrence: Occurrence, context: Context) throws -> Any {

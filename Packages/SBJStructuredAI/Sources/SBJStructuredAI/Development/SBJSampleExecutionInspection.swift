@@ -38,28 +38,28 @@ package final class SBJSampleExecutionInspection {
         self.actor = actor
         return actor
     }
-    package func proposeServings(_ servings: Int) {
-        propose(path: [.property("servings")]) { .value($0, .assign(.signed(Int64(servings)))) }
+    package func proposeServings(_ servings: Int) async {
+        await propose(path: [.property("servings")]) { .value($0, .assign(.signed(Int64(servings)))) }
     }
-    package func proposePrint(_ copies: Int) {
+    package func proposePrint(_ copies: Int) async {
         guard let method = source.catalog.methods(at: []).first(where: { $0.definition.sourceName == "requestRecipePrint" }) else {
             result = "Install the shared sample command declaration first."; return
         }
-        propose(path: []) { .method(.init(receiver: $0, method: method.definition.identifier, arguments: [.signed(Int64(copies))], intent: .command)) }
+        await propose(path: []) { .method(.init(receiver: $0, method: method.definition.identifier, arguments: [.signed(Int64(copies))], intent: .command)) }
     }
-    private func propose(path: SBJDeclarationPath, operation: (SBJInstanceAddress) -> SBJExecutionRequest) {
+    private func propose(path: SBJDeclarationPath, operation: (SBJInstanceAddress) -> SBJExecutionRequest) async {
         let actor = runtime()
         guard review == nil else { return }
-        let selection = actor.respond(to: .selection(.resolve(.declaration(.path(path), members: []), page: .init(offset: 0, limit: 2))))
+        let selection = await actor.respond(to: .selection(.resolve(.declaration(.path(path), members: []), page: .init(offset: 0, limit: 2))))
         guard case .selection(.resolved(let page)) = selection, page.elements.count == 1, let target = page.elements.first else {
             result = String(describing: selection); return
         }
-        result = String(describing: actor.respond(to: .execute(operation(target.address))))
+        result = String(describing: await actor.respond(to: .execute(operation(target.address))))
         review = actor.pendingReview
     }
-    package func resolve(_ decision: SBJAIReviewDecision) {
+    package func resolve(_ decision: SBJAIReviewDecision) async {
         guard let review, let actor else { return }
-        do { result = String(describing: try actor.resolveReview(review.id, decision: decision)) }
+        do { result = String(describing: try await actor.resolveReview(review.id, decision: decision)) }
         catch { result = String(describing: error) }
         self.review = actor.pendingReview
     }
