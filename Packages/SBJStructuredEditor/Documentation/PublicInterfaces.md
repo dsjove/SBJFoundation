@@ -46,6 +46,10 @@ Array actions resolve the **current** collection position when invoked, rather t
 
 The editor projects `sbjProperties` on the `SBJStructured` type according to `SBJTraversalOptions`, whether stored or computed. Read/write properties are editable; immutable and read-only computed properties are hidden by default. Set `traversalOptions: .all` to display them using read-only presentation. Codable is not required. Report documents the complete published definition, including presentation-excluded fields. Both consumers use the same canonical metadata.
 
+### Standalone fields
+
+A custom screen can embed `SBJEditField(root:keyPath:originalRoot:registry:)` without hosting a full editor. It uses the same metadata-driven field configuration as the automatic editor. The label/binding initializer is also available for manually configured controls; that initializer does not infer annotations from a bare binding. See [Editor annotations](EditorAnnotations.md) for an example and the limits of custom overrides.
+
 ## Search, issues, and navigation
 
 Text search and changed/empty filters are presentation controls over structural search semantics. `SBJEditorPresentationModel` coordinates expansion and issue navigation. An issue navigation target uses human-readable path components; it is **not** a stable serialized collection-aware field identity.
@@ -72,5 +76,5 @@ Dictionary insertion requires a developer-provided `@SBJDictionary(keyGenerator:
 
 ## Additional guides
 
-- [PublicApiAndConstruction](PublicApiAndConstruction.md)
+- [Editor construction](EditorConstruction.md)
 - [TraversalAndRendering](TraversalAndRendering.md)

@@ -1,6 +1,6 @@
 # Consumer integration
 
-The core types are `SBJAIConfiguration`, `SBJAIHost<Root>`, `SBJAssistant<Root>` and `SBJAssistantViewModel<Root>`. `SBJAssistantSession<Root>` optionally manages application-owned asynchronous acquisition and retains the manager. A consumer retains its assistant and gives the default view or reusable components the same instance. See [Public API](PublicAPI.md) and [Presentation](Presentation.md). No prototype package is a runtime dependency.
+The core types are `SBJAIConfiguration`, `SBJAIHost<Root>`, `SBJAssistant<Root>` and `SBJAssistantViewModel<Root>`. `SBJAssistantSession<Root>` optionally manages application-owned asynchronous acquisition and retains the manager. A consumer retains its assistant and gives the default view or reusable components the same instance. See [Public API](PublicInterfaces.md) and [Presentation](Presentation.md). No prototype package is a runtime dependency.
 
 ## Application-owned conversational behavior
 

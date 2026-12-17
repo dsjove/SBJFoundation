@@ -13,3 +13,7 @@ Report headings use SBJStructure's resolved primary names. Swift declarations ar
 ## Structural transactions
 
 Reports communicate declared definitions and supported constraints. They do not grant authorization or establish that a proposed mutation committed. Revision-bound transaction coordination and verified outcomes belong to [SBJStructure](../../SBJStructure/Documentation/StructuralTransactions.md); authorization policy and persistence remain application-owned.
+
+## Review as a release activity
+
+The definition catalog provides a common artifact for people who do not read Swift. Keep resolved labels alongside canonical Swift identifiers so that a reviewer can discuss the field while an engineer can locate the declaration. Generate from the version under review, choose traversal independently of sorting, and do not include instance data by treating a schema report as an export. A reviewer may find an optional defense rating without the expected readiness rule; that is a useful review finding, not evidence that the report should invent a rule. Use executable tests for enforcement and keep private state outside the discoverable catalog.

@@ -1,6 +1,49 @@
-# SBJFoundation agent instructions
+# Coding standards
 
-These repository-wide instructions apply to all packages. Read the nearest package-level `AGENTS.md` for additional technical constraints. Package instructions supplement these rules; they do not silently override them.
+These repository-wide rules are normative for all SBJFoundation packages. Package-specific constraints supplement them; they do not silently override them. Read these rules before implementation, refactoring or test changes. See [repository instructions](../AGENTS.md) and [umbrella testing](Testing.md).
+
+## Swift and isolation
+
+Use Swift tools 6.4 and Swift 6 language mode. Each manifest declares one local `foundationSwiftSettings` array and applies it to every target, including macros, playgrounds and tests. Enable `ApproachableConcurrency` and set `.defaultIsolation(nil)`. Keep the deployment minimums at iOS 17, Mac Catalyst 17, macOS 14, watchOS 10, tvOS 17 and visionOS 1.
+
+Declare UI and other main-actor ownership explicitly in packages. Use actors for independently owned mutable state. A nonisolated async function can stay on its caller’s actor. Use `@concurrent` when the work must leave that actor. Apply the same isolation rules to tests as to production code.
+
+SwiftUI sample apps use Swift 6 language mode, Approachable Concurrency and a MainActor default for app code. Keep the packages they import independently configured.
+
+## Formatting
+
+Use literal tabs for Swift indentation, not runs of spaces. Each nesting level adds one tab. Do not use spaces to simulate indentation; spaces remain appropriate between tokens and within text literals.
+
+Method and initializer declarations with three or more parameters must break after the opening parenthesis. Put each parameter on its own line, indented one tab beyond the declaration. Put the closing parenthesis and opening brace on their own line at the declaration's indentation. If the signature has `async`, `throws`, a return type or a generic constraint, retain those parts of the signature after the closing parenthesis as appropriate. This applies to declarations, not automatically to every call site. Follow the same convention in new Swift documentation examples.
+
+```swift
+struct CharacterSummary {
+	private let name: String
+	private let currentHP: Int
+	private let maximumHP: Int
+
+	init(
+		name: String,
+		currentHP: Int,
+		maximumHP: Int
+	) {
+		self.name = name
+		self.currentHP = currentHP
+		self.maximumHP = maximumHP
+	}
+
+	func describe(
+		includeName: Bool,
+		separator: String,
+		includeMaximum: Bool
+	) -> String {
+		let health = includeMaximum ? "\(currentHP)/\(maximumHP)" : "\(currentHP)"
+		return includeName ? name + separator + health : health
+	}
+}
+```
+
+Keep unrelated formatting churn out of behavioral changes. Existing source is not declared compliant merely by adding this standard.
 
 ## Explicit dependencies
 
@@ -25,12 +68,6 @@ These repository-wide instructions apply to all packages. Read the nearest packa
 - SBJFoundation and its consuming applications are maintained by the same small development team. Prefer the clearest correct API and implementation; do not preserve obsolete public API structure or behavior merely for source compatibility. Identify affected consuming call sites and update them when available.
 - Persisted file compatibility is a separate concern. Before changing any serialized document, archive, configuration, or other stored file format, identify existing files that could become unreadable or change meaning, explain the impact (including reading old files and writing files older applications cannot read), and obtain a case-by-case decision about compatibility or migration. Do not silently break file compatibility. A source-level API change alone does not require preserving the former API.
 
-## Documentation and agent working materials
-
-- Consumer documentation describes supported library APIs, architecture, behavior, usage and limitations. Do not duplicate executable instructional text, user-facing strings or other canonical literals from source in documentation; describe the contract and reference the owning declaration. API usage examples may demonstrate the public interface without copying implementation text. Do not add or modify consumer documentation to describe refactoring phases, agent progress, migration inventories or implementation work logs.
-- If useful for agent work, keep temporary plans, audits, refactoring records and inventories in a git-ignored `/Documentation/temp/` directory at the relevant repository or package root. Do not make the library, tests or consumer documentation depend on those files. Preserve useful historical information locally rather than publishing it as consumer documentation.
-- Keep repository-wide agent instructions at the repository root. Package-specific `AGENTS.md` files contain only constraints and guidance specific to that package; refer to the parent instructions rather than duplicating them.
-
 ## Testing philosophy
 
 - Organize test source files in directories that reasonably mirror the production Sources directory structure. Group cross-cutting integration tests and shared test support separately when a one-to-one mapping would be artificial.
@@ -48,11 +85,3 @@ These repository-wide instructions apply to all packages. Read the nearest packa
 ## Verification
 
 Preserve legitimate regression assertions and document actual verification limits. Do not weaken tests or architectural rules merely to make a change pass. Report changes in public contracts and any unresolved build or runtime issues. Do not claim build/test success without running the relevant checks.
-
-## Umbrella documentation and testing
-
-- Keep `Documentation/PackageDependencies.md` synchronized with the actual local package manifests. Maintain the distinct conceptual hierarchy in `Documentation/SemanticHierarchy.md`; do not depict proposed integrations as existing dependencies. Update the umbrella package manifest, shared test plan and testing workspace when package membership changes.
-
-## Structural transaction ownership
-
-Keep consumer-independent document identity, revision, isolation, validation, candidate authorization enforcement and verified commit coordination in SBJStructure. Application policy and persistence remain host-owned. Semantic address continuity belongs to SBJStructuredSemantics; consumer approval interaction belongs to the consumer. Do not require live-document transactions for ordinary detached transformations or direct local editing. Keep the shared recipe transaction regression tests in SBJStructure and consumer integration tests with their owners.

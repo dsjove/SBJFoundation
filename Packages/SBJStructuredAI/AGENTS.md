@@ -1,6 +1,48 @@
 # SBJStructuredAI agent instructions
 
-Follow `../../SBJFoundation-AGENTS.md`. Read [DesignPrinciples](Documentation/DesignPrinciples.md), [Architecture](Documentation/Architecture.md) and [InstructionContract](Documentation/InstructionContract.md) before changing this package.
+## Required reading and documentation discovery
+
+All links are relative to this package root. Open the linked files directly from the checkout; do not assume arbitrary Markdown files are automatically loaded.
+
+### Foundation-wide requirements
+
+- [SBJFoundation AGENTS.md](../../AGENTS.md) — mandatory repository-wide instructions; read before working in this package. Local guidance supplements these rules.
+- [CodingStandards.md](../../Documentation/CodingStandards.md) — mandatory formatting, coding style, API design, ownership, compatibility, testing and verification standards; read before source or test changes.
+- [SemanticHierarchy.md](../../Documentation/SemanticHierarchy.md) — conceptual architecture and semantic-stack responsibility boundaries; read before changes affecting cross-package behavior or ownership.
+- [PackageDependencies.md](../../Documentation/PackageDependencies.md) — actual package dependency graph; read before changing dependencies.
+- [DomainProblem.md](../../Documentation/DomainProblem.md) — umbrella purpose and package selection; read when changing package scope.
+- [DomainExample.md](../../Documentation/DomainExample.md) — shared illustrative domain and acceptance scenarios; read for domain examples, not as a replacement for canonical test fixtures.
+- [Testing.md](../../Documentation/Testing.md) — umbrella test strategy and shared test plan; consult when planning verification.
+
+### Package documentation
+
+Read the [package README](README.md) for the public overview. Read the relevant owning documents below before changing the corresponding contracts, behavior, architecture or tests.
+
+- [DomainProblem.md](Documentation/DomainProblem.md) — Organizational costs, duplicated knowledge, technical debt, package justification and tradeoffs in the shared domain. Read before changes affecting this subject.
+- [Architecture.md](Documentation/Architecture.md) — Component responsibilities, ownership, dependencies and interactions. Read before changes affecting this subject.
+- [PublicInterfaces.md](Documentation/PublicInterfaces.md) — Supported public API, usage and integration patterns. Read before changes affecting this subject.
+- [DesignPrinciples.md](Documentation/DesignPrinciples.md) — Normative design constraints and ownership decisions. Read before changes affecting this subject.
+- [Testing.md](Documentation/Testing.md) — Verification scope, regression coverage and limitations. Read before changes affecting this subject.
+- [CommunicationBridge.md](Documentation/CommunicationBridge.md) — Coordination between model and authoritative information source. Read before changes affecting this subject.
+- [CommunicationFoundation.md](Documentation/CommunicationFoundation.md) — Shared communication foundation and exchange contracts. Read before changes affecting this subject.
+- [CommunicationLanguage.md](Documentation/CommunicationLanguage.md) — Model-facing structured communication and representations. Read before changes affecting this subject.
+- [ConsumerIntegration.md](Documentation/ConsumerIntegration.md) — Host configuration, assistant lifecycle and consumer integration. Read before changes affecting this subject.
+- [DocumentTransactions.md](Documentation/DocumentTransactions.md) — AI integration with structural review, approval and verified commits. Read before changes affecting this subject.
+- [ExternalCommands.md](Documentation/ExternalCommands.md) — Independent lifecycle and authority for external effects. Read before changes affecting this subject.
+- [InstructionContract.md](Documentation/InstructionContract.md) — Composition and authority boundaries of model-facing instructions. Read before changes affecting this subject.
+- [KnowledgeIntegration.md](Documentation/KnowledgeIntegration.md) — Static domain vocabulary, initial disclosure, progressive discovery and evaluation. Read before changes affecting this subject.
+- [ModelLifecycle.md](Documentation/ModelLifecycle.md) — Model and session lifecycle, restoration and availability. Read before changes affecting this subject.
+- [Presentation.md](Documentation/Presentation.md) — Assistant presentation, audio, review, feedback and diagnostics. Read before changes affecting this subject.
+- [ResourceManagement.md](Documentation/ResourceManagement.md) — Provider resource measurement, budgeting and recovery bounds. Read before changes affecting this subject.
+- [RuntimeInformationSource.md](Documentation/RuntimeInformationSource.md) — Runtime evidence and capability-gated information source. Read before changes affecting this subject.
+- [StaticInformationSource.md](Documentation/StaticInformationSource.md) — Declaration-only information source and static evidence. Read before changes affecting this subject.
+- [StructuralRepresentation.md](Documentation/StructuralRepresentation.md) — Typed structural projection and encoding representation. Read before changes affecting this subject.
+
+Keep the root README documentation links, domain problem and applicable feature guides synchronized with supported behavior. Update umbrella documents only when the corresponding cross-package contract changes. Distinguish supported behavior, proposed architecture and verification evidence.
+
+## Package-specific guidance
+
+Follow [repository instructions](../../AGENTS.md). Read [DesignPrinciples](Documentation/DesignPrinciples.md), [Architecture](Documentation/Architecture.md) and [InstructionContract](Documentation/InstructionContract.md) before changing this package.
 
 ## Ownership and implementation constraints
 

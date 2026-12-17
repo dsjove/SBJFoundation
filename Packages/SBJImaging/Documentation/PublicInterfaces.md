@@ -14,6 +14,7 @@
 | Save images to the system photo library | `PhotoLibrary` |
 | Read or update a movie's embedded poster artwork | `getPosterFrame`, `hasPosterFrame`, `setPosterFrame`, `clearPosterFrame` |
 | Display thumbnails from selected movie times | `PosterFrameCache`, `CachedPosterThumbnail` |
+| Present a collection of still images | `ImageSlideshow`, `ImageSlideshowStore` |
 | Play movies and offer poster/frame actions | `MovieViewer`, `MovieViewerOptions`, `MoviePosterAction` |
 | Join movie files or append selected media | `MovieFolderJoiner`, `MovieJoinCoordinator`, `MovieAppendWorkflow` |
 
@@ -32,6 +33,10 @@ For movies, `getPosterFrame(from:at:)` chooses an explicit video frame when a ti
 `PosterFrameCache` coalesces simultaneous requests for the same URL/time/revision, caches missing images as negative results, and invalidates revisions when embedded artwork changes. Negative and nonfinite times represent invalid frame requests: nonfinite times are normalized to the negative-time sentinel in cache keys, and invalid times are never submitted for extraction. Clients must call the appropriate invalidation method when source content or poster selections change. The cache avoids repopulating invalidated keys after an outstanding request completes.
 
 `MovieFolderJoiner` creates a new chaptered QuickTime movie from the immediate movie children of a user-selected folder without modifying source files. The output folder must be writable. `MovieJoinCoordinator` provides observable join progress and error state for UI clients. Movie joining depends on the availability of supported AVFoundation exports and the file types in the selected folder.
+
+## Still-image slideshow sessions
+
+`ImageSlideshow` accepts a count, an index-based title provider and a main-actor asynchronous image provider, or an already decoded image array. It owns presentation state and playback/navigation, not the media collection or its persistence. `ImageSlideshowStore` retains provider-backed sessions by UUID so the application can host them outside recyclable list rows. Supply a scene ID when the app registers a window; `SlideshowWindowContent` is available on macOS, iOS and visionOS and removes the session when it closes. A sheet fallback can be hosted at the app root. The caller is responsible for sourcing authorized images and choosing a stable presentation lifecycle; the lazy provider is not a guarantee of unbounded-memory safety.
 
 ## Supported platforms
 

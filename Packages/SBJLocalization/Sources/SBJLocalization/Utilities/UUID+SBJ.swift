@@ -30,3 +30,24 @@ public extension String {
         return UUID(uuidString: canonical)
     }
 }
+
+public extension UUID {
+	/// Reads exactly 16 bytes in UUID display order, preserving all bits.
+	init?(sbjBytes bytes: Data) {
+		guard bytes.count == 16 else { return nil }
+		self.init(sbjZeroPaddedBytes: bytes)
+	}
+
+	/// Keeps the first 16 bytes in order and fills missing trailing bytes with zeros.
+	/// Distinct inputs can produce the same UUID. Use init(sbjBytes:) for exact input.
+	init(sbjZeroPaddedBytes bytes: Data) {
+		var b = Array(bytes.prefix(16))
+		b.append(contentsOf: repeatElement(UInt8.zero, count: 16 - b.count))
+		self.init(uuid: (
+			b[0], b[1], b[2], b[3],
+			b[4], b[5], b[6], b[7],
+			b[8], b[9], b[10], b[11],
+			b[12], b[13], b[14], b[15]
+		))
+	}
+}

@@ -116,13 +116,13 @@ fetch roots
 
 The app supplies only:
 
-- a stable `canonicalKey` that imposes deterministic ordering;
+- a stable `canonicalKey` that imposes a deterministic total order and is unique among independently created roots;
 - creation of a new root;
 - a domain `merge(duplicate, canonical)` closure.
 
 The merge closure must preserve meaningful user data and should be idempotent.
 
-The result exposes the canonical root and duplicate count. Construction details that clients do not currently require remain internal to keep API surface small.
+The `LogicalRootResolution` result exposes the canonical root, `duplicateCount` and `reconciledDuplicates`. Construction details that clients do not currently require remain internal to keep API surface small.
 
 Important: this reconciles duplicates **after they exist**. It does not attempt to prove that an initial CloudKit import has finished; SwiftData does not provide a reliable semantic "there is definitely no cloud root" boundary. Correctness comes from convergence, not waiting on a timer.
 

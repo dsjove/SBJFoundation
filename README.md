@@ -2,15 +2,20 @@
 
 SBJFoundation is an umbrella Swift package for Apple-platform applications. Add it when an application uses several SBJ libraries and you want a single package dependency and a coordinated set of local library versions. Import the individual modules that supply the functionality you use; the umbrella has no public API of its own. For smaller projects, choose the individual packages instead.
 
-## Architecture
+## What problems does it solve?
 
-- [Package dependencies](Documentation/PackageDependencies.md) — the direct package dependency graph.
-- [Semantic hierarchy](Documentation/SemanticHierarchy.md) — the responsibilities and problems solved by each layer, illustrated with Chair.
-- [Testing](Documentation/Testing.md) — independent package testing and the shared workspace plan.
+The libraries address recurring Apple-platform application needs: shared business terminology and structural discovery; generated editors and declaration reports; semantic navigation and natural-language integration; storage, media, help, tags, layout, reusable UI and device communication. The semantic stack lets multiple consumers share model definitions rather than each reimplementing discovery and terminology. Supporting packages can be used independently where they solve a demonstrated need.
+
+For example, a role-playing character sheet can start with ordinary Swift models and a custom form. When a tester needs a generated editor, a reviewer needs a declaration report and a player needs natural-language access, shared model metadata and typed operations may reduce duplicated knowledge. Each layer should earn its place; a small app need not adopt the stack. AI acceptance limitations and supported operations are described in the owning package.
+
+## Integration and verification
+
+Add SBJFoundation as a package dependency when a coordinated set of libraries is useful. Import the individual library modules, not a new umbrella API. The [manifest](Package.swift) declares Swift tools 6.4 and minimum Apple-platform versions; individual packages may have additional requirements. Use the package links below to choose the appropriate libraries. The shared testing workspace and test plan coordinate independent package suites; see the testing guide for scope.
 
 ## Packages
 
 - [SBJLocalization](Packages/SBJLocalization/README.md) — Single source of truth for business vocabulary, semantic symbols, presentation text, accessibility and business rules.
+- [IoTByJove](Packages/IoTByJove/README.md) — Discover devices, send controls and observe feedback. The separate `IoTVendors` product provides Circuit Cube and Power Functions adapters.
 - [SBJCamera](Packages/SBJCamera/README.md) — Cross-platform camera capture and native camera adapters.
 - [SBJLocation](Packages/SBJLocation/README.md) — Observable location acquisition and Codable location measurements.
 - [SBJFileResources](Packages/SBJFileResources/README.md) — File content, resource references, scoped access, attachments and preferences.
@@ -25,3 +30,14 @@ SBJFoundation is an umbrella Swift package for Apple-platform applications. Add 
 - [SBJTags](Packages/SBJTags/README.md) — Tag assignment, filtering, SwiftData, Codable, SwiftUI and printable tags.
 - [SBJStructuredEditor](Packages/SBJStructuredEditor/README.md) — Automatically generated SwiftUI editors for annotated structures.
 - [SBJImaging](Packages/SBJImaging/README.md) — Image and movie resources, viewing, editing and media workflows.
+
+## Documentation
+
+- [DomainProblem.md](Documentation/DomainProblem.md) — Organizational costs, duplicated knowledge, technical debt, package justification and tradeoffs in the shared domain.
+- [DomainExample.md](Documentation/DomainExample.md) — Canonical illustrative character-sheet domain, rules and acceptance scenarios.
+- [CodingStandards.md](Documentation/CodingStandards.md) — Normative shared coding, API, testing and verification standards.
+- [SemanticHierarchy.md](Documentation/SemanticHierarchy.md) — Problem-first narrative and conceptual responsibilities of the semantic stack.
+- [PackageDependencies.md](Documentation/PackageDependencies.md) — Actual local manifest dependency graph.
+- [Testing.md](Documentation/Testing.md) — Verification scope, regression coverage and limitations.
+
+For contributors: [repository agent instructions](AGENTS.md).

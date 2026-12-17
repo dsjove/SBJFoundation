@@ -14,13 +14,6 @@
   "testTargets" : [
     {
       "target" : {
-        "containerPath" : "container:",
-        "identifier" : "SBJLocalizationTests",
-        "name" : "SBJLocalizationTests"
-      }
-    },
-    {
-      "target" : {
         "containerPath" : "container:..\/SBJTags",
         "identifier" : "SBJTagsTests",
         "name" : "SBJTagsTests"
@@ -70,7 +63,7 @@
     },
     {
       "target" : {
-        "containerPath" : "container:..\/SBJDocuments",
+        "containerPath" : "container:",
         "identifier" : "SBJDocumentsTests",
         "name" : "SBJDocumentsTests"
       }
@@ -115,6 +108,34 @@
         "containerPath" : "container:..\/SBJFileResources",
         "identifier" : "SBJFileResourcesTests",
         "name" : "SBJFileResourcesTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:..\/SBJLocalization",
+        "identifier" : "SBJLocalizationTests",
+        "name" : "SBJLocalizationTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:..\/IoTByJove",
+        "identifier" : "IoTByJoveTests",
+        "name" : "IoTByJoveTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:..\/IoTByJove",
+        "identifier" : "IoTVendorsTests",
+        "name" : "IoTVendorsTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:..\/IoTByJove",
+        "identifier" : "IoTByJoveMacrosTests",
+        "name" : "IoTByJoveMacrosTests"
       }
     }
   ],

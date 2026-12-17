@@ -1,0 +1,11 @@
+# SBJTags — domain problems
+
+## A request for organization should not become a schema change every sprint
+
+Product asks the library team to let users group their characters. The first release adds an Active flag, another team adds a Home Campaign filter, and a report developer adds a separate list of category names. Users want more combinations. Every new classification now requires a model migration, new UI and several filter changes, even though these categories have no effect on the character's rules. Renaming a category can leave saved views and exports disagreeing.
+
+SBJTags provides shared user-managed assignment, primary designation, ordered filtering, portable values, and UI and print presentation. The product can offer a common classification mechanism instead of growing unrelated fixed flags for every feature. A last-matching-rule filter policy is one decision the company can test once and reuse; unresolved identifiers may remain in saved filter data without matching a missing tag. Portable values and persistence relationships are separate contracts. Deferred relationship teardown and external refresh are lifecycle concerns, not incidental details for whichever developer owns the list.
+
+The delivered lists, filters and printed outputs should agree about tag assignments and the defined filter semantics wherever they use the same classification; tags should not unexpectedly acquire the meaning of business rules. A fixed, rule-defined status such as Draft or Ready may belong in an enum and executable domain rules. A primary tag is not a readiness or authorization decision. The host owns SwiftData persistence and synchronization. The tags library earns its place if classification is user-defined and the same behavior is needed by multiple teams. Test rename, deletion, primary designation, ordered filters, portable round trips and external refresh; compare that effort to changing a schema and every consumer each time product requests a new grouping.
+
+The examples refer to the [shared development domain](../../../Documentation/DomainExample.md). For supported interfaces and implementation details, see the [package overview](../README.md) and its detailed guides.

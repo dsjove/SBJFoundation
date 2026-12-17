@@ -224,3 +224,7 @@ The layout engine continues to store geometry in PDF/Core Graphics points. Page-
 
 - [PaginationRules](PaginationRules.md)
 - [PdfHosting](PdfHosting.md)
+
+## Fillable PDF controls
+
+`JCSTextField`, `JCSCheckbox` and `JCSRadioGroup` are renderables that participate in normal measurement and layout, with graphical fallbacks when no PDF form collector is active. During supported PDF generation they contribute named AcroForm widgets, rather than merely drawing a picture of a field. `JCSFormTraits` carries form metadata. A character sheet may therefore be distributed as a fillable PDF independently of a SwiftUI editor. The host owns unique logical field names, values and any subsequent import/validation workflow. Do not assume a PDF edit automatically mutates the original model. These controls are conditionally compiled outside watchOS; verify the intended platform and PDF viewer behavior.

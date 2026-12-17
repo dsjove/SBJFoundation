@@ -169,7 +169,7 @@ flowchart TD
     L --> M[Merged explanation to User]
 ```
 
-See [Domain knowledge integration](KnowledgeIntegration.md), [Design principles](DesignPrinciples.md), and [Public API](PublicAPI.md).
+See [Domain knowledge integration](KnowledgeIntegration.md), [Design principles](DesignPrinciples.md), and [Public API](PublicInterfaces.md).
 
 ## Presentation and configuration
 

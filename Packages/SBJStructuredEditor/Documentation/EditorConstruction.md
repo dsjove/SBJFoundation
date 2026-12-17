@@ -30,3 +30,7 @@ SwiftUI view types and their initializers are public where hosting clients must 
 The editor retains a Swift value snapshot for comparison, with no Codable requirement. Mutable shared reference state requires an application-owned independent snapshot. Generic binding erasure and parsed text drafts belong to SBJUIVocabulary; collision-safe set replacement and numeric parsing belong to SBJLocalization. Structural default construction and collection-aware creation belong to SBJStructure.
 
 Pass `traversalOptions:` independently of `SBJEditorOptions` on `SBJEditorView`, `SBJEditorSearchView` and the default editor compositions. `.editor` selects writable properties; `.all` includes read-only rows. Model invariants remain independent of traversal.
+
+## Disclosure preferences are presentation state
+
+`SBJEditorExpansionOptions` accepts an optional `SBJEditorExpansionStore` and namespace. Its default `SBJEditorPreferencesExpansionStore` persists explicit expansion choices through `UserDefaults`, using length-delimited identifier components. A host can supply its own store, choose a distinct namespace for different documents or use `.sessionOnly` to avoid persistence. This is an independent UI preference, not a structural value, stable semantic address or persisted domain mutation. Avoid persisting automatic search-driven disclosure as if it were a user's explicit preference.

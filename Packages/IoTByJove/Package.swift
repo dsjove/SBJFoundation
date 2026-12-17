@@ -1,0 +1,84 @@
+// swift-tools-version: 6.4
+
+import CompilerPluginSupport
+import PackageDescription
+
+let foundationSwiftSettings: [SwiftSetting] = [
+	.swiftLanguageMode(.v6),
+	.enableUpcomingFeature("ApproachableConcurrency"),
+	.defaultIsolation(nil),
+]
+
+let package = Package(
+	name: "IoTByJove",
+	platforms: [
+		.iOS(.v17),
+		.macOS(.v14),
+		.macCatalyst(.v17),
+		.watchOS(.v10),
+		.visionOS(.v1),
+		.tvOS(.v17),
+	],
+	products: [
+		.library(
+			name: "IoTByJove",
+			targets: ["IoTByJove"]),
+		.library(name: "IoTVendors", targets: ["IoTVendors"]),
+		.library(name: "IoTByJovePlaygrounds", targets: ["IoTByJovePlaygrounds"]),
+	],
+	dependencies: [
+		.package(path: "../SBJLocalization"),
+		.package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0-prerelease-2026-06-05"),
+		.package(
+			url: "https://github.com/apple/swift-collections.git",
+			.upToNextMinor(from: "1.0.4")
+		)
+	],
+	targets: [
+		.macro(
+			name: "IoTByJovePlugin",
+			dependencies: [
+				.product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+				.product(name: "SwiftSyntax", package: "swift-syntax"),
+				.product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
+				.product(name: "SwiftSyntaxMacros", package: "swift-syntax")
+			],
+			swiftSettings: foundationSwiftSettings
+		),
+		.target(
+			name: "IoTByJove",
+			dependencies: [
+				"IoTByJovePlugin",
+				"SBJLocalization",
+				.product(name: "Collections", package: "swift-collections")
+			],
+			swiftSettings: foundationSwiftSettings
+		),
+		.target(
+			name: "IoTVendors",
+			dependencies: ["IoTByJove", "SBJLocalization"],
+			swiftSettings: foundationSwiftSettings
+		),
+		.target(
+			name: "IoTByJovePlaygrounds",
+			dependencies: ["IoTByJove", "SBJLocalization"],
+			path: "Playgrounds",
+			swiftSettings: foundationSwiftSettings
+		),
+		.testTarget(
+			name: "IoTByJoveMacrosTests",
+			dependencies: ["IoTByJove"],
+			swiftSettings: foundationSwiftSettings
+		),
+		.testTarget(
+			name: "IoTVendorsTests",
+			dependencies: ["IoTByJove", "IoTVendors", "SBJLocalization"],
+			swiftSettings: foundationSwiftSettings
+		),
+		.testTarget(
+			name: "IoTByJoveTests",
+			dependencies: ["IoTByJove", "SBJLocalization"],
+			swiftSettings: foundationSwiftSettings
+		),
+	]
+)

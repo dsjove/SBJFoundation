@@ -425,10 +425,10 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 - `public extension Dictionary` ([source](../Sources/SBJLocalization/Utilities/Dictionary+SBJReplaceKey.swift#L3))
 - `mutating func sbjReplaceKey(_ oldKey: Key, with newKey: Key) -> Bool` ([source](../Sources/SBJLocalization/Utilities/Dictionary+SBJReplaceKey.swift#L7))
 
-## [SBJLocalization/Utilities/Double+Clamped.swift](../Sources/SBJLocalization/Utilities/Double+Clamped.swift)
+## [SBJLocalization/Utilities/Comparable+Clamped.swift](../Sources/SBJLocalization/Utilities/Comparable+Clamped.swift)
 
-- `public extension Double` ([source](../Sources/SBJLocalization/Utilities/Double+Clamped.swift#L1))
-- `func clamped(to range: ClosedRange<Double>) -> Double` ([source](../Sources/SBJLocalization/Utilities/Double+Clamped.swift#L2))
+- `public extension Comparable` ([source](../Sources/SBJLocalization/Utilities/Comparable+Clamped.swift#L1))
+- `func clamped(to range: ClosedRange<Self>) -> Self` ([source](../Sources/SBJLocalization/Utilities/Comparable+Clamped.swift#L3))
 
 ## [SBJLocalization/Utilities/FixedWidthInteger+SingleBit.swift](../Sources/SBJLocalization/Utilities/FixedWidthInteger+SingleBit.swift)
 
@@ -471,4 +471,6 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 - `var sbjIsZero: Bool` ([source](../Sources/SBJLocalization/Utilities/UUID+SBJ.swift#L8))
 - `public extension String` ([source](../Sources/SBJLocalization/Utilities/UUID+SBJ.swift#L11))
 - `var sbjUUID: UUID?` ([source](../Sources/SBJLocalization/Utilities/UUID+SBJ.swift#L16))
+- `init?(sbjBytes bytes: Data)` ([source](../Sources/SBJLocalization/Utilities/UUID+SBJ.swift#L36))
+- `init(sbjZeroPaddedBytes bytes: Data)` ([source](../Sources/SBJLocalization/Utilities/UUID+SBJ.swift#L43))
 

@@ -52,3 +52,11 @@ from comparison. A custom comparison witness may define those cases.
 ## Structural methods
 
 Methods with explicit nomenclature are discovered separately from property values. Their typed signatures and nomenclature support parameterized calculations and domain operations without changing the property schema. See [Structural methods](StructuralMethods.md) for participation, invocation, nested receiver resolution and side-effect boundaries.
+
+## Keep discovery, representation and policy independent
+
+A read-only computed defense modifier can be useful to inspect even when no client may assign it. An excluded or private property can still affect stored-state comparison. An atomic value can have internal members useful for encoding but not for generic user-facing navigation. Optional presence, meaningful content, structural equality, identity, and validity answer different questions. Do not make a traversal option silently change these other contracts. For instance, removing an empty inventory must not imply that the character has no meaningful content, and a private revision field must not become publicly discoverable to support change detection.
+
+### Referenced content
+
+`SBJReferencedContentID` is a stable, string-backed, Codable identifier for separately stored resources (for example a character portrait), not a file URL or document identity. `SBJReferencedContentTraversal.occurrences(in:path:)` discovers identifiers and contextual paths using generated structure and standard containers, including dictionary keys/values and active associated enum payloads. Arbitrary non-structured objects are leaves. It does not load files or grant permissions. Persistence and diagnostics can use the same resource references instead of reconstructing attachment knowledge from every concrete model. See `Sources/SBJStructure/SBJStructure/Public/Resources/SBJReferencedContent.swift` for the contract.

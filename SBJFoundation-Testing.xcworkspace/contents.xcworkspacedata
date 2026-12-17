@@ -5,6 +5,9 @@
       location = "group:Testing.xctestplan">
    </FileRef>
    <FileRef
+      location = "group:Packages/IoTByJove">
+   </FileRef>
+   <FileRef
       location = "group:Packages/SBJStructuredAI">
    </FileRef>
    <FileRef

@@ -47,7 +47,7 @@ Use `validateAttachmentURL(maximumAttachmentBytes:)` to apply the provided polic
 
 ## Preferences
 
-`@DefaultsStorage` supports native property-list values, `UUID`, `URL`, raw-representable types, and supported optionals with a caller-defined fallback. Use a dedicated `UserDefaults` suite when isolating distinct persistence domains. General `Codable` persistence is not provided by this wrapper.
+`@DefaultsStorage` supports native property-list values, `UUID`, `URL`, raw-representable types, and supported optionals with a caller-defined fallback. Use a dedicated `UserDefaults` suite when isolating distinct persistence domains. General `Codable` persistence is not provided by this wrapper. Custom getters/setters and `DefaultsStorageValue` support additional explicit representations; `erase()` removes the stored override. A supported optional set to nil removes its key. Preserve the persisted key and representation across releases. Use preferences for settings, not for character documents or secrets.
 
 ## Scope
 

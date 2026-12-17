@@ -71,7 +71,7 @@ and timestamp through Codable conversion. It adopts `HasContentCheckable` from
 `SBJLocalization`; `hasContent` means that latitude/longitude are valid and
 horizontal accuracy is known (nonnegative and finite). It does **not** mean
 that a fix is sufficiently recent or accurate for your particular use case.
-Unknown altitude, course, and speed do not invalidate a position.
+Zero latitude and longitude are valid coordinates, not missing-value sentinels. Unknown altitude, course, and speed do not invalidate a position. Conversion back to `CLLocation` retains unknown accuracy metadata even when `hasContent` is false.
 `LocationValue` intentionally does not adopt `SBJStructuralComparable`: its
 `Equatable` contract already compares its stored measurements and no different
 structural equivalence is specified.

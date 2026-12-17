@@ -1,0 +1,127 @@
+//
+//  BLECharacteristicAccess.swift
+//  IoTByJove
+//
+//  Created by David Giovannini on 7/4/21.
+//
+
+import Foundation
+
+public enum BLEValueFailure: Equatable, Sendable {
+	case rejected
+	case missingValue
+	case transport(domain: String, code: Int)
+}
+
+public enum BLEInitialRead: Equatable, Sendable {
+	case ifEmpty
+	case never
+}
+
+public enum BLENotificationState: Equatable, Sendable {
+	public enum Failure: Equatable, Sendable {
+		case characteristicUnavailable
+		case unsupported
+		case rejected
+		case unexpectedState
+		case transport(domain: String, code: Int)
+	}
+
+	case inactive
+	case enabling
+	case active
+	case disabling
+	case failed(Failure)
+}
+
+/// Prefer this mode when both write types are available.
+public enum BLEWriteMode: Hashable, Sendable {
+	case withResponse
+	case withoutResponse
+}
+
+/// Immediate admission only. Values arrive through the usual subscription.
+public enum BLEReadRequestResult: Equatable, Sendable {
+	case queued
+	case disconnected
+	case characteristicUnavailable
+	case unsupported
+	case rejected
+}
+
+public enum BLEWriteError: Error, Equatable, Sendable {
+	case acknowledgementTimedOut
+}
+
+public enum BLEWriteResult: Sendable {
+	public enum NotSentReason: Equatable, Sendable {
+		case disconnected
+		case characteristicUnavailable
+		case unsupported
+		case payloadTooLarge(actual: Int, maximum: Int)
+		case replaced
+		case rejected
+	}
+
+	case notSent(NotSentReason)
+	case sentOnly
+	case responseReceived
+	case error(Error)
+}
+
+/// UI-facing Bluetooth device access is main-actor isolated.
+///
+/// BLEClient forwards immutable events from its radio queue. The observable
+/// cache, subscription callbacks and write completions belong to MainActor.
+@MainActor
+public protocol BLECharacteristicAccess: AnyObject {
+	/// A supplied callback receives the actual outcome regardless of mode.
+	func send(
+		data: Data,
+		to value: DeviceAddress,
+		mode: BLEWriteMode,
+		confirmed: (@MainActor (BLEWriteResult) -> Void)?
+	)
+	@discardableResult
+	func request(value: DeviceAddress) -> BLEReadRequestResult
+	func cachedValue(for value: DeviceAddress) -> Data?
+	func sink(id: UUID, to characteristic: DeviceAddress, with: @escaping @MainActor (Data) -> Void) -> DeviceSubscription
+}
+
+public extension BLECharacteristicAccess {
+	func send(
+		data: Data,
+		to value: DeviceAddress,
+		confirmed: (@MainActor (BLEWriteResult) -> Void)? = nil
+	) {
+		send(data: data, to: value, mode: .withoutResponse, confirmed: confirmed)
+	}
+
+	func send(
+		data: Data,
+		to value: DeviceAddress,
+		mode: BLEWriteMode
+	) {
+		send(data: data, to: value, mode: mode, confirmed: nil)
+	}
+}
+
+@MainActor
+public final class NullBLECharacteristicAccess: BLECharacteristicAccess {
+	public init() {}
+
+	public func send(
+		data: Data,
+		to value: DeviceAddress,
+		mode: BLEWriteMode,
+		confirmed: (@MainActor (BLEWriteResult) -> Void)?
+	) {
+		confirmed?(.notSent(.disconnected))
+	}
+	@discardableResult
+	public func request(value: DeviceAddress) -> BLEReadRequestResult { .disconnected }
+	public func cachedValue(for value: DeviceAddress) -> Data? { nil }
+	public func sink(id: UUID, to characteristic: DeviceAddress, with: @escaping @MainActor (Data) -> Void) -> DeviceSubscription {
+		DeviceSubscription {}
+	}
+}

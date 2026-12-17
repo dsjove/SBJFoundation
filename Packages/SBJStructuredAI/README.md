@@ -34,7 +34,7 @@ let assistant = SBJAssistant(
 )
 ```
 
-This example illustrates the integration surface, assuming `Character` is the application's structured type and the required modules are imported. A complete application integration also manages model availability and the assistant lifecycle. A live read-only host supplies document access; mutation authority requires an explicit, isolated and revision-checked transaction contract. See [Consumer integration](Documentation/ConsumerIntegration.md) and [Public API](Documentation/PublicAPI.md) for the complete integration patterns.
+This example illustrates the integration surface, assuming `Character` is the application's structured type and the required modules are imported. A complete application integration also manages model availability and the assistant lifecycle. A live read-only host supplies document access; mutation authority requires an explicit, isolated and revision-checked transaction contract. See [Consumer integration](Documentation/ConsumerIntegration.md) and [Public API](Documentation/PublicInterfaces.md) for the complete integration patterns.
 
 ### Conversation and presentation
 
@@ -60,7 +60,7 @@ A single rigid prompting or tooling design is unlikely to suit every combination
 | Resource management | Measure and budget registration, history, evidence and responses against model capacity. |
 | Provider integration | Adapt model preparation, native inference, tool registration and session lifecycle to the selected provider. |
 
-Not every concern needs an independent public configuration option. The public API expresses application intent with useful defaults; internal mechanisms implement that intent within provider constraints. The application can override supported policies when its domain or deployment requires them. See [Architecture](Documentation/Architecture.md), [Design principles](Documentation/DesignPrinciples.md) and [Public API](Documentation/PublicAPI.md).
+Not every concern needs an independent public configuration option. The public API expresses application intent with useful defaults; internal mechanisms implement that intent within provider constraints. The application can override supported policies when its domain or deployment requires them. See [Architecture](Documentation/Architecture.md), [Design principles](Documentation/DesignPrinciples.md) and [Public API](Documentation/PublicInterfaces.md).
 
 ### Domain knowledge integration
 
@@ -117,15 +117,36 @@ The current acceptance scope is **declared knowledge only**: natural conversatio
 
 Additional provider acceptance is not part of the current epic. Structural Search and Swift Code Encoding remain separate architectural review topics rather than prerequisites for the current AI acceptance work.
 
+## When to use it
+
+Use this when an annotated application needs natural-language access across a growing domain, with shared terminology and evidence instead of a separate tool for each feature. For a few known commands, explicit tools may be simpler. Consult the acceptance status above before relying on runtime retrieval or mutation.
+
+## Integration
+
+Select the appropriate library product from this package or use the [SBJFoundation umbrella](../../README.md) where it supplies the product you need. Library products: `SBJStructuredAI`, `SBJStructuredAIPlaygrounds`. The manifest declares Swift tools 6.4. See [Package.swift](Package.swift) for platform minimums and dependencies.
+
 ## Documentation
 
-| Area | References |
-| --- | --- |
-| Getting started | [Consumer integration](Documentation/ConsumerIntegration.md), [Public API](Documentation/PublicAPI.md), [Assistant presentation](Documentation/Presentation.md) |
-| Architecture | [Architecture](Documentation/Architecture.md), [Design principles](Documentation/DesignPrinciples.md), [Instruction contract](Documentation/InstructionContract.md) |
-| Knowledge | [Domain knowledge integration](Documentation/KnowledgeIntegration.md), [Static Information Source](Documentation/StaticInformationSource.md), [Runtime Information Source](Documentation/RuntimeInformationSource.md) |
-| Communication | [Communication language](Documentation/CommunicationLanguage.md), [Communication foundation](Documentation/CommunicationFoundation.md), [Structural representation](Documentation/StructuralRepresentation.md), [Communication bridge](Documentation/CommunicationBridge.md) |
-| Execution | [Document transactions](Documentation/DocumentTransactions.md), [External commands](Documentation/ExternalCommands.md) |
-| Models and diagnostics | [Model and session lifecycle](Documentation/ModelLifecycle.md), [Resource management](Documentation/ResourceManagement.md), [Testing](Documentation/Testing.md) |
-
 Executable instruction text and literal protocol definitions remain in their owning source files. These documents describe responsibilities, contracts and supported behavior rather than maintaining duplicate copies of the instructions.
+
+- [DomainProblem.md](Documentation/DomainProblem.md) — Organizational costs, duplicated knowledge, technical debt, package justification and tradeoffs in the shared domain.
+- [Architecture.md](Documentation/Architecture.md) — Component responsibilities, ownership, dependencies and interactions.
+- [PublicInterfaces.md](Documentation/PublicInterfaces.md) — Supported public API, usage and integration patterns.
+- [DesignPrinciples.md](Documentation/DesignPrinciples.md) — Normative design constraints and ownership decisions.
+- [Testing.md](Documentation/Testing.md) — Verification scope, regression coverage and limitations.
+- [CommunicationBridge.md](Documentation/CommunicationBridge.md) — Coordination between model and authoritative information source.
+- [CommunicationFoundation.md](Documentation/CommunicationFoundation.md) — Shared communication foundation and exchange contracts.
+- [CommunicationLanguage.md](Documentation/CommunicationLanguage.md) — Model-facing structured communication and representations.
+- [ConsumerIntegration.md](Documentation/ConsumerIntegration.md) — Host configuration, assistant lifecycle and consumer integration.
+- [DocumentTransactions.md](Documentation/DocumentTransactions.md) — AI integration with structural review, approval and verified commits.
+- [ExternalCommands.md](Documentation/ExternalCommands.md) — Independent lifecycle and authority for external effects.
+- [InstructionContract.md](Documentation/InstructionContract.md) — Composition and authority boundaries of model-facing instructions.
+- [KnowledgeIntegration.md](Documentation/KnowledgeIntegration.md) — Static domain vocabulary, initial disclosure, progressive discovery and evaluation.
+- [ModelLifecycle.md](Documentation/ModelLifecycle.md) — Model and session lifecycle, restoration and availability.
+- [Presentation.md](Documentation/Presentation.md) — Assistant presentation, audio, review, feedback and diagnostics.
+- [ResourceManagement.md](Documentation/ResourceManagement.md) — Provider resource measurement, budgeting and recovery bounds.
+- [RuntimeInformationSource.md](Documentation/RuntimeInformationSource.md) — Runtime evidence and capability-gated information source.
+- [StaticInformationSource.md](Documentation/StaticInformationSource.md) — Declaration-only information source and static evidence.
+- [StructuralRepresentation.md](Documentation/StructuralRepresentation.md) — Typed structural projection and encoding representation.
+
+For contributors: [package agent instructions](AGENTS.md), [shared coding standards](../../Documentation/CodingStandards.md), [umbrella testing strategy](../../Documentation/Testing.md) and [package dependencies](../../Documentation/PackageDependencies.md).

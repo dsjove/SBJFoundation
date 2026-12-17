@@ -112,3 +112,7 @@ PlaceholderMultilineTextField(
 ```
 
 `onSubmit` is optional: supplying it enables inline Return submission with Option–Return inserting a newline at the current selection; omitting it keeps normal multiline editing. The sheet always uses normal multiline editing and shares the original text binding. Its Done action only closes the editor. `isTextEditable` and `canExpand` are independent; leading sheet toolbar content owns its own enabled state and actions. `focusRequest` can be changed to request focus in the current presentation. The sheet accessory builder supplies a leading toolbar group; there is no dependency on any particular accessory service or client workflow. Omitting the accessory builder supplies no additional toolbar items. A one-line compact editor hides the scroll indicator without restricting draft content. Compact editing uses the native text control so visible-line sizing and keyboard handling share the same text metrics.
+
+## Precision input and transport controls
+
+`SBJPrecisionSlider` is a reusable bound numeric transport control with a graduated rail and pointed playhead; a zero-distance drag allows direct position selection. On tvOS it substitutes bounded step buttons and a visible value. It is useful for media transport or another precision-position feature without requiring the caller to rebuild platform interaction. Its range is an explicit UI input, not automatically a model constraint. Host code still owns domain validation and accessibility testing of the complete interaction.

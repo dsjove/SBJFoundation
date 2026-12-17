@@ -132,3 +132,22 @@ The portable integration checker  validates HTML nomenclature references, regist
 ## Semantic type
 
 `SBJNomenclature.semanticType` is the domain kind, independent of the contextual title. A type supplies its single-sourced defaults through `SBJNomenclatureProviding.nomenclature`; the default implementation permits a type to omit an explicit descriptor. `SBJNomenclatureResolver.resolve(_:for:)` merges explicit property attributes over explicit type attributes and derives a readable nominal type name for missing semantic type on participating types. Unannotated primitives do not acquire invented meaning. Optional wrappers inherit owned meaning; array, dictionary-value and set wrappers inherit owned meaning without replacing the owning property's title or explicit accessibility overrides with the member's. Explicit domain labels override generated labels.
+
+## Independent dimensions of a shared definition
+
+`SBJNomenclature` is not simply a translation string or a label registry. A declaration has an identity (`semanticType` where explicitly supplied, separate from its resolved title) and independently authored facets: title, summary, details, aliases, symbol, accessibility label/hint and children keyed by stable identifiers. The consumers of a declaration need not use every facet. For example, the character sheet might display HP, a report might use the longer explanation, the assistant may discover “health” through aliases, and an accessible control may announce Current hit points. These are complementary expressions of one field rather than competing definitions. The canonical description must distinguish current HP from maximum HP; an additional alias must not change that distinction.
+
+| Dimension | Decision / ownership |
+| --- | --- |
+| Domain meaning and semantic identity | Domain owner, stable across contextual title choices. |
+| View use and space | UI chooses presentation, not the definition of the value. |
+| Accessibility | Declaration label/hint plus value and role supplied by the appropriate runtime and UI layers. |
+| Model discovery | Aliases are operational vocabulary, not spoken accessibility overrides. |
+| Language, locale and grammar | Application-authored localization and typed formatting; richer contextual resolution is planned. |
+| Vendor, publisher and document | Sparse vocabulary overrides are a design direction, not a universally implemented provider chain. |
+
+Today `mergingDefaults(from:)` fills absent attributes independently; nonempty property aliases replace the default alias list rather than unioning it, and children merge recursively by stable key. Many-valued ownership inherits the element meaning without inheriting its title or accessibility label/hint. The contextual label describes the possession, not each member.
+
+Adding a new dimension should not require rewriting existing consumer contracts or moving the source of meaning into a separate catalog owned by that consumer. Keep orthogonal choices distinct: an accessible label is not necessarily the compact visual label; a translation is not a vendor override; instance values do not belong in a declaration. `SBJNomenclature.accessibility` resolves explicit overrides, then title and summary (not details). Runtime `accessibilityValue` belongs to `SBJTextPresentable`. A fallback should not fabricate a missing value. Actual view traits, focus and actions remain UI concerns.
+
+A single source is an ownership discipline, not an assertion that all information must live in one struct or that all translations resolve automatically. The proposed resolution context and precedence questions remain in [Future architecture](FutureArchitecture.md).
