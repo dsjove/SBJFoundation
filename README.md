@@ -25,6 +25,7 @@ Add SBJFoundation as a package dependency when a coordinated set of libraries is
 - [SBJDocuments](Packages/SBJDocuments/README.md) — App-owned package document storage and SwiftData/Core Data lifecycle utilities.
 - [SBJHelp](Packages/SBJHelp/README.md) — Uniform in-app help with application information and semantic content injection.
 - [SBJUIVocabulary](Packages/SBJUIVocabulary/README.md) — Reusable SwiftUI controls, presentation conventions and platform adapters.
+- [SBJGauge](Packages/SBJGauge/README.md) — SwiftUI radial displays and continuous value controls.
 - [SBJLayout](Packages/SBJLayout/README.md) — Measure-first print layout, pagination and PDF presentation.
 - [SBJStructuredReport](Packages/SBJStructuredReport/README.md) — Type-level reports of business vocabulary, definitions and annotations.
 - [SBJTags](Packages/SBJTags/README.md) — Tag assignment, filtering, SwiftData, Codable, SwiftUI and printable tags.

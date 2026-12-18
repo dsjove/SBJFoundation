@@ -35,6 +35,13 @@
     },
     {
       "target" : {
+        "containerPath" : "container:..\/SBJGauge",
+        "identifier" : "SBJGaugeTests",
+        "name" : "SBJGaugeTests"
+      }
+    },
+    {
+      "target" : {
         "containerPath" : "container:..\/SBJLayout",
         "identifier" : "SBJLayoutTests",
         "name" : "SBJLayoutTests"

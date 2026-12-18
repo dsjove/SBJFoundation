@@ -23,6 +23,9 @@
       location = "group:Packages/SBJHelp">
    </FileRef>
    <FileRef
+      location = "group:Packages/SBJGauge">
+   </FileRef>
+   <FileRef
       location = "group:Packages/SBJLayout">
    </FileRef>
    <FileRef

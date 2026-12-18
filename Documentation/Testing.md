@@ -4,6 +4,8 @@ Open [SBJFoundation-Testing.xcworkspace](../SBJFoundation-Testing.xcworkspace) a
 
 The shared plan includes the package regression targets, including `SBJStructuredAITests`. Run native model evaluations through the AI package’s own plan and keep probabilistic evaluations separate from deterministic tests.
 
+The shared plan includes SBJGaugeTests for gauge models and control behavior. See the [package guide](../Packages/SBJGauge/Documentation/Testing.md) for visual checks.
+
 ## Device communication
 
 Select all three targets for [IoTByJove](../Packages/IoTByJove/README.md). The umbrella selects only its base product, so a successful umbrella build alone gives no coverage of the vendor adapters.
