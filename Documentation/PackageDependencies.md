@@ -1,6 +1,6 @@
 # Package dependencies
 
-Arrows point from a package to its direct local dependencies. This graph describes package manifests, not the conceptual semantic hierarchy. External build dependencies (such as SwiftSyntax), framework imports and target-level details are omitted. The group represents all seventeen local packages. The [umbrella manifest](../Package.swift) selects the `IoTByJove` product. Select `IoTVendors` directly from the [same package](../Packages/IoTByJove/README.md) for vendor support. IoTByJove uses Swift Collections at runtime and SwiftSyntax for its compiler plugin.
+Arrows point from a package to its direct local dependencies. This graph describes package manifests, not the conceptual semantic hierarchy. External build dependencies (such as SwiftSyntax), framework imports and target-level details are omitted. The group represents all seventeen local packages. The [umbrella manifest](../Package.swift) selects the `IoTByJove` product. Select `IoTVendors` directly from the [same package](../Packages/IoTByJove/README.md) for vendor support. Select `IoTFacilities` for the facility repository. IoTFacilities depends on the base, IoTVendors, SBJLocalization and SBJStructure. Gauge and assistant integration belong to the sample app. IoTByJove uses Swift Collections at runtime and SwiftSyntax for its compiler plugin.
 
 ```mermaid
 flowchart TD
@@ -26,6 +26,7 @@ flowchart TD
     end
     F --> P
     IoTByJove --> SBJLocalization
+    IoTByJove --> SBJStructure
     SBJCamera --> SBJLocalization
     SBJDocuments --> SBJLocalization
     SBJDocuments --> SBJFileResources
@@ -87,7 +88,7 @@ SBJStructuredSemantics depends on SBJLocalization and SBJStructure. SBJStructure
 
 | Package | Local dependencies |
 | --- | --- |
-| IoTByJove | SBJLocalization |
+| IoTByJove | SBJLocalization, SBJStructure |
 | SBJCamera | SBJLocalization |
 | SBJDocuments | SBJLocalization, SBJFileResources |
 | SBJFileResources | SBJLocalization |

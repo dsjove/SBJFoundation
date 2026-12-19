@@ -72,6 +72,7 @@ public enum SBJAssistantNomenclature: SBJNomenclatureSet {
         "speakerUser": .init(title: "You"),
         "speakerError": .init(title: "Assistant error", symbol: .system("exclamationmark.circle")),
         "speakerAssistant": .init(title: "Assistant"),
+        "speakerStatus": .init(title: "Status"),
         "cancel": .init(title: "Cancel"),
         "done": .init(title: "Done", summary: "Close the inspector.", symbol: .system("xmark")),
         "emptyDescription": .init(title: "Start a conversation"),

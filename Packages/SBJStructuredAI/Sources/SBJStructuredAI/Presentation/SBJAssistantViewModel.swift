@@ -216,7 +216,7 @@ public final class SBJAssistantViewModel<Root> {
                     self?.refreshAvailability()
                 }
             }
-            let previousMessageID = assistant.messages.last?.id
+            let previousMessageID = assistant.messages.last(where: { $0.role != .status })?.id
             do { try await assistant.send(expression) }
             catch is CancellationError { return }
             catch { /* The assistant owns inference failure messages. */ }
@@ -246,7 +246,7 @@ public final class SBJAssistantViewModel<Root> {
 
     public func review(_ id: UUID, decision: SBJAIReviewDecision) async {
         guard pendingReview?.id == id, !Task.isCancelled else { return }
-        let previousMessageID = messages.last?.id
+        let previousMessageID = messages.last(where: { $0.role != .status })?.id
         do { try await assistant.review(id, decision: decision) }
         catch is CancellationError { return }
         catch { /* The assistant owns review failure messages. */ }
@@ -292,7 +292,7 @@ public final class SBJAssistantViewModel<Root> {
     }
 
     private func speakNewMessage(after previousMessageID: UUID?) {
-        guard let message = messages.last, message.id != previousMessageID,
+        guard let message = messages.last(where: { $0.role != .status }), message.id != previousMessageID,
               message.role == .assistant || message.role == .error else { return }
         speak(displayText(for: message))
     }
@@ -325,7 +325,7 @@ public final class SBJAssistantViewModel<Root> {
     /// The default inspector rates only the latest completed response, never an older answer after a failure.
     public var feedbackTarget: SBJAssistantMessage? {
         guard options.hasFeedbackDialog, !isResponding,
-              let message = messages.last, message.role == .assistant else { return nil }
+              let message = messages.last(where: { $0.role != .status }), message.role == .assistant else { return nil }
         return message
     }
 
@@ -348,7 +348,7 @@ public final class SBJAssistantViewModel<Root> {
         return (try? encoder.encode(feedback)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
     }
     private func showError(_ error: Error) {
-        let previousMessageID = messages.last?.id
+        let previousMessageID = messages.last(where: { $0.role != .status })?.id
         assistant.appendError(error)
         speakNewMessage(after: previousMessageID)
     }
@@ -363,6 +363,7 @@ public final class SBJAssistantViewModel<Root> {
             case .user: name = vocabulary.speakerUser.title
             case .assistant: name = vocabulary.speakerAssistant.title
             case .error: name = vocabulary.speakerError.title
+            case .status: name = vocabulary.speakerStatus.title
             }
             return "\(name):\n\(displayText(for: message))"
         }.joined(separator: "\n\n")

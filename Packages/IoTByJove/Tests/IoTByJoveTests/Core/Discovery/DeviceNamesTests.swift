@@ -1,0 +1,114 @@
+import Foundation
+import XCTest
+@testable import IoTByJove
+
+@MainActor
+final class DeviceNamesTests: XCTestCase {
+	func testDisplayPrecedenceAndBlankNormalization() async {
+		let names = DeviceNames(hardware: "H", advertised: "A", reported: "R", fallback: "F",
+			read: { "V" })
+		XCTAssertEqual(names.displayName, "R")
+		let read = await names.readAPIName()
+		XCTAssertEqual(read, "V")
+		names.reported = " \0"
+		XCTAssertEqual(names.displayName, "V")
+		XCTAssertEqual(DeviceNames(hardware: "H", advertised: "A").displayName, "A")
+		XCTAssertEqual(DeviceNames(hardware: "H").displayName, "H")
+		XCTAssertEqual(DeviceNames(fallback: "F").displayName, "F")
+	}
+
+	func testIndependentOptionalOperationsAndVerification() async {
+		let names = DeviceNames(advertised: "Advert", write: { value in
+			value == "Requested" ? .unverified(observed: "Actual", writeError: "Device rejected the write") : .verified(value)
+		})
+		XCTAssertFalse(names.canReadAPIName)
+		XCTAssertTrue(names.canWriteAPIName)
+		let missing = await names.readAPIName()
+		XCTAssertNil(missing)
+		let mismatch = await names.writeAPIName("Requested")
+		XCTAssertEqual(mismatch, .unverified(observed: "Actual", writeError: "Device rejected the write"))
+		XCTAssertEqual(names.api, "Actual")
+		let verified = await names.writeAPIName("New")
+		XCTAssertEqual(verified, .verified("New"))
+		XCTAssertEqual(names.displayName, "New")
+		names.setAPI(read: { nil })
+		XCTAssertTrue(names.canReadAPIName)
+		XCTAssertFalse(names.canWriteAPIName)
+		let unsupported = await names.writeAPIName("Ignored")
+		XCTAssertEqual(unsupported, .unsupported)
+		let failed = await names.readAPIName()
+		XCTAssertNil(failed)
+		XCTAssertEqual(names.api, "New")
+		XCTAssertEqual(names.advertised, "Advert")
+	}
+
+	func testVendorNamesPreserveExactReadbackAndVerifiedWrite() async {
+		let names = DeviceNames(
+			advertised: "Advertised",
+			reported: "Label",
+			read: { " Vendor " },
+			write: { _ in .verified("Sanitized") }
+		)
+		let read = await names.readAPIName()
+		XCTAssertEqual(read, " Vendor ")
+		XCTAssertEqual(names.api, " Vendor ")
+		let write = await names.writeAPIName(" New ")
+		XCTAssertEqual(write, .verified("Sanitized"))
+		XCTAssertEqual(names.api, "Sanitized")
+		XCTAssertEqual(names.advertised, "Advertised")
+		XCTAssertEqual(names.reported, "Label")
+	}
+
+	func testRebindingDiscardsOldOperations() async {
+		let names = DeviceNames()
+		names.setAPI(read: {
+			names.setAPI()
+			return "Stale"
+		})
+		let result = await names.readAPIName()
+		XCTAssertNil(result)
+		XCTAssertNil(names.api)
+		XCTAssertFalse(names.canReadAPIName)
+	}
+
+	func testEarlierReadCannotReplaceVerifiedWrite() async {
+		let names = DeviceNames(advertised: "Advertised")
+		defer { names.setAPI() }
+		names.setAPI(read: {
+			// Exercise actor reentrancy: write succeeds while the earlier
+			// vendor read is still outstanding.
+			let write = await names.writeAPIName("New")
+			XCTAssertEqual(write, .verified("New"))
+			return "Old"
+		}, write: { value in .verified(value) })
+		let stale = await names.readAPIName()
+		XCTAssertNil(stale)
+		XCTAssertEqual(names.api, "New")
+		XCTAssertEqual(names.displayName, "New")
+	}
+
+	func testBLEHardwareAndAdvertisingDoNotOverwriteReportedLabel() {
+		let device = BLEDevice(name: "Advert", deviceID: UUID(), service: .init(name: "Service"),
+			hardwareName: "Configured") { _ in }
+		let names = device.names
+		names.reported = " App label "
+		device.updateNames(advertised: "New advert", peripheral: "BLE hardware")
+		XCTAssertTrue(device.names === names)
+		XCTAssertEqual(names.hardware, "Configured")
+		XCTAssertEqual(device.peripheralName, "BLE hardware")
+		XCTAssertEqual(names.advertised, "New advert")
+		XCTAssertEqual(device.name, "App label")
+		names.reported = nil
+		XCTAssertEqual(device.name, "New advert")
+	}
+
+	func testBonjourAdvertisementDoesNotOverwriteReportedLabel() {
+		let device = MDNSDevice(preview: "Camera")
+		device.reportedName = "Patio"
+		device.updateAdvertisedName("Renamed service")
+		XCTAssertEqual(device.names.advertised, "Renamed service")
+		XCTAssertEqual(device.name, "Patio")
+		device.reportedName = nil
+		XCTAssertEqual(device.name, "Renamed service")
+	}
+}

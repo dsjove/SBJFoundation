@@ -1,0 +1,123 @@
+import Foundation
+import Observation
+import IoTByJove
+import SBJLocalization
+
+/// The idle threshold is inclusive on the moving side, in percent.
+public enum PowerRole: Equatable, Sendable {
+	case motor(idlePercent: Double)
+	case lighting
+
+	public var range: ClosedRange<Double> {
+		switch self {
+		case .motor: -100...100
+		case .lighting: 0...100
+		}
+	}
+
+	public var idlePercent: Double {
+		switch self {
+		case .motor(let idle): idle
+		case .lighting: 0
+		}
+	}
+
+	public func calibrated(_ request: Double) -> Double? {
+		guard request.isFinite, (0...100).contains(idlePercent) else { return nil }
+		let bounded = request.clamped(to: range)
+		return abs(bounded) < idlePercent ? 0 : bounded
+	}
+}
+
+public enum ControlDelivery<Outcome> {
+	case idle
+	case pending
+	case completed(Outcome)
+}
+
+extension ControlDelivery: Equatable where Outcome: Equatable {}
+extension ControlDelivery: Sendable where Outcome: Sendable {}
+
+/// One logical output. Never infer a physical reading from a write completion.
+@MainActor
+@Observable
+public final class PowerChannel<Outcome>: ControlRequesting {
+	public typealias Published = Double
+	public typealias Completion = @MainActor (Outcome) -> Void
+	public typealias Send = @MainActor (Double, @escaping Completion) -> Void
+
+	public nonisolated let id = UUID()
+	public let nomenclature: SBJNomenclature
+	public private(set) var role: PowerRole
+	public let allowsCalibration: Bool
+	public private(set) var delivery: ControlDelivery<Outcome> = .idle
+	public private(set) var requested = 0.0
+	private let available: @MainActor () -> Bool
+	private let read: @MainActor () -> Double?
+	private let send: Send
+	public private(set) var requestRevision: UInt64 = 0
+	@ObservationIgnored private var command: UInt64 = 0
+
+	public init(
+		nomenclature: SBJNomenclature,
+		role: PowerRole,
+		allowsCalibration: Bool = false,
+		available: @escaping @MainActor () -> Bool,
+		feedback: @escaping @MainActor () -> Double? = { nil },
+		send: @escaping Send
+	) {
+		self.nomenclature = nomenclature
+		self.role = role
+		self.allowsCalibration = allowsCalibration && role != .lighting
+		self.available = available
+		self.read = feedback
+		self.send = send
+	}
+
+	public var isAvailable: Bool { available() }
+	public var feedback: Double? { read() }
+	public var control: Double {
+		get { requested }
+		set { request(newValue) }
+	}
+
+	/// A repeated zero is intentional. The transport replaces queued work by key.
+	@discardableResult
+	public func request(_ percent: Double) -> Bool {
+		guard isAvailable, let output = role.calibrated(percent) else { return false }
+		requestRevision &+= 1
+		command &+= 1
+		let current = command
+		requested = percent.clamped(to: role.range)
+		delivery = .pending
+		send(output) { [weak self] outcome in
+			guard let self, self.command == current else { return }
+			self.delivery = .completed(outcome)
+		}
+		return true
+	}
+
+	/// Reapply the current nonzero request when its idle threshold changes.
+	/// Lowering the threshold can immediately energize the motor.
+	@discardableResult
+	public func setIdlePercent(_ percent: Double) -> Bool {
+		guard allowsCalibration, isAvailable, percent.isFinite,
+			(0...100).contains(percent) else { return false }
+		if role.idlePercent != percent {
+			role = .motor(idlePercent: percent)
+			if requested != 0 {
+				return request(requested)
+			}
+			requestRevision &+= 1
+		}
+		return true
+	}
+
+	/// Forget session state without issuing a physical command.
+	public func reset() {
+		command &+= 1
+		requestRevision &+= 1
+		requested = 0
+		delivery = .idle
+	}
+}

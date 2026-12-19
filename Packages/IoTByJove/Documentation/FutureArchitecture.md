@@ -10,7 +10,7 @@ Consider a controller that asks for half power. The device returns an integer le
 | A reading captured at a known time | A value supplied to the inspector | Inspection should remain possible after disconnect and should never trigger a write. |
 | The decision to apply a new calibration | The host | Applying a change can affect physical hardware. Saving a draft and transmitting a command are separate operations. |
 
-**Keep SBJLocalization as the sole direct local dependency for now.** The most useful first experiment is a read-only inspector for a captured value. It can establish which additional facilities a second consumer would actually reuse. The [dependency graph](../../../Documentation/PackageDependencies.md) records the current build.
+The base target keeps SBJLocalization as its only local dependency. [IoT Explorer](Explorer.md) uses facilities for detached reports and app code for reviewed commands. The following experiments concern further integrations.
 
 ## First experiment
 

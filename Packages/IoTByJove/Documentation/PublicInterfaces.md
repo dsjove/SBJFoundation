@@ -1,6 +1,14 @@
 # Public interfaces
 
-Use `IoTByJove` for device communication. Add `IoTVendors` when the device follows a supported vendor protocol. The [Circuit Cube app](../CircuitCubeApp/Shared/ContentView.swift) shows a complete SwiftUI browser.
+Use `IoTByJove` for device communication. Add `IoTVendors` when the device follows a supported vendor protocol. The [IoT Explorer](../IoTExplorer/Shared/ContentView.swift) shows a complete SwiftUI browser.
+
+## Compose and observe controls
+
+[Power capabilities](PowerCapabilities.md) covers feedback provenance, the write-only contract, independent battery readings, Cube wiring and shutdown. Select IoTFacilities for Cube and Power Functions composition.
+
+## Construct a facility repository
+
+Use [IoTFacilities](Facilities.md) to register several typed scanners in one application factory. One discovered device can supply several operational identities. Direct users of a single scanner can continue to use it independently.
 
 ## Discover and select a device
 
@@ -19,6 +27,8 @@ For BLE, retain the client for the lifetime of its devices and call `connect()` 
 Use `BLEClient(services:)` to discover devices and retain the client while using them. Connect and disconnect through the selected `BLEDevice`. Observe its state and use its characteristic access methods. The radio and session delegates run on the dedicated executor.
 
 Milestone 6A removes the public `BLEScanner`, `BLEScannerDelegate`, raw `CBPeripheral` initializer and peripheral delegate entry points. Clients that supplied a peripheral from their own central must migrate to discovery through BLEClient. There is no external peripheral adoption API.
+
+For a complete scanner restart, first finish any vendor-specific equipment stop sequence, then call `await client.shutdown()`. This terminal operation clears discovery, disconnects and detaches retained handles, and waits for the transport to close. Create a new client to scan again; the old client cannot resume scanning. It does not reset peripheral firmware or the operating system’s Bluetooth cache.
 
 For hardware-independent previews, use `BLEDevice(preview:)` or the initializer with `makeConnection`. After calling `connect()`, a preview driver can call `updatePreviewConnection(.connected)` or supply a failure in `.disconnected(...)`. After requesting disconnect, report `.disconnected()`. A preview cannot transmit data. Devices from a BLEClient ignore preview updates, including after removal.
 
@@ -45,6 +55,19 @@ if let battery = BLEServiceIdentity(identifier: "180F", name: "Battery"),
 String initializers accept four or eight hexadecimal digits or a hyphenated 128-bit UUID. Invalid strings return nil. CBUUID overloads accept identifiers directly. Service equality and hashing use the expanded Bluetooth UUID. A characteristic identity includes both UUIDs. The same UUID in a different service is a distinct endpoint.
 
 BLEDevice accepts resolved identities for send, cached read, request and sink. For another service, writes complete as `.notSent(.characteristicUnavailable)`, cached reads return nil, requests return `.characteristicUnavailable` and subscriptions are inert. The existing BLECharacteristicAccess contract and UART APIs retain their DeviceAddress inputs.
+
+### Characteristic nomenclature
+
+Vendor adapters can attach display-only `SBJNomenclature` to a service-qualified characteristic identity or a composed address on `BLEDevice`. The metadata exists independently of the live inventory and survives a disconnect/reconnect of the same device instance. It does not create a characteristic, issue a read, subscribe or change access capabilities.
+
+```swift
+device.registerCharacteristicNomenclature(
+    .init(title: "Sensor reading", summary: "Raw measurement from the device."),
+    for: identity
+)
+```
+
+An application can register its own description first, or pass `replaceExisting: true` to deliberately override a default. A foreign service identity is ignored. The inspector and detached report use the registered nonempty title, then the known Bluetooth assigned name, then the UUID. The local inspector also shows the registered summary and retains the original identifier and raw bytes.
 
 ### Connection state
 
@@ -128,7 +151,7 @@ Observe `valueFailure(for:)` on BLEDevice alongside `cachedValue(for:)`. A faile
 
 ## Radio availability
 
-Use `client.scanning` to request or pause discovery. Observe `client.radioState` for `.initializing`, `.resetting`, `.unsupported`, `.permissionDenied`, `.poweredOff`, `.ready` or `.scanning`. Its `presentedValue` provides the status text used by CircuitCubeApp. A scan request survives temporary loss of radio availability.
+Use `client.scanning` to request or pause discovery. Observe `client.radioState` for `.initializing`, `.resetting`, `.unsupported`, `.permissionDenied`, `.poweredOff`, `.ready` or `.scanning`. Its `presentedValue` provides the status text used by IoTExplorer. A scan request survives temporary loss of radio availability.
 
 ## Choose a communication pattern
 
@@ -174,9 +197,9 @@ For example, the HTML token `NOM_iot.feedback\` uses the same entry as `IoTNomen
 
 The bundled *APP COMMUNICATION COMMANDS R3*, section 3, specifies ASCII `n?` for reading and `n` followed by the name and CR/LF for writing. There is no equals sign. The one-byte rename result is zero for success and one for an invalid character.
 
-`CircuitCube.isValidName(_:)` accepts 1–20 ASCII letters, digits, spaces, hyphens and underscores, excluding all-space names. R3 does not specify padding for shorter names. The adapter sends the entered bytes without padding, truncation or substitutions.
+`CircuitCube.makeNameValid(_:)` removes unsupported characters, trims leading and trailing whitespace, truncates the remaining ASCII text to 20 bytes and trims the result again. A name with no valid characters remaining returns nil and is not written. R3 does not specify padding for shorter names; the normalized text is sent without padding.
 
-`name(set:)` returns true only after a matching readback. A missing acknowledgement permits one readback while still connected. A one-byte rejection fails the operation. Other lengths are ignored until the deadline. A failed write, cancellation or loss of session cannot initiate verification. A failed verification leaves the cached name alone. The separate `name()` query updates the cache from a valid response and returns an empty string on failure. A matching readback checks the current module name, not persistence after restart.
+`name(set:)` returns true only after a readback matches the normalized request. Every write outcome, including rejection, transport failure and timeout, permits up to four readbacks while the original session remains connected and the task is not cancelled. The intervals are 200, 400 and 800 milliseconds after the initial read. The adapter never repeats the write automatically. A verified result contains the exact verified name. An unverified result carries the last valid observed name, if any, and the original write diagnostic when the write was not acknowledged successfully. DeviceNames caches an actual verified or observed value, never the unsanitized draft; without a valid read it preserves the previous cached API value. The separate `name()` query preserves valid returned bytes and returns an empty string on failure. Readback checks the current module name, not persistence after restart. New battery polls and standalone name queries wait for the entire rename verification operation to finish. For field diagnostics, the Xcode launch argument `-CubeNameTrace` prints the requested TX bytes, matched RX outcome, readbacks and final result. The Cube facility refreshes the API name once on connection; advertising remains independently sourced from discovery.
 
 ### UART exchange outcomes
 
@@ -192,25 +215,24 @@ Use `uart.exchange` for a single awaited outcome or `uart.submit` for immediate 
 
 Circuit Cube defaults to `powerDelivery = .paced`, preserving the existing response window and drain. Use `.writeOnly` for R3 devices that send no motor feedback. Battery and name reads filter packets before accepting them. The legacy stop exchange retains its leading status byte. The sample All Off action still submits two ordinary zero values.
 
-`rename(_:)` distinguishes verification, invalid input, rejection, an unconfirmed result and a mismatched stored name. Only a zero status or timeout permits one verification read. The Boolean setter remains available.
+`rename(_:)` returns a verified name, an invalid/unsupported request or an unverified result carrying the observed name and write diagnostic. The Boolean setter remains available.
 
 ### Device names and identity
 
-Use `BLEDevice.id` for identity. Names can change, be shortened or be shared by multiple devices. The display name resolves the first usable value in this order.
+Use the UUID for identity. Names may change or be shared by multiple devices. `DeviceNames` is one main-actor observable identity, shared by transport, vendor and facility layers.
 
-| Property | Source |
-|---|---|
-| `reportedName` | Explicit assignment to `name`, including a successful Circuit Cube name read or verified rename |
-| `advertisedName` | Local name from advertising data |
-| `peripheralName` | CoreBluetooth’s peripheral name, which may reflect the GAP Device Name |
-| `service.name` | Service fallback |
+| Name | Owner | Behavior |
+| --- | --- | --- |
+| Hardware | Transport or vendor descriptor | Immutable at construction; initial BLE peripheral name when available, otherwise a configured hardware description (e.g. Circuit Cube, Power Functions or ESP Camera). |
+| Advertised | Transport | Read-only to consumers; discovery updates the BLE local advertising name or Bonjour service instance name. |
+| API | Vendor | Last successfully decoded vendor name. Optional read and write closures supplied by the vendor; capabilities derive from closure presence. |
+| Reported | Application | Optional label; no hardware write. Assign nil or an empty label to clear it. |
 
-BLEDevice trims surrounding whitespace, line endings and NUL padding before storing names. Interior spaces survive. A missing or blank observation leaves the last usable name from that source intact. Assigning an empty string to `name` clears the explicit value. Assigning a name alone does not write to the device. The explicit value belongs to the current object and is not saved across client recreation. Use Read Name to refresh a cube renamed elsewhere. The app keeps the edit draft separate from observed Bluetooth names.
+The computed `displayName` selects Reported → API → Advertised → Hardware → construction-time fallback. `DeviceIdentifiable.names` is the shared device contract. Its immutable reference is nonisolated, while mutable name state and vendor operations remain main-actor isolated. `BLEDevice.names`, `MDNSDevice.names`, and `PFDevice.names` own a single identity, and vendor adapters bind their optional asynchronous read and write closures on it. `Facility.names` forwards that same instance; `Facility.name` is a convenience accessor. The legacy transport `name` setter remains an application-label setter.
 
-See Apple’s [peripheral name](https://developer.apple.com/documentation/corebluetooth/cbperipheral/name) and [advertised local name](https://developer.apple.com/documentation/corebluetooth/cbadvertisementdatalocalnamekey) documentation.
+A verified write updates only API; a mismatched verification records the actual decoded name. A failed read or unconfirmed write preserves the last known API value. Rebinding operations invalidates stale completions without clearing the cached name. Hardware stays fixed even if BLE reports a different peripheral name later; the latest raw peripheral name remains separately available. `FacilityRegistration.hardwareName` supplies a known hardware default at discovery without requiring vendor knowledge in the transport.
 
-## Service changes
+Assign `names.reported` to edit an application label. Explorer stores labels locally by peripheral UUID and never sends them to hardware. Other applications own their own persistence. The right-hand inspector and detached system report expose all four fields. Name fields in detached reports grant no command authority.
 
-When a connected peripheral invalidates its selected service, BLEDevice returns to `.connecting(.discovering)` and `.connecting(.configuring)` on the same link. Retain existing subscription tokens. Once connected again, the device requests updates for each address still in use. An address missing from the replacement inventory reports `.failed(.characteristicUnavailable)`. If discovery fails, inspect the error carried by `.disconnected`.
+Discovery and reported label names are trimmed at their source boundary; missing or blank transport observations leave the last usable observation intact. Nonblank API names preserve the exact vendor-decoded value. A missing API name remains nil until a successful read or verification; an unsupported API never populates that field.
 
-Outstanding direct writes complete with `.notSent(.characteristicUnavailable)`. A write already submitted to the peripheral may have taken effect before its acknowledgement was lost. Active and queued UART exchanges finish with `.unavailable`. The device never replays those operations. Check current hardware state before issuing fresh commands.

@@ -3,7 +3,11 @@ import SBJLocalization
 public enum CircuitCubeNomenclature: SBJNomenclatureSet {
 	public static let all: [String: SBJNomenclature] = [
 		"cube.device": .init(title: "Circuit Cube"),
-		"cube.name": .init(title: "Cube name", summary: "Use 1–20 ASCII letters, digits, spaces, hyphens or underscores."),
+		"cube.uart.command": .init(title: "UART command (TX)",
+			summary: "Motor commands, battery and name requests, and module configuration."),
+		"cube.uart.response": .init(title: "UART response (RX)",
+			summary: "Battery voltage, module name, rename status and configuration responses."),
+		"cube.name": .init(title: "Cube name", summary: "Names are trimmed, filtered to ASCII letters, digits, spaces, hyphens or underscores, and limited to 20 bytes."),
 		"cube.readName": .init(title: "Read Name", summary: "Replace the draft with the name stored on the cube."),
 		"cube.applyName": .init(title: "Apply", accessibilityLabel: "Apply cube name"),
 		"cube.port": .init(title: "Output port"),

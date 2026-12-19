@@ -14,13 +14,23 @@ import SBJLocalization
 @MainActor
 @Observable
 public final class BLERFIDProducer: RFIDProducing {
-	private typealias Value = BLEProperty<IdentityTransformer<RFIDDetection>>
-
 	private let noiseThresholdMS: Int
 	private let silenceThresholdSecs: TimeInterval
-	private var received: Value
 	@ObservationIgnored private var staleTask: Task<Void, Never>?
-	private var observation: ObserveToken?
+	@ObservationIgnored private var observation: DeviceSubscription?
+
+	@ObservationIgnored private var consumers: [UUID: @MainActor (SampledRFIDDetection) -> Void] = [:]
+
+	/// Deliver each sample synchronously, including repeated sightings.
+	public func subscribe(_ consumer: any RFIDConsumer) -> UUID {
+		let key = UUID()
+		consumers[key] = { [weak consumer] in consumer?.consumeRFID($0) }
+		return key
+	}
+
+	public func unsubscribe(_ key: UUID) {
+		consumers[key] = nil
+	}
 
 	public private(set) var currentRFID: SampledRFIDDetection?
 
@@ -29,26 +39,29 @@ public final class BLERFIDProducer: RFIDProducing {
 		component: DeviceComponent = EmptyComponent(),
 		category: DeviceCategory = EmptyCategory(),
 		subCategory: DeviceSubcategory = EmptySubCategory(),
+		channel: DeviceChannel = PropertyChannel.feedback,
 		noiseThresholdMS: Int = 3000,
 		silenceThresholdSecs: TimeInterval = 180.0
 	) {
 		self.noiseThresholdMS = noiseThresholdMS
 		self.silenceThresholdSecs = silenceThresholdSecs
 
-		received = .init(
-			broadcaster: device,
-			characteristic: DeviceAddress(
-				component: component,
-				category: category,
-				subCategory: subCategory,
-				channel: PropertyChannel.feedback
-			),
-			transformer: .init(),
-			defaultValue: RFIDDetection()
+		let address = DeviceAddress(
+			component: component,
+			category: category,
+			subCategory: subCategory,
+			channel: channel
 		)
-
-		observation = observeValue(of: received, \.feedback, with: self) { _, value, producer in
-			producer?.updateCurrent(for: value)
+		if let peripheral = device as? BLEDevice {
+			peripheral.registerCharacteristicNomenclature(.init(title: "RFID detection"), for: address)
+		}
+		if let data = device.cachedValue(for: address), let cached = try? RFIDDetection(unpack: data) {
+			updateCurrent(for: cached)
+		}
+		// A sighting is an event. Equal consecutive payloads must both reach the sampler.
+		observation = device.sink(id: UUID(), to: address) { [weak self] data in
+			guard let detection = try? RFIDDetection(unpack: data) else { return }
+			self?.updateCurrent(for: detection)
 		}
 	}
 
@@ -64,7 +77,7 @@ public final class BLERFIDProducer: RFIDProducing {
 	private func updateCurrent(for detection: RFIDDetection) {
 		if detection.id.isZero {
 			currentRFID = nil
-		} else if let current = currentRFID, current.rfid.id == detection.id {
+		} else if let current = currentRFID, current.rfid.id == detection.id, current.rfid.reader == detection.reader {
 			// Reader timestamps are UInt32 milliseconds. Wrapping subtraction preserves elapsed
 			// behavior if the embedded counter rolls over.
 			let timeDiffMS = detection.timestampMS &- current.rfid.timestampMS
@@ -79,6 +92,9 @@ public final class BLERFIDProducer: RFIDProducing {
 		}
 
 		startStaleCheck(currentRFID)
+		if let sample = currentRFID {
+			for callback in Array(consumers.values) { callback(sample) }
+		}
 	}
 
 	private func startStaleCheck(_ detected: SampledRFIDDetection?) {
@@ -102,6 +118,5 @@ public final class BLERFIDProducer: RFIDProducing {
 		currentRFID = nil
 		staleTask?.cancel()
 		staleTask = nil
-		received.reset()
 	}
 }

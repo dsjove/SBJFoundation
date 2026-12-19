@@ -8,12 +8,14 @@ import Observation
 public final class PFDevice<M: PFMeta>: DeviceIdentifiable, PFDeviceTransmitter {
 	public nonisolated let id: UUID
 	public let info: M
+	public nonisolated let names: DeviceNames
 	private let transmitter: any PFTransmitter
 	private var pinged: Date
 
 	public init(info: M, transmitter: any PFTransmitter) {
-		id = UUID(sbjZeroPaddedBytes: info.id)
+		id = info.installationID ?? UUID(sbjZeroPaddedBytes: info.id)
 		self.info = info
+		names = DeviceNames(hardware: "Power Functions", reported: info.reportedName, fallback: "Power Functions")
 		self.transmitter = transmitter
 		pinged = Date()
 	}

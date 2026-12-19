@@ -4,7 +4,9 @@ import SBJLocalization
 public enum IoTNomenclature: SBJNomenclatureSet {
 	public static let all: [String: SBJNomenclature] = [
 		"iot.scan": .init(title: "Scan", summary: "Look for nearby devices.", symbol: .system("magnifyingglass")),
-		"iot.pauseScan": .init(title: "Pause Scan", summary: "Stop looking for nearby devices."),
+		"iot.pauseScan": .init(title: "Pause Scan", summary: "Stop looking for nearby devices.", symbol: .system("pause.fill")),
+		"iot.resetScan": .init(title: "Reset scanner", summary: "Disconnect all devices and restart discovery.", symbol: .system("arrow.clockwise")),
+		"iot.scanPaused": .init(title: "Scan paused"),
 		"iot.cancelConnection": .init(title: "Cancel", summary: "Cancel the connection attempt."),
 		"iot.link.progress": .init(title: "Connection progress"),
 		"iot.link.reason": .init(title: "Failure reason"),

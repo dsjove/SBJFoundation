@@ -13,21 +13,25 @@ import Observation
 public final class BLEClient: DeviceScanner {
 	private let discovery: BLEDiscovery
 	private let services: [BLEServiceIdentity]
+	private let hardwareNames: [BLEServiceIdentity: String]
 	private var known: [UUID: BLEDevice] = [:]
+	private var scanRequested = false
+	private var closed = false
 
 	public private(set) var radioState: BLERadioState = .initializing
 	public private(set) var devices: [BLEDevice] = []
 
-	public convenience init(services: [BLEServiceIdentity]) {
-		self.init(services: services, transport: { BLERadio(queue: $0, sender: $1) })
+	public convenience init(services: [BLEServiceIdentity], hardwareNames: [BLEServiceIdentity: String] = [:]) {
+		self.init(services: services, hardwareNames: hardwareNames, transport: { BLERadio(queue: $0, sender: $1) })
 	}
 
-	init(services: [BLEServiceIdentity], transport: @escaping BLETransportFactory) {
+	init(services: [BLEServiceIdentity], hardwareNames: [BLEServiceIdentity: String] = [:], transport: @escaping BLETransportFactory) {
 		discovery = BLEDiscovery(
 			services: services.map { BLEServiceID($0) },
 			transport: transport
 		)
 		self.services = services
+		self.hardwareNames = hardwareNames
 		discovery.receive = { [weak self] in self?.receive($0) }
 	}
 
@@ -50,6 +54,7 @@ public final class BLEClient: DeviceScanner {
 				name: advertised,
 				deviceID: id,
 				service: service,
+				hardwareName: DeviceNames.usable(peripheral) ?? hardwareNames[service],
 				port: discovery.port
 			)
 			device.updateNames(advertised: nil, peripheral: peripheral)
@@ -66,10 +71,33 @@ public final class BLEClient: DeviceScanner {
 		}
 	}
 
-	public var scanning = false {
-		didSet {
-			discovery.setScanning(scanning)
+	public var scanning: Bool {
+		get { scanRequested }
+		set {
+			guard !closed, scanRequested != newValue else { return }
+			scanRequested = newValue
+			discovery.setScanning(newValue)
 		}
+	}
+
+	/// Terminal shutdown. Invalidate all retained device handles and wait for
+	/// the old central and radio to tear down before creating a replacement.
+	/// Unlike pausing discovery, this discards the entire discovery inventory.
+	public func shutdown() async {
+		if !closed {
+			scanning = false
+			closed = true
+			discovery.receive = nil
+			let previous = Array(known.values)
+			known.removeAll()
+			devices = []
+			for device in previous {
+				device.nameDidChange = nil
+				device.disconnect()
+				device.detachRadio()
+			}
+		}
+		await discovery.finish()
 	}
 
 	public func removeDevice(_ device: BLEDevice) {

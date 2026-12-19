@@ -12,8 +12,12 @@ final class CircuitCubeExchangeTests: XCTestCase {
 		}
 	}
 
-	func testSuccessfulOrMissingAcknowledgementRequiresOneRead() async {
-		let outcomes: [BLEUARTOutcome] = [.response(Data([0])), .timedOut]
+	func testEveryWriteOutcomeCanBeVerifiedByOneMatchingRead() async {
+		let outcomes: [BLEUARTOutcome] = [
+			.response(Data([0])), .timedOut, .writeFailed(.notSent(.unsupported)),
+			.cancelled, .disconnected, .overloaded, .unavailable, .replaced,
+			.invalidRequest, .sent, .acknowledged, .response(Data([1])), .response(Data([2]))
+		]
 		for outcome in outcomes {
 			var reads = 0
 			let result = await CircuitCube.verifyRename("Train", after: outcome) {
@@ -21,28 +25,51 @@ final class CircuitCubeExchangeTests: XCTestCase {
 				return "Train"
 			}
 			XCTAssertEqual(reads, 1)
-			XCTAssertEqual(result, .verified)
+			XCTAssertEqual(result, .verified("Train"))
 		}
 	}
 
 	func testReadbackMismatchAndSilenceAreDistinct() async {
 		let mismatch = await CircuitCube.verifyRename("Train", after: .response(Data([0]))) { "Old" }
 		let silent = await CircuitCube.verifyRename("Train", after: .timedOut) { nil }
-		XCTAssertEqual(mismatch, .mismatch("Old"))
-		XCTAssertEqual(silent, .unconfirmed)
+		XCTAssertEqual(mismatch, .unverified(observed: "Old", writeError: nil))
+		XCTAssertEqual(silent, .unverified(observed: nil, writeError: "Rename acknowledgement timed out."))
 	}
 
-	func testFailedWriteAndRejectionNeverTriggerReadback() async {
-		let outcomes: [BLEUARTOutcome] = [
-			.writeFailed(.notSent(.unsupported)), .cancelled, .disconnected, .overloaded, .unavailable, .replaced,
-			.invalidRequest, .sent, .acknowledged, .response(Data([1])), .response(Data([2]))
-		]
-		for outcome in outcomes {
-			let result = await CircuitCube.verifyRename("Train", after: outcome) {
-				XCTFail("Unexpected read after \(outcome)")
-				return "Train"
-			}
-			XCTAssertEqual(result, outcome == .response(Data([1])) ? .rejected : .unconfirmed)
+	func testAcknowledgedRenameWaitsForDelayedReadback() async {
+		var replies: [String?] = ["Old", nil, "New"]
+		var reads = 0
+		let result = await CircuitCube.verifyRename("New", after: .response(Data([0]))) {
+			reads += 1
+			return replies.removeFirst()
 		}
+		XCTAssertEqual(result, .verified("New"))
+		XCTAssertEqual(reads, 3)
+	}
+
+	func testRenameRetriesAreBoundedAndReturnLastObservedName() async {
+		var reads = 0
+		let result = await CircuitCube.verifyRename("New", after: .response(Data([0]))) {
+			reads += 1
+			return reads == 1 ? "Earlier" : (reads == 3 ? "Current" : nil)
+		}
+		XCTAssertEqual(reads, 4)
+		XCTAssertEqual(result, .unverified(observed: "Current", writeError: nil))
+	}
+
+	func testFailedWritePreservesDiagnosticAndObservedName() async {
+		let failure = BLEUARTFailure.transport(domain: "Fixture", code: 17)
+		var reads = 0
+		let result = await CircuitCube.verifyRename("Train", after: .writeFailed(failure)) {
+			reads += 1
+			return reads == 1 ? "Old" : nil
+		}
+		XCTAssertEqual(reads, 4)
+		XCTAssertEqual(result, .unverified(observed: "Old", writeError: "BLE write failed: \(failure)"))
+	}
+
+	func testRejectedWritePreservesDiagnosticWhenReadbackFails() async {
+		let result = await CircuitCube.verifyRename("Train", after: .response(Data([1]))) { nil }
+		XCTAssertEqual(result, .unverified(observed: nil, writeError: "Device rejected the rename (status 1)."))
 	}
 }

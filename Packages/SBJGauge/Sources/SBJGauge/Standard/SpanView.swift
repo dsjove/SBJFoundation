@@ -15,6 +15,7 @@ extension Standard {
 		let angles: ClosedRange<Angle>
 		let outerRadius: Double
 		let innerRadius: Double
+		let cap: CGLineCap
 		let color: Color
 		let textColor: Color
 
@@ -24,6 +25,7 @@ extension Standard {
 			angles: ClosedRange<Angle>,
 			radius: CGFloat = 0.97,
 			width: Double = 0.07,
+			cap: CGLineCap = .butt,
 			color: Color = .sbjGauge("Standard/SpanBackground"),
 			textColor: Color = .sbjGauge("Standard/SpanLabel")
 		) {
@@ -32,6 +34,7 @@ extension Standard {
 			self.angles = angles
 			self.outerRadius = max(0, radius)
 			self.innerRadius = max(0, radius - max(0, width))
+			self.cap = cap
 			self.color = color
 			self.textColor = textColor
 		}
@@ -53,7 +56,13 @@ extension Standard {
 						endAngle: angle2 - .degrees(90),
 						clockwise: false)
 				}
-				.stroke(color, lineWidth: lineWidth)
+				.stroke(
+					color,
+					style: StrokeStyle(
+						lineWidth: lineWidth,
+						lineCap: cap
+					)
+				)
 				if let label {
 					let offset = angle1 + (angle2 - angle1) / 2.0
 					let width = angle2 - angle1

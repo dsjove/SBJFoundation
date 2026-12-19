@@ -26,7 +26,7 @@ These repository-wide instructions apply to all packages. Paths in this file are
 
 ## Umbrella documentation and testing
 
-- Keep `Documentation/PackageDependencies.md` synchronized with the actual local package manifests. Maintain `Documentation/SemanticHierarchy.md` as a self-contained narrative, not an index or cross-reference list. Let concrete problems and their consequences motivate the abstractions; keep package-specific technical detail in its owning guides. Do not link to other documents from the narrative or depict proposed integrations as existing dependencies. Update the umbrella package manifest, shared test plan and testing workspace when package membership changes.
+- Keep `Documentation/PackageDependencies.md` synchronized with the actual local package manifests. Maintain `Documentation/OneApplicationManyVoices.md` as a self-contained narrative, not an index or cross-reference list. Let concrete problems and their consequences motivate the abstractions; keep package-specific technical detail in its owning guides. Do not link to other documents from the narrative or depict proposed integrations as existing dependencies. Update the umbrella package manifest, shared test plan and testing workspace when package membership changes.
 
 ## Structural transaction ownership
 

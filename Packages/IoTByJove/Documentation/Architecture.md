@@ -9,6 +9,8 @@ A controller asks for half power. With a signed scale of 127, that becomes 63 on
 3. [BLEServiceIdentity](../Sources/IoTByJove/Transports/BLE/Identity/BLEServiceIdentity.swift) resolves a composed address using the service namespace or accepts an explicit characteristic UUID. [BLEDevice](../Sources/IoTByJove/Transports/BLE/Connection/BLEDevice.swift) submits the address to the connected peripheral session.
 4. A cached or incoming payload can update `feedback` after decoding. The first accepted reading also seeds control if there is no encoded command. Later readings leave the requested control intact.
 
+Characteristic nomenclature is descriptive metadata on the observable device, keyed by full service-qualified identity. Vendor adapters supply descriptions from their known protocol addresses; the inspector and detached report read the same resolved titles without affecting the routing or inventory.
+
 A write response describes a transport operation. A device reading describes observed state. An application that needs proof of a physical outcome must decide which measurement establishes it.
 
 ## Ownership
@@ -20,13 +22,15 @@ A write response describes a transport operation. A device reading describes obs
 | Transports/BLE | CoreBluetooth lifecycle, characteristic access, UART queue and the BLE RFID reader |
 | Transports/Bonjour | Network service browsing, endpoint resolution and the visible device list |
 | Transports/HTTP | Scheduling and coalescing URL requests |
-| IoTVendors | Circuit Cube conventions and Power Functions metadata, discovery, transmission and commands |
+| IoTFacilities subdirectories | Equipment composition and [vendor registrations](VendorAdapters.md), structural reports and reusable SwiftUI views |
+| IoTFacilities | Typed factories, scanner reconciliation, observable facility entries and shared connection ownership |
+| IoTVendors | Circuit Cube, Power Functions, Jove BLE, Arduino R4 and ESP camera protocols |
 
 The shared scanner contract exposes a scanning switch and typed devices. Each implementation owns the lifetime of its results. Discovery does not imply a shared connection or command protocol. The host chooses devices, retains clients and subscriptions, supplies access configuration and decides when to issue commands.
 
 ## Package dependencies
 
-Both targets use [SBJLocalization](../../SBJLocalization/README.md) for shared facilities such as symbols, observation, byte formatting, clamping and UUID conversion. The base target uses Swift Collections for the ordered UART queue. `IoTVendors` depends on `IoTByJove`. The base target and its tests remain independent of specific vendors.
+The runtime targets use [SBJLocalization](../../SBJLocalization/README.md) for shared facilities such as symbols, observation, byte formatting, clamping and UUID conversion. The base target uses Swift Collections for the ordered UART queue. `IoTVendors` depends on `IoTByJove`. IoTFacilities builds on both targets and adds SBJStructure. SwiftPM resolves SBJStructure at package scope. IoTFacilities links SBJGauge; only IoT Explorer links SBJStructuredAI. See [Facilities](Facilities.md) for lifecycle and construction rules.
 
 See [Public interfaces](PublicInterfaces.md) for usage, [API reference](APIReference.md) for declarations and [Future architecture](FutureArchitecture.md) for possible integrations.
 
@@ -99,3 +103,7 @@ Managed UART suppresses the initial read because read results and incoming messa
 Each peripheral session tracks its selected service by object identity. Invalidating another instance with the same UUID leaves this session alone. Losing the selected service retires its characteristics, pending confirmations and notification state. If characteristic discovery was still in progress, the driver restarts service discovery directly. Callbacks from retired characteristics and services cannot populate the new inventory.
 
 For a ready session, the central stops admitting operations and closes its UART lanes. The device clears cached readings and notification states, enters discovery and submits rediscovery through the same command stream. This orders outstanding commands from the old inventory ahead of rediscovery. The central settles pending direct writes once and ignores late completions. The driver discovers the selected service on the existing link. The normal ready path replaces the inventory and restores current subscriptions. A disconnect during recovery takes precedence. A discovery failure follows the existing teardown path with its original progress and diagnostic.
+
+### Name ownership
+
+The core DeviceNames observable identity distinguishes Hardware, Advertised, API and Reported sources. The transport or device creates it once, using the initial BLE hardware observation or a registered hardware description. Hardware is immutable. Discovery updates advertising, vendor adapters bind optional read/write closures, and apps own reported labels and persistence. Facilities forward the same identity and derive the display name without recomposing snapshots. Detached reports copy only the strings, not the operations.

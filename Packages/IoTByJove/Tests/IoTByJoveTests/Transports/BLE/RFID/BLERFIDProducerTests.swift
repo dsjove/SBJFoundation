@@ -41,3 +41,39 @@ final class BLERFIDProducerTests: XCTestCase {
 		XCTAssertNil(producer.currentRFID)
 	}
 }
+
+extension BLERFIDProducerTests {
+	func testIndependentSampleSubscriptions() {
+		let link = TestBroadcaster()
+		let address = DeviceAddress(component: EmptyComponent(), category: EmptyCategory(), subCategory: EmptySubCategory(), channel: PropertyChannel.feedback)
+		let producer = BLERFIDProducer(device: link, silenceThresholdSecs: 0)
+		let first = SampleCollector()
+		let second = SampleCollector()
+		let key = producer.subscribe(first)
+		let other = producer.subscribe(second)
+		let event = RFIDDetection(reader: 1, timeStampMS: 42, id: Data([1, 0]))
+		link.emit(event.pack(), on: address)
+		link.emit(event.pack(), on: address)
+		producer.unsubscribe(key)
+		link.emit(event.pack(), on: address)
+		producer.unsubscribe(other)
+		XCTAssertEqual(first.samples.map(\.anotherRound), [true, false])
+		XCTAssertEqual(second.samples.map(\.rfid), [event, event, event])
+	}
+}
+
+@MainActor
+private final class SampleCollector: RFIDConsumer {
+	var samples: [SampledRFIDDetection] = []
+	func consumeRFID(_ detection: SampledRFIDDetection) { samples.append(detection) }
+}
+
+extension BLERFIDProducerTests {
+	func testReaderChangeStartsNewSequenceEvenForIdenticalTag() {
+		let reader = BLERFIDProducer(device: NullBLECharacteristicAccess(), silenceThresholdSecs: 0)
+		reader.receive(.init(reader: 1, timeStampMS: 100, id: Data([7])))
+		reader.receive(.init(reader: 2, timeStampMS: 101, id: Data([7])))
+		XCTAssertEqual(reader.currentRFID?.count, 1)
+		XCTAssertEqual(reader.currentRFID?.anotherRound, true)
+	}
+}

@@ -5,7 +5,7 @@ import SwiftSyntaxMacros
 
 @main
 struct IoTByJovePlugin: CompilerPlugin {
-	let providingMacros: [Macro.Type] = [DevicePropertyMacro.self]
+	let providingMacros: [Macro.Type] = [DevicePropertyMacro.self, OutputProfileMacro.self]
 }
 
 struct DevicePropertyMacro: PeerMacro {

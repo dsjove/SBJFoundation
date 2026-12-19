@@ -2,6 +2,7 @@ import CoreBluetooth
 import Dispatch
 import Foundation
 import XCTest
+import SBJLocalization
 @testable import IoTByJove
 
 /// Exercises the production port, routing, and observable client. Only the
@@ -13,6 +14,7 @@ private final class RadioFixture: BLETransport {
 	var previous: BLESessionID?
 	var inventory = BLECharacteristicInventory.empty
 	var exerciseNames = false
+	var initialPeripheralName: String?
 	var failFirstConnection = false
 	var failNextRead = false
 	var failRediscovery = false
@@ -33,7 +35,8 @@ private final class RadioFixture: BLETransport {
 		case .startScan(let scan, let services):
 			sender.yield(.event(.radio(.scanning)))
 			guard let service = services.first else { return }
-			let found = BLEEvent.discovered(scan, peripheral: peripheral, service: service, advertisedName: "Cube")
+			let found = BLEEvent.discovered(scan, peripheral: peripheral, service: service,
+				advertisedName: "Cube", peripheralName: initialPeripheralName)
 			sender.yield(.event(found))
 			sender.yield(.event(found))
 			if exerciseNames {
@@ -427,6 +430,34 @@ final class BLERadioTests: XCTestCase {
 		XCTAssertTrue(client.devices.isEmpty)
 	}
 
+	func testShutdownDiscardsDevicesAndAllowsFreshClient() async throws {
+		let client = makeClient()
+		client.scanning = true
+		try await eventually { !client.devices.isEmpty }
+		let device = try XCTUnwrap(client.devices.first)
+		device.connect()
+		try await eventually { device.connectionState == .connected }
+		await client.shutdown()
+		XCTAssertFalse(client.scanning)
+		XCTAssertTrue(client.devices.isEmpty)
+		XCTAssertTrue(device.connectionState.isDisconnected)
+		device.connect()
+		XCTAssertTrue(device.connectionState.isDisconnected)
+		client.scanning = true
+		XCTAssertFalse(client.scanning)
+		await client.shutdown()
+		XCTAssertTrue(client.devices.isEmpty)
+
+		let fresh = makeClient()
+		fresh.scanning = true
+		try await eventually { !fresh.devices.isEmpty }
+		let rediscovered = try XCTUnwrap(fresh.devices.first)
+		XCTAssertFalse(rediscovered === device)
+		rediscovered.connect()
+		try await eventually { rediscovered.connectionState == .connected }
+		await fresh.shutdown()
+	}
+
 	func testReleasingClientClosesTransport() async throws {
 		let shutdown = AsyncStream<Void>.makeStream()
 		var client: BLEClient? = BLEClient(services: [BLEServiceIdentity(name: "Fixture")]) {
@@ -483,10 +514,13 @@ extension BLERadioTests {
 		let device = try XCTUnwrap(client.devices.first)
 		XCTAssertEqual(device.advertisedName, "Short")
 		XCTAssertEqual(device.peripheralName, "Full name")
+		// The first discovery had no hardware name. A later observation is diagnostic only.
+		XCTAssertNil(device.names.hardware)
 		client.scanning = false
 		device.connect()
 		try await eventually { device.connectionState == .connected }
 		XCTAssertEqual(device.peripheralName, "Connected name")
+		XCTAssertNil(device.names.hardware)
 		XCTAssertEqual(device.name, "Short")
 		device.name = "Train"
 		device.disconnect()
@@ -497,8 +531,37 @@ extension BLERadioTests {
 		XCTAssertTrue(client.devices.first === device)
 		XCTAssertEqual(device.name, "Train")
 		XCTAssertEqual(device.reportedName, "Train")
+		XCTAssertNil(device.names.hardware)
 		device.name = ""
 		XCTAssertEqual(device.name, "Short")
+	}
+
+	func testHardwareNameUsesFirstDiscoveryOrConfiguredFallback() async throws {
+		let service = BLEServiceIdentity(name: "Fixture")
+		let cases: [(initial: String?, expected: String)] = [
+			("Initial hardware", "Initial hardware"),
+			(nil, "Configured hardware")
+		]
+		for (initial, expected) in cases {
+			let client = BLEClient(services: [service], hardwareNames: [service: "Configured hardware"]) {
+				let radio = RadioFixture(queue: $0, sender: $1)
+				radio.initialPeripheralName = initial
+				radio.exerciseNames = true
+				return radio
+			}
+			client.scanning = true
+			try await eventually { client.devices.first?.peripheralName == "Full name" }
+			let device = try XCTUnwrap(client.devices.first)
+			XCTAssertEqual(device.names.hardware, expected)
+			XCTAssertEqual(device.names.advertised, "Short")
+			client.scanning = false
+			device.connect()
+			try await eventually { device.connectionState == .connected }
+			XCTAssertEqual(device.peripheralName, "Connected name")
+			XCTAssertEqual(device.names.hardware, expected)
+			device.disconnect()
+			try await eventually { device.connectionState.isDisconnected }
+		}
 	}
 
 	func testMissingAndBlankReportsPreserveUsefulNames() {
@@ -594,6 +657,28 @@ extension BLERadioTests {
 		device.connect()
 		try await eventually { !readings.isEmpty }
 		XCTAssertEqual(device.inventory, inventory)
+		let rows = device.discoveredCharacteristics
+		XCTAssertEqual(rows.map(\.identity), [writeOnly, level, foreign])
+		XCTAssertEqual(rows.map(\.canRead), [false, true, true])
+		XCTAssertEqual(rows.first { $0.identity == level }?.decoded, "7%")
+		let original = try XCTUnwrap(rows.first { $0.identity == foreign })
+		XCTAssertEqual(original.label, original.uuid)
+		let custom = SBJNomenclature(title: "Custom sensor", summary: "Fixture reading")
+		device.registerCharacteristicNomenclature(custom, for: foreign)
+		device.registerCharacteristicNomenclature(.init(title: "Other service"), for: wrong)
+		device.registerCharacteristicNomenclature(.init(title: "Vendor default"), for: foreign)
+		XCTAssertNil(device.characteristicNomenclature(for: wrong))
+		let named = try XCTUnwrap(device.discoveredCharacteristics.first { $0.identity == foreign })
+		XCTAssertEqual(named.nomenclature, custom)
+		XCTAssertEqual(named.label, custom.title)
+		XCTAssertEqual(named.uuid, original.uuid)
+		XCTAssertEqual(named.capabilities, original.capabilities)
+		XCTAssertEqual(named.cached, original.cached)
+		let replacement = SBJNomenclature(title: "Application override")
+		device.registerCharacteristicNomenclature(replacement, for: foreign, replaceExisting: true)
+		XCTAssertEqual(device.discoveredCharacteristics.first { $0.identity == foreign }?.label, replacement.title)
+		XCTAssertEqual(device.discoveredCharacteristics.first { $0.identity == level }?.label,
+			rows.first { $0.identity == level }?.label)
 		XCTAssertNil(device.cachedValue(for: wrong))
 		var refused = false
 		device.send(data: Data([1]), to: wrong) { if case .notSent(.characteristicUnavailable) = $0 { refused = true } }
@@ -615,5 +700,29 @@ extension BLERadioTests {
 		try await eventually { device.connectionState.isDisconnected }
 		XCTAssertEqual(device.inventory, .empty)
 		XCTAssertNil(device.cachedValue(for: foreign))
+		XCTAssertTrue(device.discoveredCharacteristics.isEmpty)
+		XCTAssertEqual(rows.first { $0.identity == level }?.decoded, "7%")
+	}
+
+	func testRepeatedIdentifiersRemainVisibleAndUnbound() async throws {
+		let service = try XCTUnwrap(BLEServiceIdentity(identifier: "180A", name: "Information"))
+		let model = try XCTUnwrap(service.characteristic(identifier: "2A24"))
+		let client = BLEClient(services: [service]) {
+			let radio = RadioFixture(queue: $0, sender: $1)
+			radio.inventory = .init(entries: [
+				.init(identity: model, capabilities: [.read]),
+				.init(identity: model, capabilities: [.read, .notify])
+			])
+			return radio
+		}
+		client.scanning = true
+		try await eventually { !client.devices.isEmpty }
+		let device = try XCTUnwrap(client.devices.first)
+		device.connect()
+		try await eventually { device.connectionState == .connected }
+		let readings = device.discoveredCharacteristics
+		XCTAssertEqual(readings.map(\.id), [0, 1])
+		XCTAssertTrue(readings.allSatisfy { $0.ambiguous && !$0.canRead && $0.cached == nil })
+		device.disconnect()
 	}
 }

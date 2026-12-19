@@ -90,6 +90,32 @@ final class BLECentralTests: XCTestCase {
 		])
 	}
 
+	func testScanPauseAndResumeLeaveConnectedSessionOperational() async {
+		let first = BLEScanID()
+		let second = BLEScanID()
+		let session = BLESessionID(peripheral: UUID())
+		let connect = BLECommand.connect(session, service: service)
+		let start = BLECommand.startScan(first, services: [service])
+		let resume = BLECommand.startScan(second, services: [service])
+		let read = BLECommand.read(session, address)
+		let value = BLEEvent.value(session, address, Data([7]))
+		let discovery = BLEEvent.discovered(second, peripheral: UUID(), service: service, advertisedName: "Other")
+		let outputs = await drain([
+			.command(start), .command(connect), .event(.ready(session)),
+			.command(.stopScan(first)), .command(read), .event(value),
+			.command(resume), .event(discovery), .command(read),
+			.command(.disconnect(session)), .event(.ended(session, failure: nil)),
+			.command(.stopScan(second))
+		])
+		XCTAssertEqual(outputs, [
+			.perform(start), .perform(connect), .publish(.ready(session)),
+			.perform(.stopScan(first)), .perform(read), .publish(value),
+			.perform(resume), .publish(discovery), .perform(read),
+			.perform(.disconnect(session)), .publish(.ended(session, failure: nil)),
+			.perform(.stopScan(second))
+		])
+	}
+
 	func testInvalidationRejectsOldCommandsAndLateEventsUntilRediscovery() async {
 		let id = BLESessionID(peripheral: UUID())
 		let connect = BLECommand.connect(id, service: service)

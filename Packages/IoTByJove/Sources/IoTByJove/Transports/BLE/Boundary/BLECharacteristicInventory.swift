@@ -2,21 +2,22 @@ import CoreBluetooth
 import Foundation
 
 /// Capture the complete property mask without retaining CoreBluetooth objects.
-struct BLECharacteristicCapabilities: OptionSet, Sendable, Hashable {
-	let rawValue: UInt
+public struct BLECharacteristicCapabilities: OptionSet, Sendable, Hashable {
+	public let rawValue: UInt
+	public init(rawValue: UInt) { self.rawValue = rawValue }
 
-	static let broadcast = Self(rawValue: CBCharacteristicProperties.broadcast.rawValue)
-	static let read = Self(rawValue: CBCharacteristicProperties.read.rawValue)
-	static let writeWithoutResponse = Self(rawValue: CBCharacteristicProperties.writeWithoutResponse.rawValue)
-	static let write = Self(rawValue: CBCharacteristicProperties.write.rawValue)
-	static let notify = Self(rawValue: CBCharacteristicProperties.notify.rawValue)
-	static let indicate = Self(rawValue: CBCharacteristicProperties.indicate.rawValue)
-	static let authenticatedSignedWrites = Self(rawValue: CBCharacteristicProperties.authenticatedSignedWrites.rawValue)
-	static let extendedProperties = Self(rawValue: CBCharacteristicProperties.extendedProperties.rawValue)
-	static let notifyEncryptionRequired = Self(rawValue: CBCharacteristicProperties.notifyEncryptionRequired.rawValue)
-	static let indicateEncryptionRequired = Self(rawValue: CBCharacteristicProperties.indicateEncryptionRequired.rawValue)
+	public static let broadcast = Self(rawValue: CBCharacteristicProperties.broadcast.rawValue)
+	public static let read = Self(rawValue: CBCharacteristicProperties.read.rawValue)
+	public static let writeWithoutResponse = Self(rawValue: CBCharacteristicProperties.writeWithoutResponse.rawValue)
+	public static let write = Self(rawValue: CBCharacteristicProperties.write.rawValue)
+	public static let notify = Self(rawValue: CBCharacteristicProperties.notify.rawValue)
+	public static let indicate = Self(rawValue: CBCharacteristicProperties.indicate.rawValue)
+	public static let authenticatedSignedWrites = Self(rawValue: CBCharacteristicProperties.authenticatedSignedWrites.rawValue)
+	public static let extendedProperties = Self(rawValue: CBCharacteristicProperties.extendedProperties.rawValue)
+	public static let notifyEncryptionRequired = Self(rawValue: CBCharacteristicProperties.notifyEncryptionRequired.rawValue)
+	public static let indicateEncryptionRequired = Self(rawValue: CBCharacteristicProperties.indicateEncryptionRequired.rawValue)
 
-	var supportsUpdates: Bool {
+	public var supportsUpdates: Bool {
 		contains(.notify) || contains(.indicate)
 	}
 

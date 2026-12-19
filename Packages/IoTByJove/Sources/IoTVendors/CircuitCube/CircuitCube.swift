@@ -32,24 +32,41 @@ public final class CircuitCube {
 
 	private let device: BLEDevice
 	private let uart: BLEUART
+	private var sessionGeneration = UUID()
+	private var renaming = false
+	private var readWaiters: [CheckedContinuation<Void, Never>] = []
+	private let traceNames = ProcessInfo.processInfo.arguments.contains("-CubeNameTrace")
+	public var names: DeviceNames { device.names }
 
 	public var id: UUID { device.id }
 
 	public init(device: BLEDevice) {
 		self.device = device
-		uart = BLEUART(
-			Self.Service.baseAddress.apply(channel: UARTChannel.tx),
-			Self.Service.baseAddress.apply(channel: UARTChannel.rx),
-			device
-		)
+		let command = Self.Service.baseAddress.apply(channel: UARTChannel.tx)
+		let response = Self.Service.baseAddress.apply(channel: UARTChannel.rx)
+		device.registerCharacteristicNomenclature(CircuitCubeNomenclature.cubeUARTCommand, for: command)
+		device.registerCharacteristicNomenclature(CircuitCubeNomenclature.cubeUARTResponse, for: response)
+		uart = BLEUART(command, response, device)
 	}
 
 	public func connect() {
+		sessionGeneration = UUID()
+		names.setAPI(read: { [weak self] in
+			guard let self, await self.waitForNameWrite() else { return nil }
+			let value = await self.readName(trace: false)
+			return self.device.connectionState == .connected ? value : nil
+		}, write: { [weak self] value in
+			guard let self else { return .unverified(observed: nil, writeError: "Device unavailable.") }
+			return await self.renameWire(value)
+		})
 		device.connect()
 		uart.connect()
 	}
 
 	public func disconnect() {
+		sessionGeneration = UUID()
+		resumeReadWaiters()
+		names.setAPI()
 		uart.disconnect()
 		device.disconnect()
 	}
@@ -71,66 +88,139 @@ public final class CircuitCube {
 	}
 
 	public func battery() async -> Double? {
+		guard await waitForNameWrite() else { return nil }
 		let result = await uart.exchange(Data("b".utf8), expectation: .matching { Self.voltage($0) != nil })
 		guard case .response(let bytes) = result, !Task.isCancelled else { return nil }
 		return Self.voltage(bytes).map { $0 / 4.2 }
 	}
 
-	/// R3 §3. A valid name uses one ASCII byte per character.
-	public nonisolated static func isValidName(_ name: String) -> Bool {
-		(1...20).contains(name.utf8.count) && name.utf8.contains(where: { $0 != 32 }) &&
-			name.utf8.allSatisfy { byte in
-				switch byte {
-				case 65...90, 97...122, 48...57, 32, 45, 95: true
-				default: false
-				}
-			}
+	/// R3 §3. Normalize a proposed name to 1–20 supported ASCII bytes.
+	public nonisolated static func makeNameValid(_ name: String) -> String? {
+		let filtered = String(decoding: name.utf8.filter(isNameByte), as: UTF8.self)
+			.trimmingCharacters(in: .whitespacesAndNewlines)
+		let limited = String(filtered.prefix(20)).trimmingCharacters(in: .whitespacesAndNewlines)
+		return limited.isEmpty ? nil : limited
 	}
 
-	static func nameCommand(_ name: String) -> Data? {
-		guard isValidName(name) else { return nil }
-		return Data("n\(name)\r\n".utf8)
+	private nonisolated static func isNameByte(_ byte: UInt8) -> Bool {
+		switch byte {
+		case 65...90, 97...122, 48...57, 32, 45, 95: true
+		default: false
+		}
+	}
+
+	static func nameCommand(_ name: String) -> Data {
+		Data("n\(name)\r\n".utf8)
 	}
 
 	nonisolated static func decodedName(_ data: Data) -> String? {
 		guard let text = String(data: data, encoding: .ascii) else { return nil }
 		let value = text.trimmingCharacters(in: CharacterSet(charactersIn: "\r\n\0"))
-		return isValidName(value) ? value : nil
+		// Readback is evidence, not an editable draft. Preserve valid device bytes.
+		guard (1...20).contains(value.utf8.count), value.utf8.contains(where: { $0 != 32 }),
+			value.utf8.allSatisfy(isNameByte) else { return nil }
+		return value
 	}
 
-	private func readName() async -> String? {
+	private func readName(trace: Bool) async -> String? {
+		if trace { traceName("TX 6E 3F") }
 		let result = await uart.exchange(Data("n?".utf8), expectation: .matching { Self.decodedName($0) != nil })
+		if trace { traceReply(result) }
 		guard case .response(let bytes) = result, !Task.isCancelled else { return nil }
 		return Self.decodedName(bytes)
 	}
 
-	public func name() async -> String {
-		guard let value = await readName(), device.connectionState == .connected else { return "" }
-		device.name = value
-		return value
-	}
+	public func name() async -> String { await names.readAPIName() ?? "" }
 
-	public enum RenameResult: Equatable, Sendable {
-		case verified
-		case invalidName
-		case rejected
-		case unconfirmed
-		case mismatch(String)
-	}
+	public typealias RenameResult = APINameWriteResult
 
 	public func name(set name: String = "") async -> Bool {
-		await rename(name) == .verified
+		await rename(name).isVerified
 	}
 
 	public func rename(_ name: String) async -> RenameResult {
-		guard let command = Self.nameCommand(name) else { return .invalidName }
-		guard device.connectionState == .connected else { return .unconfirmed }
+		guard device.connectionState == .connected else {
+			return .unverified(observed: nil, writeError: "Device is not connected.")
+		}
+		return await names.writeAPIName(name)
+	}
+
+	/// The UART queue serializes individual messages, not multi-message vendor
+	/// operations. Defer new telemetry/name reads until rename verification ends.
+	private func waitForNameWrite() async -> Bool {
+		guard device.connectionState == .connected, !Task.isCancelled else { return false }
+		let generation = sessionGeneration
+		while renaming {
+			await withCheckedContinuation { continuation in
+				readWaiters.append(continuation)
+			}
+			guard generation == sessionGeneration, !Task.isCancelled else { return false }
+		}
+		return generation == sessionGeneration && device.connectionState == .connected && !Task.isCancelled
+	}
+
+	private func resumeReadWaiters() {
+		let pending = readWaiters
+		readWaiters.removeAll()
+		for waiter in pending { waiter.resume() }
+	}
+
+	private func traceName(_ message: String) {
+		if traceNames { print("[CircuitCube name] \(message)") }
+	}
+
+	private func traceReply(_ result: BLEUARTOutcome) {
+		if case .response(let bytes) = result {
+			traceName("RX " + bytes.map { String(format: "%02X", $0) }.joined(separator: " "))
+		} else {
+			traceName("RX \(result)")
+		}
+	}
+
+	private func renameWire(_ name: String) async -> RenameResult {
+		guard let name = Self.makeNameValid(name) else { return .invalidName }
+		guard device.connectionState == .connected, !renaming, !Task.isCancelled else {
+			return .unverified(observed: nil, writeError: "Name write unavailable, busy or cancelled.")
+		}
+		let command = Self.nameCommand(name)
+		let generation = sessionGeneration
+		renaming = true
+		defer {
+			renaming = false
+			resumeReadWaiters()
+		}
+		traceName("TX " + command.map { String(format: "%02X", $0) }.joined(separator: " "))
 		let result = await uart.exchange(command, expectation: .matching { $0.count == 1 })
-		guard !Task.isCancelled, device.connectionState == .connected else { return .unconfirmed }
-		let verification = await Self.verifyRename(name, after: result) { await self.readName() }
-		guard device.connectionState == .connected, !Task.isCancelled else { return .unconfirmed }
-		if verification == .verified { device.name = name }
+		traceReply(result)
+		guard !Task.isCancelled, generation == sessionGeneration, device.connectionState == .connected else {
+			return .unverified(observed: nil, writeError: Self.renameWriteError(result))
+		}
+		let verification = await Self.verifyRename(name, after: result) {
+			guard generation == self.sessionGeneration, self.device.connectionState == .connected, !Task.isCancelled else { return nil }
+			let stored = await self.readName(trace: true)
+			self.traceName("Readback: \(stored ?? "<no valid name>")")
+			return stored
+		}
+		guard generation == sessionGeneration, device.connectionState == .connected, !Task.isCancelled else {
+			return .unverified(observed: nil, writeError: Self.renameWriteError(result))
+		}
+		traceName("Result: \(verification)")
 		return verification
+	}
+
+	private static func renameWriteError(_ outcome: BLEUARTOutcome) -> String? {
+		switch outcome {
+		case .response(let bytes):
+			if bytes == Data([0]) { return nil }
+			if bytes == Data([1]) { return "Device rejected the rename (status 1)." }
+			return "Unexpected rename response: " + bytes.sbjHexFormat()
+		case .timedOut:
+			return "Rename acknowledgement timed out."
+		case .writeFailed(let failure):
+			return "BLE write failed: \(failure)"
+		default:
+			return "Rename exchange: \(outcome)"
+		}
 	}
 
 	static func verifyRename(
@@ -138,17 +228,25 @@ public final class CircuitCube {
 		after result: BLEUARTOutcome,
 		read: @MainActor () async -> String?
 	) async -> RenameResult {
-		switch result {
-		case .response(let bytes):
-			if bytes == Data([1]) { return .rejected }
-			guard bytes == Data([0]) else { return .unconfirmed }
-		case .timedOut:
-			break
-		default:
-			return .unconfirmed
+		let writeError = renameWriteError(result)
+		// A write error is not proof the name was unchanged. Verify while the
+		// session is available, preserving the write diagnostic on failure.
+		// Never retry the write itself.
+		let intervals: [Duration] = [.zero, .milliseconds(200), .milliseconds(400), .milliseconds(800)]
+		var lastObserved: String?
+		for interval in intervals {
+			guard !Task.isCancelled else { return .unverified(observed: nil, writeError: writeError) }
+			if interval > .zero {
+				do { try await Task.sleep(for: interval) }
+				catch { return .unverified(observed: nil, writeError: writeError) }
+			}
+			if let stored = await read() {
+				guard !Task.isCancelled else { return .unverified(observed: nil, writeError: writeError) }
+				if stored == name { return .verified(stored) }
+				lastObserved = stored
+			}
 		}
-		guard let stored = await read() else { return .unconfirmed }
-		return stored == name ? .verified : .mismatch(stored)
+		return .unverified(observed: lastObserved, writeError: writeError)
 	}
 
 	public enum Port: String, Sendable {
@@ -175,8 +273,17 @@ public final class CircuitCube {
 	/// Enqueue in caller order without spawning a task or waiting for feedback.
 	/// A matching key replaces only a waiting request on this UART.
 	public func requestPower(_ values: [Port: Int16], dropKey: String? = nil) {
+		requestPower(values, dropKey: dropKey, completion: nil)
+	}
+
+	/// Transport completion is independent of measured power.
+	public func requestPower(
+		_ values: [Port: Int16],
+		dropKey: String?,
+		completion: (@MainActor (BLEUARTOutcome) -> Void)?
+	) {
 		let expectation: BLEUARTExpectation = powerDelivery == .writeOnly ? .writeOnly : .feedback
-		uart.submit(Self.powerCommand(values), dropKey: dropKey, expectation: expectation)
+		uart.submit(Self.powerCommand(values), dropKey: dropKey, expectation: expectation, completion: completion)
 	}
 
 	static func powerCommand(_ values: [Port: Int16]) -> Data? {

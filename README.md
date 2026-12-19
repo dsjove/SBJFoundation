@@ -15,7 +15,7 @@ Add SBJFoundation as a package dependency when a coordinated set of libraries is
 ## Packages
 
 - [SBJLocalization](Packages/SBJLocalization/README.md) — Single source of truth for business vocabulary, semantic symbols, presentation text, accessibility and business rules.
-- [IoTByJove](Packages/IoTByJove/README.md) — Discover devices, send controls and observe feedback. The separate `IoTVendors` product provides Circuit Cube and Power Functions adapters.
+- [IoTByJove](Packages/IoTByJove/README.md) — Use IoTByJove for transport and discovery, IoTVendors for device protocols, or IoTFacilities for equipment, structural reports and reusable views.
 - [SBJCamera](Packages/SBJCamera/README.md) — Cross-platform camera capture and native camera adapters.
 - [SBJLocation](Packages/SBJLocation/README.md) — Observable location acquisition and Codable location measurements.
 - [SBJFileResources](Packages/SBJFileResources/README.md) — File content, resource references, scoped access, attachments and preferences.

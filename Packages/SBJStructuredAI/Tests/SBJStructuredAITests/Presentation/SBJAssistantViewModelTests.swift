@@ -54,6 +54,42 @@ struct SBJAssistantViewModelTests {
         #expect(!manager.canRecallNextPrompt)
     }
 
+    @Test func applicationStatusIsTranscriptOnlyAndDoesNotReplaceFeedbackTarget() async throws {
+        let provider = ControlledProvider()
+        let assistant = SBJAssistant<Void>(host: .init(read: { nil }), configuration: .init(model: .provider(provider)))
+        let manager = SBJAssistantViewModel(assistant: assistant, options: .init(hasFeedbackDialog: true))
+        assistant.appendStatus("  ")
+        #expect(manager.messages.isEmpty)
+        assistant.appendStatus("Host connected")
+        #expect(manager.messages.map(\.role) == [.status])
+        #expect(provider.sessions.isEmpty)
+        try await assistant.send("First")
+        let session = try #require(provider.sessions.first)
+        let reply = try #require(manager.feedbackTarget)
+        assistant.appendStatus("Host observed a change")
+        #expect(manager.feedbackTarget?.id == reply.id)
+        #expect(manager.exportTranscript().contains("Host observed a change"))
+        #expect(manager.matchingMessages("observed").map(\.role) == [.status])
+        session.suspendResponse = true
+        manager.draft = "Second"
+        manager.send()
+        defer { session.resumeResponse() }
+        try await waitUntil { session.isResponding }
+        assistant.appendStatus("Host changed during turn")
+        #expect(manager.messages.last?.role == .status)
+        session.resumeResponse()
+        try await waitUntil { !manager.isResponding }
+        #expect(manager.messages.map(\.role) == [.status, .user, .assistant, .status, .user, .status, .assistant])
+        #expect(session.exchanges == 2)
+        #expect(session.inputs.allSatisfy { input in
+            !String(reflecting: input.messages).contains("Host observed a change") &&
+            !String(reflecting: input.messages).contains("Host connected") &&
+            !String(reflecting: input.messages).contains("Host changed during turn")
+        })
+        manager.reset()
+        #expect(manager.messages.isEmpty)
+    }
+
     @Test func sharedPresentationSubmitsOnceAndResets() async throws {
         let provider = ControlledProvider()
         let assistant = SBJAssistant<Void>(host: .init(read: { nil }), configuration: .init(model: .provider(provider)))

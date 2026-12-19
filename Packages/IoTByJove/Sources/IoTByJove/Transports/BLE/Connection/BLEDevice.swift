@@ -8,6 +8,7 @@
 import Foundation
 import Observation
 import Collections
+import SBJLocalization
 
 @MainActor
 @Observable
@@ -21,6 +22,7 @@ public class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAccess {
 	private(set) var inventory: BLECharacteristicInventory = .empty
 	private var valueFailures: [BLEAddress: BLEValueFailure] = [:]
 	private var readings: [BLEAddress: Data] = [:]
+	private var characteristicDescriptions: [BLECharacteristicIdentity: SBJNomenclature] = [:]
 	@ObservationIgnored private var completions: OrderedDictionary<UUID, @MainActor (BLEWriteResult) -> Void> = [:]
 
 	private struct Route {
@@ -33,33 +35,25 @@ public class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAccess {
 	private var notificationStates: [BLEAddress: BLENotificationState] = [:]
 
 	public private(set) var connectionState: ConnectionState = .disconnected()
-	public private(set) var advertisedName: String?
+	public nonisolated let names: DeviceNames
+	public var advertisedName: String? { names.advertised }
+	public var hardwareName: String? { names.hardware }
 	public private(set) var peripheralName: String?
-	public private(set) var reportedName: String?
-	@ObservationIgnored var nameDidChange: (@MainActor () -> Void)?
-
-	/// Explicit names survive rediscovery for this object's lifetime.
-	/// Assign an empty string to resume Bluetooth name resolution.
+	var nameDidChange: (@MainActor () -> Void)? {
+		get { names.didChange }
+		set { names.didChange = newValue }
+	}
+	public var reportedName: String? {
+		get { names.reported }
+		set { names.reported = newValue }
+	}
 	public var name: String {
-		get { reportedName ?? advertisedName ?? peripheralName ?? service.name }
-		set {
-			let previous = name
-			reportedName = Self.usableName(newValue)
-			if previous != name { nameDidChange?() }
-		}
+		get { names.displayName }
+		set { names.reported = newValue }
 	}
-
-	private static func usableName(_ value: String?) -> String? {
-		let padding = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\0"))
-		guard let clean = value?.trimmingCharacters(in: padding), !clean.isEmpty else { return nil }
-		return clean
-	}
-
 	func updateNames(advertised: String?, peripheral: String?) {
-		let previous = name
-		if let value = Self.usableName(advertised), value != advertisedName { advertisedName = value }
-		if let value = Self.usableName(peripheral), value != peripheralName { peripheralName = value }
-		if previous != name { nameDidChange?() }
+		if let value = DeviceNames.usable(peripheral) { peripheralName = value }
+		names.updateAdvertised(advertised)
 	}
 
 	public let service: BLEServiceIdentity
@@ -70,12 +64,13 @@ public class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAccess {
 		name: String?,
 		deviceID: UUID,
 		service: BLEServiceIdentity,
+		hardwareName: String? = nil,
 		makeConnection: @escaping @MainActor (Bool) -> Void
 	) {
 		id = deviceID
 		self.service = service
+		names = DeviceNames(hardware: hardwareName, advertised: name, fallback: service.name)
 		self.makeConnection = makeConnection
-		advertisedName = Self.usableName(name)
 		super.init()
 	}
 
@@ -86,6 +81,32 @@ public class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAccess {
 			service: BLEServiceIdentity(name: preview),
 			makeConnection: { _ in }
 		)
+	}
+
+	/// Presentation metadata is independent of discovery, access rights and cached values.
+	/// Vendor defaults preserve an application-supplied description unless explicitly replaced.
+	public func registerCharacteristicNomenclature(
+		_ nomenclature: SBJNomenclature,
+		for identity: BLECharacteristicIdentity,
+		replaceExisting: Bool = false
+	) {
+		guard service.contains(identity) else { return }
+		if replaceExisting || characteristicDescriptions[identity] == nil {
+			characteristicDescriptions[identity] = nomenclature
+		}
+	}
+
+	public func registerCharacteristicNomenclature(
+		_ nomenclature: SBJNomenclature,
+		for address: DeviceAddress,
+		replaceExisting: Bool = false
+	) {
+		registerCharacteristicNomenclature(nomenclature, for: service.characteristic(for: address),
+			replaceExisting: replaceExisting)
+	}
+
+	public func characteristicNomenclature(for identity: BLECharacteristicIdentity) -> SBJNomenclature? {
+		characteristicDescriptions[identity]
 	}
 
 	public func connect() {
@@ -248,9 +269,10 @@ extension BLEDevice {
 		name: String?,
 		deviceID: UUID,
 		service: BLEServiceIdentity,
+		hardwareName: String? = nil,
 		port: BLECentralPort
 	) {
-		self.init(name: name, deviceID: deviceID, service: service, makeConnection: { _ in })
+		self.init(name: name, deviceID: deviceID, service: service, hardwareName: hardwareName, makeConnection: { _ in })
 		radio = port
 	}
 

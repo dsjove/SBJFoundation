@@ -3,6 +3,18 @@ import SBJLocalization
 import IoTByJove
 
 final class IoTNomenclatureTests: XCTestCase {
+	func testScannerActionsHaveIconsAndAccessibleTitles() {
+		for action in [IoTNomenclature.iotScan, IoTNomenclature.iotPauseScan, IoTNomenclature.iotResetScan] {
+			XCTAssertNotNil(action.symbol)
+			XCTAssertFalse(action.title.isEmpty)
+		}
+		XCTAssertNotEqual(IoTNomenclature.iotScan.symbol, IoTNomenclature.iotPauseScan.symbol)
+		XCTAssertNotEqual(IoTNomenclature.iotResetScan.symbol, IoTNomenclature.iotScan.symbol)
+		XCTAssertNotEqual(IoTNomenclature.iotResetScan.symbol, IoTNomenclature.iotPauseScan.symbol)
+		XCTAssertEqual(IoTNomenclature.iotScanPaused, IoTNomenclature.all["iot.scanPaused"])
+	}
+
+
 	func testConnectionPresentationTracksStateAndSymbol() {
 		let states: [(ConnectionState, String)] = [
 			(.connecting(), "iot.connecting"), (.connected, "iot.connected"), (.disconnected(), "iot.disconnected")

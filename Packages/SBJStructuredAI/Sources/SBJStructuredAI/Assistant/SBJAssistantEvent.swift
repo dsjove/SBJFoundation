@@ -29,7 +29,7 @@ public struct SBJAIReview: Sendable, Identifiable {
 }
 
 public struct SBJAssistantMessage: Sendable, Identifiable {
-    public enum Role: Sendable { case user, assistant, error }
+    public enum Role: Sendable, Equatable { case user, assistant, error, status }
     public let id: UUID
     public let role: Role
     public let text: String

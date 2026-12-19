@@ -64,6 +64,8 @@ public struct ConnectionError: LocalizedError, Hashable, Sendable {
 
 public protocol DeviceIdentifiable: Identifiable {
 	var id: UUID { get }
+	/// The immutable identity reference is nonisolated; its contents remain main-actor isolated.
+	var names: DeviceNames { get }
 }
 
 @MainActor

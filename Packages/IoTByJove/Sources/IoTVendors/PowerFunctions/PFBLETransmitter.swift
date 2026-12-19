@@ -1,5 +1,6 @@
 import Foundation
 import IoTByJove
+import SBJLocalization
 
 @MainActor
 public struct PFBLETransmitter: PFTransmitter {
@@ -23,6 +24,7 @@ public struct PFBLETransmitter: PFTransmitter {
 			category: category,
 			subCategory: subCategory
 		)
+		device.registerCharacteristicNomenclature(.init(title: "Power Functions relay command"), for: characteristic)
 	}
 
 	public func transmit(cmd: PFCommand) {

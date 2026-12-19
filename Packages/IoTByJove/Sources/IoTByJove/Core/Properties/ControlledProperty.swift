@@ -9,19 +9,38 @@ import Foundation
 import Observation
 
 @MainActor
-public protocol ControlledProperty: Identifiable, AnyObject {
+public protocol ControlRequesting: Identifiable, AnyObject {
 	associatedtype Published
 
 	var id: UUID { get }
 	var control: Published { get set }
+}
+
+public enum FeedbackOrigin: Sendable, Equatable {
+	case unavailable
+	case local
+	case returned
+	case received
+}
+
+@MainActor
+public protocol ControlledProperty: ControlRequesting {
 	var feedback: Published { get }
+	var feedbackOrigin: FeedbackOrigin { get }
 	func reset()
+}
+
+public extension ControlledProperty {
+	/// A legacy conformer must explicitly identify the source of its feedback.
+	var feedbackOrigin: FeedbackOrigin { .unavailable }
+	var reportedFeedback: Published? { feedbackOrigin == .received ? feedback : nil }
 }
 
 @MainActor
 @Observable
 public final class LocalControlledProperty<Published>: ControlledProperty {
 	public nonisolated let id = UUID()
+	public var feedbackOrigin: FeedbackOrigin { .local }
 	private let defaultValue: Published
 
 	public init(defaultValue: Published) {
@@ -52,6 +71,8 @@ public class TransformedProperty<T: ValueTransforming>: ControlledProperty {
 	public let transformer: T
 	public let defaultValue: Published
 
+	@ObservationIgnored private var decodedLastFeedback = false
+	public private(set) var feedbackOrigin: FeedbackOrigin = .unavailable
 	public private(set) var encodedControl: Encoded?
 	public private(set) var encodedFeedback: Encoded?
 
@@ -78,6 +99,8 @@ public class TransformedProperty<T: ValueTransforming>: ControlledProperty {
 		encodedControl = nil
 		feedback = defaultValue
 		encodedFeedback = nil
+		decodedLastFeedback = false
+		feedbackOrigin = .unavailable
 	}
 
 	public func issueControl(_ oldValue: Published) {
@@ -87,15 +110,25 @@ public class TransformedProperty<T: ValueTransforming>: ControlledProperty {
 
 		encodedControl = newEncodedControl
 		if let autoFeedback = sendControl(newEncodedControl) {
-			receiveFeedback(encodedValue: autoFeedback)
+			accept(autoFeedback, origin: .returned)
 		}
 	}
 
 	public func receiveFeedback(encodedValue: Encoded?) {
-		guard let encodedValue, encodedValue != encodedFeedback else { return }
-		encodedFeedback = encodedValue
+		guard let encodedValue else { return }
+		accept(encodedValue, origin: .received)
+	}
 
+	private func accept(_ encodedValue: Encoded, origin: FeedbackOrigin) {
+		if encodedValue == encodedFeedback {
+			if decodedLastFeedback && origin == .received && feedbackOrigin == .returned { feedbackOrigin = .received }
+			return
+		}
+		encodedFeedback = encodedValue
+		decodedLastFeedback = false
 		guard let transformedFeedback = transformer.decode(encodedValue, previous: control) else { return }
+		decodedLastFeedback = true
+		feedbackOrigin = origin
 		feedback = transformedFeedback
 
 		if encodedControl == nil {

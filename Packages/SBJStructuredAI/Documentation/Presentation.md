@@ -59,15 +59,18 @@ For a custom composition with asynchronous acquisition, use `SBJAssistantSession
 
 A completely custom UI can bind the manager's draft, display its messages, call `send()`, `stop()` and `reset()`, and use `canSend`, `canEdit`, `canReset` and `isResponding` to configure controls. Run `await manager.monitorAvailability()` for the lifetime of such a presentation and call `manager.endPresentation()` on removal. Alternatively, use the lifecycle modifier. The manager samples provider availability, prepares when ready and not already prepared, and exposes `preparationFailed` for an explicit `prepare()` retry. The consumer owns surrounding navigation and conversation lifetime.
 
+Applications can call `assistant.appendStatus(_:)` to insert a distinct host-originated status message into the live transcript and message event stream, including during a turn or review. Status messages participate in display, search, export and reset. They do not initiate inference, enter provider history, become feedback targets or replace the latest conversational answer for speech and feedback. Runtime evidence remains available through the authorized information-source contract.
+
 ## Options
 
-Options are immutable for the lifetime of the manager because optional speech services are established at initialization. All optional controls default to off. `simpleCommands` and `allowsTextInput` default to true.
+Options are immutable for the lifetime of the manager because optional speech services are established at initialization. The default options enable the available controls; speech and recognition still depend on their services and user activation. `simpleCommands`, `allowsTextInput` and `hasSearch` default to true.
 
 | Option | Behavior |
 | --- | --- |
 | `hasDiagnostics` | Direct audit button, opening a separate inspector; audit collection remains independent. |
 | `hasShareDialog` | Share displayed transcript on supported platforms; audit export is separate. |
 | `hasResetButton` | Confirmation-protected reset. Prior audit events are retained. |
+| `hasSearch` | Conversation search button and filtering on supported platforms. Disable to present the complete transcript without search controls. Diagnostics search and programmatic search remain independent. |
 | `simpleCommands` | One visible inline line when enabled, two when disabled. In the enabled inline editor, Return submits and Option–Return inserts a newline at the caret or replaces the selection. The expanded editor always uses normal multiline editing. No message editor is compiled for watchOS or tvOS. |
 | `allowsTextInput` | Shows and enables text entry on platforms with a message editor. |
 | `hasSpeechToggle` | Optional spoken completed responses, disabled by default; native service on supported Apple platforms or injected service. |

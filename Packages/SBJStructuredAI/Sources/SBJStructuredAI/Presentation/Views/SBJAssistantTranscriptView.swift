@@ -22,7 +22,7 @@ public struct SBJAssistantTranscriptView<Root>: View {
         } else {
             VStack(spacing: 0) {
                 #if !os(watchOS) && !os(tvOS)
-                if !viewModel.messages.isEmpty {
+                if viewModel.options.hasSearch, !viewModel.messages.isEmpty {
                     HStack {
                         if showsSearch {
                             TextField(viewModel.vocabulary.searchConversation.title, text: $query)
@@ -41,13 +41,15 @@ public struct SBJAssistantTranscriptView<Root>: View {
         }
     }
 
-    private var isSearching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var effectiveQuery: String { viewModel.options.hasSearch ? query : "" }
+
+    private var isSearching: Bool { !effectiveQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private var conversation: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
-                    let matches = viewModel.matchingMessages(query)
+                    let matches = viewModel.matchingMessages(effectiveQuery)
                     if isSearching && matches.isEmpty {
                         Text(viewModel.vocabulary.noSearchResults.title).foregroundStyle(.secondary)
                     }
@@ -75,10 +77,10 @@ public struct SBJAssistantTranscriptView<Root>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
             }
-            .onChange(of: viewModel.messages.last?.id) { _, _ in if !isSearching { proxy.scrollTo("conversation-end", anchor: .bottom) } }
+            .onChange(of: viewModel.messages.last?.id, initial: true) { _, _ in if !isSearching { proxy.scrollTo("conversation-end", anchor: .bottom) } }
             .onChange(of: viewModel.provisionalText) { _, _ in if !isSearching { proxy.scrollTo("conversation-end", anchor: .bottom) } }
-            .onChange(of: query) { _, _ in
-                if isSearching, let first = viewModel.matchingMessages(query).first { proxy.scrollTo(first.id, anchor: .top) }
+            .onChange(of: effectiveQuery) { _, _ in
+                if isSearching, let first = viewModel.matchingMessages(effectiveQuery).first { proxy.scrollTo(first.id, anchor: .top) }
                 else if !isSearching { proxy.scrollTo("conversation-end", anchor: .bottom) }
             }
             .onChange(of: viewModel.activity) { _, _ in if !isSearching { proxy.scrollTo("conversation-end", anchor: .bottom) } }

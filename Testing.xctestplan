@@ -134,6 +134,13 @@
     {
       "target" : {
         "containerPath" : "container:..\/IoTByJove",
+        "identifier" : "IoTFacilitiesTests",
+        "name" : "IoTFacilitiesTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:..\/IoTByJove",
         "identifier" : "IoTVendorsTests",
         "name" : "IoTVendorsTests"
       }

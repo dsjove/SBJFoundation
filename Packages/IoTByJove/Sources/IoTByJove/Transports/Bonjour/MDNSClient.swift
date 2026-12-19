@@ -11,6 +11,7 @@ import Observation
 @Observable
 public final class MDNSClient: DeviceScanner {
 	private let services: [String]
+	private let hardwareNames: [String: String]
 	private var browsers: [String: NWBrowser] = [:]
 	private var endpointsByService: [String: Set<NWEndpoint>] = [:]
 	private var known: [NWEndpoint: MDNSDevice] = [:]
@@ -18,8 +19,9 @@ public final class MDNSClient: DeviceScanner {
 
 	public private(set) var devices: [MDNSDevice] = []
 
-	public init(services: [String]) {
+	public init(services: [String], hardwareNames: [String: String] = [:]) {
 		self.services = services
+		self.hardwareNames = hardwareNames
 	}
 
 	public var scanning = false {
@@ -119,10 +121,10 @@ public final class MDNSClient: DeviceScanner {
 
 	private func discoverDevice(endpoint: NWEndpoint, name: String, service: String, advertisedData: String) {
 		if let existing = known[endpoint] {
-			existing.name = name
+			existing.updateAdvertisedName(name)
 			existing.advertisedData = advertisedData
 		} else {
-			let device = MDNSDevice(service: service, endpoint: endpoint, name: name)
+			let device = MDNSDevice(service: service, endpoint: endpoint, name: name, hardwareName: hardwareNames[service])
 			device.advertisedData = advertisedData
 			known[endpoint] = device
 		}

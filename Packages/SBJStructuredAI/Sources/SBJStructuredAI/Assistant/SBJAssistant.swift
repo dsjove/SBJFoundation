@@ -549,6 +549,14 @@ public final class SBJAssistant<Root> {
         }
     }
 
+    /// Insert an application-originated status into the live transcript and event stream.
+    /// This is presentation evidence, not user intent, model output, inference history,
+    /// or permission to invoke a command. It is safe during an active turn or review.
+    public func appendStatus(_ text: String) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        appendMessage(role: .status, text: text)
+    }
+
     /// Presentation-originated failures use the same conversation and event stream.
     /// Errors are not successful provider history or feedback targets.
     func appendError(_ error: Error) {

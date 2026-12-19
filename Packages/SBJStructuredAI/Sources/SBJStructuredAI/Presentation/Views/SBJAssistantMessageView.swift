@@ -19,12 +19,15 @@ public struct SBJAssistantMessageView: View {
             VStack(alignment: .leading, spacing: 5) {
                 if message.role == .user {
                     Text(vocabulary.speakerUser.title).font(.caption).bold().foregroundStyle(.secondary)
+                } else if message.role == .status {
+                    Text(vocabulary.speakerStatus.title).font(.caption).bold().foregroundStyle(.secondary)
                 } else if message.role == .error {
                     Text(vocabulary.speakerError.title).font(.caption).bold().foregroundStyle(.secondary)
                 } else {
                     Text(vocabulary.speakerAssistant.title).font(.caption).bold().foregroundStyle(.secondary)
                 }
                 messageText
+                    .font(message.role == .status ? .callout : .body)
                 #if !os(watchOS) && !os(tvOS)
                     .textSelection(.enabled)
                 #endif

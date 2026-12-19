@@ -20,14 +20,14 @@ let package = Package(
 		.tvOS(.v17),
 	],
 	products: [
-		.library(
-			name: "IoTByJove",
-			targets: ["IoTByJove"]),
+		.library(name: "IoTByJove", targets: ["IoTByJove"]),
 		.library(name: "IoTVendors", targets: ["IoTVendors"]),
-		.library(name: "IoTByJovePlaygrounds", targets: ["IoTByJovePlaygrounds"]),
+		.library(name: "IoTFacilities", targets: ["IoTFacilities"])
 	],
 	dependencies: [
 		.package(path: "../SBJLocalization"),
+		.package(path: "../SBJStructure"),
+		.package(path: "../SBJGauge"),
 		.package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0-prerelease-2026-06-05"),
 		.package(
 			url: "https://github.com/apple/swift-collections.git",
@@ -55,19 +55,24 @@ let package = Package(
 			swiftSettings: foundationSwiftSettings
 		),
 		.target(
-			name: "IoTVendors",
-			dependencies: ["IoTByJove", "SBJLocalization"],
+			name: "IoTFacilities",
+			dependencies: ["IoTByJove", "IoTVendors", "SBJLocalization", "SBJStructure", "SBJGauge", "IoTByJovePlugin"],
+			resources: [.process("Resources")],
 			swiftSettings: foundationSwiftSettings
 		),
 		.target(
-			name: "IoTByJovePlaygrounds",
+			name: "IoTVendors",
 			dependencies: ["IoTByJove", "SBJLocalization"],
-			path: "Playgrounds",
 			swiftSettings: foundationSwiftSettings
 		),
 		.testTarget(
 			name: "IoTByJoveMacrosTests",
 			dependencies: ["IoTByJove"],
+			swiftSettings: foundationSwiftSettings
+		),
+		.testTarget(
+			name: "IoTFacilitiesTests",
+			dependencies: ["IoTByJove", "IoTVendors", "IoTFacilities", "SBJLocalization"],
 			swiftSettings: foundationSwiftSettings
 		),
 		.testTarget(
