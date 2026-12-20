@@ -46,6 +46,27 @@ final class JoveRegisterTests: XCTestCase {
 		XCTAssertEqual(device.sent.map(\.data), [Data([255]), Data([128])])
 	}
 
+	func testDisplayFeedbackAndExplicitDraftSendAreIndependent() {
+		let device = RegisterDevice()
+		let display = ArduinoDisplay(device: device)
+		var reported = ArduinoR4Matrix()
+		reported[3, 4] = true
+		device.emit(reported.pack(), on: display.frame.feedbackAddress)
+		XCTAssertEqual(display.frame.reported, reported)
+		XCTAssertTrue(device.sent.isEmpty)
+
+		var draft = reported
+		draft.fill(.toggle)
+		XCTAssertEqual(display.frame.reported, reported)
+		XCTAssertTrue(device.sent.isEmpty)
+
+		display.frame.send(draft) { _ in }
+		XCTAssertEqual(device.sent.map(\.data), [draft.pack()])
+		XCTAssertEqual(display.frame.reported, reported)
+		device.emit(draft.pack(), on: display.frame.feedbackAddress)
+		XCTAssertEqual(display.frame.reported, draft)
+	}
+
 	func testMatrixWireOrderAndShortFrame() {
 		let device = RegisterDevice()
 		let display = ArduinoDisplay(device: device)

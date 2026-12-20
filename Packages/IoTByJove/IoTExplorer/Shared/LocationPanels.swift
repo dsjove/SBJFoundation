@@ -8,14 +8,12 @@ import SBJLocalization
 struct StationPanel: View {
 	let station: RFIDStation
 	let catalog: SampleCatalog
-	let monitor: (() -> Void)?
 	@State private var message = ""
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: 10) {
 			Label("RFID reader", systemImage: "antenna.radiowaves.left.and.right")
 				.font(.headline)
-			if let monitor { Button("Keep listening and browse", action: monitor) }
 			if let sample = station.reader?.currentRFID {
 				Text("Reader \(sample.rfid.reader) · Pass \(sample.count)")
 				Text(verbatim: sample.rfid.id.sbjHexFormat()).font(.caption.monospaced())

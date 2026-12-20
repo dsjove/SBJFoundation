@@ -19,7 +19,7 @@ public struct CharacteristicInspector: View {
 			Text("Characteristics (\(readings.count))").font(.headline)
 			ForEach(readings) { item in
 				Divider()
-				CharacteristicRow(device: device, item: item)
+				CharacteristicRow(item: item)
 			}
 		}
 		.frame(maxWidth: .infinity, alignment: .leading)
@@ -59,9 +59,7 @@ public struct DeviceIdentityView: View {
 
 @MainActor
 private struct CharacteristicRow: View {
-	let device: BLEDevice
 	let item: BLECharacteristicReading
-	@State private var admission: BLEReadRequestResult?
 
 	private var properties: String {
 		let flags: [(BLECharacteristicCapabilities, String)] = [
@@ -93,11 +91,6 @@ private struct CharacteristicRow: View {
 					Text("No cached value").foregroundStyle(.secondary)
 				}
 				if let failure = item.failure { Text("Read error: \(String(describing: failure))").foregroundStyle(.orange) }
-				if item.canRead {
-					Button("Read") { admission = device.request(value: item.identity) }
-						.disabled(device.connectionState != .connected)
-					if let admission { Text("Last request: \(String(describing: admission))") }
-				}
 			}
 		}
 		.font(.callout)

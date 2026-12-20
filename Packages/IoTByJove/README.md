@@ -68,7 +68,7 @@ See the product selection above and [Package.swift](Package.swift) for platform 
 
 ## System walkthrough
 
-Discover a Cube and a Train Station. Open the station, present the tag and assign it to the Cube. On non-Watch platforms, choose Keep listening and browse to continue scanning with the station connected. On Watch, returning to discovery disconnects the station. A tagged Cube can now be identified at the reader while powered off. Use the motor idle scrubber at any requested power. Lowering idle can energize a motor immediately; test with the motor unloaded. Changes last for the current connection.
+Discover a Cube and a Docking Station. Open the station, present the tag and assign it to the Cube. On non-Watch platforms, continue browsing or select another device; the station remains connected. On Watch, returning to discovery disconnects the station. A tagged Cube can now be identified at the reader while powered off. Use the motor idle scrubber at any requested power. Lowering idle can energize a motor immediately; test with the motor unloaded. Changes last for the current connection.
 
 ## Documentation
 

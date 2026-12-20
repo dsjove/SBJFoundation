@@ -674,11 +674,26 @@ Source-linked declarations from the [package sources](../Sources). Follow each l
 
 ## IoTFacilities
 
+### [ArduinoMatrixView.swift](../Sources/IoTFacilities/Presentation/ArduinoMatrixView.swift)
+
+- `public struct ArduinoMatrixView: View` ([source](../Sources/IoTFacilities/Presentation/ArduinoMatrixView.swift#L6))
+- `public init(frame: ArduinoR4Matrix)` ([source](../Sources/IoTFacilities/Presentation/ArduinoMatrixView.swift#L9))
+- `public var body: some View` ([source](../Sources/IoTFacilities/Presentation/ArduinoMatrixView.swift#L13))
+
 ### [ArduinoMatrixEditor.swift](../Sources/IoTFacilities/Presentation/ArduinoMatrixEditor.swift)
 
-- `public struct ArduinoMatrixEditor: View` ([source](../Sources/IoTFacilities/Presentation/ArduinoMatrixEditor.swift#L5))
-- `public init(frame: Binding<ArduinoR4Matrix>)` ([source](../Sources/IoTFacilities/Presentation/ArduinoMatrixEditor.swift#L8))
-- `public var body: some View` ([source](../Sources/IoTFacilities/Presentation/ArduinoMatrixEditor.swift#L12))
+- `public struct ArduinoMatrixEditor: View` ([source](../Sources/IoTFacilities/Presentation/ArduinoMatrixEditor.swift#L7))
+- `public init(frame: Binding<ArduinoR4Matrix>)` ([source](../Sources/IoTFacilities/Presentation/ArduinoMatrixEditor.swift#L20))
+- `public var body: some View` ([source](../Sources/IoTFacilities/Presentation/ArduinoMatrixEditor.swift#L24))
+
+### [MatrixPanel.swift](../Sources/IoTFacilities/Presentation/MatrixPanel.swift)
+
+- `public struct ArduinoDisplayView: View` ([source](../Sources/IoTFacilities/Presentation/MatrixPanel.swift#L8))
+- `public init(display: ArduinoDisplay)` ([source](../Sources/IoTFacilities/Presentation/MatrixPanel.swift#L11))
+- `public var body: some View` ([source](../Sources/IoTFacilities/Presentation/MatrixPanel.swift#L15))
+- `public struct MatrixPanel: View` ([source](../Sources/IoTFacilities/Presentation/MatrixPanel.swift#L29))
+- `public init(display: ArduinoDisplay, canWrite: Bool = true)` ([source](../Sources/IoTFacilities/Presentation/MatrixPanel.swift#L36))
+- `public var body: some View` ([source](../Sources/IoTFacilities/Presentation/MatrixPanel.swift#L52))
 
 ### [JoveBLEFacility.swift](../Sources/IoTFacilities/JoveBLE/JoveBLEFacility.swift)
 

@@ -45,6 +45,18 @@
         "IoTExplorerWatch Watch App/compile-sources",
       ],
     }, {
+      "path": "DeviceControlView.swift",
+      "target-membership": [
+        "IoTExplorer/compile-sources",
+        "IoTExplorerWatch Watch App/compile-sources",
+      ],
+    }, {
+      "path": "DeviceReportView.swift",
+      "target-membership": [
+        "IoTExplorer/compile-sources",
+        "IoTExplorerWatch Watch App/compile-sources",
+      ],
+    }, {
       "kind": "folder",
       "path": "AI",
       "target-membership": [

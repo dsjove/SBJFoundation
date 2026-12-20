@@ -15,6 +15,25 @@ final class BLECharacteristicIdentityTests: XCTestCase {
 		XCTAssertEqual(BLEServiceID(service), BLEServiceID(relabeled))
 	}
 
+	func testRenamedComposedServicePreservesWireIdentityAndReadiness() {
+		let deployed = BLEServiceIdentity(name: "Train Station")
+		let docking = BLEServiceIdentity(
+			baseAddress: DeviceAddress(),
+			identifier: Data("Train Statio".utf8),
+			name: "Docking Station"
+		)
+		XCTAssertEqual(docking, deployed)
+		XCTAssertEqual(BLEServiceID(docking), BLEServiceID(deployed))
+		XCTAssertTrue(BLEServiceID(docking).composed)
+		for address in [
+			DeviceAddress(component: EmptyComponent(1), channel: PropertyChannel.feedback),
+			DeviceAddress(component: EmptyComponent(1), category: EmptyCategory(2), channel: PropertyChannel.feedback),
+			DeviceAddress(component: EmptyComponent(7), category: EmptyCategory(2))
+		] {
+			XCTAssertEqual(docking.characteristic(for: address), deployed.characteristic(for: address))
+		}
+	}
+
 	func testShortAndExpandedIdentifiersShareWireIdentity() throws {
 		let service = try XCTUnwrap(BLEServiceIdentity(identifier: "180F", name: "Battery"))
 		let expanded = try XCTUnwrap(BLEServiceIdentity(identifier: "0000180F-0000-1000-8000-00805F9B34FB", name: "Batterie"))

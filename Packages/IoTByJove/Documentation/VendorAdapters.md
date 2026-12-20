@@ -28,7 +28,9 @@ Explorer enables direct power controls for unique writable characteristics. The 
 
 ## Arduino R4
 
-Enable `hasDisplay: true` on an RFID station to share its BLE connection. For a standalone display use `ArduinoDisplay(device:)`. [ArduinoMatrixEditor](../Sources/IoTFacilities/Presentation/ArduinoMatrixEditor.swift) edits a binding locally. Load a reported frame explicitly or start blank. Apply sends three little-endian words. Pixels run left to right from the top row, highest bit first within each word.
+Enable `hasDisplay: true` on an RFID station to share its BLE connection. For a standalone display use `ArduinoDisplay(device:)`. [ArduinoMatrixView](../Sources/IoTFacilities/Presentation/ArduinoMatrixView.swift) renders a value without any editing or device access. [ArduinoDisplayView](../Sources/IoTFacilities/Presentation/MatrixPanel.swift) presents the latest reported frame, with an explicit unknown state before feedback arrives.
+
+[ArduinoMatrixEditor](../Sources/IoTFacilities/Presentation/ArduinoMatrixEditor.swift) edits a binding locally: draw or erase continuously, drag to shift horizontally and vertically, use directional shifts, reflect either axis, clear, fill, invert or randomize, and choose wraparound or blank fill. Watch and TV use individual pixel buttons and the same transformation controls. The editor can export the draft in C++, Swift or JSON on supported text/share platforms. `MatrixPanel` embeds the editor in its parent view. It follows reported feedback until the first edit, falling back to a blank working frame when feedback is unknown. Loading the reported frame discards the draft and resumes following feedback. Only Apply sends a frame, and a transport completion does not replace the reported value. Apply sends three little-endian words. Pixels run left to right from the top row, highest bit first within each word.
 
 ## ESP camera
 

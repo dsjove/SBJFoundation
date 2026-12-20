@@ -53,27 +53,3 @@ private struct CalibrationEditor: View {
 	}
 }
 
-@MainActor
-public struct MatrixPanel: View {
-	private let display: ArduinoDisplay
-	public init(display: ArduinoDisplay) { self.display = display }
-	@State private var draft = ArduinoR4Matrix()
-	@State private var status = ""
-
-	public var body: some View {
-		VStack {
-			Text("Matrix display").font(.headline)
-			ArduinoMatrixEditor(frame: $draft).frame(maxWidth: 480)
-			HStack {
-				Button("Clear") { draft.fill() }
-				Button("Invert") { draft.fill(.toggle) }
-				Button("Shift") { draft.scroll() }
-			}
-			if let reported = display.frame.reported {
-				Button("Load reported frame") { draft = reported }
-			}
-			Button("Apply") { display.frame.send(draft) { status = $0.presentedValue } }
-			Text(status).font(.caption)
-		}
-	}
-}

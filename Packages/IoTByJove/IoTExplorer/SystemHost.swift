@@ -163,13 +163,6 @@ final class SystemHost {
 		if status != text { postStatus(text) }
 	}
 
-	func keepListening(_ active: DeviceSelection) {
-		guard !navigationOwnsConnection, session === active,
-			active.entry.value is RFIDStation, active.available else { return }
-		route = nil
-		postStatus("\(active.entry.name): Reader listening.")
-	}
-
 	private func close() {
 		catalog.saveTags()
 		catalog.repository.setScanning(false)

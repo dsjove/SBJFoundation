@@ -93,11 +93,21 @@ final class SampleCatalog {
 		let writeOnly = ProcessInfo.processInfo.arguments.contains("-CubeWriteOnlyPower")
 		var rules: [BLEFacilityRegistration] = [
 			.circuitCube(wiring: wiring, locations: registry, delivery: writeOnly ? .writeOnly : .paced),
-			.rfidStation(
-				BLEServiceIdentity(name: "Train Station"),
-				address: DeviceAddress(component: EmptyComponent(1), channel: PropertyChannel.feedback),
-				locations: registry, hasDisplay: true, icon: .arduino
-			)
+			.init(BLEServiceIdentity(
+				baseAddress: DeviceAddress(),
+				identifier: Data("Train Statio".utf8),
+				name: "Docking Station"
+			)) { device in
+				device.registerCharacteristicNomenclature(
+					.init(title: "Dock detection", summary: "0: None; 1: Passive; 2: Charging."),
+					for: DeviceAddress(component: JoveComponent.system, category: JoveCategory.power, channel: PropertyChannel.feedback)
+				)
+				return [RFIDStation(
+					device: device, location: device.name, locations: registry,
+					address: DeviceAddress(component: JoveComponent.system, category: JoveCategory.address, channel: PropertyChannel.feedback),
+					hasDisplay: true, icon: .arduino
+				)]
+			}
 		]
 		rules.append(.joveController(BLEServiceIdentity(name: "Jove Express")))
 		rules.append(.joveController(BLEServiceIdentity(name: "Christof"), motor: false, relay: true))

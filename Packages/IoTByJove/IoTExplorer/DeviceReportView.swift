@@ -10,7 +10,6 @@ struct DeviceReportView: View {
 	let entry: FacilityEntry
 	let device: BLEDevice
 	let closing: Bool
-	let monitor: (() -> Void)?
 
 	var body: some View {
 		ScrollView { reportPane.padding(6) }
@@ -23,7 +22,11 @@ struct DeviceReportView: View {
 			DeviceIdentityView(device: device, names: entry.names)
 			if device.connectionState == .connected, let reader = entry.value as? RFIDStation {
 				Divider()
-				StationPanel(station: reader, catalog: catalog, monitor: monitor)
+				StationPanel(station: reader, catalog: catalog)
+				if let display = reader.display {
+					Divider()
+					ArduinoDisplayView(display: display)
+				}
 			}
 			if let facility = entry.value as? CubeFacility {
 				Divider()

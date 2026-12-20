@@ -243,8 +243,7 @@ private struct ExplorerNavigationView: View {
 				catalog: host.catalog,
 				entry: entry,
 				device: active.device,
-				closing: host.closing,
-				monitor: host.navigationOwnsConnection ? nil : { host.keepListening(active) }
+				closing: host.closing
 			)
 			.id(ObjectIdentifier(active))
 		} else {

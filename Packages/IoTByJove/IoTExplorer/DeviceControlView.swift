@@ -99,7 +99,8 @@ struct DeviceControlView: View {
 			}
 			if let reader = entry.value as? RFIDStation {
 				if let display = reader.display {
-					MatrixPanel(display: display).id(ObjectIdentifier(display))
+					MatrixPanel(display: display, canWrite: canWriteMatrix(display))
+						.id(ObjectIdentifier(display))
 				}
 			}
 			if case nil = panel, !(entry.value is JoveBLEFacility), !(entry.value is RFIDStation) {
@@ -108,6 +109,15 @@ struct DeviceControlView: View {
 			}
 		}
 		.frame(maxWidth: .infinity)
+	}
+
+	private func canWriteMatrix(_ display: ArduinoDisplay) -> Bool {
+		guard device.connectionState == .connected, let address = display.frame.controlAddress else { return false }
+		let identity = device.service.characteristic(for: address)
+		return device.discoveredCharacteristics.contains {
+			$0.identity == identity && !$0.ambiguous &&
+				($0.capabilities.contains(.write) || $0.capabilities.contains(.writeWithoutResponse))
+		}
 	}
 
 }
