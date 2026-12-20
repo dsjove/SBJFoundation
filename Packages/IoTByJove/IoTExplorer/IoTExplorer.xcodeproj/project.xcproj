@@ -11,14 +11,56 @@
     ],
   },
   "packages": [
-    { "kind": "local", "path": "../../SBJStructure" },
-    { "kind": "local", "path": "../../SBJStructuredAI" },
-    { "kind": "local", "path": "../../IoTByJove" },
-    { "kind": "local", "path": "../../SBJLocalization" },
+    {
+      "kind": "local",
+      "path": "../../SBJStructure",
+    }, {
+      "kind": "local",
+      "path": "../../SBJStructuredAI",
+    }, {
+      "kind": "local",
+      "path": "../../IoTByJove",
+    }, {
+      "kind": "local",
+      "path": "../../SBJLocalization",
+    },
   ],
   "files": [
+    {
+      "path": "SystemHost.swift",
+      "target-membership": [
+        "IoTExplorer/compile-sources",
+        "IoTExplorerWatch Watch App/compile-sources",
+      ],
+    }, {
+      "path": "ContentView.swift",
+      "target-membership": [
+        "IoTExplorer/compile-sources",
+        "IoTExplorerWatch Watch App/compile-sources",
+      ],
+    }, {
+      "path": "DeviceSelection.swift",
+      "target-membership": [
+        "IoTExplorer/compile-sources",
+        "IoTExplorerWatch Watch App/compile-sources",
+      ],
+    }, {
+      "kind": "folder",
+      "path": "AI",
+      "target-membership": [
+        "IoTExplorer",
+        "IoTExplorerWatch Watch App",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "IoTExplorerWatch Watch App",
+          "exclusions": [
+            "AssistantAIView.swift",
+          ],
+        },
+      ],
+    },
     { "kind": "folder", "path": "Shared", "target-membership": [ "IoTExplorer", "IoTExplorerWatch Watch App" ] },
-    { "kind": "folder", "path": "Presentation", "target-membership": [ "IoTExplorer", "IoTExplorerWatch Watch App" ] },
     { "path": "IoTExplorer.entitlements" },
     { "kind": "folder", "path": "IoTExplorer", "target-membership": [ "IoTExplorer" ] },
     { "kind": "folder", "path": "IoTExplorerWatch Watch App", "target-membership": [ "IoTExplorerWatch Watch App" ] },
@@ -44,25 +86,43 @@
         "resources",
       ],
       "package-product-members": [
-        { "package": "IoTByJove", "product-name": "IoTByJove", "build-phase": { "build-phase": "frameworks" } },
-        { "package": "IoTByJove", "product-name": "IoTVendors", "build-phase": { "build-phase": "frameworks" } },
-        { "package": "IoTByJove", "product-name": "IoTFacilities", "build-phase": { "build-phase": "frameworks" } },
-        { "package": "SBJLocalization", "product-name": "SBJLocalization", "build-phase": { "build-phase": "frameworks" } },
-        { "package": "SBJStructure", "product-name": "SBJStructure", "build-phase": { "build-phase": "frameworks" } },
-        { "package": "SBJStructuredAI", "product-name": "SBJStructuredAI", "build-phase": { "build-phase": "frameworks" } },
+        {
+          "package": "IoTByJove",
+          "product-name": "IoTByJove",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "IoTByJove",
+          "product-name": "IoTFacilities",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "IoTByJove",
+          "product-name": "IoTVendors",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "SBJLocalization",
+          "product-name": "SBJLocalization",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "SBJStructure",
+          "product-name": "SBJStructure",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "SBJStructuredAI",
+          "product-name": "SBJStructuredAI",
+          "build-phase": { "build-phase": "frameworks" },
+        },
       ],
       "build-settings": {
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": "IoTExplorer.entitlements",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
-        "DEVELOPMENT_TEAM": "4JYR7R4Y2M",
         "ENABLE_APP_SANDBOX": "YES",
-        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": "IoTExplorer.entitlements",
         "ENABLE_PREVIEWS": "YES",
         "ENABLE_USER_SELECTED_FILES": "readonly",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription": "Discover supported Bluetooth devices, inspect values and control configured outputs.",
         "INFOPLIST_KEY_NSMicrophoneUsageDescription": "Dictate messages to the system assistant.",
         "INFOPLIST_KEY_NSSpeechRecognitionUsageDescription": "Transcribe dictated assistant messages.",
-        "INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription": "Discover supported Bluetooth devices, inspect values and control configured outputs.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]": "YES",
@@ -110,7 +170,6 @@
       "build-settings": {
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
-        "DEVELOPMENT_TEAM": "4JYR7R4Y2M",
         "INFOPLIST_KEY_CFBundleDisplayName": "IoTExplorerWatch",
         "MARKETING_VERSION": "1.0",
         "PRODUCT_BUNDLE_IDENTIFIER": "com.softwarebyjove.IoTExplorerWatch",
@@ -132,21 +191,33 @@
         "resources",
       ],
       "package-product-members": [
-        { "package": "IoTByJove", "product-name": "IoTByJove", "build-phase": { "build-phase": "frameworks" } },
-        { "package": "IoTByJove", "product-name": "IoTVendors", "build-phase": { "build-phase": "frameworks" } },
-        { "package": "IoTByJove", "product-name": "IoTFacilities", "build-phase": { "build-phase": "frameworks" } },
-        { "package": "SBJLocalization", "product-name": "SBJLocalization", "build-phase": { "build-phase": "frameworks" } },
+        {
+          "package": "IoTByJove",
+          "product-name": "IoTByJove",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "IoTByJove",
+          "product-name": "IoTFacilities",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "IoTByJove",
+          "product-name": "IoTVendors",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "SBJLocalization",
+          "product-name": "SBJLocalization",
+          "build-phase": { "build-phase": "frameworks" },
+        },
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
-        "DEVELOPMENT_TEAM": "4JYR7R4Y2M",
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
-        "INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription": "Discover supported Bluetooth devices, inspect values and control configured outputs.",
         "INFOPLIST_KEY_CFBundleDisplayName": "IoTExplorerWatch",
+        "INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription": "Discover supported Bluetooth devices, inspect values and control configured outputs.",
         "INFOPLIST_KEY_UISupportedInterfaceOrientations": "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown",
         "INFOPLIST_KEY_WKWatchOnly": "YES",
         "LD_RUNPATH_SEARCH_PATHS": [
@@ -204,6 +275,7 @@
     "DEAD_CODE_STRIPPING": "YES",
     "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
     "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
+    "DEVELOPMENT_TEAM": "4JYR7R4Y2M",
     "DRIVERKIT_DEPLOYMENT_TARGET": "27.2",
     "ENABLE_NS_ASSERTIONS[config=Release]": "NO",
     "ENABLE_STRICT_OBJC_MSGSEND": "YES",
@@ -239,6 +311,6 @@
     "WATCHOS_DEPLOYMENT_TARGET": "27.2",
     "XROS_DEPLOYMENT_TARGET": "27.2",
   },
-  "last-upgrade": "27.0",
+  "last-upgrade": "27.3",
   "last-swift-update": "27.2",
 }

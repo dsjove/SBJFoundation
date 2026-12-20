@@ -107,11 +107,15 @@ public final class BLEUART {
 		return parse(response)
 	}
 
+	/// With a submission timeout, the response window begins when the transport
+	/// reports submission, rather than when the request becomes active. Both
+	/// intervals are expressed in milliseconds; waiting queue time is separate.
 	public func exchange(
 		_ data: Data?,
 		timeout: Int = 100,
 		dropKey: String? = nil,
-		expectation: BLEUARTExpectation = .feedback
+		expectation: BLEUARTExpectation = .feedback,
+		submissionTimeout: Int? = nil
 	) async -> BLEUARTOutcome {
 		guard !Task.isCancelled else { return .cancelled }
 		guard let data, !data.isEmpty else { return .invalidRequest }
@@ -119,7 +123,7 @@ public final class BLEUART {
 		let token = write.id
 		return await withTaskCancellationHandler {
 			await withCheckedContinuation { continuation in
-				enqueue(write, timeout: timeout, dropKey: dropKey, expectation: expectation) {
+				enqueue(write, timeout: timeout, dropKey: dropKey, expectation: expectation, submissionTimeout: submissionTimeout) {
 					continuation.resume(returning: $0)
 				}
 			}
@@ -158,7 +162,7 @@ public final class BLEUART {
 			return
 		}
 		let write = BLEWrite(address: BLEAddress(controlChar), payload: data, mode: .withResponse)
-		enqueue(write, timeout: timeout, dropKey: dropKey, expectation: expectation, response: completion)
+		enqueue(write, timeout: timeout, dropKey: dropKey, expectation: expectation, submissionTimeout: nil, response: completion)
 	}
 
 	private func enqueue(
@@ -166,6 +170,7 @@ public final class BLEUART {
 		timeout: Int,
 		dropKey: String?,
 		expectation: BLEUARTExpectation,
+		submissionTimeout: Int?,
 		response: (@MainActor (BLEUARTOutcome) -> Void)?
 	) {
 		if let device = broadcaster as? BLEDevice, device.usesRadio {
@@ -181,7 +186,8 @@ public final class BLEUART {
 			timeout: .milliseconds(max(1, timeout)),
 			dropKey: dropKey,
 			results: replies.continuation,
-			expectation: expectation
+			expectation: expectation,
+			submissionTimeout: submissionTimeout.map { .milliseconds(max(1, $0)) }
 		)
 		callbacks[write.id] = response
 		if !endpoint.port.submit(.uart(endpoint.key, .enqueue(request))) {

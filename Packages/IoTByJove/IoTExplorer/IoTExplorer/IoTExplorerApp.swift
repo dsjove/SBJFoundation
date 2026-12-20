@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct IoTExplorer: App {
+struct IoTExplorerApp: App {
 	var body: some Scene {
 		#if os(macOS)
 		Window("IoT Explorer", id: "devices") {

@@ -124,6 +124,7 @@ final class BLEPeripheralSession: NSObject, CBPeripheralDelegate {
 	}
 
 	private func finish(_ token: UUID, _ outcome: BLEWriteOutcome) {
+		BLEUARTTrace.record("Write \(token) completed: \(outcome)")
 		sender.yield(.event(.writeFinished(id, id: token, outcome: outcome)))
 	}
 
@@ -188,6 +189,7 @@ final class BLEPeripheralSession: NSObject, CBPeripheralDelegate {
 		if mode == .withResponse {
 			confirmations[write.address, default: []].append(write.id)
 		}
+		BLEUARTTrace.record("TX \(write.id) \(characteristic.uuid) \(mode): \(BLEUARTTrace.hex(write.payload))")
 		peripheral.writeValue(write.payload, for: characteristic, type: type)
 		sender.yield(.submitted(id, write.id, mode))
 		guard mode == .withoutResponse else { return }

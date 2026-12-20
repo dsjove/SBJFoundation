@@ -18,6 +18,7 @@ public enum BLEUARTFailure: Equatable, Sendable {
 	case notSent(BLEWriteResult.NotSentReason)
 	case transport(domain: String, code: Int)
 	case notification(BLENotificationState.Failure)
+	case submissionTimedOut
 	case value(BLEValueFailure)
 }
 
@@ -48,6 +49,7 @@ struct BLEUARTRequest: Sendable {
 	let results: AsyncStream<BLEUARTResult>.Continuation
 
 	var expectation: BLEUARTExpectation = .feedback
+	var submissionTimeout: Duration? = nil
 
 	func complete(_ outcome: BLEUARTOutcome) {
 		results.yield(BLEUARTResult(token: write.id, outcome: outcome))
@@ -59,6 +61,7 @@ enum BLEUARTAction: Sendable {
 	case cancel(UUID)
 	case detach(UUID)
 	case deadline(UUID)
+	case submissionDeadline(UUID)
 	case drained(UUID)
 	case feedback(Data)
 	case sent(UUID)
@@ -79,8 +82,11 @@ final class BLEUARTLane {
 	var notification: BLENotificationState?
 
 	func markSubmitted(_ token: UUID) {
-		guard active?.write.id == token else { return }
+		guard let active, active.write.id == token, !submitted else { return }
 		submitted = true
+		if active.submissionTimeout != nil {
+			arm(.deadline(token), after: active.timeout)
+		}
 	}
 
 	var acceptsFeedback: Bool { submitted || draining != nil }
@@ -126,6 +132,9 @@ final class BLEUARTLane {
 			let removed = waiting.filter { $0.owner == owner }
 			waiting.removeAll { $0.owner == owner }
 			for request in removed { request.complete(.disconnected) }
+		case .submissionDeadline(let token):
+			guard active?.write.id == token, !submitted else { return nil }
+			drain(.writeFailed(.submissionTimedOut))
 		case .deadline(let token):
 			guard active?.write.id == token else { return nil }
 			drain(.timedOut)
@@ -140,7 +149,10 @@ final class BLEUARTLane {
 				switch active.expectation {
 				case .feedback: break
 				case .matching(let accepts):
-					guard accepts(bytes) else { return nil }
+					guard accepts(bytes) else {
+						BLEUARTTrace.record("Ignored feedback for \(active.write.id): \(BLEUARTTrace.hex(bytes))")
+						return nil
+					}
 				case .writeOnly: return nil
 				}
 				finish(.response(bytes))
@@ -182,7 +194,11 @@ final class BLEUARTLane {
 				case .active: break
 				}
 			}
-			arm(.deadline(next.write.id), after: next.timeout)
+			if let submissionTimeout = next.submissionTimeout {
+				arm(.submissionDeadline(next.write.id), after: submissionTimeout)
+			} else {
+				arm(.deadline(next.write.id), after: next.timeout)
+			}
 			return awaitingActivation ? nil : next.write
 		}
 		return nil

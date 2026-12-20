@@ -87,6 +87,27 @@ final class DeviceNamesTests: XCTestCase {
 		XCTAssertEqual(names.displayName, "New")
 	}
 
+	func testConcurrentWriteIsRejectedBeforeInvokingVendor() async {
+		let names = DeviceNames()
+		var invocations = [String]()
+		names.setAPI(write: { value in
+			invocations.append(value)
+			if value == "First" {
+				let concurrent = await names.writeAPIName("Second")
+				XCTAssertFalse(concurrent.isVerified)
+			}
+			return .verified(value)
+		})
+		defer { names.setAPI() }
+		let first = await names.writeAPIName("First")
+		XCTAssertEqual(first, .verified("First"))
+		XCTAssertEqual(invocations, ["First"])
+		XCTAssertEqual(names.api, "First")
+		let next = await names.writeAPIName("Third")
+		XCTAssertEqual(next, .verified("Third"))
+		XCTAssertEqual(invocations, ["First", "Third"])
+	}
+
 	func testBLEHardwareAndAdvertisingDoNotOverwriteReportedLabel() {
 		let device = BLEDevice(name: "Advert", deviceID: UUID(), service: .init(name: "Service"),
 			hardwareName: "Configured") { _ in }

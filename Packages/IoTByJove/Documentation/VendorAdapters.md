@@ -6,6 +6,8 @@ Use IoTVendors with an existing device connection, or let IoTFacilities own the 
 
 The bundled [APP COMMUNICATION COMMANDS R3](APP%20COMMUNICATION%20COMMANDS%20R3.pdf) describes commands for motor outputs, battery status, module names and current thresholds carried over the UART. The Cube adapter labels its existing transmit and receive characteristics as the command and response endpoints. These are shared protocol channels; battery, name and motor values are not separate BLE characteristics. The document describes the protocol, not additional discovered endpoints or permissions.
 
+The rename sends the validated ASCII name with the bare naming prefix and CR/LF. It retains the first feedback packet for diagnosis and recognizes binary or ASCII status with optional line framing. A bounded 1-second submission interval precedes a 500-ms response window; name queries use the same timing. Only verified readback changes the cached API name to the requested value. The adapter never repeats an uncertain rename write automatically. A failed or absent acknowledgement is retained if readback cannot establish the requested name. The accepted response framing and timing still require physical validation; the documented wire command is unchanged.
+
 ## Direct BLE controllers
 
 Use `.joveController(service)` for a motor and lights. Pass `motor: false, relay: true` for a lighting controller that also transmits PF commands. The optional transmitter is a route for separately configured PF equipment. Discovering the bridge gives no information about which receivers it controls.

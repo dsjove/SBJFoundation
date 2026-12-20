@@ -89,6 +89,8 @@ private final class CubeNamePeripheral: BLEDevice {
 	private(set) var commands: [Data] = []
 	var failRename = false
 	var applyDespiteFailure = false
+	var renameReply: Data? = Data([0])
+	var appliesRename = true
 
 	init() {
 		super.init(name: "Advertised", deviceID: UUID(), service: CircuitCube.Service,
@@ -134,8 +136,8 @@ private final class CubeNamePeripheral: BLEDevice {
 				reply?(Data([1]))
 				return
 			}
-			pendingName = name
-			reply?(Data([0]))
+			if appliesRename { pendingName = name }
+			if let renameReply { reply?(renameReply) }
 		}
 	}
 }
@@ -236,5 +238,68 @@ extension CircuitCubeNameTests {
 		let verified = await cube.names.writeAPIName("New")
 		XCTAssertEqual(verified, .verified("New"))
 		XCTAssertEqual(cube.names.api, "New")
+	}
+}
+
+extension CircuitCubeNameTests {
+	func testRenameDoesNotRequireSingleByteAcknowledgement() async {
+		for packet in [Data([0, 13, 10]), Data("0\r\n".utf8), Data("unexpected\r\n".utf8)] {
+			let device = CubeNamePeripheral()
+			device.renameReply = packet
+			let cube = CircuitCube(device: device)
+			cube.connect()
+			device.updatePreviewConnection(.connected)
+			let result = await cube.names.writeAPIName("ddd")
+			XCTAssertEqual(result, .verified("ddd"))
+			XCTAssertEqual(cube.names.api, "ddd")
+			XCTAssertEqual(device.commands, [
+				Data([0x6E, 0x64, 0x64, 0x64, 0x0D, 0x0A]),
+				Data([0x6E, 0x3F]), Data([0x6E, 0x3F])
+			])
+			cube.disconnect()
+		}
+	}
+
+	func testSilentRenameDoesNotRepeatWriteAndRequiresActualReadback() async {
+		let device = CubeNamePeripheral()
+		device.renameReply = nil
+		device.appliesRename = false
+		let cube = CircuitCube(device: device)
+		cube.connect()
+		device.updatePreviewConnection(.connected)
+		defer { cube.disconnect() }
+		let result = await cube.names.writeAPIName("ddd")
+		XCTAssertEqual(result, .unverified(observed: "Original", writeError: "Rename acknowledgement timed out."))
+		XCTAssertEqual(cube.names.api, "Original")
+		XCTAssertEqual(device.commands, [Data("nddd\r\n".utf8)] + Array(repeating: Data("n?".utf8), count: 4))
+	}
+
+	func testSilentRenameCanStillBeVerifiedWithoutReissuingWrite() async {
+		let device = CubeNamePeripheral()
+		device.renameReply = nil
+		let cube = CircuitCube(device: device)
+		cube.connect()
+		device.updatePreviewConnection(.connected)
+		defer { cube.disconnect() }
+		let result = await cube.names.writeAPIName("ddd")
+		XCTAssertEqual(result, .verified("ddd"))
+		XCTAssertEqual(cube.names.api, "ddd")
+		XCTAssertEqual(device.commands, [
+			Data("nddd\r\n".utf8), Data("n?".utf8), Data("n?".utf8")
+		])
+	}
+
+	func testFramedRejectionIsPreservedAndNoOptimisticNameIsPublished() async {
+		let device = CubeNamePeripheral()
+		device.renameReply = Data([1, 13, 10])
+		device.appliesRename = false
+		let cube = CircuitCube(device: device)
+		cube.connect()
+		device.updatePreviewConnection(.connected)
+		defer { cube.disconnect() }
+		let result = await cube.names.writeAPIName("ddd")
+		XCTAssertEqual(result, .unverified(observed: "Original", writeError: "Device rejected the rename (status 1)."))
+		XCTAssertEqual(cube.names.displayName, "Original")
+		XCTAssertEqual(device.commands.filter { $0 == Data("nddd\r\n".utf8) }.count, 1)
 	}
 }

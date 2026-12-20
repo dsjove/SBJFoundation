@@ -256,6 +256,7 @@ private actor BLECentral {
 			}
 		case .value(let id, let address, let data):
 			let key = BLEUARTKey(session: id, feedback: address)
+			BLEUARTTrace.record("RX \(id.peripheral) \(BLEUARTTrace.hex(address.bytes)): \(BLEUARTTrace.hex(data)); eligible=\(lanes[key]?.acceptsFeedback == true)")
 			if lanes[key]?.acceptsFeedback == true { advance(key, .feedback(data)) }
 		case .writeFinished(let id, let token, let outcome):
 			if let key = sessions[id.peripheral]?.uartWrites.removeValue(forKey: token) {

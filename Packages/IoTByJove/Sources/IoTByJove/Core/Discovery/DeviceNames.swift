@@ -43,6 +43,7 @@ public final class DeviceNames {
 	private var writer: Write?
 	@ObservationIgnored private var generation = UUID()
 	@ObservationIgnored private var writeRevision = UUID()
+	@ObservationIgnored private var activeWrite: UUID?
 	@ObservationIgnored var didChange: (@MainActor () -> Void)?
 
 	public init(
@@ -72,6 +73,7 @@ public final class DeviceNames {
 	/// Rebind vendor operations when a session changes, preserving the last known API value.
 	public func setAPI(read: Read? = nil, write: Write? = nil) {
 		generation = UUID()
+		activeWrite = nil
 		reader = read
 		writer = write
 	}
@@ -92,10 +94,18 @@ public final class DeviceNames {
 	@discardableResult
 	public func writeAPIName(_ value: String) async -> APINameWriteResult {
 		guard let writer else { return .unsupported }
+		guard activeWrite == nil else {
+			return .unverified(observed: nil, writeError: "A name write is already in progress.")
+		}
 		let token = generation
+		let operation = UUID()
+		activeWrite = operation
+		defer {
+			if activeWrite == operation { activeWrite = nil }
+		}
 		// A read initiated before this write cannot publish an older name
 		// after the vendor write has returned its verified result.
-		writeRevision = UUID()
+		writeRevision = operation
 		let result = await writer(value)
 		guard token == generation, !Task.isCancelled else {
 			return .unverified(observed: nil, writeError: result.writeError)

@@ -5,6 +5,18 @@ import IoTByJove
 
 @MainActor
 final class CircuitCubeExchangeTests: XCTestCase {
+	func testRenameStatusSupportsLineFramingWithoutAcceptingUnknownPayloads() {
+		for value in [Data([0]), Data([0, 13, 10]), Data("0\r\n".utf8)] {
+			XCTAssertEqual(CircuitCube.renameStatus(value), 0)
+		}
+		for value in [Data([1]), Data([1, 13, 10]), Data("1\r\n".utf8)] {
+			XCTAssertEqual(CircuitCube.renameStatus(value), 1)
+		}
+		for value in [Data(), Data([2]), Data("Hello\r\n".utf8), Data("01".utf8)] {
+			XCTAssertNil(CircuitCube.renameStatus(value))
+		}
+	}
+
 	func testVoltageRejectsBinaryStatusAndNonfiniteValues() {
 		XCTAssertEqual(CircuitCube.voltage(Data("3.75\r\n".utf8)), 3.75)
 		for bytes in [Data([0]), Data([1]), Data("NaN".utf8), Data("Tenka1234".utf8), Data("inf".utf8)] {
@@ -27,6 +39,17 @@ final class CircuitCubeExchangeTests: XCTestCase {
 			XCTAssertEqual(reads, 1)
 			XCTAssertEqual(result, .verified("Train"))
 		}
+	}
+
+	func testUnexpectedAcknowledgementPreservedOnMismatch() async {
+		let bytes = Data("unexpected\r\n".utf8)
+		let result = await CircuitCube.verifyRename("New", after: .response(bytes)) { "Old" }
+		guard case .unverified(let observed, let error) = result else {
+			XCTFail("Expected failed verification")
+			return
+		}
+		XCTAssertEqual(observed, "Old")
+		XCTAssertNotNil(error)
 	}
 
 	func testReadbackMismatchAndSilenceAreDistinct() async {

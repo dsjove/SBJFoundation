@@ -33,9 +33,12 @@ public final class CircuitCube {
 	private let device: BLEDevice
 	private let uart: BLEUART
 	private var sessionGeneration = UUID()
-	private var renaming = false
+	private var renameGeneration: UUID?
+	private var renaming: Bool { renameGeneration != nil }
 	private var readWaiters: [CheckedContinuation<Void, Never>] = []
 	private let traceNames = ProcessInfo.processInfo.arguments.contains("-CubeNameTrace")
+	// Name storage and readback are slower operations than ordinary power traffic.
+	private static let nameTimeout = 500
 	public var names: DeviceNames { device.names }
 
 	public var id: UUID { device.id }
@@ -51,6 +54,8 @@ public final class CircuitCube {
 
 	public func connect() {
 		sessionGeneration = UUID()
+		renameGeneration = nil
+		resumeReadWaiters()
 		names.setAPI(read: { [weak self] in
 			guard let self, await self.waitForNameWrite() else { return nil }
 			let value = await self.readName(trace: false)
@@ -65,6 +70,7 @@ public final class CircuitCube {
 
 	public func disconnect() {
 		sessionGeneration = UUID()
+		renameGeneration = nil
 		resumeReadWaiters()
 		names.setAPI()
 		uart.disconnect()
@@ -124,7 +130,7 @@ public final class CircuitCube {
 
 	private func readName(trace: Bool) async -> String? {
 		if trace { traceName("TX 6E 3F") }
-		let result = await uart.exchange(Data("n?".utf8), expectation: .matching { Self.decodedName($0) != nil })
+		let result = await uart.exchange(Data("n?".utf8), timeout: Self.nameTimeout, expectation: .matching { Self.decodedName($0) != nil }, submissionTimeout: 1_000)
 		if trace { traceReply(result) }
 		guard case .response(let bytes) = result, !Task.isCancelled else { return nil }
 		return Self.decodedName(bytes)
@@ -184,13 +190,17 @@ public final class CircuitCube {
 		}
 		let command = Self.nameCommand(name)
 		let generation = sessionGeneration
-		renaming = true
+		renameGeneration = generation
 		defer {
-			renaming = false
-			resumeReadWaiters()
+			if renameGeneration == generation {
+				renameGeneration = nil
+				resumeReadWaiters()
+			}
 		}
 		traceName("TX " + command.map { String(format: "%02X", $0) }.joined(separator: " "))
-		let result = await uart.exchange(command, expectation: .matching { $0.count == 1 })
+		// Restore the earliest corrected rename path: retain the complete reply,
+		// even when its format is unexpected. Only readback establishes success.
+		let result = await uart.exchange(command, timeout: Self.nameTimeout, expectation: .feedback, submissionTimeout: 1_000)
 		traceReply(result)
 		guard !Task.isCancelled, generation == sessionGeneration, device.connectionState == .connected else {
 			return .unverified(observed: nil, writeError: Self.renameWriteError(result))
@@ -208,14 +218,29 @@ public final class CircuitCube {
 		return verification
 	}
 
+	/// R3 specifies a one-byte status. Accept a binary or ASCII status with
+	/// optional line framing; the independent name query remains authoritative.
+	nonisolated static func renameStatus(_ bytes: Data) -> UInt8? {
+		guard let first = bytes.first,
+			bytes.dropFirst().allSatisfy({ $0 == 13 || $0 == 10 }) else { return nil }
+		switch first {
+		case 0, 48: return 0
+		case 1, 49: return 1
+		default: return nil
+		}
+	}
+
 	private static func renameWriteError(_ outcome: BLEUARTOutcome) -> String? {
 		switch outcome {
 		case .response(let bytes):
-			if bytes == Data([0]) { return nil }
-			if bytes == Data([1]) { return "Device rejected the rename (status 1)." }
+			if let status = Self.renameStatus(bytes) {
+				return status == 0 ? nil : "Device rejected the rename (status 1)."
+			}
 			return "Unexpected rename response: " + bytes.sbjHexFormat()
 		case .timedOut:
 			return "Rename acknowledgement timed out."
+		case .writeFailed(.submissionTimedOut):
+			return "BLE write submission was not confirmed before its deadline."
 		case .writeFailed(let failure):
 			return "BLE write failed: \(failure)"
 		default:

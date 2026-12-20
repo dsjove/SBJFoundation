@@ -20,16 +20,23 @@ struct ContentView: View {
 	@ViewBuilder
 	private var layout: some View {
 		#if os(macOS)
-		VSplitView {
-			ExplorerNavigationView(host: host)
-				.frame(minHeight: 180, maxHeight: .infinity)
-			SystemAssistantBar(host: host)
+		// Let the window propose its content-area size below the native toolbar.
+		// Clipping the NavigationSplitView itself interferes with its safe area.
+		GeometryReader { geometry in
+			VSplitView {
+				ExplorerNavigationView(host: host)
+					.frame(minHeight: 180, maxHeight: .infinity)
+				AssistantView(host: host)
+					.clipped()
+					.zIndex(1)
+			}
+			.frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
 		}
 		#else
 		VStack(spacing: 0) {
 			ExplorerNavigationView(host: host)
 				.frame(maxWidth: .infinity, maxHeight: .infinity)
-			SystemAssistantBar(host: host)
+			AssistantView(host: host)
 				.fixedSize(horizontal: false, vertical: true)
 				.layoutPriority(1)
 		}

@@ -52,9 +52,11 @@ struct PowerGauge: View {
 					geom: geometry,
 					label: nil,
 					angles: dial.angle(value: -threshold)...dial.angle(value: threshold),
-					radius: 0.96, width: 0.09,
+					radius: 0.96,
+					width: 0.09,
 					cap: .round,
-					color: .yellow.opacity(0.42))
+					color: .yellow.opacity(0.42)
+				)
 			}
 			Standard.SpanView(
 				geom: geometry,
@@ -62,7 +64,6 @@ struct PowerGauge: View {
 				angles: min(zero, position)...max(zero, position),
 				radius: 0.96,
 				width: 0.09,
-				cap: .round,
 				color: tint
 			)
 			Standard.RadialTickView(

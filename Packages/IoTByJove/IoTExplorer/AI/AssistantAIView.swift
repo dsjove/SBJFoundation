@@ -4,7 +4,6 @@ import SwiftUI
 import SBJLocalization
 import SBJStructure
 import SBJStructuredAI
-
 import IoTFacilities
 
 @MainActor
@@ -75,7 +74,7 @@ private final class SystemAIHost {
 /// AI implementation of the app's assistant surface. Unsupported or unready
 /// inference leaves exactly the status-only view visible.
 @MainActor
-struct SystemAIBar: View {
+struct AssistantAIView: View {
 	let host: SystemHost
 	@AppStorage("Explorer.Layout.assistantTranscriptHeight") private var transcriptHeight = 140.0
 	private let minimumTranscriptHeight: CGFloat = 24
@@ -105,12 +104,12 @@ struct SystemAIBar: View {
 					if manager.availability == .ready && !manager.preparationFailed {
 						conversation(manager)
 					} else {
-						ExplorerStatusLine(host: host)
+						AssistantStatusLine(host: host)
 					}
 				}
 				.sbjAssistantLifecycle(viewModel: manager)
 			} else {
-				ExplorerStatusLine(host: host)
+				AssistantStatusLine(host: host)
 			}
 		}
 		.onChange(of: session.viewModel.map { ObjectIdentifier($0) }, initial: true) { _, _ in
@@ -133,16 +132,42 @@ struct SystemAIBar: View {
 			#if !os(macOS)
 			resizeHandle
 			#endif
-			if manager.pendingReview != nil, let report = host.report() {
+			if manager.pendingReview != nil {
+				#if os(macOS)
+				// A review must be able to shrink with the native split pane, too.
+				ScrollView {
+					review(manager)
+				}
+				.frame(minHeight: 0, idealHeight: 120, maxHeight: 180)
+				.clipped()
+				#else
+				review(manager)
+				#endif
+			}
+			transcript(manager)
+			SBJAssistantAvailabilityView(viewModel: manager)
+				.fixedSize(horizontal: false, vertical: true)
+				.layoutPriority(1)
+			SBJAssistantComposer(viewModel: manager, verticalPadding: 4)
+				.fixedSize(horizontal: false, vertical: true)
+				.layoutPriority(1)
+		}
+		.frame(maxWidth: 820)
+		#if os(macOS)
+		// Accept the pane's offered height; never size against the full window.
+		.frame(maxWidth: .infinity, maxHeight: .infinity)
+		.clipped()
+		#endif
+	}
+
+	private func review(_ manager: SBJAssistantViewModel<SystemStatus>) -> some View {
+		VStack(alignment: .leading, spacing: 0) {
+			if let report = host.report() {
 				Text("Current system targets: " + report.status.stopTargets.joined(separator: ", "))
 					.font(.caption)
 			}
 			SBJAssistantMutationReviewView(viewModel: manager)
-			transcript(manager)
-			SBJAssistantAvailabilityView(viewModel: manager)
-			SBJAssistantComposer(viewModel: manager)
 		}
-		.frame(maxWidth: 820)
 	}
 
 	/// Only the AI transcript is resizable; the composer remains at the bottom.
@@ -150,12 +175,16 @@ struct SystemAIBar: View {
 	private func transcript(_ manager: SBJAssistantViewModel<SystemStatus>) -> some View {
 		#if os(macOS)
 		SBJAssistantTranscriptView(viewModel: manager)
-			.frame(minHeight: minimumTranscriptHeight, idealHeight: max(minimumTranscriptHeight, CGFloat(transcriptHeight)), maxHeight: .infinity)
+			.frame(
+				minHeight: minimumTranscriptHeight,
+				idealHeight: max(minimumTranscriptHeight, CGFloat(transcriptHeight)),
+				maxHeight: .infinity
+			)
 			.clipped()
 			.onGeometryChange(for: CGFloat.self) { proxy in
 				proxy.size.height
 			} action: { height in
-				guard height >= minimumTranscriptHeight, height.isFinite else { return }
+				guard manager.pendingReview == nil, height >= minimumTranscriptHeight, height.isFinite else { return }
 				if abs(Double(height) - transcriptHeight) >= 1 {
 					transcriptHeight = Double(height)
 				}

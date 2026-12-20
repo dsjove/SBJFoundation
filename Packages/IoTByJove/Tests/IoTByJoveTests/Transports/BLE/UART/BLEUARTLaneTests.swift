@@ -45,6 +45,33 @@ final class BLEUARTLaneTests: XCTestCase {
 		XCTAssertEqual(results, [.timedOut, .response(Data([22]))])
 	}
 
+	func testSeparateSubmissionAndResponseDeadlines() async {
+		let input = AsyncStream<BLECentralInput>.makeStream()
+		let replies = AsyncStream<BLEUARTResult>.makeStream()
+		let key = BLEUARTKey(session: BLESessionID(peripheral: UUID()), feedback: BLEAddress(rx))
+		let lane = BLEUARTLane(key: key, input: input.continuation)
+		let owner = UUID()
+		var first = request(1, owner: owner, results: replies.continuation)
+		first.submissionTimeout = .seconds(60)
+		var second = request(2, owner: owner, results: replies.continuation)
+		second.submissionTimeout = .seconds(60)
+		XCTAssertEqual(lane.advance(.enqueue(first)), first.write)
+		XCTAssertNil(lane.advance(.enqueue(second)))
+		lane.markSubmitted(first.write.id)
+		// A previously queued submission deadline cannot end an admitted write.
+		XCTAssertNil(lane.advance(.submissionDeadline(first.write.id)))
+		XCTAssertEqual(lane.advance(.feedback(Data([0]))), second.write)
+		// This successor never reaches CoreBluetooth.
+		XCTAssertNil(lane.advance(.submissionDeadline(second.write.id)))
+		XCTAssertNil(lane.advance(.drained(second.write.id)))
+		XCTAssertTrue(lane.idle)
+		lane.close()
+		replies.continuation.finish()
+		var outcomes: [BLEUARTOutcome] = []
+		for await result in replies.stream { outcomes.append(result.outcome) }
+		XCTAssertEqual(outcomes, [.response(Data([0])), .writeFailed(.submissionTimedOut)])
+	}
+
 	func testCancellationAndAdmissionLimitPreserveFIFO() async {
 		let input = AsyncStream<BLECentralInput>.makeStream()
 		let replies = AsyncStream<BLEUARTResult>.makeStream()

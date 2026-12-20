@@ -111,6 +111,8 @@ The communication audit inspector has a fixed header with icon-only Share, reset
 
 ## Message editor
 
+Hosts embedding the reusable composer in a compact pane can supply its vertical padding through the optional `SBJAssistantComposer` initializer argument. Omitting it retains standard platform padding; horizontal padding remains unchanged.
+
 `SBJAssistantPromptField` adapts the shared vocabulary editor to the manager's existing `draft` binding. The inline editor has a fixed visible height (one or two lines, not a limit on draft content). Its expansion button opens an ordinary multiline sheet using the same binding. Done closes the sheet without sending. No message field is compiled on watchOS or tvOS; their underlying assistant infrastructure remains available.
 
 `SBJAssistantDictationControls` is also available as an independent presentation component on the supported editor platforms. It is supplied to the expanded editor as client-supplied leading toolbar content with icon-only dictation actions. It starts dictation even when the draft is nonempty, appends recognition to the draft, and offers finish or cancel according to `dictationState`. Cancel, failure and sheet dismissal preserve existing text; dismissal cancels unfinished recognition. No audio dependency or assistant-specific semantics enter SBJUIVocabulary.
