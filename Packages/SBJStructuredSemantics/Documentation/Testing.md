@@ -1,6 +1,6 @@
 # Testing
 
-Run `swift test` from this package using Swift 6.4 and the sibling packages. The catalog and method suites use SBJStructure's canonical recipe and existing structural edge fixtures. Path tests cover exact navigation, grouped ownership, duplicate names, weighting, case folding, resource limits and runtime state. Value tests cover typed operands, precision and bounded evidence. Nomenclature and macro integration tests reside with their respective defining packages. Tests of caller-specific interaction and transaction policies belong with their defining packages.
+Run `swift test` from this package using Swift 6.4 and the sibling packages. The catalog and method suites use SBJStructure's canonical recipe and existing structural edge fixtures. Path tests cover exact navigation, grouped ownership, duplicate names, weighting, case folding, optional root prefix removal, resource limits and runtime state. Value tests cover typed operands, precision and bounded evidence. Nomenclature and macro integration tests reside with their respective defining packages. Tests of caller-specific interaction and transaction policies belong with their defining packages.
 
 The existing focused method-dispatch fixtures cover generic receivers, overload exclusions and immutable nested receivers not supplied by the shared samples. Prefer the shared recipe and edge types for all equivalent coverage.
 

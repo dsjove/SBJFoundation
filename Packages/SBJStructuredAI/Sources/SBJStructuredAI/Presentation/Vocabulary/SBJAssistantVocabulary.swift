@@ -69,6 +69,15 @@ public enum SBJAssistantNomenclature: SBJNomenclatureSet {
         "shareTranscript": .init(title: "Share transcript", summary: "Share the displayed conversation.", symbol: .system("square.and.arrow.up")),
         "retry": .init(title: "Retry", symbol: .system("arrow.clockwise")),
         "thinking": .init(title: "Thinking…"),
+		"gettingReady": .init(title: "Getting ready…"),
+        "resolving": .init(title: "Finding information…"),
+        "describing": .init(title: "Exploring details…"),
+        "reading": .init(title: "Retrieving information…"),
+        "preparingChange": .init(title: "Preparing changes…"),
+        "returningEvidence": .init(title: "Processing information…"),
+        "waitingForModel": .init(title: "Considering results…"),
+        "responding": .init(title: "Responding…"),
+        "finishingResponse": .init(title: "Finishing response…"),
         "speakerUser": .init(title: "You"),
         "speakerError": .init(title: "Assistant error", symbol: .system("exclamationmark.circle")),
         "speakerAssistant": .init(title: "Assistant"),
@@ -99,6 +108,21 @@ public struct SBJAssistantVocabulary: Sendable, Equatable {
                             children: override.children)
         }
     }
+
+	public func progress(_ phase: SBJAssistantProgress?) -> SBJNomenclature {
+		switch phase {
+		case .preparingModel, .preparingContext, .preparingSession: self.gettingReady
+		case .resolving: self.resolving
+		case .describing: self.describing
+		case .reading: self.reading
+		case .preparingChange: self.preparingChange
+		case .returningEvidence: self.returningEvidence
+		case .waitingForModel: self.waitingForModel
+		case .responding: self.responding
+		case .finishingResponse: self.finishingResponse
+		case .thinking, nil: self.thinking
+		}
+	}
 
     public subscript(dynamicMember key: String) -> SBJNomenclature {
         guard let entry = entries[key] else { preconditionFailure("Unknown assistant nomenclature key: \(key)") }

@@ -70,7 +70,7 @@ public struct SBJAssistantTranscriptView<Root>: View {
                         Text(viewModel.vocabulary.provisionalResponse.title).font(.caption).foregroundStyle(.secondary)
                     }
                     if !isSearching && viewModel.isResponding {
-                        HStack { ProgressView().controlSize(.small); Text(viewModel.vocabulary.thinking.title).foregroundStyle(.secondary) }
+                        HStack { ProgressView().controlSize(.small); Text(viewModel.progressTitle).foregroundStyle(.secondary) }
                     }
                     Color.clear.frame(height: 1).id("conversation-end")
                 }

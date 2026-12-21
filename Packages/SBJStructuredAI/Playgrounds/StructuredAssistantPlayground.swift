@@ -11,7 +11,7 @@ import SBJStructuredSemantics
 @MainActor
 private struct StructuredAssistantPlayground: View {
     private enum Access: String, CaseIterable, Identifiable {
-        case typeOnly, readOnly, calculations, reviewMutations, automaticMutations, reviewCommands, automaticCommands
+        case typeOnly, resolution, readOnly, reviewMutations, automaticMutations
         var id: Self { self }
     }
     private enum Communication: String, CaseIterable, Identifiable {
@@ -43,12 +43,11 @@ private struct StructuredAssistantPlayground: View {
     @Observable fileprivate final class LiveDocument {
         var content = SBJStructureSampleModel()
         var revision = 1
-        var simulatedPrints = 0
     }
     @State private var document = LiveDocument()
-    @State private var access: Access = .calculations
+    @State private var access: Access = .resolution
     @State private var communication: Communication = .autonomous
-    @State private var breadth: Breadth = .automatic
+    @State private var breadth: Breadth = .dataDefinition
     @State private var meaning: Meaning = .essential
     @State private var depth = 1
     @State private var anchors = false
@@ -58,7 +57,7 @@ private struct StructuredAssistantPlayground: View {
     @State private var definitionStructural = false
     @State private var viewModel: SBJAssistantViewModel<SBJStructureSampleModel>?
     @State private var showingAudit = false
-    private let examples = ["How many servings does this recipe make?", "What ingredients do I need?", "Do I have enough olive oil in my pantry?", "How long would it take to prepare three batches?", "Scale the recipe to eight servings.", "Add the tag Family.", "Print two copies of the recipe."]
+    private let examples = ["Resolve the path for recipe servings.", "Resolve the path for an ingredient quantity.", "Find all paths with the key Name.", "Describe the ingredient collection."]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -98,7 +97,7 @@ private struct StructuredAssistantPlayground: View {
                     document.revision += 1
                     viewModel.synchronize()
                 }
-                Text("Live servings: \(document.content.servings) · revision \(document.revision) · simulated printed copies: \(document.simulatedPrints)")
+                Text("Live servings: \(document.content.servings) · revision \(document.revision)")
                 metrics(for: viewModel.assistant.audit())
                 Divider()
                 VStack(spacing: 0) {
@@ -141,23 +140,9 @@ private struct StructuredAssistantPlayground: View {
         else {
             let live = LiveDocument()
             document = live
-            let allowCalculations = access != .readOnly
             let editable = access == .reviewMutations || access == .automaticMutations
-            let commandEnabled = access == .reviewCommands || access == .automaticCommands
-            let commandReview = access == .reviewCommands
-            let commandHandler: SBJAICommandHandler? = commandEnabled ? .init(
-                resolve: { _ in .init(id: "sample-printer", title: "Simulated recipe printer") },
-                validate: { request in
-                    let copies = try JSONDecoder().decode([Int].self, from: request.selection.arguments)
-                    guard copies.count == 1, (1...5).contains(copies[0]) else { throw SBJAIError.unexpectedModelOutput }
-                }, authorize: { _ in true }, dispatch: { request, completion in
-                    guard let copies = try? JSONDecoder().decode([Int].self, from: request.selection.arguments),
-                          copies.count == 1, (1...5).contains(copies[0]) else { completion(.notExecuted("Invalid copy count")); return }
-                    live.simulatedPrints += copies[0]
-                    completion(.executed("Simulated \(copies[0]) printed copies; no physical printer contacted."))
-                }, requiresReview: { _ in commandReview }) : nil
             let policy: SBJStructuralMutationAuthorization = access == .automaticMutations ? .automatic : .review
-            if access == .readOnly {
+            if access == .readOnly || access == .resolution {
                 host = .init(read: { .init(id: "shared-recipe", revision: live.revision, content: live.content) })
             } else {
                 let commit: SBJAIHost<SBJStructureSampleModel>.Commit?
@@ -173,15 +158,14 @@ private struct StructuredAssistantPlayground: View {
                 host = .init(read: { .init(id: "shared-recipe", revision: live.revision, content: live.content,
                                            isolation: .valueSemantic, allowsEditing: editable) },
                              commit: commit,
-                             authorizeMethod: { _, effect in (allowCalculations && effect == .calculation) || (editable && effect == .documentMutation) || (commandEnabled && effect == .externalCommand) },
-                             commands: commandHandler,
                              mutationAuthorization: { _ in editable ? policy : .prohibited })
             }
         }
         let vocabulary = SBJDataDefinitionOptions(aliases: definitionAliases, summary: definitionSummary, description: definitionDescription, structural: definitionStructural)
         let disclosure = breadth.policy(depth: depth, vocabulary: vocabulary, nomenclature: meaning.policy)
+        let scope: SBJAIToolScope = access == .typeOnly || access == .resolution ? .resolution : access == .readOnly ? .readOnly : .full
         let configuration = SBJAIConfiguration(communication: communication.policy,
-                                               knowledgeIntegration: .init(initialDisclosure: disclosure), encoding: .yaml(anchors: anchors))
+                                               knowledgeIntegration: .init(initialDisclosure: disclosure), encoding: .yaml(anchors: anchors), toolScope: scope)
         viewModel = .init(assistant: .init(host: host, configuration: configuration),
                           options: .init(hasSpeechToggle: true, hasMicrophoneToggle: true, hasDiagnostics: true, hasShareDialog: true, hasFeedbackDialog: true, hasResetButton: true))
         showingAudit = false

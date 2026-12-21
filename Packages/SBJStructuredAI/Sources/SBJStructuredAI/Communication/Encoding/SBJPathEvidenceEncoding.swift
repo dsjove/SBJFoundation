@@ -37,6 +37,9 @@ extension SBJPathResponse {
     /// Provider-independent evidence tree; the structural encoder owns YAML
     /// representation and transport bounds. No IDs, implicit wildcards or
     /// stringified structural types enter the model-facing response.
+	/// Keep completion, grouping and unmatched evidence intact if evaluating a
+	/// different Apple PromptRepresentable output. Representation changes should
+	/// not silently alter semantic evidence or invent a final model answer.
     var encodingNode: SBJEncodingNode {
         switch self {
         case .resolve(let result):

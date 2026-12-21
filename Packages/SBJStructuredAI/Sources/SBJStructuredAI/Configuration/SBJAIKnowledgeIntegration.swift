@@ -7,7 +7,7 @@ public struct SBJAIKnowledgeIntegration: Sendable, Equatable {
     public enum InitialDisclosure: Sendable, Equatable {
         /// Prefer vocabulary; use on-demand discovery when resources require it.
         case vocabularyPreferred(options: SBJDataDefinitionOptions = .init())
-        /// Require this vocabulary projection; report a limit rather than downgrade.
+        /// Select vocabulary without automatic substitution if it cannot fit.
         case vocabulary(options: SBJDataDefinitionOptions = .init())
         /// Learn declared meaning and relationships on demand.
         case discovery
@@ -21,12 +21,14 @@ public struct SBJAIKnowledgeIntegration: Sendable, Equatable {
 
     public let initialDisclosure: InitialDisclosure
 
-    public init(initialDisclosure: InitialDisclosure = .vocabularyPreferred()) {
+    /// Default for Apple on-device inference with a large SBJStructure domain.
+    /// Other applications or providers may select any supported disclosure policy.
+    public init(initialDisclosure: InitialDisclosure = .vocabulary()) {
         self.initialDisclosure = initialDisclosure
     }
 }
 
-// Internal compatibility with the concrete projection/resource contract. These
+// Internal mapping to the concrete projection/resource contract. These
 // are derived from the single public selection, not separate policy inputs.
 extension SBJAIKnowledgeIntegration {
     var schema: SBJAIInitialSchema {

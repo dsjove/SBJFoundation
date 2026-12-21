@@ -8,8 +8,7 @@ import Testing
 @MainActor
 struct SBJNativeGuidedDecisionTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-    @Test func defaultCommunicationUsesCapabilityScopedNativeTools() throws {
-        #expect(SBJAIConfiguration().communication == .autonomous)
+    @Test func capabilityScopedNativeTools() throws {
         let definitions = [SBJPathTool.describe, .resolve, .read].map(\.definition)
         let tools = try SBJNativeTools(definitions: definitions, relay: SBJNativeToolRelay())
         #expect(tools.map { $0.name } == definitions.map(\.name))
@@ -37,12 +36,20 @@ struct SBJNativeGuidedDecisionTests {
         guard case .text(let text) = response else { Issue.record("Expected a User response"); return }
         #expect(text == "Hello!")
         let output = try decision.output(GeneratedContent(json: #"{"describe":{"path":[]}}"#))
-        guard case .toolCalls(let calls, let accompanyingText) = output else { Issue.record("Expected a structural request"); return }
+        guard case .toolCalls(let calls) = output else { Issue.record("Expected a structural request"); return }
         let call = try #require(calls.first)
         #expect(calls.count == 1)
-        #expect(accompanyingText == nil)
         #expect(call.name == "describe")
         #expect(try SBJPathTool.describe.request(arguments: call.arguments) == .describe(path: .init(keys: [])))
+    }
+
+    @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+    @Test func semanticArgumentValidationBelongsToSharedDispatcher() throws {
+        let decision = try SBJNativeGuidedDecision(definitions: [SBJPathTool.describe.definition])
+        let result = try decision.output(GeneratedContent(json: #"{"describe":{"path":[{"ordinal":0}]}}"#))
+        guard case .toolCalls(let calls) = result else { Issue.record("Expected typed request"); return }
+        let call = try #require(calls.first)
+        #expect(throws: (any Error).self) { try SBJPathTool.describe.request(arguments: call.arguments) }
     }
 
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
@@ -50,7 +57,6 @@ struct SBJNativeGuidedDecisionTests {
         let decision = try SBJNativeGuidedDecision(definitions: [SBJPathTool.describe.definition])
         for json in [#"{"response":"Hello!","describe":{"path":[]}}"#,
                      #"{"read":{"path":[]}}"#,
-                     #"{"describe":{"path":[{"ordinal":0}]}}"#,
                      #"{"response":" "}"#,
                      #"{}"#] {
             #expect(throws: (any Error).self) { try decision.output(GeneratedContent(json: json)) }

@@ -8,10 +8,13 @@ final class ControlledProvider: SBJAIProvider {
     var structuralToolsEnabled = false
     var supportsStructuralTools: Bool { structuralToolsEnabled }
     var responseScript: (@MainActor (Int, Int, SBJAIModelInput) throws -> SBJAIModelOutput)?
+    var callbackScript: (@MainActor (SBJAIModelInput, SBJAIExecuteTool) async throws -> SBJAIModelOutput)?
+    var suspendAfterCallback = false
     var measuredRegistrationTokens: Int?
     var measuredTextTokens: Int?
     private(set) var registrationMeasurements = 0
-    func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration) async throws -> Int? {
+    func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration,
+                           observe: @MainActor (SBJAIRegistrationObservation) -> Void) async throws -> Int? {
         registrationMeasurements += 1
         return measuredRegistrationTokens
     }
@@ -36,8 +39,10 @@ final class ControlledProvider: SBJAIProvider {
     func contextCapacity() async throws -> Int? { 4096 }
     func tokenCount(for content: String) async throws -> Int? { measuredTextTokens }
     func makeSession(configuration: SBJAIProviderSessionConfiguration) async throws -> any SBJAIProviderSession {
-        let session = ControlledSession(instructions: configuration.instructions)
+        let session = ControlledSession(instructions: configuration.instructions, streamsResponses: configuration.streamsResponses)
         configureScript(session)
+        session.callbackScript = callbackScript
+        session.suspendAfterCallback = suspendAfterCallback
         configurations.append(configuration)
         sessions.append(session)
         return session
@@ -47,41 +52,48 @@ final class ControlledProvider: SBJAIProvider {
         if let responseScript { session.responseScript = { exchange, input in try responseScript(index, exchange, input) } }
     }
     private(set) var configurations: [SBJAIProviderSessionConfiguration] = []
-    func makeSession(instructions: String) async throws -> any SBJAIProviderSession {
-        let session = ControlledSession(instructions: instructions)
-        configureScript(session)
-        sessions.append(session)
-        return session
-    }
+
 }
 
 @MainActor
 final class ControlledSession: SBJAIProviderSession {
     let instructions: String
+	private let streamsResponses: Bool
     private(set) var prewarms = 0
     private(set) var exchanges = 0
     private(set) var inputs: [SBJAIModelInput] = []
     var provisionalSnapshot: String?
+    var callbackScript: (@MainActor (SBJAIModelInput, SBJAIExecuteTool) async throws -> SBJAIModelOutput)?
+    var suspendAfterCallback = false
     var suspendResponse = false
     var failResponse = false
     var responseScript: (@MainActor (Int, SBJAIModelInput) throws -> SBJAIModelOutput)?
     private var responseWaiter: CheckedContinuation<Void, Never>?
     var isResponding: Bool { responseWaiter != nil }
 
-    init(instructions: String) { self.instructions = instructions }
+	init(instructions: String, streamsResponses: Bool) {
+		self.instructions = instructions
+		self.streamsResponses = streamsResponses
+	}
     func prewarm() async throws { prewarms += 1 }
-    func respond(to input: SBJAIModelInput) async throws -> SBJAIModelOutput {
+    func respond(to input: SBJAIModelInput, observe: @escaping @MainActor (SBJAIProviderObservation) -> Void,
+                 executeTool: @escaping SBJAIExecuteTool) async throws -> SBJAIModelOutput {
         inputs.append(input)
         exchanges += 1
+        if streamsResponses, let provisionalSnapshot { observe(.provisionalText(provisionalSnapshot)) }
+        observe(.submittedPayload("Controlled adapter: \(String(reflecting: input.messages))"))
+        observe(.resourceMeasurement(name: "controlledBeforeResponse", value: 123))
+        let output: SBJAIModelOutput
         if suspendResponse { await withCheckedContinuation { responseWaiter = $0 } }
         if failResponse { throw ControlledProvider.Failure.response }
-        if let responseScript { return try responseScript(exchanges, input) }
-        return .text("Response \(exchanges)")
-    }
-    func respond(to input: SBJAIModelInput, observe: @MainActor (SBJAIProviderObservation) -> Void) async throws -> SBJAIModelOutput {
-        if let provisionalSnapshot { observe(.provisionalText(provisionalSnapshot)) }
-        observe(.submittedPayload("Controlled adapter: \(String(reflecting: input.messages))"))
-        let output = try await respond(to: input)
+        if let callbackScript {
+            observe(.lifecycle("Controlled tool callback entered."))
+            output = try await callbackScript(input, executeTool)
+            observe(.lifecycle("Controlled tool callback returned."))
+            if suspendAfterCallback { await withCheckedContinuation { responseWaiter = $0 } }
+        }
+        else if let responseScript { output = try responseScript(exchanges, input) }
+        else { output = .text("Response \(exchanges)") }
         if case .text(let text) = output { observe(.receivedPayload(text)) }
         observe(.resourceMeasurement(name: "controlledTokenCount", value: nil))
         return output

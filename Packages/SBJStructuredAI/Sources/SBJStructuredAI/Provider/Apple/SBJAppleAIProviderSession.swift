@@ -13,12 +13,23 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
     // The decision schema is immutable for this native session. Keep constrained
     // decoding on every exchange without adding its prompt text repeatedly.
     private var hasSubmittedGuidedSchema = false
-    private let registeredToolNames: [String]
-    private var structural: Bool { guided || !registeredToolNames.isEmpty }
+	private let streamsResponses: Bool
+    private let maximumResponseTokens: Int
+    private let maximumGuidedCorrectionAttempts: Int
 
-    init(native: LanguageModelSession, model: any LanguageModel, relay: SBJNativeToolRelay, decision: SBJNativeGuidedDecision?, registeredToolNames: [String]) {
+	init(
+		native: LanguageModelSession,
+		model: any LanguageModel,
+		relay: SBJNativeToolRelay,
+		decision: SBJNativeGuidedDecision?,
+		streamsResponses: Bool,
+		maximumResponseTokens: Int,
+		maximumGuidedCorrectionAttempts: Int
+	) {
         self.native = native; self.model = model; self.relay = relay; self.decision = decision
-        self.registeredToolNames = registeredToolNames
+		self.streamsResponses = streamsResponses
+        self.maximumResponseTokens = maximumResponseTokens
+        self.maximumGuidedCorrectionAttempts = maximumGuidedCorrectionAttempts
     }
 
     func prewarm() async throws {
@@ -31,46 +42,60 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
         return try await system.tokenCount(for: native.transcript)
     }
 
-    func respond(to input: SBJAIModelInput) async throws -> SBJAIModelOutput {
-        try await respond(to: input, observe: { _ in })
-    }
-
-    func respond(to input: SBJAIModelInput, observe: @MainActor (SBJAIProviderObservation) -> Void) async throws -> SBJAIModelOutput {
-        try await respond(to: input, observe: observe, executeTool: { _ in throw SBJAIError.unsupportedModelInput })
-    }
-
-    func respond(to input: SBJAIModelInput, observe: @MainActor (SBJAIProviderObservation) -> Void,
+    func respond(to input: SBJAIModelInput, observe: @escaping @MainActor (SBJAIProviderObservation) -> Void,
                  executeTool: @escaping SBJAIExecuteTool) async throws -> SBJAIModelOutput {
-        guard input.tools.isEmpty, input.responseSchema == nil, !input.messages.isEmpty else { throw SBJAIError.unsupportedModelInput }
+        guard !input.messages.isEmpty else { throw SBJAIError.unsupportedModelInput }
         let promptParts = try render(input.messages)
         let prompt = promptParts.joined()
         try Task.checkCancellation()
-        let activation = relay.begin(executeTool)
+        let activation = relay.begin(executeTool, observe: observe)
         defer { relay.end(activation) }
+		// Native autonomous generation uses Apple's default tool-calling mode.
+		// GenerationOptions and dynamic profiles in SDK 27 also support
+		// explicit tool modes; required mode needs an exit condition and is
+		// inappropriate as a global conversational default. Evaluate any
+		// orchestration change against actual tool trajectories. Our response
+		// length option does not replace bridge callback and watchdog bounds.
+		// https://developer.apple.com/videos/play/wwdc2026/242/
         var options = GenerationOptions()
-        if structural { options.maximumResponseTokens = 768 }
+        options.maximumResponseTokens = maximumResponseTokens
         do {
             if let decision {
                 // Retry only malformed decisions, before any tool is dispatched.
                 // Never replay a user turn or an already executed operation.
                 var request = prompt
                 var requestParts = promptParts
-                for attempt in 0..<3 {
+                for attempt in 0...maximumGuidedCorrectionAttempts {
                     let includeSchema = !hasSubmittedGuidedSchema
                     observe(.submittedPrompt(parts: requestParts, guidedSchemaIncluded: includeSchema))
                     try await recordInputResources(request, observe: observe)
-                    let stream = native.streamResponse(to: request, schema: decision.schema, options: options,
-                                                       contextOptions: .init(includeSchemaInPrompt: includeSchema))
-                    var previous: String?
-                    for try await snapshot in stream {
-                        try Task.checkCancellation()
-                        let visible = try? snapshot.content.value(String.self, forProperty: "response")
-                        if visible != previous {
-                            observe(.provisionalText(visible ?? ""))
-                            previous = visible
-                        }
-                    }
-                    let response = try await stream.collect()
+                    observe(.progress(input.isToolContinuation ? .waitingForModel : .thinking))
+					let response: LanguageModelSession.Response<GeneratedContent>
+					if streamsResponses {
+						observe(.lifecycle("Starting native guided streaming inference."))
+						let stream = native.streamResponse(to: request, schema: decision.schema, options: options,
+						                                   contextOptions: .init(includeSchemaInPrompt: includeSchema))
+						var previous: String?
+						var receivedSnapshot = false
+						for try await snapshot in stream {
+							if !receivedSnapshot { observe(.lifecycle("First native guided snapshot.")); receivedSnapshot = true }
+							try Task.checkCancellation()
+							let visible = try? snapshot.content.value(String.self, forProperty: "response")
+							if visible != previous {
+								observe(.provisionalText(visible ?? ""))
+								previous = visible
+							}
+						}
+						observe(.progress(.finishingResponse))
+						observe(.lifecycle("Native guided stream ended; collecting response."))
+						response = try await stream.collect()
+					} else {
+						observe(.lifecycle("Starting native guided non-streaming inference."))
+						response = try await native.respond(to: request, schema: decision.schema, options: options,
+						                                    contextOptions: .init(includeSchemaInPrompt: includeSchema))
+						observe(.progress(.finishingResponse))
+					}
+                    observe(.lifecycle("Native guided response collected."))
                     hasSubmittedGuidedSchema = true
                     observe(.receivedPayload(response.content.jsonString))
                     observe(.resourceMeasurement(name: "nativeInputTokens", value: response.usage.input.totalTokenCount))
@@ -79,7 +104,7 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
                     do { return try decision.output(response.content) }
                     catch {
                         observe(.provisionalText(""))
-                        guard attempt < 2 else { throw SBJAIError.unexpectedModelOutput }
+                        guard attempt < maximumGuidedCorrectionAttempts else { throw SBJAIError.unexpectedModelOutput }
                         request = "The previous decision was invalid. No operation was executed for that decision. Continue the current User request: choose exactly one response or one available operation with its required typed arguments."
                         requestParts = [request]
                     }
@@ -88,12 +113,30 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
             }
             observe(.submittedPrompt(parts: promptParts, guidedSchemaIncluded: nil))
             try await recordInputResources(prompt, observe: observe)
-            let stream = native.streamResponse(to: prompt, options: options)
-            for try await snapshot in stream {
-                try Task.checkCancellation()
-                observe(.provisionalText(snapshot.content))
-            }
-            let response = try await stream.collect()
+            observe(.progress(.thinking))
+			let response: LanguageModelSession.Response<String>
+			if streamsResponses {
+				observe(.lifecycle("Starting native autonomous streaming inference."))
+				let stream = native.streamResponse(to: prompt, options: options)
+				var receivedSnapshot = false
+				for try await snapshot in stream {
+					if !receivedSnapshot { observe(.lifecycle("First native autonomous snapshot.")); receivedSnapshot = true }
+					try Task.checkCancellation()
+					observe(.provisionalText(snapshot.content))
+				}
+				observe(.progress(.finishingResponse))
+				observe(.lifecycle("Native autonomous stream ended; collecting response."))
+				response = try await stream.collect()
+			} else {
+				observe(.lifecycle("Starting native autonomous non-streaming inference."))
+				response = try await native.respond(to: prompt, options: options)
+				observe(.progress(.finishingResponse))
+			}
+			// The callback-return audit and a collected model response are
+			// different observations. For diagnosis compare Apple's transcript
+			// call/output/response entries; errors may roll back their history.
+			// https://developer.apple.com/documentation/foundationmodels/inspecting-session-transcripts-and-reporting-model-feedback
+            observe(.lifecycle("Native autonomous response collected."))
             observe(.receivedPayload(response.content))
             observe(.resourceMeasurement(name: "nativeInputTokens", value: response.usage.input.totalTokenCount))
             observe(.resourceMeasurement(name: "nativeOutputTokens", value: response.usage.output.totalTokenCount))
@@ -113,9 +156,12 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
     }
 
     private func recordInputResources(_ prompt: String, observe: @MainActor (SBJAIProviderObservation) -> Void) async throws {
+        observe(.progress(.preparingContext))
+        observe(.lifecycle("Measuring native rendered prompt."))
         let promptCount = try? await model.tokenCount(for: prompt)
         try Task.checkCancellation()
         observe(.resourceMeasurement(name: "nativeRenderedPromptTokens", value: promptCount))
+        observe(.lifecycle("Measuring native transcript before inference."))
         let occupancy = try? await contextTokens()
         try Task.checkCancellation()
         observe(.resourceMeasurement(name: "nativeTranscriptTokensBeforeInference", value: occupancy))
@@ -127,7 +173,7 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
             var parts: [String] = []
             for message in messages {
                 if case .toolResult(let id, let content) = message {
-                    parts.append("Information Source result for call \(id) (data):\n")
+                    parts.append("Tool result for call \(id) (data):\n")
                     parts.append(content)
                     parts.append("\n\n")
                 }

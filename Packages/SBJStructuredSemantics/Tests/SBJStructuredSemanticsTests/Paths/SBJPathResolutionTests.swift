@@ -38,6 +38,33 @@ struct SBJPathResolutionTests {
         #expect(backward.unrecognizedKeys.isEmpty)
     }
 
+    @Test func leadingRootTitleIsOptionalOrientationAndDoesNotAffectRanking() throws {
+        var recipe = SBJStructureSampleModel()
+        let root = try title([])
+        let ingredients = try title([.property("ingredients")])
+        let quantity = try title([.property("ingredients"), .member, .property("quantity")])
+        let relative = [ingredients, recipe.ingredients[0].name, quantity]
+        let plain = try resolve(relative, in: recipe)
+        let qualified = try resolve(["  " + root.uppercased() + "  "] + relative, in: recipe)
+        #expect(qualified.candidates.map(\.path) == plain.candidates.map(\.path))
+        #expect(qualified.candidates.map(\.weight) == plain.candidates.map(\.weight))
+        #expect(qualified.candidates.first?.unmatchedKeys.isEmpty == true)
+        #expect(qualified.unrecognizedKeys.isEmpty)
+        let rootOnly = try resolve([root], in: recipe)
+        #expect(rootOnly.candidates.count == 1)
+        #expect(rootOnly.candidates.first?.containsResolvedPath(.init(keys: [])) == true)
+        let unknown = try resolve([root, "not a structural key"], in: recipe)
+        #expect(unknown.candidates.isEmpty)
+        #expect(unknown.unrecognizedKeys == ["not a structural key"])
+
+        // The same literal later in the request can name a real member.
+        recipe.substitutions = [root: "value"]
+        let substitutions = try title([.property("substitutions")])
+        let namedMember = try resolve([root, substitutions, root], in: recipe)
+        #expect(namedMember.candidates.first?.containsResolvedPath(.init(keys: [substitutions, root])) == true)
+        #expect(namedMember.candidates.first?.unmatchedKeys.isEmpty == true)
+    }
+
     @Test func collectionAlternativesShareTheCompletePrefixAndSuffix() throws {
         let recipe = SBJStructureSampleModel()
         let ingredients = try title([.property("ingredients")])

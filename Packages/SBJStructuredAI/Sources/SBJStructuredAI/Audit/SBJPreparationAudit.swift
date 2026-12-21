@@ -11,6 +11,7 @@ final class SBJPreparationAudit {
     }
     private var firstRegistration: RecordedSections?
     private var firstNativeRegistration: RecordedSections?
+    private var pendingNativeContents: [SBJAuditContent] = []
     private let sink: @MainActor (SBJAIAudit.Event.Kind, String, [SBJAuditContent]) -> UUID?
 
     init(sink: @escaping @MainActor (SBJAIAudit.Event.Kind, String, [SBJAuditContent]) -> UUID?) { self.sink = sink }
@@ -31,6 +32,7 @@ final class SBJPreparationAudit {
     /// Flush at a stage boundary, including failure exits. Keep the existing
     /// audit event format; each payload contains one logical group of metrics.
     func flush(_ stage: String) {
+        flushNativeContents()
         guard !measurements.isEmpty else { return }
         let payload = stage + ":\n" + measurements.joined(separator: "\n")
         measurements.removeAll(keepingCapacity: true)
@@ -90,23 +92,25 @@ final class SBJPreparationAudit {
     }
 
     func measureRegistration(_ configuration: SBJAIProviderSessionConfiguration, model: SBJModelLifecycle) async throws -> Int? {
-        var contents: [SBJAuditContent] = []
-        defer {
-            if !contents.isEmpty {
-                let id = recordSections(summary: "Observed prepared native registration (not a created session)", contents: contents, baseline: firstNativeRegistration)
-                if firstNativeRegistration == nil, let id { firstNativeRegistration = .init(eventID: id, contents: contents) }
-            }
-        }
+        defer { flushNativeContents() }
         return try await measure("combinedRegistrationTokens") {
             try await model.sessionTokenCount(for: configuration, observe: { observation in
                 switch observation {
-                case .preparedPayload(let text): contents.append(.init(name: "", text: text))
-                case .preparedContent(let name, let text): contents.append(.init(name: name, text: text))
+                case .preparedPayload(let text): pendingNativeContents.append(.init(name: "", text: text))
+                case .preparedContent(let name, let text): pendingNativeContents.append(.init(name: name, text: text))
                 case .resourceMeasurement(let name, let value): metric(name, value.flatMap { $0 >= 0 ? $0 : nil })
                 case .measurementFailure(let name, let reason): record(.lifecycle, "Preparation measurement \(name) unavailable: \(reason)")
                 }
             })
         }
+    }
+
+    private func flushNativeContents() {
+        guard !pendingNativeContents.isEmpty else { return }
+        let contents = pendingNativeContents
+        pendingNativeContents.removeAll(keepingCapacity: true)
+        let id = recordSections(summary: "Observed prepared native registration (not a created session)", contents: contents, baseline: firstNativeRegistration)
+        if firstNativeRegistration == nil, let id { firstNativeRegistration = .init(eventID: id, contents: contents) }
     }
 
     func measureInstructions(_ instructions: SBJAIInstructions, model: SBJModelLifecycle) async throws {

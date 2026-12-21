@@ -12,6 +12,12 @@ struct SBJAssistantViewModelTests {
         throw SBJAIError.operationInProgress
     }
 
+	@Test func conversationSearchIsOptIn() {
+		#expect(!SBJAssistantViewOptions().hasSearch)
+		#expect(!SBJAssistantViewOptions(showsAudit: true).hasSearch)
+		#expect(SBJAssistantViewOptions(hasSearch: true).hasSearch)
+	}
+
     @Test func promptHistoryAndConversationFilter() async throws {
         let provider = ControlledProvider()
         let assistant = SBJAssistant<Void>(host: .init(read: { nil }), configuration: .init(model: .provider(provider)))
@@ -144,7 +150,7 @@ struct SBJAssistantViewModelTests {
     }
     @Test func provisionalTextIsNotACompletedMessageAndSynchronizeRejectsLateResponse() async throws {
         let provider = ControlledProvider()
-        let assistant = SBJAssistant<Void>(host: .init(), configuration: .init(model: .provider(provider)))
+        let assistant = SBJAssistant<Void>(host: .init(), configuration: .init(model: .provider(provider), streamsResponses: true))
         let manager = SBJAssistantViewModel(assistant: assistant)
         try await assistant.send("First")
         let original = try #require(provider.sessions.first)
@@ -155,9 +161,12 @@ struct SBJAssistantViewModelTests {
         defer { original.resumeResponse() }
         try await waitUntil { original.isResponding }
         #expect(manager.provisionalText == "Incomplete")
+        #expect(assistant.progress == .responding)
+        #expect(manager.progressTitle == manager.vocabulary.responding.title)
         #expect(!manager.exportTranscript().contains("Incomplete"))
         manager.synchronize()
         #expect(manager.provisionalText == nil)
+        #expect(assistant.progress == nil)
         original.resumeResponse()
         manager.draft = "Third"
         manager.send()
@@ -261,7 +270,7 @@ struct SBJAssistantViewModelTests {
         #expect(manager.displayText(for: failure) == "Application: " + failure.text)
         #expect(manager.exportTranscript().contains(manager.displayText(for: failure)))
         var iterator = stream.makeAsyncIterator()
-        // Initial availability, activity and provisional snapshots precede the turn.
+        // Initial availability, activity, progress and provisional snapshots precede the turn.
         var observedErrors: [UUID] = []
         var communicated = false
         while let event = await iterator.next() {

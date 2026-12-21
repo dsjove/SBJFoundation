@@ -9,6 +9,10 @@
   "defaultOptions": {
     "environmentVariableEntries": [
       {
+        "key": "SBJ_RUN_NATIVE_TOOL_PROBE",
+        "value": "0"
+      },
+      {
         "key": "SBJ_RUN_LIVE_CONVERSATION_TESTS",
         "value": "0"
       },

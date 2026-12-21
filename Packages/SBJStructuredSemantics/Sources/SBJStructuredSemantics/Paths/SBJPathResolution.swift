@@ -68,12 +68,20 @@ public struct SBJPathResolution {
         init(key: GroupKey, complete: Bool) { self.key = key; self.complete = complete }
     }
 
-    public func resolve(_ keys: [String]) throws(SBJPathFailure.Reason) -> SBJResolutionResult {
+    public func resolve(_ suppliedKeys: [String]) throws(SBJPathFailure.Reason) -> SBJResolutionResult {
         // A path request is a bounded sequence of literal keys, not arbitrary
         // text to tokenize. Keep recursive matching and traversal bounded.
-        guard keys.count <= 64, limits.visitedNodes > 0, limits.matchingWork > 0,
+        guard suppliedKeys.count <= 64, limits.visitedNodes > 0, limits.matchingWork > 0,
               limits.candidates > 0, limits.memberKeysPerCandidate > 0 else { throw .resourceLimit }
         let root = try navigation.root()
+        // An optional leading root title is orientation, not an ownership
+        // key. Remove only that occurrence before ranking relative paths.
+        let keys: [String]
+        if let first = suppliedKeys.first,
+           SBJPathMatcher.comparisonKey(first.trimmingCharacters(in: .whitespacesAndNewlines)) ==
+           SBJPathMatcher.comparisonKey(root.declaration.primaryName.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            keys = Array(suppliedKeys.dropFirst())
+        } else { keys = suppliedKeys }
         if keys.isEmpty {
             guard let candidate = try? SBJResolutionCandidate(path: [], weight: 1, unmatchedKeys: [], resolved: true, complete: true) else { throw .unavailable }
             return .init(candidates: [candidate], unrecognizedKeys: [], searchComplete: true)
@@ -92,7 +100,6 @@ public struct SBJPathResolution {
         var path: [String] = []
         var shape: [Slot] = []
         var memberKeys: [String] = []
-        let rootTitle = root.declaration.primaryName
         func record(_ match: SBJPathMatch, resolved: Bool, branchComplete: Bool) {
             let groupKey = GroupKey(shape: shape, match: match, resolved: resolved)
             let group: Group
@@ -108,17 +115,16 @@ public struct SBJPathResolution {
             guard !stopped else { return }
             guard remainingNodes > 0 else { stopped = true; complete = false; return }
             remainingNodes -= 1
-            let key = path.last ?? rootTitle
-            let folded = SBJPathMatcher.comparisonKey(key)
-            if requested.contains(folded) { recognized.insert(folded) }
+            let matchesEndpoint = path.last.map { requested.contains(SBJPathMatcher.comparisonKey($0)) } ?? false
+            if matchesEndpoint, let key = path.last { recognized.insert(SBJPathMatcher.comparisonKey(key)) }
             // End at a supplied key. An expanded member is also a useful
             // partial candidate when an ancestor matched but a key did not.
             // Do not generate every unrelated descendant of a matching node.
-            if requested.contains(folded) || member {
-                guard let match = matcher.match(path: [rootTitle] + path, remainingWork: &remainingMatching) else {
+            if matchesEndpoint || member {
+                guard let match = matcher.match(path: path, remainingWork: &remainingMatching) else {
                     stopped = true; complete = false; return
                 }
-                if match.matchedCount > 0 && (requested.contains(folded) || (member && !match.unmatchedIndices.isEmpty)) {
+                if match.matchedCount > 0 && (matchesEndpoint || (member && !match.unmatchedIndices.isEmpty)) {
                     record(match, resolved: resolved, branchComplete: branchComplete)
                 }
             }
@@ -147,7 +153,7 @@ public struct SBJPathResolution {
                     remainingNodes -= 1
                     complete = false
                     if requested.contains(folded) {
-                        if let match = matcher.match(path: [rootTitle] + path, remainingWork: &remainingMatching), match.matchedCount > 0 {
+                        if let match = matcher.match(path: path, remainingWork: &remainingMatching), match.matchedCount > 0 {
                             record(match, resolved: false, branchComplete: false)
                         } else { stopped = true }
                     }

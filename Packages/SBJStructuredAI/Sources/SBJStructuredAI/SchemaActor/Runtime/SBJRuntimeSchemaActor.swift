@@ -978,7 +978,7 @@ extension SBJRuntimeSchemaActor {
         performingEffect = true
         defer { performingEffect = false }
         // The shared coordinator owns isolation and invariant checking. This
-        // additional witness is only needed by the legacy compound-address
+        // additional witness is only needed by the internal compound-address
         // continuity rule and optional automatic-receipt evidence projection.
         var original: Root?
         let result = try await transaction.stage(expected: context.revision, authorizeOperation: authorizeOperation) { initialCandidate in

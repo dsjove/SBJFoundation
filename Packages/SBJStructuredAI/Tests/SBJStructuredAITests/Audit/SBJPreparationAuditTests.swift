@@ -56,19 +56,19 @@ struct SBJPreparationAuditTests {
             events.append((kind, index.render(summary, contents: contents, eventID: id)))
             return id
         })
-        let policy = SBJCommunicationResourcePolicy(capacity: 4096, promptTokens: 8)
+        let policy = SBJCommunicationResourcePolicy(capacity: 4096, promptTokens: 8, configuration: .init(responseReserveTokens: 768))
         let fits = audit.recordBudget(policy: policy, overhead: 4000, bytes: 2000, automatic: false, schema: nil)
         #expect(!fits)
         #expect(events.contains { $0.1.contains("reservedResponseTokens: 768") })
         #expect(events.contains { $0.1.contains("availableContextTokens: 0") })
         #expect(events.contains { $0.1.contains("initialTotalRequiredTokens: 4776") })
         #expect(events.contains { $0.0 == .disclosurePolicy && $0.1.contains("rejected") && $0.1.contains("registrationPlusInitialContext=4000") })
-        let unknown = SBJCommunicationResourcePolicy(capacity: nil, promptTokens: nil)
+        let unknown = SBJCommunicationResourcePolicy(capacity: nil, promptTokens: nil, configuration: .init())
         #expect(audit.recordBudget(policy: unknown, overhead: nil, bytes: 2000, automatic: false, schema: nil))
         #expect(events.contains { $0.1.contains("availableContextTokens: unknown") })
     }
 
-    @Test func legacyProviderRegistrationMeasurementRemainsSupported() async throws {
+    @Test func providerRegistrationMeasurementUsesCanonicalContract() async throws {
         let provider = ControlledProvider()
         provider.measuredRegistrationTokens = 912
         let model = SBJModelLifecycle(configuration: .init(model: .provider(provider)))
@@ -79,9 +79,9 @@ struct SBJPreparationAuditTests {
             events.append((kind, index.render(summary, contents: contents, eventID: id)))
             return id
         })
-        let instructions = SBJAIInstructions(context: .init(capabilities: [], domainInstructions: "", verbosity: .concise,
+        let instructions = SBJAIInstructions(context: .init(capabilities: [], domainInstructions: "", enablesNaturalConversation: true, verbosity: .concise,
             knowledgeGuidance: nil, encodingGuidance: nil, strategyGuidance: nil, examples: nil, dataDefinition: nil))
-        let registration = SBJAIProviderSessionConfiguration(instructions: instructions.text, tools: [])
+        let registration = SBJAIProviderSessionConfiguration(instructions: instructions.text, tools: [], communication: .autonomous, streamsResponses: true, maximumResponseTokens: 768, maximumGuidedCorrectionAttempts: 2)
         _ = audit.recordRegistration(registration, instructions: instructions, initialContext: nil)
         let count = try await audit.measureRegistration(registration, model: model)
         audit.flush("Native registration")

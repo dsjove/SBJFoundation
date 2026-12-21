@@ -1,60 +1,73 @@
 /// Instruction contribution for the canonical path contract. Native tool
 /// projections supply their own names and argument guides independently.
+/// Keep coordination here, not the parameter schema or purpose descriptions.
+/// Apple's prompt-design guidance favors focused tasks and a small number of
+/// useful examples; test the complete dialogue, not a single lucky response.
+/// https://developer.apple.com/videos/play/wwdc2025/248/
 struct SBJPathCommunicationInstructions {
-    static let revision = 8
-    struct Context {
-        let capabilities: SBJAIInstructions.Capabilities
-        let communication: SBJAICommunication
-        let tooling: SBJAIToolingStrategy
-        let domainInstructions: String
-        let verbosity: SBJAIVerbosity
-        let knowledgeGuidance: String?
-        let encodingGuidance: String?
-        let dataDefinition: String?
-        let includesExamples: Bool
-    }
+	static let revision = 14
+	struct Context {
+		let capabilities: SBJAIInstructions.Capabilities
+		let communication: SBJAICommunication
+		let tooling: SBJAIToolingStrategy
+		let domainInstructions: String
+		let enablesNaturalConversation: Bool
+		let verbosity: SBJAIVerbosity
+		let knowledgeGuidance: String?
+		let encodingGuidance: String?
+		let dataDefinition: String?
+		let includesExamples: Bool
+	}
 
-    private let context: Context
+	private let context: Context
 
-    init(context: Context) { self.context = context }
+	init(context: Context) { self.context = context }
 
-    var instructions: SBJAIInstructions {
-        let capabilities = context.capabilities.intersection([.staticDiscovery, .runtimeSelection, .runtimeReads, .mutations])
-        var guidance: [String] = []
-        if capabilities.contains(.staticDiscovery) {
-            guidance.append("For an application target, resolve its approximate explicit keys; refine ranked candidates using unmatched and unrecognized keys. A grouped candidate is not one address. In candidate paths, a list selects one key and a map selects one key followed by its dependent subpath. Describe a concrete resolved path to obtain declared meaning. An empty exact path denotes the root.")
-        }
-        if capabilities.contains(.staticDiscovery) {
-            guidance.append("Tool path components are objects containing exactly one key (literal string) or ordinal (one-based integer). Evidence displays literal strings and ordinal objects; convert each literal string to a key object. Never treat a grouped alternative as an exact path.")
-        }
-        if capabilities.contains(.runtimeSelection) || capabilities.contains(.runtimeReads) {
-            guidance.append("Use exact literal keys and one-based ordinal components; a numeric name is not an ordinal. Refresh stale evidence. An ordered collection read establishes immediate ordinal positions. Never silently substitute a different address.")
-        }
-        if capabilities.contains(.runtimeReads) {
-            guidance.append("Read actual information at an exact resolved path; static descriptions are not current values.")
-        }
-        if capabilities.contains(.mutations) {
-            guidance.append("Value operands use kind and value strings. null uses an empty value; bool uses true/false; date uses Unix seconds; data uses base64. Composite value strings are JSON: array=[operand], object=[{name,value}], dictionary=[{key,value}], enumeration={caseName,payload} where payload is an array of named operands. An omitted insertion value requests the declared default. Destination is an object with kind and an ordinal only for kind ordinal. For move, path identifies the collection and member identifies one immediate key or ordinal. For remove, supply the collection path and member to remove one member; omit member only to clear an entire collection or optional. Never split changes requiring atomicity across independent calls.")
-            switch context.tooling {
-            case .specialized: guidance.append("Each write, remove, insert or move call is its own transaction. A compound transaction is not available in this strategy; do not split an atomic request into separate commits.")
-            case .consolidated: guidance.append("Submit all related transformations in the operations array of transform; write, remove, insert and move are its operation discriminators.")
-            case .hybrid: guidance.append("Use write for one assignment and ownership for a batch of remove, insert or move operations. A mixed assignment/ownership transaction is not available; do not split an atomic request into separate commits.")
-            }
-            guidance.append("Propose typed write, remove, insert or ordinal movement. Insert at first, last or an ordinal; move up, down, first, last or to a final ordinal. Related operations requiring atomic validity must be submitted as one transaction when the available tool supports it. Each operation addresses the state produced by preceding operations. Await host review when required; never retry an indeterminate outcome.")
-        }
-        if !capabilities.isEmpty {
-            switch context.communication {
-            case .autonomous: guidance.append("Use the available tools directly for required Source communication; do not narrate planned calls.")
-            case .guided: guidance.append("Choose one available tool operation or one User response.")
-            }
-        }
-        let example = context.includesExamples && capabilities.contains(.staticDiscovery)
-            ? "Illustration only: for an unfamiliar name, resolve its approximate keys, then describe a selected exact path."
-            : nil
-        return SBJAIInstructions(context: .init(capabilities: capabilities,
-            domainInstructions: context.domainInstructions, verbosity: context.verbosity,
-            knowledgeGuidance: context.knowledgeGuidance, encodingGuidance: context.encodingGuidance,
-            strategyGuidance: guidance.isEmpty ? nil : guidance.joined(separator: "\n"),
-            examples: example, dataDefinition: context.dataDefinition))
-    }
+	var instructions: SBJAIInstructions {
+		let capabilities = context.capabilities.intersection([.staticDiscovery, .runtimeSelection, .runtimeReads, .mutations])
+		var guidance: [String] = []
+		if capabilities.contains(.staticDiscovery) {
+			let vocabulary = context.dataDefinition == nil ? "" : ", DataDefinition"
+			guidance.append("For an application target, translate the User’s terms into known keys using inherent knowledge\(vocabulary). Use resolve for candidate paths, describe for nomenclature and child keys. Refine unmatched or unrecognized keys using evidence; call resolve with a single key when useful.")
+			guidance.append("Weight measures structural correspondence. Resolved indicates addressability, not intent or full matching. Incomplete results do not prove absence. A grouped path is not a resolved key path: a list selects one key; a map selects one key followed by its dependent subpath.")
+			guidance.append("Select an unambiguous path matching the User’s intent; do not pick solely by weight. An empty path addresses the root. Convert evidence keys and ordinals into exact tool arguments.")
+		}
+		if capabilities.contains(.runtimeSelection) || capabilities.contains(.runtimeReads) {
+			guidance.append("Refresh stale key paths. Numeric keys are not ordinals.")
+		}
+		if capabilities.contains(.staticDiscovery) && !capabilities.contains(.runtimeReads) {
+			guidance.append("For an application resolution request, report the selected path or remaining ambiguity. Current values and changes are unavailable.")
+		}
+		if capabilities.contains(.runtimeReads) {
+			guidance.append("Use read only when current values are needed. An ordered collection read discloses immediate ordinals.")
+		}
+		if capabilities.contains(.mutations) {
+			// The carrier uses strings even for composite values; this grammar
+			// is not expressed in the native schema or argument guides.
+			guidance.append("Typed value: kind and value strings. null: empty value; bool: true/false; date: Unix seconds; data: base64. Composite value strings use JSON: array=[operand], object=[{name,value}], dictionary=[{key,value}], enumeration={caseName,payload}; payload is an array of named operands. Omit insertion value for declared default. Destination requires ordinal only for kind ordinal. Remove without member clears a collection or optional.")
+			switch context.tooling {
+			case .specialized:
+				guidance.append("Each write, insert, remove or move is an independent transaction. Do not split atomic changes.")
+			case .consolidated:
+				guidance.append("Use transform for atomic changes; each operation addresses the preceding operation's resulting state.")
+			case .hybrid:
+				guidance.append("Use write for one assignment and ownership for atomic collection changes. Each ownership operation addresses the preceding state. Do not split mixed atomic changes.")
+			}
+			guidance.append("Await required host approval. Conversation is not approval; a proposal is not a commit. Never retry an indeterminate outcome.")
+		}
+		if !capabilities.isEmpty {
+			switch context.communication {
+			case .autonomous: guidance.append("When a tool is needed, call it directly without narrating planned calls.")
+			case .guided: guidance.append("Choose one User response or one necessary tool.")
+			}
+		}
+		let example = context.includesExamples && capabilities.contains(.staticDiscovery)
+			? "Illustration: resolve unfamiliar approximate keys, then describe a selected resolved key path."
+			: nil
+		return SBJAIInstructions(context: .init(capabilities: capabilities,
+			domainInstructions: context.domainInstructions, enablesNaturalConversation: context.enablesNaturalConversation, verbosity: context.verbosity,
+			knowledgeGuidance: context.knowledgeGuidance, encodingGuidance: context.encodingGuidance,
+			strategyGuidance: guidance.isEmpty ? nil : guidance.joined(separator: "\n"),
+			examples: example, dataDefinition: context.dataDefinition))
+	}
 }

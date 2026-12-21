@@ -96,6 +96,16 @@ public final class SBJAssistantSession<Root> {
         }
     }
 
+	/// Report a host failure without exposing the presentation manager.
+	/// Returns false if no conversation has been acquired; the host retains
+	/// responsibility for reporting the failure in that case.
+	@discardableResult
+	public func appendError(_ error: Error) -> Bool {
+		guard let manager = viewModel else { return false }
+		manager.assistant.appendError(error)
+		return true
+	}
+
     public func synchronize() {
         prewarmRequested = false
         viewModel?.synchronize()

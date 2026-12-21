@@ -1,18 +1,8 @@
 import Foundation
 import SBJStructuredSemantics
 
-extension SBJAIConfiguration {
-    // Existing custom providers can migrate explicitly. Native providers never
-    // fall back to declaration IDs or the registration-only prototype.
-    var effectivePathTooling: SBJAIToolingStrategy? {
-        if let toolingStrategy { return toolingStrategy }
-        if case .provider = model { return nil }
-        return .specialized
-    }
-}
-
 enum SBJPathTool: String, CaseIterable, Sendable {
-    static let revision = 7
+    static let revision = 9
     case resolve, describe, read, write, remove, insert, move, transform, ownership
 
     var capability: SBJAIInstructions.Capabilities {
@@ -32,19 +22,25 @@ enum SBJPathTool: String, CaseIterable, Sendable {
         }
         return (common + changes).filter { capabilities.contains($0.capability) }
     }
-    var explanation: String {
-        switch self {
-        case .resolve: "Find declared or current targets by approximate primary names or canonical keys."
-        case .describe: "Discover declared meaning, nomenclature and child relationships at an exact path; not values."
-        case .read: "Obtain current application information at an exact path."
-        case .write: "Assign a typed value at an exact path."
-        case .remove: "Clear an optional or collection, or remove one selected collection member."
-        case .insert: "Insert a value or declared default into a collection."
-        case .move: "Reorder a member within its collection."
-        case .transform: "Apply one atomic sequence of write, remove, insert or move operations."
-        case .ownership: "Apply one atomic sequence of remove, insert or move operations."
-        }
-    }
+	/// Model-facing purpose, shared by native registration and guided decisions.
+	/// Apple recommends short action-oriented names and descriptions without
+	/// implementation details (WWDC25 session 301, tool calling).
+	/// Evaluate clearer verb-object names as a contract change across providers,
+	/// not an Apple-only alias; retain capability gating and exact dispatch.
+	/// https://developer.apple.com/videos/play/wwdc2025/301/
+	var explanation: String {
+		switch self {
+		case .resolve: "Find candidate key paths from approximate keys."
+		case .describe: "Return nomenclature and immediate child keys at a resolved key path."
+		case .read: "Return the value at a resolved key path."
+		case .write: "Assign a value at a resolved key path."
+		case .remove: "Remove a member or clear a collection or optional at a resolved key path."
+		case .insert: "Insert a member into a collection at a resolved key path."
+		case .move: "Move a member within a collection at a resolved key path."
+		case .transform: "Propose an atomic sequence of transformations."
+		case .ownership: "Propose an atomic sequence of collection or optional changes."
+		}
+	}
     var definition: SBJAIToolDefinition {
         let string = ["type": "string"]
         let integer = ["type": "integer"]
@@ -73,7 +69,6 @@ enum SBJPathTool: String, CaseIterable, Sendable {
     }
 
     func request(arguments: Data) throws -> SBJPathRequest {
-        guard arguments.count <= 16_384 else { throw SBJSchemaFailure.resourceLimit }
         try SBJToolArgumentShape.validate(JSONSerialization.jsonObject(with: arguments),
             schema: JSONSerialization.jsonObject(with: definition.schema), depth: 0)
         let decoder = JSONDecoder()

@@ -16,22 +16,11 @@ The model's prior knowledge is useful for explaining the domain and interpreting
 
 ## Initial and progressive disclosure
 
-`SBJAIConfiguration.knowledgeIntegration` is the single public policy entry point. The default prefers the static vocabulary projection (DataDefinition), including aliases, within measured provider capacity. If it cannot fit with response and discovery capacity reserved, the initial plan falls back directly to on-demand discovery. Explicit vocabulary or structural disclosures are not silently replaced. Vocabulary and structural topology are overlapping projections of the same semantics, not independent mandatory disclosures. Advanced initial disclosure choices associate the options with the selected projection. See [Public API](PublicInterfaces.md).
+`SBJAIConfiguration.knowledgeIntegration` is the single public policy entry point. For the target Apple on-device LLM and large SBJStructure use case, the default injects a vocabulary-style DataDefinition, including aliases. This is a default, not a framework-wide requirement. Applications may instead select discovery, or vocabulary-preferred integration that falls back directly to discovery when the configured admission reserve cannot fit. Explicit nonautomatic disclosures are not silently replaced. Vocabulary and structural topology are overlapping projections of the same semantics, not independent mandatory disclosures. Advanced initial disclosure choices associate the options with the selected projection. See [Public API](PublicInterfaces.md).
 
-Discovery returns typed evidence through the existing communication contract. Resolved-path discovery uses approximate explicit keys and exact-path descriptions; the latter reveal declared nomenclature and child relationships. The legacy custom-provider discovery contract uses the same underlying catalog. The model receives actual evidence and may integrate it with its prior knowledge into a merged explanation in the existing inference cycle. That explanation is not itself authoritative evidence or a structural address. The model can request further descriptions when needed. A semantic explanation alone does not require current values. On a live source, path navigation can consult the current host snapshot for addressability; this is distinct from a request for actual values. Static source discovery uses only the metatype.
+Discovery returns typed evidence through the existing communication contract. Resolved-path discovery uses approximate explicit keys and exact-path descriptions; the latter reveal declared nomenclature and child relationships. The model receives actual evidence and may integrate it with its prior knowledge into a merged explanation in the existing inference cycle. That explanation is not itself authoritative evidence or a structural address. The model can request further descriptions when needed. A semantic explanation alone does not require current values. On a live source, path navigation can consult the current host snapshot for addressability; this is distinct from a request for actual values. Static source discovery uses only the metatype.
 
-## Component ownership
-
-| Component | Responsibility |
-| --- | --- |
-| [`SBJAIKnowledgeIntegration`](../Sources/SBJStructuredAI/Configuration/SBJAIKnowledgeIntegration.swift) | Public policy and associated disclosure options. |
-| [`SBJKnowledgeIntegrationStrategy`](../Sources/SBJStructuredAI/KnowledgeIntegration/SBJKnowledgeIntegrationStrategy.swift) | Candidate selection, vocabulary projection contribution, context orientation and integration guidance. |
-| SBJStructuredSemantics | Authoritative semantic catalog, projection, terminology consolidation and structural matching. |
-| Static projector and encoder | Select declaration facets and represent typed projected data; no language interpretation. |
-| Communication strategy and bridge | Typed exchanges, capability gating, resource measurement, tool results and session lifecycle. |
-| Provider | Model inference, native registrations and actual measurements. |
-
-The integration guidance is composed once into session instructions; the owning source is canonical. No per-prompt structural wrapper is added solely to encourage discovery. Application guidance and conversational tone remain application-owned. Provider-specific resource adaptation does not change the semantic contract.
+Integration guidance is composed once into session instructions. No per-prompt structural wrapper is added solely to encourage discovery. Application guidance and conversational tone remain application-owned.
 
 ## Evaluation
 

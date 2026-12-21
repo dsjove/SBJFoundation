@@ -29,12 +29,6 @@ final class SBJModelLifecycle {
 
     func prepare() async throws {
         try Task.checkCancellation()
-        if configuration.isEnabled, case .resource = configuration.model {
-            // CoreAI requires OS 27 targets; keep URL loading disabled until
-            // dependency resolution permits our earlier deployment targets.
-            // Future: CoreAILanguageModel(resourcesAt: url, mode: .lazy), then load().
-            throw SBJAIError.resourceLoadingNotSupported
-        }
         guard let provider, availability == .ready else {
             throw SBJAIError.modelUnavailable(availability)
         }

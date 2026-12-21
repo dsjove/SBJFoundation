@@ -4,16 +4,21 @@ import Foundation
 struct SBJCommunicationResourcePolicy: Sendable {
     let capacity: Int?
     let promptTokens: Int?
-    var responseReserve: Int { capacity.map { min(768, max(256, $0 / 5)) } ?? 512 }
-    var dialogueReserve: Int { capacity.map { max(responseReserve, $0 / 2) } ?? 0 }
-    var maximumEvidenceBytes: Int { 12_288 }
-    var maximumTurnEvidenceBytes: Int { 32_768 }
-    var maximumToolCalls: Int { 16 }
-    var maximumArgumentBytes: Int { 16_384 }
-    var maximumTurnArgumentBytes: Int { 32_768 }
-    var maximumUnmeasuredExchanges: Int { 12 }
-    var maximumHistoryBytes: Int { 8_192 }
-    var maximumHistoryTurns: Int { 8 }
+    let automaticVocabularyReserveTokens: Int
+    let responseReserve: Int
+    let limits: SBJAIResourceLimits
+
+    init(
+        capacity: Int?,
+        promptTokens: Int?,
+        configuration: SBJAIConfiguration
+    ) {
+        self.capacity = capacity
+        self.promptTokens = promptTokens
+        automaticVocabularyReserveTokens = configuration.automaticVocabularyReserveTokens
+        responseReserve = configuration.responseReserveTokens
+        limits = configuration.resourceLimits
+    }
 
     /// Nil means no reliable budget or that measured costs exceed it.
     private func remaining(_ costs: [Int]) -> Int? {
@@ -31,22 +36,24 @@ struct SBJCommunicationResourcePolicy: Sendable {
         // A vocabulary is compact, not structural evidence. Leave space for
         // a discovery exchange as well as the final response, instead of
         // reserving half the window before any conversation has begun.
-        if schema == .dataDefinition { return min(dialogueReserve, responseReserve + 384) }
-        return dialogueReserve
+        if schema == .dataDefinition {
+            return max(responseReserve, automaticVocabularyReserveTokens)
+        }
+        return max(responseReserve, limits.automaticStructuralReserveTokens)
     }
 
     func fitsInitial(overhead: Int?, initialContextBytes: Int, automatic: Bool, schema: SBJAIInitialSchema?) -> Bool {
         if capacity != nil, let overhead, let promptTokens {
             return remaining([overhead, promptTokens, initialReserve(automatic: automatic, schema: schema)]) != nil
         }
-        return !automatic || schema == .discovery || initialContextBytes <= 2_048
+        return !automatic || schema == .discovery || initialContextBytes <= limits.maximumUnmeasuredInitialContextBytes
     }
 
     func shouldReplace(occupied: Int?, exchanges: Int) -> Bool {
         if let occupied, let promptTokens, capacity != nil, occupied >= 0 {
             return remaining([occupied, promptTokens, responseReserve]) == nil
         }
-        return exchanges >= maximumUnmeasuredExchanges
+        return exchanges >= limits.maximumUnmeasuredExchanges
     }
 
     func evidenceTokens(overhead: Int?, occupied: Int?) -> Int? {
@@ -55,7 +62,7 @@ struct SBJCommunicationResourcePolicy: Sendable {
     }
 
     func historyBudget(overhead: Int?) -> Int? {
-        guard let capacity, let overhead, let promptTokens else { return nil }
-        return remaining([overhead, promptTokens, responseReserve, min(512, capacity / 8)]) ?? 0
+        guard capacity != nil, let overhead, let promptTokens else { return nil }
+        return remaining([overhead, promptTokens, responseReserve, limits.historyEvidenceReserveTokens]) ?? 0
     }
 }

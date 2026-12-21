@@ -16,8 +16,8 @@ struct SBJPathToolTests {
             #expect(SBJPathTool.available(strategy: strategy, capabilities: [.staticDiscovery, .runtimeReads]) == [.resolve, .describe, .read])
             #expect(SBJPathTool.available(strategy: strategy, capabilities: []).isEmpty)
         }
-        #expect(SBJAIConfiguration().effectivePathTooling == .specialized)
-        #expect(SBJAIConfiguration(toolingStrategy: .consolidated).effectivePathTooling == .consolidated)
+        #expect(SBJAIConfiguration().toolingStrategy == .consolidated)
+        #expect(SBJAIConfiguration(toolingStrategy: .consolidated).toolingStrategy == .consolidated)
     }
 
     @Test func literalAndOrdinalPathsAndOwnership() throws {
@@ -38,11 +38,17 @@ struct SBJPathToolTests {
         #expect(try SBJPathTool.ownership.request(arguments: Data(#"{"operations":[{"operation":"move","path":[{"key":"Ingredients"}],"member":{"key":"Salt"},"destination":{"kind":"first"}}]}"#.utf8)) == .transform([move]))
     }
 
+    @Test func decoderDoesNotOverrideConfiguredTransportByteLimit() throws {
+        let literal = String(repeating: "a", count: 17_000)
+        let data = try JSONSerialization.data(withJSONObject: ["keys": [literal]])
+        #expect(try SBJPathTool.resolve.request(arguments: data) == .resolve(keys: [literal]))
+    }
+
     @Test func malformedAndUnadvertisedArgumentsAreRejected() {
         let cases: [(SBJPathTool, String)] = [
             (.read, #"{"path":[{"ordinal":0}]}"#),
             (.read, #"{"path":[{"key":"3","ordinal":3}]}"#),
-            (.read, #"{"path":[],"referenceID":"legacy"}"#),
+            (.read, #"{"path":[],"referenceID":"fabricated"}"#),
             (.insert, #"{"path":[],"destination":{"kind":"up"}}"#),
             (.move, #"{"path":[],"member":{"ordinal":1},"destination":{"kind":"first","ordinal":2}}"#),
             (.transform, #"{"operations":[]}"#),
@@ -74,15 +80,23 @@ struct SBJNativePathToolTests {
     @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
     @Test func nativeRelayProducesCanonicalRequest() async throws {
         let relay = SBJNativeToolRelay()
-        let activation = relay.begin { call in
+        var lifecycleMessages: [String] = []
+        let activation = relay.begin({ call in
             #expect(call.name == "resolve")
             let request = try? SBJPathTool.resolve.request(arguments: call.arguments)
             #expect(request == .resolve(keys: ["Name"]))
             return "authoritative evidence"
-        }
+        }, observe: { observation in
+            switch observation {
+            case .lifecycle(let message): lifecycleMessages.append(message)
+            default: Issue.record("Unexpected native relay observation: \(observation)")
+            }
+        })
         defer { relay.end(activation) }
         let tool = SBJNativePathResolveTool(relay: relay)
         #expect(try await tool.call(arguments: .init(keys: ["Name"])) == "authoritative evidence")
+        #expect(lifecycleMessages.count == 3)
+        #expect(lifecycleMessages.allSatisfy { $0.contains("resolve") })
     }
 }
 #endif

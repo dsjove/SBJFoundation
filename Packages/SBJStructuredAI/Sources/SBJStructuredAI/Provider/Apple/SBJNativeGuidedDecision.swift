@@ -4,6 +4,10 @@ import FoundationModels
 
 /// A session-specific union of disjoint decisions. The generated object contains
 /// exactly one named field, not a free-form JSON argument string.
+/// Native constrained generation helps enforce output shape, not tool choice
+/// or intent. This is a framework-managed alternative to Apple Tool calling;
+/// both strategies require live evaluation of meaningful tool trajectories.
+/// https://developer.apple.com/documentation/foundationmodels/generating-swift-data-structures-with-guided-generation
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 struct SBJNativeGuidedDecision {
     let schema: GenerationSchema
@@ -12,7 +16,7 @@ struct SBJNativeGuidedDecision {
     init(definitions: [SBJAIToolDefinition]) throws {
         tools = Set(definitions.map(\.name))
         guard tools.count == definitions.count else { throw SBJAIError.unsupportedModelInput }
-        var choices = [Self.choice(name: "response", description: "Answer the User with sufficient information, or ask about unclear User intent or a required decision; not missing structural knowledge", type: String.self)]
+        var choices = [Self.choice(name: "response", description: "Reply directly to the User or ask a focused clarifying question.", type: String.self)]
         for definition in definitions {
             guard let tool = SBJPathTool(rawValue: definition.name), definition == tool.definition else {
                 throw SBJAIError.unsupportedModelInput
@@ -29,7 +33,7 @@ struct SBJNativeGuidedDecision {
             case .ownership: choices.append(Self.choice(name: definition.name, description: definition.description, type: SBJNativePathOwnershipTool.Arguments.self))
             }
         }
-        schema = try GenerationSchema(root: .init(name: "GuidedDecision", description: "Choose one Information Source operation when evidence is missing, otherwise one User response", anyOf: choices), dependencies: [])
+        schema = try GenerationSchema(root: .init(name: "GuidedDecision", description: "Choose a User response, or one tool required by the User’s request.", anyOf: choices), dependencies: [])
     }
 
     private static func choice<T: Generable>(name: String, description: String, type: T.Type) -> DynamicGenerationSchema {
@@ -66,8 +70,7 @@ struct SBJNativeGuidedDecision {
             case .transform: arguments = try encode(content.value(SBJNativePathTransformTool.Arguments.self, forProperty: name))
             case .ownership: arguments = try encode(content.value(SBJNativePathOwnershipTool.Arguments.self, forProperty: name))
         }
-        _ = try tool.request(arguments: arguments)
-        return .toolCalls([.init(id: UUID().uuidString, name: name, arguments: arguments)], accompanyingText: nil)
+        return .toolCalls([.init(id: UUID().uuidString, name: name, arguments: arguments)])
     }
 
     private func encode<T: Encodable>(_ value: T) throws -> Data {

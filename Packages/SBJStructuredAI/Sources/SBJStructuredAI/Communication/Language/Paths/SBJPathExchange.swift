@@ -1,7 +1,7 @@
 import SBJStructuredSemantics
 
 /// Only resolve accepts approximate keys. No provider arguments, encodings,
-/// inference, or legacy declaration/selector identifiers enter this language.
+/// inference, or internal declaration/selector identifiers enter this language.
 enum SBJPathRequest: Sendable, Equatable {
     case resolve(keys: [String])
     case describe(path: SBJResolvedKeyPath)

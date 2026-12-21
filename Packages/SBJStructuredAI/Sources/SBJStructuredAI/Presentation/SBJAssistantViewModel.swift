@@ -79,6 +79,9 @@ public final class SBJAssistantViewModel<Root> {
     public var activity: SBJAssistantActivity { assistant.activity }
     public var isResponding: Bool { submissionID != nil || activity == .communicating }
     public var provisionalText: String? { assistant.provisionalText }
+    public var progressTitle: String {
+        vocabulary.progress(assistant.progress).title
+    }
     public var hasSpeechInput: Bool { speechInput != nil }
     public var hasSpeechOutput: Bool { speechOutput != nil }
     public enum DictationState: Sendable, Equatable { case idle, starting, recording, finishing }

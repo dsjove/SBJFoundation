@@ -267,13 +267,6 @@ struct SBJRuntimeSchemaActorTests {
         #expect(document.commitCount == 0)
     }
 
-    @Test func calculationOnlyInstructionsDoNotAdvertiseMutationOrCommands() {
-        let instructions = SBJAIInstructions(context: .init(capabilities: [.staticDiscovery, .calculations], domainInstructions: "", verbosity: .standard, knowledgeGuidance: nil, encodingGuidance: nil, strategyGuidance: nil, examples: nil, dataDefinition: nil)).text
-        #expect(instructions.contains("authorized deterministic calculations"))
-        #expect(instructions.contains("Application mutations are not available"))
-        #expect(instructions.contains("External commands are not available"))
-    }
-
     @Test func boundedValueReadRejectsOversizedPayloadRatherThanReturningPartialValue() async throws {
         let document = self.document
         let actor = SBJRuntimeSchemaActor(source: source, host: SBJAIHost(read: { document.read() }), evidenceByteLimit: 1)

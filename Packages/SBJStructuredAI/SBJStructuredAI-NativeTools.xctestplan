@@ -1,0 +1,84 @@
+{
+  "configurations": [
+    {
+      "id": "A5147508-81D2-4B4E-A21E-AA20EE1B5EA3",
+      "name": "Native tool completion",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "environmentVariableEntries": [
+      {
+        "key": "SBJ_RUN_NATIVE_TOOL_PROBE",
+        "value": "1"
+      },
+      {
+        "key": "SBJ_RUN_LIVE_CONVERSATION_TESTS",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_CONVERSATION_REPORT",
+        "value": "/tmp/sbj-structuredai-conversation.json"
+      },
+      {
+        "key": "SBJ_RUN_LIVE_EVALUATION",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_RUN_GUIDED_EVALUATION",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_GUIDED_REPORT",
+        "value": "/tmp/sbj-structuredai-guided.json"
+      },
+      {
+        "key": "SBJ_RUN_COMPARATIVE_EVALUATION",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_MATRIX_REPORT",
+        "value": "/tmp/sbj-structuredai-comparative.json"
+      },
+      {
+        "key": "SBJ_MATRIX_REPETITIONS",
+        "value": "1"
+      },
+      {
+        "key": "SBJ_RUN_LIVE_QUERY_TESTS",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_RUN_LIVE_CONTINUITY_TESTS",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_EVALUATION_REPORT",
+        "value": "/tmp/sbj-structuredai-evaluation.json"
+      },
+      {
+        "key": "SBJ_RUN_LIVE_LIFECYCLE",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_RUN_LIVE_PCC_LIFECYCLE",
+        "value": "0"
+      }
+    ],
+    "performanceAntipatternCheckerEnabled": true,
+    "testInteropMode": "complete"
+  },
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:",
+        "identifier": "SBJStructuredAITests",
+        "name": "SBJStructuredAITests"
+      },
+      "selectedTests": [
+        "SBJNativeToolProbeTests"
+      ]
+    }
+  ],
+  "version": 1
+}

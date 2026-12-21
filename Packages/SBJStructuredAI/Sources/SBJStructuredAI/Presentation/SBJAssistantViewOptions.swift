@@ -18,7 +18,7 @@ public struct SBJAssistantViewOptions: Sendable, Equatable {
 		simpleCommands: Bool = true,
 		hasResetButton: Bool = true,
 		allowsTextInput: Bool = true,
-		hasSearch: Bool = true
+		hasSearch: Bool = false
 	) {
         self.hasSpeechToggle = hasSpeechToggle
         self.hasMicrophoneToggle = hasMicrophoneToggle

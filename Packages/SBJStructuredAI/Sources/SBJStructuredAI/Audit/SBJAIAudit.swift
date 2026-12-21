@@ -15,7 +15,7 @@ public struct SBJAIAudit: Codable, Sendable {
     }
 
     /// Diagnostic implementation revision, not a persisted format version.
-    static let reportingRevision = 6
+    static let reportingRevision = 11
 
     public struct Event: Codable, Sendable, Identifiable {
         public enum Kind: String, Codable, Sendable {

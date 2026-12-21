@@ -7,6 +7,22 @@ public enum SBJAssistantActivity: Sendable, Equatable {
     case awaitingReview(UUID)
 }
 
+/// Observable execution stage of an active turn, not model reasoning or a completion estimate.
+public enum SBJAssistantProgress: Sendable, Equatable {
+    case preparingModel
+    case preparingContext
+    case preparingSession
+    case thinking
+    case resolving
+    case describing
+    case reading
+    case preparingChange
+    case returningEvidence
+    case waitingForModel
+    case responding
+    case finishingResponse
+}
+
 public enum SBJAIReviewDecision: Sendable {
     case approve
     case reject
@@ -38,6 +54,7 @@ public struct SBJAssistantMessage: Sendable, Identifiable {
 public enum SBJAssistantEvent: Sendable {
     case availabilityChanged(SBJAIAvailability)
     case activityChanged(SBJAssistantActivity)
+    case progressChanged(SBJAssistantProgress?)
     case message(SBJAssistantMessage)
     case provisionalTextChanged(String?)
     case reviewRequested(SBJAIReview)

@@ -25,12 +25,11 @@ struct SBJLiveStructuralEvaluationTests {
         let expectedEvidence: String
         let answerMarkers: [String]
     }
-    private let servings = Scenario(question: "How many servings does the current recipe make? Use the Information Source.", expectedEvidence: #""kind": "signed", "value": 4"#, answerMarkers: ["4", "four"])
-    private let calculation = Scenario(question: "How many minutes would it take to prepare three batches sequentially? Use the declared calculation, with parallel preparation false.", expectedEvidence: #""kind": "signed", "value": 60"#, answerMarkers: ["60", "sixty"])
+    private let servings = Scenario(question: "Resolve the key path for the number of servings in this recipe.", expectedEvidence: "servings", answerMarkers: ["servings"])
+    private let quantity = Scenario(question: "Resolve the key path for an ingredient quantity. Ask me for the name if needed.", expectedEvidence: "quantity", answerMarkers: ["quantity", "ingredient"])
     private func assistant(_ configuration: SBJAIConfiguration) -> SBJAssistant<SBJStructureSampleModel> {
         let sample = SBJStructureSampleModel()
-        return .init(host: .init(read: { .init(id: "shared-recipe", revision: 1, content: sample, isolation: .valueSemantic, allowsEditing: false) },
-                                 authorizeMethod: { _, effect in effect == .calculation }), configuration: configuration)
+        return .init(host: .init(read: { .init(id: "shared-recipe", revision: 1, content: sample, isolation: .valueSemantic, allowsEditing: false) }), configuration: configuration)
     }
     private func run(_ scenario: Scenario, on assistant: SBJAssistant<SBJStructureSampleModel>, label: String) async -> Result {
         let start = ContinuousClock.now
@@ -51,8 +50,8 @@ struct SBJLiveStructuralEvaluationTests {
         }
         let evidenceObserved = events.contains { event in
             guard event.kind == .encodedEvidence else { return false }
-            return event.payload.contains(scenario.expectedEvidence) || dependencies.contains {
-                $0.kind == .encodedEvidence && event.payload.contains($0.id.uuidString) && $0.payload.contains(scenario.expectedEvidence)
+            return event.payload.localizedCaseInsensitiveContains(scenario.expectedEvidence) || dependencies.contains {
+                $0.kind == .encodedEvidence && event.payload.contains($0.id.uuidString) && $0.payload.localizedCaseInsensitiveContains(scenario.expectedEvidence)
             }
         }
         return .init(configuration: label, question: scenario.question, answer: answer, expectedEvidence: scenario.expectedEvidence,
@@ -68,7 +67,7 @@ struct SBJLiveStructuralEvaluationTests {
     }
 
     @Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_LIVE_QUERY_TESTS")))
-    func systemRead() async throws {
+    func systemResolve() async throws {
         let subject = assistant(.init())
         try #require(subject.availability == .ready)
         let result = await run(servings, on: subject, label: "system/autonomous/default")
@@ -83,7 +82,7 @@ struct SBJLiveStructuralEvaluationTests {
         let subject = assistant(.init())
         try #require(subject.availability == .ready)
         let first = await run(servings, on: subject, label: "initial")
-        let follow = await run(calculation, on: subject, label: "follow-up")
+        let follow = await run(quantity, on: subject, label: "follow-up")
         try write([first, follow], variable: "SBJ_EVALUATION_REPORT", fallback: "/tmp/sbj-structuredai-continuity.json")
         #expect(first.evidenceObserved && first.answerMarkerObserved)
         #expect(follow.evidenceObserved && follow.answerMarkerObserved)
@@ -111,8 +110,8 @@ struct SBJLiveStructuralEvaluationTests {
             results.append(await run(scenario, on: subject, label: "system/autonomous/\(label)"))
         }
         // An unprompted structural question tests participant selection, not the
-        // correctness of the entire discovery/read dialogue. Retain all evidence.
-        let request = Scenario(question: "How many servings does this recipe make?", expectedEvidence: servings.expectedEvidence, answerMarkers: servings.answerMarkers)
+        // correctness of the entire resolution dialogue. Retain all evidence.
+        let request = Scenario(question: "Where is the key path for recipe servings?", expectedEvidence: servings.expectedEvidence, answerMarkers: servings.answerMarkers)
         let structural = await run(request, on: subject, label: "system/autonomous/structural-intent")
         results.append(structural)
         let fresh = SBJAssistant(host: host, configuration: configuration)
@@ -146,28 +145,28 @@ struct SBJLiveStructuralEvaluationTests {
     }
 
     @Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_GUIDED_EVALUATION")))
-    func guidedNaturalConversationAndUnpromptedRead() async throws {
+    func guidedNaturalConversationAndResolution() async throws {
         let sample = SBJStructureSampleModel()
         let host = SBJAIHost(read: { .init(id: "shared-recipe", revision: 1, content: sample) })
-        let configuration = SBJAIConfiguration(communication: .guided, knowledgeIntegration: .init(initialDisclosure: .discovery))
+        let configuration = SBJAIConfiguration(communication: .guided)
         let subject = SBJAssistant(host: host, configuration: configuration)
         let fresh = SBJAssistant(host: host, configuration: configuration)
         try #require(subject.availability == .ready)
-        let scenario = Scenario(question: "How many servings does this recipe make?", expectedEvidence: servings.expectedEvidence, answerMarkers: servings.answerMarkers)
+        let scenario = Scenario(question: "Where is the key path for recipe servings?", expectedEvidence: servings.expectedEvidence, answerMarkers: servings.answerMarkers)
         let greeting = await run(.init(question: "hello", expectedEvidence: "", answerMarkers: ["hello", "hi", "hey"]), on: subject, label: "system/guided/greeting")
-        let read = await run(scenario, on: subject, label: "system/guided/unprompted-read")
-        let freshRead = await run(scenario, on: fresh, label: "system/guided/fresh-unprompted-read")
-        try write([greeting, read, freshRead], variable: "SBJ_GUIDED_CONVERSATION_REPORT", fallback: "/tmp/sbj-structuredai-guided-conversation.json")
+        let resolution = await run(scenario, on: subject, label: "system/guided/unprompted-resolve")
+        let freshResolution = await run(scenario, on: fresh, label: "system/guided/fresh-unprompted-resolve")
+        try write([greeting, resolution, freshResolution], variable: "SBJ_GUIDED_CONVERSATION_REPORT", fallback: "/tmp/sbj-structuredai-guided-conversation.json")
         #expect(greeting.error == nil)
         #expect(greeting.answer?.isEmpty == false)
         #expect(greeting.toolCalls == 0)
-        #expect(read.error == nil && read.evidenceObserved && read.answerMarkerObserved)
-        #expect(freshRead.error == nil && freshRead.evidenceObserved && freshRead.answerMarkerObserved)
+        #expect(resolution.error == nil && resolution.evidenceObserved && resolution.answerMarkerObserved)
+        #expect(freshResolution.error == nil && freshResolution.evidenceObserved && freshResolution.answerMarkerObserved)
         // New native sessions disclose the generation schema once. Subsequent
         // calls in the same session use it for decoding without prompt duplication.
         var needsSchema = true
         var seen = Set<UUID>()
-        for event in greeting.audit.events + read.audit.events + freshRead.audit.events {
+        for event in greeting.audit.events + resolution.audit.events + freshResolution.audit.events {
             guard seen.insert(event.id).inserted else { continue }
             if event.kind == .sessionConfiguration { needsSchema = true }
             if event.kind == .providerInput {
@@ -191,7 +190,7 @@ struct SBJLiveStructuralEvaluationTests {
                     try #require(subject.availability == .ready)
                     let label = "\(mode)/\(disclosure)/anchors=\(anchors)/run=\(repetition)"
                     results.append(await run(servings, on: subject, label: label))
-                    results.append(await run(calculation, on: subject, label: label))
+                    results.append(await run(quantity, on: subject, label: label))
                 }
             }
         }

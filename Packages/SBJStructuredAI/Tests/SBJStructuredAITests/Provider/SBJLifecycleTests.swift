@@ -107,6 +107,46 @@ struct SBJLifecycleTests {
         #expect(assistant.activity == .idle)
     }
 
+    @Test func timeoutReleasesCallerAndPreservesMeasurementsDespiteSuspendedProvider() async throws {
+        let provider = ControlledProvider()
+        let assistant = SBJAssistant<Void>(host: .init(), configuration: .init(
+            model: .provider(provider), resourceLimits: .init(turnTimeoutSeconds: 1)))
+        try await assistant.send("First")
+        let old = try #require(provider.sessions.first)
+        old.suspendResponse = true
+        let pending = Task { try await assistant.send("Timeout") }
+        defer { old.resumeResponse() }
+        try await waitUntil { old.isResponding }
+        #expect(assistant.progress == .thinking)
+        await #expect(throws: SBJAIError.turnTimeout) { try await pending.value }
+        #expect(assistant.progress == nil)
+        #expect(old.isResponding)
+        #expect(assistant.activity == .idle)
+        let cancelledTurn = try #require(assistant.audit().events.last { $0.kind == .userInput }?.turnID)
+        #expect(assistant.audit().events.contains { $0.turnID == cancelledTurn && $0.kind == .resourceMeasurement && $0.payload.contains("controlledBeforeResponse: 123") })
+        try await assistant.send("Replacement")
+        old.resumeResponse()
+        await Task.yield()
+        #expect(assistant.messages.last?.text == "Response 1")
+        #expect(provider.sessions.count == 2)
+    }
+
+    @Test func cancelDuringPreparationReleasesCaller() async throws {
+        let provider = ControlledProvider()
+        provider.suspendPreparation = true
+        let assistant = makeAssistant(provider)
+        let pending = Task { try await assistant.send("Cancelled during preparation") }
+        defer { provider.resumePreparation() }
+        try await waitUntil { provider.isPreparing }
+        #expect(assistant.progress == .preparingModel)
+        assistant.cancel()
+        await #expect(throws: CancellationError.self) { try await pending.value }
+        #expect(provider.isPreparing)
+        #expect(provider.sessions.isEmpty)
+        #expect(assistant.progress == nil)
+        #expect(assistant.activity == .idle)
+    }
+
     @Test func failedResponseInvalidatesSession() async throws {
         let provider = ControlledProvider()
         let assistant = makeAssistant(provider)
@@ -161,20 +201,41 @@ struct SBJLifecycleTests {
         #expect(events.contains { $0.kind == .sessionConfiguration && $0.exchangeID == lastInput.exchangeID })
     }
 
+	@Test func textOnlyRegistrationUsesAssistantConfiguration() async throws {
+		for mode in [SBJAICommunication.autonomous, .guided] {
+			for streams in [false, true] {
+				let provider = ControlledProvider()
+				let assistant = SBJAssistant<Void>(host: .init(), configuration: .init(
+					model: .provider(provider), communication: mode, streamsResponses: streams,
+					resourceLimits: .init(maximumResponseTokens: 321, maximumGuidedCorrectionAttempts: 4)))
+				try await assistant.send("Hello")
+				let registration = try #require(provider.configurations.first)
+				#expect(registration.communication == mode)
+				#expect(registration.streamsResponses == streams)
+				#expect(registration.maximumResponseTokens == 321)
+				#expect(registration.maximumGuidedCorrectionAttempts == 4)
+				#expect(registration.tools.isEmpty)
+				#expect(assistant.audit().events.contains { $0.payload.contains("Streams responses: \(streams)") })
+			}
+		}
+	}
+
     @Test func sessionCompatibilityIncludesRegistrationAndContextIdentity() async throws {
         let provider = ControlledProvider()
         let model = SBJModelLifecycle(configuration: .init(model: .provider(provider)))
         let session = SBJSessionLifecycle(model: model)
-        let input = SBJAIModelInput(messages: [.user("question")], tools: [], responseSchema: nil)
+        let input = SBJAIModelInput(messages: [.user("question")])
         let tool = SBJAIToolDefinition(name: "discover", description: "Discovery", schema: Data([1, 2]))
-        let registration = SBJAIProviderSessionConfiguration(instructions: "role", tools: [tool])
+        let registration = SBJAIProviderSessionConfiguration(instructions: "role", tools: [tool], communication: .autonomous, streamsResponses: true, maximumResponseTokens: 768, maximumGuidedCorrectionAttempts: 2)
         let first = SBJSessionIdentity(configuration: registration, capabilities: [.staticDiscovery], catalogNamespace: "catalog", initialContextIdentity: "first")
         let second = SBJSessionIdentity(configuration: registration, capabilities: [.staticDiscovery], catalogNamespace: "catalog", initialContextIdentity: "second")
-        let third = SBJSessionIdentity(configuration: .init(instructions: "role", tools: []), capabilities: [], catalogNamespace: nil, initialContextIdentity: nil)
-        for identity in [first, first, second, third] {
+        let third = SBJSessionIdentity(configuration: .init(instructions: "role", tools: [], communication: .autonomous, streamsResponses: true, maximumResponseTokens: 768, maximumGuidedCorrectionAttempts: 2), capabilities: [], catalogNamespace: nil, initialContextIdentity: nil)
+		let fourth = SBJSessionIdentity(configuration: .init(instructions: "role", tools: [], communication: .autonomous,
+			streamsResponses: false, maximumResponseTokens: 768, maximumGuidedCorrectionAttempts: 2), capabilities: [], catalogNamespace: nil, initialContextIdentity: nil)
+        for identity in [first, first, second, third, fourth] {
             _ = try await session.respond(to: input, identity: identity, history: [], observe: { _, _ in }, observeProvider: { _ in })
         }
-        #expect(provider.sessions.count == 3)
+        #expect(provider.sessions.count == 4)
         #expect(provider.sessions.first?.exchanges == 2)
         #expect(provider.configurations.first?.tools == [tool])
         #expect(provider.configurations.last?.tools.isEmpty == true)

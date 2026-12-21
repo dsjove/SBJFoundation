@@ -22,7 +22,7 @@ final class SBJSessionLifecycle {
     func respond(to input: SBJAIModelInput, identity requested: SBJSessionIdentity,
                  history: [SBJAIModelInput.Message],
                  observe: @MainActor (SBJAIModelInput, Bool) -> Void,
-                 observeProvider: @MainActor (SBJAIProviderObservation) -> Void) async throws -> SBJAIModelOutput {
+                 observeProvider: @escaping @MainActor (SBJAIProviderObservation) -> Void) async throws -> SBJAIModelOutput {
         try await respond(to: input, identity: requested, history: history, observe: observe,
                           observeProvider: observeProvider, observeLifecycle: { _ in },
                           executeTool: { _ in throw SBJAIError.unsupportedModelInput })
@@ -38,7 +38,7 @@ final class SBJSessionLifecycle {
     func respond(to input: SBJAIModelInput, identity requested: SBJSessionIdentity,
                  history: [SBJAIModelInput.Message],
                  observe: @MainActor (SBJAIModelInput, Bool) -> Void,
-                 observeProvider: @MainActor (SBJAIProviderObservation) -> Void,
+                 observeProvider: @escaping @MainActor (SBJAIProviderObservation) -> Void,
                  observeLifecycle: @MainActor (String) -> Void,
                  executeTool: @escaping SBJAIExecuteTool) async throws -> SBJAIModelOutput {
         guard operation == nil else { throw SBJAIError.operationInProgress }
@@ -56,6 +56,7 @@ final class SBJSessionLifecycle {
                 session = nil
                 identity = nil
                 completedExchanges = 0
+                observeProvider(.progress(.preparingSession))
                 stage = "session creation"
                 observeLifecycle("Creating provider session.")
                 current = try await model.makeSession(configuration: requested.configuration)
@@ -72,9 +73,9 @@ final class SBJSessionLifecycle {
             guard model.availability == .ready else {
                 throw SBJAIError.modelUnavailable(model.availability)
             }
-            let delivered = replacement ? SBJAIModelInput(messages: history + input.messages,
-                tools: input.tools, responseSchema: input.responseSchema) : input
+            let delivered = replacement ? SBJAIModelInput(messages: history + input.messages) : input
             stage = "provider inference"
+            observeProvider(.progress(input.isToolContinuation ? .waitingForModel : .thinking))
             observe(delivered, replacement)
             let output = try await current.respond(to: delivered, observe: observeProvider, executeTool: executeTool)
             try checkCurrent(id)

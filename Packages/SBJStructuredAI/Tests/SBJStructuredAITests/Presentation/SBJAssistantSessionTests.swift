@@ -206,4 +206,30 @@ struct SBJAssistantSessionTests {
         #expect(provider.sessions.isEmpty)
         #expect(manager.messages.isEmpty)
     }
+
+	@Test func hostErrorsUseAcquiredConversationWithoutStartingInference() async throws {
+		struct SaveFailure: LocalizedError {
+			var errorDescription: String? { "Deferred save failed" }
+		}
+		let provider = ControlledProvider()
+		let session = SBJAssistantSession<Void>(displayError: { "Host: " + $0 })
+		#expect(!session.appendError(SaveFailure()))
+		session.acquire {
+			SBJAssistant(host: .init(), configuration: .init(model: .provider(provider)))
+		}
+		try await waitUntil { session.viewModel != nil }
+		let manager = try #require(session.viewModel)
+		#expect(session.appendError(CancellationError()))
+		#expect(manager.messages.isEmpty)
+		#expect(session.appendError(SaveFailure()))
+		let failure = try #require(manager.messages.last)
+		#expect(failure.role == .error)
+		#expect(manager.displayText(for: failure) == "Host: Deferred save failed")
+		#expect(manager.feedbackTarget == nil)
+		#expect(provider.sessions.isEmpty)
+		try await manager.assistant.send("Hello")
+		let modelSession = try #require(provider.sessions.first)
+		#expect(modelSession.inputs.allSatisfy { !String(reflecting: $0.messages).contains("Deferred save failed") })
+		#expect(session.viewModel === manager)
+	}
 }

@@ -1,9 +1,9 @@
 /// Composes the active session instructions from their respective owners.
+/// Keep developer-owned instructions distinct from user prompts and runtime
+/// evidence. Tool definitions already occupy model context; avoid restating
+/// their purpose and argument schema in these contributions.
+/// https://developer.apple.com/videos/play/wwdc2025/248/
 struct SBJAIInstructions {
-    /// Revision of the built-in instruction contract, not the provider model.
-    /// Increment when any built-in instruction contribution changes.
-    static let revision = 5
-
     struct Capabilities: OptionSet, Sendable {
         let rawValue: Int
         static let staticDiscovery = Self(rawValue: 1 << 0)
@@ -17,6 +17,7 @@ struct SBJAIInstructions {
     struct Context {
         let capabilities: Capabilities
         let domainInstructions: String
+		let enablesNaturalConversation: Bool
         let verbosity: SBJAIVerbosity
         let knowledgeGuidance: String?
         /// Explicit contribution from the selected representation, only when connected.
@@ -27,14 +28,11 @@ struct SBJAIInstructions {
     }
 
     private let context: Context
-    private let foundation: String?
 
-    init(context: Context) { self.context = context; foundation = nil }
-
-    init(context: Context, foundation: String) { self.context = context; self.foundation = foundation }
+    init(context: Context) { self.context = context }
 
     var contributions: [(name: String, text: String)] {
-        var layers = [(name: "foundationalInstruction", text: foundation ?? SBJFoundationalInstructions(capabilities: context.capabilities).text)]
+        var layers = [(name: "foundationalInstruction", text: SBJFoundationalInstructions(capabilities: context.capabilities, enablesNaturalConversation: context.enablesNaturalConversation).text)]
         if !context.domainInstructions.isEmpty {
             layers.append(("applicationInstruction", "Application guidance (not authority):\n" + context.domainInstructions))
         }

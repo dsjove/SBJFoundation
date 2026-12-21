@@ -28,16 +28,28 @@ struct SBJKnowledgeIntegrationStrategy {
         return "DataDefinition (static vocabulary): \(shape)\(completeness)\n" + encoded.text
     }
 
-    func guidance(capabilities: SBJAIInstructions.Capabilities, rootName: String?) -> String? {
-        guard capabilities.contains(.staticDiscovery) else { return nil }
-        var lines: [String] = []
-        if let rootName {
-            let scope = capabilities.contains(.runtimeSelection) || capabilities.contains(.runtimeReads)
-                ? "The connected Source represents the current \(rootName) document. Its root is implicit; no separate document selection is needed."
-                : "The connected Source describes \(rootName) declarations; no live document is implied."
-            lines.append(scope)
-        }
-        lines.append("Combine your inherent domain knowledge with application nomenclature. Use names and aliases to interpret concepts, not to restrict conversation. For tool keys use declared primary names or canonical keys, not invented identifiers. Declared structure wins over inferred relationships; declared nomenclature refines meaning in that structure. Discover missing meaning or relationships when needed. Integrate discovery evidence with what you know into a useful answer; preserve distinctions and uncertainty. Do not read current values merely to explain declared concepts. The User need not name the application or choose the knowledge source.")
-        return lines.joined(separator: "\n")
-    }
+	/// Orient the path dialogue to the actual root and disclosed vocabulary.
+	func pathGuidance(
+		capabilities: SBJAIInstructions.Capabilities,
+		rootName: String?,
+		hasDataDefinition: Bool
+	) -> String? {
+		guard capabilities.contains(.staticDiscovery) else { return nil }
+		var lines: [String] = []
+		if let rootName {
+			lines.append(capabilities.contains(.runtimeSelection)
+				? "The current \(rootName) document is the implicit root."
+				: "The \(rootName) declaration is the implicit root; no live values.")
+		}
+		if hasDataDefinition {
+			if configuration.vocabularyOptions?.aliases == true {
+				lines.append("DataDefinition provides primary names and aliases. Use aliases to interpret concepts and primary names as keys.")
+			} else {
+				lines.append("DataDefinition provides primary names. Use them as keys.")
+			}
+		} else {
+			lines.append("Use declared primary names as keys.")
+		}
+		return lines.joined(separator: "\n")
+	}
 }

@@ -12,7 +12,10 @@ public final class SBJAssistant<Root> {
     private let session: SBJSessionLifecycle
     @ObservationIgnored private let commandLifecycle = SBJCommandLifecycle()
     @ObservationIgnored private var operation: UUID?
-    @ObservationIgnored private var responseTask: Task<SBJAIModelOutput, Error>?
+    @ObservationIgnored private var responseTask: Task<Void, Never>?
+    @ObservationIgnored private var turnWatchdog: Task<Void, Never>?
+    @ObservationIgnored private var turnCompletion: SBJTurnCompletion?
+    @ObservationIgnored private var activeAudits: [SBJPreparationAudit] = []
     @ObservationIgnored private var preparationWaiters = 0
     @ObservationIgnored private var subscribers: [UUID: AsyncStream<SBJAssistantEvent>.Continuation] = [:]
     @ObservationIgnored private var conversationID = UUID()
@@ -35,6 +38,9 @@ public final class SBJAssistant<Root> {
     }
     public func deleteFeedback() { feedback.removeAll() }
     public private(set) var activity: SBJAssistantActivity = .idle
+    public private(set) var progress: SBJAssistantProgress? {
+        didSet { if oldValue != progress { publish(.progressChanged(progress)) } }
+    }
 
     public init(host: SBJAIHost<Root>, configuration: SBJAIConfiguration = .init()) {
         self.host = host
@@ -92,30 +98,50 @@ public final class SBJAssistant<Root> {
         guard operation == nil, pendingReview == nil else { throw SBJAIError.operationInProgress }
         let id = UUID()
         operation = id
+        progress = .preparingModel
         provisionalText = nil
         refreshActivity()
         appendMessage(role: .user, text: expression)
         recordContent(.userInput, "", contents: [.init(name: "", text: expression)], turn: id, exchange: nil)
         let history = completedHistory
-        let task = Task { @MainActor [weak self] in
-            guard let self else { throw CancellationError() }
-            return try await self.communicate(expression: expression, turn: id, history: history)
+        let completion = SBJTurnCompletion()
+        turnCompletion = completion
+        responseTask = Task { @MainActor [weak self] in
+            guard let self else { completion.finish(.failure(CancellationError())); return }
+            do {
+                let result = try await self.communicate(expression: expression, turn: id, history: history)
+                completion.finish(.success(result))
+            } catch {
+                completion.finish(.failure(error))
+            }
         }
-        responseTask = task
+        let timeout = configuration.resourceLimits.turnTimeoutSeconds
+        turnWatchdog = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(timeout)) }
+            catch { return }
+            guard let self, self.operation == id, !completion.isFinished else { return }
+            self.abortTurn(id, error: SBJAIError.turnTimeout)
+        }
         defer {
             if operation == id {
+                turnWatchdog?.cancel()
+                turnWatchdog = nil
+                turnCompletion = nil
                 operation = nil
                 responseTask = nil
                 provisionalText = nil
+                progress = nil
                 refreshActivity()
                 publishAvailability()
             }
         }
         do {
             let output = try await withTaskCancellationHandler {
-                try await task.value
+                try await completion.wait()
             } onCancel: {
-                task.cancel()
+                Task { @MainActor [weak self] in
+                    self?.abortTurn(id, error: CancellationError())
+                }
             }
             try checkCurrent(id)
             guard case .text(let text) = output else { throw SBJAIError.unexpectedModelOutput }
@@ -153,30 +179,40 @@ public final class SBJAssistant<Root> {
             "Authoritative host command acknowledgments (not model statements):\n" + acknowledgments.map {
                 "Command \($0.key): \($0.value)"
             }.joined(separator: "\n"))]
-        let input = SBJAIModelInput(messages: context + [.user(expression)], tools: [], responseSchema: nil)
+        let input = SBJAIModelInput(messages: context + [.user(expression)])
         let audit = SBJPreparationAudit(sink: { [weak self] kind, payload, contents in
             guard let self, self.operation == id else { return nil }
             return self.recordContent(kind, payload, contents: contents, turn: id, exchange: nil)
         })
         defer { audit.flush("Incomplete turn preparation") }
+        activeAudits.append(audit)
+        defer { audit.flush("Turn resources"); activeAudits.removeAll { $0 === audit } }
         audit.recordContent(.lifecycle, name: "Requested configuration", text: configuration.auditSelectionDescription)
         audit.record(.lifecycle, "Preparing inference model.")
         try await model.prepare()
         try checkCurrent(id)
+        progress = .preparingContext
+        audit.record(.lifecycle, "Inference model prepared; measuring context capacity.")
         let capacity = try await audit.measure("contextCapacity") { try await model.contextCapacity().flatMap { $0 > 0 ? $0 : nil } }
+        audit.flush("Capacity")
+        audit.record(.lifecycle, "Measuring user prompt tokens.")
         let currentPrompt = context.isEmpty ? expression : input.auditDescription
         let promptTokens = try await audit.measure("userPromptTokens") { try await model.tokenCount(for: currentPrompt) }
         try checkCurrent(id)
         audit.flush("Model resources")
-        let policy = SBJCommunicationResourcePolicy(capacity: capacity, promptTokens: promptTokens)
-        // Old providers remain text-only unless they explicitly implement the
+        let policy = SBJCommunicationResourcePolicy(
+            capacity: capacity,
+            promptTokens: promptTokens,
+            configuration: configuration
+        )
+        // Providers remain text-only unless they explicitly implement the
         // registration/continuation contract. Do not read an unconnected host.
         guard model.supportsStructuralTools, let type = host.schemaType else {
             let capabilities: SBJAIInstructions.Capabilities = []
             let instructions = SBJAIInstructions(context: .init(capabilities: capabilities,
-                domainInstructions: configuration.domainInstructions, verbosity: configuration.verbosity,
+                domainInstructions: configuration.domainInstructions, enablesNaturalConversation: configuration.enablesNaturalConversation, verbosity: configuration.verbosity,
                 knowledgeGuidance: nil, encodingGuidance: nil, strategyGuidance: nil, examples: nil, dataDefinition: nil))
-            let identity = SBJSessionIdentity(configuration: .init(instructions: instructions.text, tools: []),
+            let identity = SBJSessionIdentity(configuration: .init(instructions: instructions.text, tools: [], communication: configuration.communication, streamsResponses: configuration.streamsResponses, maximumResponseTokens: configuration.resourceLimits.maximumResponseTokens, maximumGuidedCorrectionAttempts: configuration.resourceLimits.maximumGuidedCorrectionAttempts),
                 capabilities: capabilities, catalogNamespace: nil, initialContextIdentity: nil)
             let registrationAuditID = audit.recordRegistration(identity.configuration, instructions: instructions, initialContext: nil)
             audit.flush("Registration size")
@@ -195,8 +231,10 @@ public final class SBJAssistant<Root> {
                 record(.lifecycle, "Replaced text session before context exhaustion.", turn: id)
             }
             for attempt in 0..<2 {
+                try checkCurrent(id)
+                progress = .preparingContext
                 let reused = !session.requiresReplacement(for: identity)
-                let restored = reused ? [] : try await projectHistory(history, budget: policy.historyBudget(overhead: overhead), maximumTurns: attempt == 0 ? policy.maximumHistoryTurns : 0, turn: id).messages
+                let restored = reused ? [] : try await projectHistory(history, budget: policy.historyBudget(overhead: overhead), maximumTurns: attempt == 0 ? policy.limits.maximumHistoryTurns : 0, turn: id).messages
                 let includesHistory = restored.contains { if case .historicalTurn = $0 { return true }; return false }
                 var inferenceStarted = false
                 do {
@@ -228,6 +266,7 @@ public final class SBJAssistant<Root> {
         var dropRestoredHistory = false
         for attempt in 0..<2 {
             try checkCurrent(id)
+            progress = .preparingContext
             let capabilities = initialCapabilities
             let plan: SBJCommunicationPlan
             do {
@@ -256,7 +295,7 @@ public final class SBJAssistant<Root> {
                 if !reused {
                     audit.record(.lifecycle, "Projecting completed history for replacement session.")
                     do {
-                        restored = try await projectHistory(history, budget: policy.historyBudget(overhead: plan.overheadTokens), maximumTurns: dropRestoredHistory ? 0 : policy.maximumHistoryTurns, turn: id)
+                        restored = try await projectHistory(history, budget: policy.historyBudget(overhead: plan.overheadTokens), maximumTurns: dropRestoredHistory ? 0 : policy.limits.maximumHistoryTurns, turn: id)
                     } catch {
                         audit.record(.lifecycle, "History projection failed: \(String(reflecting: error))")
                         throw error
@@ -270,11 +309,14 @@ public final class SBJAssistant<Root> {
                 }
                 audit.metric("availableStructuralEvidenceTokens", evidenceTokens)
                 audit.flush("Turn context and evidence budget")
-                let exchange = SBJBridgeTurn(bridge: connected, model: model, capabilities: capabilities, initialIDs: plan.declarationIDs, policy: policy,
+                let exchange = SBJBridgeTurn(bridge: connected, model: model, capabilities: capabilities, policy: policy,
                     evidenceTokens: evidenceTokens, journal: { [weak self] kind, payload, exchange in
                         guard let self, self.operation == id else { return }
                         self.record(kind, payload, turn: id, exchange: exchange)
-                    }, isCurrent: { [weak self] in self?.operation == id }, reportFailure: { [weak self] failure in
+                    }, isCurrent: { [weak self] in self?.operation == id }, reportProgress: { [weak self] phase in
+                        guard let self, self.operation == id else { return }
+                        self.progress = phase
+                    }, reportFailure: { [weak self] failure in
                         guard let self, self.operation == id else { return }
                         let code: SBJAssistantDiagnosticEvent.Code
                         switch failure {
@@ -333,7 +375,7 @@ public final class SBJAssistant<Root> {
         var bytes = 0
         var measured = 0
         var knowsTokens = budget != nil
-        let maximumBytes = SBJCommunicationResourcePolicy(capacity: nil, promptTokens: nil).maximumHistoryBytes
+        let maximumBytes = configuration.resourceLimits.maximumHistoryBytes
         for message in history.reversed() {
             guard case .historicalTurn(let user, let answer) = message else { continue }
             let text = "Prior user: \(user.debugDescription)\nPrior assistant: \(answer.debugDescription)"
@@ -378,7 +420,7 @@ public final class SBJAssistant<Root> {
                               inferenceStarted: @MainActor () -> Void) async throws -> SBJAIModelOutput {
         var input = first
         var restored = history
-        for _ in 0...16 {
+        while true {
             try checkCurrent(id)
             try bridgeTurn?.checkActive()
             let exchange = UUID()
@@ -387,12 +429,12 @@ public final class SBJAssistant<Root> {
                 guard let self, self.operation == id else { return nil }
                 return self.recordContent(kind, payload, contents: contents, turn: id, exchange: exchange)
             })
-            defer { exchangeAudit.flush("Inference resources") }
+            activeAudits.append(exchangeAudit)
+            defer { exchangeAudit.flush("Inference resources"); activeAudits.removeAll { $0 === exchangeAudit } }
             let output = try await session.respond(to: input, identity: identity, history: restored, observe: { [weak self] delivered, replacement in
                 guard let self, self.operation == id else { return }
                 inferenceStarted()
                 if replacement {
-                    bridgeTurn?.markInitialDisclosure()
                     if let registrationAuditID {
                         self.record(.sessionConfiguration, "Provider session uses prepared registration: audit event \(registrationAuditID.uuidString)", turn: id, exchange: exchange)
                     } else {
@@ -405,6 +447,10 @@ public final class SBJAssistant<Root> {
             }, observeProvider: { [weak self] observation in
                 guard let self, self.operation == id else { return }
                 switch observation {
+                case .progress(let phase): self.progress = phase
+                case .lifecycle(let payload):
+                    exchangeAudit.flush("Inference resources")
+                    self.record(.lifecycle, payload, turn: id, exchange: exchange)
                 case .submittedPayload(let payload):
                     self.recordContent(.providerInput, "", contents: [.init(name: "", text: payload)], turn: id, exchange: exchange)
                 case .submittedPrompt(let parts, let guidedSchemaIncluded):
@@ -419,6 +465,7 @@ public final class SBJAssistant<Root> {
                     self.recordContent(.providerOutput, "", contents: [.init(name: "", text: payload)], turn: id, exchange: exchange)
                 case .provisionalText(let text):
                     let next = text.isEmpty ? nil : text
+                    if next != nil { self.progress = .responding }
                     guard self.provisionalText != next else { return }
                     self.provisionalText = next
                     self.recordContent(.providerProvisionalOutput, "", contents: [.init(name: "", text: text)], turn: id, exchange: exchange)
@@ -438,8 +485,7 @@ public final class SBJAssistant<Root> {
             recordContent(.modelOutput, "", contents: [.init(name: "", text: output.auditDescription)], turn: id, exchange: exchange)
             switch output {
             case .text: return output
-            case .structured: throw SBJAIError.unexpectedModelOutput
-            case .toolCalls(let calls, _):
+            case .toolCalls(let calls):
                 guard let bridgeTurn, !calls.isEmpty,
                       identity.configuration.communication != .guided || calls.count == 1 else { throw SBJAIError.unexpectedModelOutput }
                 var results: [SBJAIModelInput.Message] = []
@@ -447,11 +493,10 @@ public final class SBJAssistant<Root> {
                     let content = try await bridgeTurn.execute(call)
                     results.append(.toolResult(id: call.id, content: content))
                 }
-                input = .init(messages: results, tools: [], responseSchema: nil)
+                input = .init(messages: results)
                 restored = []
             }
         }
-        throw SBJAIError.communicationLimit
     }
 
     public func review(_ id: UUID, decision: SBJAIReviewDecision) async throws {
@@ -497,21 +542,42 @@ public final class SBJAssistant<Root> {
         record(.lifecycle, "Host document synchronized; runtime evidence invalidated.", turn: nil)
     }
 
+    /// Ends the caller's turn promptly even if the provider does not cooperate
+    /// with cancellation. Late results cannot enter the replacement session.
+    private func abortTurn(_ id: UUID, error: Error) {
+        guard operation == id else { return }
+        for audit in activeAudits { audit.flush("Interrupted inference resources") }
+        activeAudits.removeAll(keepingCapacity: true)
+        let timedOut = (error as? SBJAIError) == .turnTimeout
+        record(.lifecycle, timedOut ? "Inference timed out; invalidating session." : "Inference cancelled", turn: id)
+        diagnostics.record(timedOut ? .communicationLimited : .requestCancelled, turnID: id)
+        turnWatchdog?.cancel()
+        turnWatchdog = nil
+        responseTask?.cancel()
+        responseTask = nil
+        operation = nil
+        session.invalidate()
+        model.cancelPreparation()
+        bridge?.discardProposal()
+        pendingReview = nil
+        provisionalText = nil
+        progress = nil
+        let completion = turnCompletion
+        turnCompletion = nil
+        if timedOut { appendError(error) }
+        refreshActivity()
+        publishAvailability()
+        completion?.finish(.failure(error))
+    }
+
     /// Cancel inference and invalidate uncertain session history.
     public func cancel() {
-        provisionalText = nil
-        if operation != nil {
-            record(.lifecycle, "Inference cancelled", turn: operation)
-            diagnostics.record(.requestCancelled, turnID: operation)
-            responseTask?.cancel()
-            responseTask = nil
-            operation = nil
-            session.invalidate()
-        }
+        if let id = operation { abortTurn(id, error: CancellationError()) }
         if pendingReview != nil { diagnostics.record(.proposalInvalidated, turnID: nil) }
         bridge?.discardProposal()
         pendingReview = nil
         model.cancelPreparation()
+        provisionalText = nil
         refreshActivity()
     }
 
@@ -535,6 +601,7 @@ public final class SBJAssistant<Root> {
         }
         continuation.yield(.availabilityChanged(availability))
         continuation.yield(.activityChanged(activity))
+        continuation.yield(.progressChanged(progress))
         continuation.yield(.provisionalTextChanged(provisionalText))
         return stream
     }
@@ -557,9 +624,10 @@ public final class SBJAssistant<Root> {
         appendMessage(role: .status, text: text)
     }
 
-    /// Presentation-originated failures use the same conversation and event stream.
-    /// Errors are not successful provider history or feedback targets.
-    func appendError(_ error: Error) {
+	/// Host and presentation failures use the same transcript and event stream.
+	/// Report deferred host failures here; throw synchronous commit failures instead.
+	/// Errors do not enter provider history or change a completed transaction outcome.
+	public func appendError(_ error: Error) {
         guard !(error is CancellationError) else { return }
         appendMessage(role: .error, text: error.localizedDescription)
     }
