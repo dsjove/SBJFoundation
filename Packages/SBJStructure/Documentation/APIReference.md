@@ -775,6 +775,10 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 - `public var sbjSupportedValueOperations: Set<SBJValueOperationKind>` ([source](../Sources/SBJStructure/SBJStructure/Public/Model/SBJStructuralValueOperation.swift#L227))
 - `public func sbjApplyingValueOperation(_ operation: SBJStructuralValueOperation) throws -> Any` ([source](../Sources/SBJStructure/SBJStructure/Public/Model/SBJStructuralValueOperation.swift#L228))
 
+## [SBJStructure/SBJStructure/Public/Model/SBJReferenceTraversal.swift](../Sources/SBJStructure/SBJStructure/Public/Model/SBJReferenceTraversal.swift)
+
+Synchronous active-reference-path handling for recursive inspection and comparison.
+
 ## [SBJStructure/SBJStructure/Public/Model/SBJStructured.swift](../Sources/SBJStructure/SBJStructure/Public/Model/SBJStructured.swift)
 
 - `public extension SBJStructured` ([source](../Sources/SBJStructure/SBJStructure/Public/Model/SBJStructured.swift#L50))

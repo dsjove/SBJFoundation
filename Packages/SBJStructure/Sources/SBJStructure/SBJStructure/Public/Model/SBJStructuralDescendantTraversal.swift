@@ -106,34 +106,35 @@ public extension SBJStructured {
         identityPath: [String], locationPath: [String],
         displayPath: [String], isPositional: Bool, ancestorsWritable: Bool, options: SBJTraversalOptions = .all
     ) -> [SBJStructuralValueOccurrence] {
-        guard !SBJStructuralType.isAtomic(Self.self) else { return [] }
-        let writableNames: Set<String> = {
-            guard let mutable = Self.self as? any SBJMutableStructure.Type else { return [] }
-            return mutable._sbjWritableSourceNames()
-        }()
-        return Self.sbjProperties.enumerated().flatMap { ordinal, property -> [SBJStructuralValueOccurrence] in
-            guard options.includes(property) else { return [] }
-            let value = self[keyPath: property.keyPath]
-            let identity = identityPath + ["property:\(property.sourceName)"]
-            let location = locationPath + ["field:\(ordinal)"]
-            let display = displayPath + [property.displayName]
-            let entry = SBJStructuralValueOccurrence(
-                identityPath: identity, locationPath: location, displayPath: display,
-                value: value, valueType: type(of: property.keyPath).valueType, info: property.info,
-                hints: property.hints, constraints: property.constraints,
-                isWritableProperty: ancestorsWritable && writableNames.contains(property.sourceName),
-                isPositional: isPositional
-            )
-            return [entry] + SBJStructuralValueWalker.children(
-                of: value, identityPath: identity, locationPath: location,
-                displayPath: display, isPositional: isPositional,
-                ancestorsWritable: ancestorsWritable && writableNames.contains(property.sourceName),
-                itemTitleKey: SBJStructuralCollectionKeys.title(in: property.hints),
-                identityKeyPath: SBJStructuralCollectionKeys.identityKeyPath(in: property.hints),
-                optionalTitleKey: SBJStructuralCollectionKeys.optionalTitle(in: property.hints), options: options
-            )
-        }
-
+		SBJReferenceTraversal.visit(self, operation: .descendants, onCycle: []) {
+			guard !SBJStructuralType.isAtomic(Self.self) else { return [] }
+			let writableNames: Set<String> = {
+				guard let mutable = Self.self as? any SBJMutableStructure.Type else { return [] }
+				return mutable._sbjWritableSourceNames()
+			}()
+			return Self.sbjProperties.enumerated().flatMap { ordinal, property -> [SBJStructuralValueOccurrence] in
+				guard options.includes(property) else { return [] }
+				let value = self[keyPath: property.keyPath]
+				let identity = identityPath + ["property:\(property.sourceName)"]
+				let location = locationPath + ["field:\(ordinal)"]
+				let display = displayPath + [property.displayName]
+				let entry = SBJStructuralValueOccurrence(
+					identityPath: identity, locationPath: location, displayPath: display,
+					value: value, valueType: type(of: property.keyPath).valueType, info: property.info,
+					hints: property.hints, constraints: property.constraints,
+					isWritableProperty: ancestorsWritable && writableNames.contains(property.sourceName),
+					isPositional: isPositional
+				)
+				return [entry] + SBJStructuralValueWalker.children(
+					of: value, identityPath: identity, locationPath: location,
+					displayPath: display, isPositional: isPositional,
+					ancestorsWritable: ancestorsWritable && writableNames.contains(property.sourceName),
+					itemTitleKey: SBJStructuralCollectionKeys.title(in: property.hints),
+					identityKeyPath: SBJStructuralCollectionKeys.identityKeyPath(in: property.hints),
+					optionalTitleKey: SBJStructuralCollectionKeys.optionalTitle(in: property.hints), options: options
+				)
+			}
+		}
     }
 }
 

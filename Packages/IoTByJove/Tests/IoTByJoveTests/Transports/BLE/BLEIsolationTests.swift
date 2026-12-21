@@ -17,15 +17,15 @@ final class BLEIsolationTests: XCTestCase {
 		XCTAssertEqual(device.connectionState, .disconnected(ConnectionError(.connectionFailed, progress: .establishing)))
 		device.connect()
 		device.disconnect()
-		device.updatePreviewConnection(.disconnected())
+		device.updatePreviewConnection(.disconnected(nil))
 		XCTAssertEqual(attempts, [true, true, false])
-		XCTAssertEqual(device.connectionState, .disconnected())
+		XCTAssertEqual(device.connectionState, .disconnected(nil))
 	}
 
 	func testResponseCanStartAnotherRequestExactlyOnce() async throws {
 		let link = TestBroadcaster()
-		let rx = DeviceAddress(channel: UARTChannel.rx)
-		let uart = BLEUART(DeviceAddress(channel: UARTChannel.tx), rx, link)
+		let rx = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx)
+		let uart = BLEUART(DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.tx), rx, link)
 		uart.connect()
 		defer { uart.disconnect() }
 		var replies: [Data?] = []
@@ -44,8 +44,8 @@ final class BLEIsolationTests: XCTestCase {
 
 	func testTimeoutCanStartAnotherRequestExactlyOnce() async throws {
 		let link = TestBroadcaster()
-		let rx = DeviceAddress(channel: UARTChannel.rx)
-		let uart = BLEUART(DeviceAddress(channel: UARTChannel.tx), rx, link)
+		let rx = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx)
+		let uart = BLEUART(DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.tx), rx, link)
 		uart.connect()
 		defer { uart.disconnect() }
 		await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
@@ -61,8 +61,8 @@ final class BLEIsolationTests: XCTestCase {
 
 	func testReplacementCompletionCanDisconnectWithoutRevivingTheQueue() async throws {
 		let link = TestBroadcaster()
-		let rx = DeviceAddress(channel: UARTChannel.rx)
-		let uart = BLEUART(DeviceAddress(channel: UARTChannel.tx), rx, link)
+		let rx = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx)
+		let uart = BLEUART(DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.tx), rx, link)
 		uart.connect()
 		var cancelled: [Int] = []
 		uart.call(Data([1]), timeout: 1_000, response: { _ in cancelled.append(1) })
@@ -82,7 +82,15 @@ final class BLEIsolationTests: XCTestCase {
 	}
 
 	func testSilenceExpiresAndProducerCanBeReleasedWithPendingTask() async throws {
-		let reader = BLERFIDProducer(device: NullBLECharacteristicAccess(), silenceThresholdSecs: 0.02)
+		let reader = BLERFIDProducer(
+			device: NullBLECharacteristicAccess(),
+			component: EmptyComponent(0),
+			category: EmptyCategory(0),
+			subCategory: EmptySubCategory(0),
+			channel: PropertyChannel.feedback,
+			noiseThresholdMS: 3_000,
+			silenceThresholdSecs: 0.02
+		)
 		reader.receive(.init(reader: 1, id: Data([1])))
 		XCTAssertNotNil(reader.currentRFID)
 		let deadline = ContinuousClock.now.advanced(by: .seconds(2))
@@ -93,7 +101,15 @@ final class BLEIsolationTests: XCTestCase {
 
 		weak var released: BLERFIDProducer?
 		do {
-			let temporary = BLERFIDProducer(device: NullBLECharacteristicAccess(), silenceThresholdSecs: 60)
+			let temporary = BLERFIDProducer(
+				device: NullBLECharacteristicAccess(),
+				component: EmptyComponent(0),
+				category: EmptyCategory(0),
+				subCategory: EmptySubCategory(0),
+				channel: PropertyChannel.feedback,
+				noiseThresholdMS: 3_000,
+				silenceThresholdSecs: 60
+			)
 			released = temporary
 			temporary.receive(.init(reader: 1, id: Data([2])))
 			temporary.resetRFID()

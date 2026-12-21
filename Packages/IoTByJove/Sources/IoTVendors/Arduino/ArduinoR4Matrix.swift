@@ -74,7 +74,11 @@ public struct ArduinoR4Matrix: Equatable, Sendable, IoTSerializable {
 		if rows { grid.reverse() }
 	}
 
-	public mutating func scroll(_ columns: Bool = true, _ increment: Int = 1, _ fill: Bool? = nil) {
+	public mutating func scroll(
+		_ columns: Bool = true,
+		_ increment: Int = 1,
+		_ fill: Bool? = nil
+	) {
 		if columns {
 			for r in grid.indices { grid[r].shift(increment: increment, fill: fill) }
 		} else {

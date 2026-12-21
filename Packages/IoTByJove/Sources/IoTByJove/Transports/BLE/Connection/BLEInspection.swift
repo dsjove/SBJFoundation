@@ -1,62 +1,71 @@
 import Foundation
 import CoreBluetooth
 import SBJLocalization
+import SBJStructure
 
 /// One occurrence in a connected service. Ordinals are local to this inventory.
+@SBJStructure
 public struct BLECharacteristicReading: Identifiable, Equatable, Sendable {
+	@SBJInteger(min: 0)
 	public let id: Int
 	public let identity: BLECharacteristicIdentity
 	public let capabilities: BLECharacteristicCapabilities
 	public let ambiguous: Bool
+	// Cached bytes may contain serial numbers or other private device values.
+	@SBJExclude
 	public let cached: Data?
 	public let failure: BLEValueFailure?
 	public let notifications: BLENotificationState
+	@SBJExclude
 	public let nomenclature: SBJNomenclature?
 
-	public var canRead: Bool { !ambiguous && capabilities.contains(.read) }
-	public var uuid: String { identity.identifier.uuidString }
-	public var assignedNumber: String {
-		let text = uuid.uppercased()
-		if text.count == 36, text.hasPrefix("0000"), text.hasSuffix("-0000-1000-8000-00805F9B34FB") {
-			return String(text.dropFirst(4).prefix(4))
-		}
-		return text
-	}
+	private static let batteryPercentRange = 0...100
+	public static let idNomenclature = SBJNomenclature(title: "Inventory ordinal", summary: "Local to the current inventory, not a persistent identity.")
+	public static let identityNomenclature = BLECharacteristicIdentity.nomenclature
+	public static let capabilitiesNomenclature = BLECharacteristicCapabilities.nomenclature
+	public static let ambiguousNomenclature = #SBJAutoNomenclature(summary: "Repeated characteristic identity; individual values cannot be resolved.")
+	public static let canReadNomenclature = #SBJAutoNomenclature(summary: "A readable and unambiguous characteristic; not authorization to issue a read.")
+	public static let batteryPercentNomenclature = SBJNomenclature(title: BLEStandardCharacteristic.batteryLevelNomenclature.title, summary: "Last valid standard Bluetooth battery reading, in percent.")
+
+	public var canRead: Bool { !ambiguous && capabilities.supportsRead }
+	@SBJExclude
+	public var uuid: String { identity.characteristicUUID }
 
 	public var label: String {
 		if let title = nomenclature?.nonEmptyTitle { return title }
-		return switch assignedNumber {
-		case "2A00": "Device name"
-		case "2A19": "Battery level"
-		case "2A24": "Model"
-		case "2A25": "Serial number"
-		case "2A26": "Firmware"
-		case "2A27": "Hardware"
-		case "2A28": "Software"
-		case "2A29": "Manufacturer"
-		default: uuid
-		}
+		return identity.standardCharacteristic?.sbjCasePrimaryName ?? uuid
 	}
 
-	public var isSerialNumber: Bool { assignedNumber == "2A25" }
+	public var isSerialNumber: Bool { identity.standardCharacteristic == .serialNumber }
+
+	/// A typed reading is available only for the standard battery characteristic.
+	@SBJInteger(range: BLECharacteristicReading.batteryPercentRange)
+	public var batteryPercent: UInt8? {
+		guard !ambiguous, identity.standardCharacteristic == .batteryLevel, let cached, cached.count == 1,
+			let level = cached.first, Self.batteryPercentRange.contains(Int(level)) else { return nil }
+		return level
+	}
 
 	/// Unknown data stays binary. Only decode standard characteristics with a known format.
+	@SBJExclude
 	public var decoded: String? {
 		guard let cached, !cached.isEmpty else { return nil }
-		switch assignedNumber {
-		case "2A19":
-			guard cached.count == 1, let level = cached.first, level <= 100 else { return nil }
+		switch identity.standardCharacteristic {
+		case .batteryLevel:
+			guard let level = batteryPercent else { return nil }
 			return "\(level)%"
-		case "2A00", "2A24", "2A25", "2A26", "2A27", "2A28", "2A29":
+		case .deviceName, .modelNumber, .serialNumber, .firmwareRevision, .hardwareRevision, .softwareRevision, .manufacturerName:
 			return String(data: cached, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
-		default: return nil
+		case nil: return nil
 		}
 	}
 }
 
-public extension BLEDevice {
+@SBJStructureExtension
+extension BLEDevice {
+	public static let discoveredCharacteristicsNomenclature = SBJNomenclature(title: "Discovered characteristics", summary: "Current inventory and cached observations; inspection does not issue reads.")
 	/// Side-effect-free. Duplicate UUIDs cannot be matched to the address-keyed cache.
-	var discoveredCharacteristics: [BLECharacteristicReading] {
+	public var discoveredCharacteristics: [BLECharacteristicReading] {
 		let entries = inventory.entries
 		let groups = Dictionary(grouping: entries, by: \.identity)
 		return entries.enumerated().map { index, item in

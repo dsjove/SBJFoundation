@@ -1,11 +1,14 @@
-public struct IdentityTransformer<Value: Equatable>: ValueTransforming {
+import SBJStructure
+
+@SBJStructure
+public struct IdentityTransformer<Element: Equatable>: ValueTransforming {
 	public init() {}
 
-	public func encode(_ value: Value) -> Value {
+	public func encode(_ value: Element) -> Element {
 		value
 	}
 
-	public func decode(_ value: Value, previous: Value?) -> Value? {
+	public func decode(_ value: Element, previous: Element?) -> Element? {
 		value
 	}
 }

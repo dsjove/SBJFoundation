@@ -56,16 +56,16 @@ public struct SBJStructureExtensionMacro: MemberMacro {
         var members: [DeclSyntax] = [DeclSyntax(stringLiteral: """
         public static func _extensionNomenclature<Value>(for keyPath: KeyPath<\(typeName), Value>) -> SBJNomenclature? {
             \(checks)
-            switch Self._sbjDeclaredPropertyName(for: keyPath) {
+            switch \(typeName)._sbjDeclaredPropertyName(for: keyPath) {
             \(cases)
-            default: return Self._nomenclature(for: keyPath)
+            default: return \(typeName)._nomenclature(for: keyPath)
             }
         }
         """)]
         if !hasCustomPublicLookup {
             members.append(DeclSyntax(stringLiteral: """
             public static func propertyNomenclature<Value>(for keyPath: KeyPath<\(typeName), Value>) -> SBJNomenclature? {
-                SBJNomenclatureResolver.resolve(_extensionNomenclature(for: keyPath), for: Value.self)
+                SBJNomenclatureResolver.resolve(\(typeName)._extensionNomenclature(for: keyPath), for: Value.self)
             }
             """))
         }
@@ -88,7 +88,7 @@ public struct SBJStructureExtensionMacro: MemberMacro {
             let entries = properties.joined(separator: ",\n                ")
             members.append(DeclSyntax(stringLiteral: """
             public static var sbjProperties: [SBJPropertyMetadata<\(typeName)>] {
-                Self._sbjDeclaredProperties + [
+                \(typeName)._sbjDeclaredProperties + [
                     \(entries)
                 ]
             }

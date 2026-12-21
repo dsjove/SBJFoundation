@@ -45,15 +45,6 @@ public struct SystemStatus: Codable, Equatable {
 		return SBJNomenclatureResolver.resolve(_nomenclature(for: keyPath), for: Value.self)
 	}
 
-	public static func methodEffect(for method: SBJMethodIdentifier) -> SBJStructuralMethodEffect {
-		method.sourceName == "allOff" ? .externalCommand : .unspecified
-	}
-
-	public func allOff() throws -> String {
-		throw NSError(domain: "IoT.RequiresReviewedHost", code: 1)
-	}
-
-	public static let allOffNomenclature: SBJNomenclature = .init(title: "All Off", summary: "Request zero on every available configured output in the system.")
 }
 
 /// Routing evidence stays outside the model-visible status.

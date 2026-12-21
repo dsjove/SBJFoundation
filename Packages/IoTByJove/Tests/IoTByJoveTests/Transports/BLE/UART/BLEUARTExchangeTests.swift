@@ -4,8 +4,8 @@ import XCTest
 
 @MainActor
 final class BLEUARTExchangeTests: XCTestCase {
-	private let tx = DeviceAddress(channel: UARTChannel.tx)
-	private let rx = DeviceAddress(channel: UARTChannel.rx)
+	private let tx = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.tx)
+	private let rx = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx)
 
 	func testWriteOnlyAdvancesWithoutFeedbackAndFilterIgnoresLateStatus() async throws {
 		let link = TestBroadcaster()
@@ -55,7 +55,8 @@ final class BLEUARTExchangeTests: XCTestCase {
 				timeout: .seconds(60),
 				dropKey: nil,
 				results: replies.continuation,
-				expectation: .writeOnly
+				expectation: .writeOnly,
+				submissionTimeout: nil
 			)
 		}
 		let first = request(1)
@@ -68,7 +69,7 @@ final class BLEUARTExchangeTests: XCTestCase {
 		XCTAssertNil(lane.advance(.sent(first.write.id)))
 		XCTAssertNil(lane.advance(.failed(next.write.id, .notSent(.unsupported))))
 		XCTAssertTrue(lane.idle)
-		lane.close()
+		lane.close(.disconnected)
 		replies.continuation.finish()
 		var outcomes: [BLEUARTOutcome] = []
 		for await reply in replies.stream { outcomes.append(reply.outcome) }

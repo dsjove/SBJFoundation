@@ -52,7 +52,7 @@ public final class BLEUART {
 	/// An injected BLECharacteristicAccess has no central of its own.
 	/// Drive the same actor with a local session and forward only its writes.
 	private func connectCustom(_ address: BLEAddress) {
-		let port = BLECentralPort()
+		let port = BLECentralPort(transport: nil)
 		let session = BLESessionID(peripheral: id)
 		let key = BLEUARTKey(session: session, feedback: address)
 		customPort = port

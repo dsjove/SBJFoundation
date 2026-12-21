@@ -49,7 +49,12 @@ public struct PFCommand: Hashable, Equatable, Codable, IoTSerializable, CustomSt
 		"PFCommand(channel: \(channel), port: \(port), power: \(power), mode: \(mode))"
 	}
 
-	public init(channel: UInt8 = 1, port: PFPort = .A, power: Int8 = 0, mode: PFMode = .combo) {
+	public init(
+		channel: UInt8 = 1,
+		port: PFPort = .A,
+		power: Int8 = 0,
+		mode: PFMode = .combo
+	) {
 		self.channel = channel
 		self.port = port
 		self.power = power

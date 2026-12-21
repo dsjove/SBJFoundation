@@ -28,7 +28,11 @@ final class TestBroadcaster: BLECharacteristicAccess {
 		reads[value]
 	}
 
-	func sink(id: UUID, to characteristic: DeviceAddress, with: @escaping @MainActor (Data) -> Void) -> DeviceSubscription {
+	func sink(
+		id: UUID,
+		to characteristic: DeviceAddress,
+		with: @escaping @MainActor (Data) -> Void
+	) -> DeviceSubscription {
 		observers[id] = (characteristic, with)
 		return DeviceSubscription { [weak self] in
 			self?.observers.removeValue(forKey: id)

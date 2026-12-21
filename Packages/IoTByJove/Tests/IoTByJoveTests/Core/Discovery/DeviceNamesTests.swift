@@ -5,22 +5,35 @@ import XCTest
 @MainActor
 final class DeviceNamesTests: XCTestCase {
 	func testDisplayPrecedenceAndBlankNormalization() async {
-		let names = DeviceNames(hardware: "H", advertised: "A", reported: "R", fallback: "F",
-			read: { "V" })
+		let names = DeviceNames(
+			hardware: "H",
+			advertised: "A",
+			reported: "R",
+			fallback: "F",
+			read: { "V" },
+			write: nil
+		)
 		XCTAssertEqual(names.displayName, "R")
 		let read = await names.readAPIName()
 		XCTAssertEqual(read, "V")
 		names.reported = " \0"
 		XCTAssertEqual(names.displayName, "V")
-		XCTAssertEqual(DeviceNames(hardware: "H", advertised: "A").displayName, "A")
-		XCTAssertEqual(DeviceNames(hardware: "H").displayName, "H")
-		XCTAssertEqual(DeviceNames(fallback: "F").displayName, "F")
+		XCTAssertEqual(DeviceNames(hardware: "H", advertised: "A", reported: nil, fallback: "Device", read: nil, write: nil).displayName, "A")
+		XCTAssertEqual(DeviceNames(hardware: "H", advertised: nil, reported: nil, fallback: "Device", read: nil, write: nil).displayName, "H")
+		XCTAssertEqual(DeviceNames(hardware: nil, advertised: nil, reported: nil, fallback: "F", read: nil, write: nil).displayName, "F")
 	}
 
 	func testIndependentOptionalOperationsAndVerification() async {
-		let names = DeviceNames(advertised: "Advert", write: { value in
-			value == "Requested" ? .unverified(observed: "Actual", writeError: "Device rejected the write") : .verified(value)
-		})
+		let names = DeviceNames(
+			hardware: nil,
+			advertised: "Advert",
+			reported: nil,
+			fallback: "Device",
+			read: nil,
+			write: { value in
+				value == "Requested" ? .unverified(observed: "Actual", writeError: "Device rejected the write") : .verified(value)
+			}
+		)
 		XCTAssertFalse(names.canReadAPIName)
 		XCTAssertTrue(names.canWriteAPIName)
 		let missing = await names.readAPIName()
@@ -31,7 +44,7 @@ final class DeviceNamesTests: XCTestCase {
 		let verified = await names.writeAPIName("New")
 		XCTAssertEqual(verified, .verified("New"))
 		XCTAssertEqual(names.displayName, "New")
-		names.setAPI(read: { nil })
+		names.setAPI(read: { nil }, write: nil)
 		XCTAssertTrue(names.canReadAPIName)
 		XCTAssertFalse(names.canWriteAPIName)
 		let unsupported = await names.writeAPIName("Ignored")
@@ -44,8 +57,10 @@ final class DeviceNamesTests: XCTestCase {
 
 	func testVendorNamesPreserveExactReadbackAndVerifiedWrite() async {
 		let names = DeviceNames(
+			hardware: nil,
 			advertised: "Advertised",
 			reported: "Label",
+			fallback: "Device",
 			read: { " Vendor " },
 			write: { _ in .verified("Sanitized") }
 		)
@@ -60,11 +75,11 @@ final class DeviceNamesTests: XCTestCase {
 	}
 
 	func testRebindingDiscardsOldOperations() async {
-		let names = DeviceNames()
+		let names = DeviceNames(hardware: nil, advertised: nil, reported: nil, fallback: "Device", read: nil, write: nil)
 		names.setAPI(read: {
-			names.setAPI()
+			names.setAPI(read: nil, write: nil)
 			return "Stale"
-		})
+		}, write: nil)
 		let result = await names.readAPIName()
 		XCTAssertNil(result)
 		XCTAssertNil(names.api)
@@ -72,8 +87,8 @@ final class DeviceNamesTests: XCTestCase {
 	}
 
 	func testEarlierReadCannotReplaceVerifiedWrite() async {
-		let names = DeviceNames(advertised: "Advertised")
-		defer { names.setAPI() }
+		let names = DeviceNames(hardware: nil, advertised: "Advertised", reported: nil, fallback: "Device", read: nil, write: nil)
+		defer { names.setAPI(read: nil, write: nil) }
 		names.setAPI(read: {
 			// Exercise actor reentrancy: write succeeds while the earlier
 			// vendor read is still outstanding.
@@ -88,9 +103,9 @@ final class DeviceNamesTests: XCTestCase {
 	}
 
 	func testConcurrentWriteIsRejectedBeforeInvokingVendor() async {
-		let names = DeviceNames()
+		let names = DeviceNames(hardware: nil, advertised: nil, reported: nil, fallback: "Device", read: nil, write: nil)
 		var invocations = [String]()
-		names.setAPI(write: { value in
+		names.setAPI(read: nil, write: { value in
 			invocations.append(value)
 			if value == "First" {
 				let concurrent = await names.writeAPIName("Second")
@@ -98,7 +113,7 @@ final class DeviceNamesTests: XCTestCase {
 			}
 			return .verified(value)
 		})
-		defer { names.setAPI() }
+		defer { names.setAPI(read: nil, write: nil) }
 		let first = await names.writeAPIName("First")
 		XCTAssertEqual(first, .verified("First"))
 		XCTAssertEqual(invocations, ["First"])

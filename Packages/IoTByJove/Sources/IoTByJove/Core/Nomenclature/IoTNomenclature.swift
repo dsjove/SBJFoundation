@@ -63,11 +63,3 @@ public enum IoTNomenclature: SBJNomenclatureSet {
 		"iot.rfid.anotherRound": .init(title: "New round", summary: "The first detection of a tag or a repeat after the noise threshold.")
 	]
 }
-
-extension RFIDDetection: SBJNomenclatureProviding {
-	public static var nomenclature: SBJNomenclature { IoTNomenclature.iotRfidDetection }
-}
-
-extension SampledRFIDDetection: SBJNomenclatureProviding {
-	public static var nomenclature: SBJNomenclature { IoTNomenclature.iotRfidSample }
-}

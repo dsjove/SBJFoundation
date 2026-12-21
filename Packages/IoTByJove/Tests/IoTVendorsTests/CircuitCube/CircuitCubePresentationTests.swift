@@ -8,7 +8,7 @@ final class CircuitCubePresentationTests: XCTestCase {
 		let ports: [CircuitCube.Port] = [.a, .b, .c]
 		XCTAssertEqual(ports.map(\.rawValue), ["a", "b", "c"])
 		XCTAssertEqual(ports.map(\.abbreviation), ["A", "B", "C"])
-		XCTAssertEqual(ports.map(\.presentedValue), ["Port A", "Port B", "Port C"])
+		XCTAssertEqual(ports.map(\.valueNomenclature), [CircuitCubeNomenclature.cubePortA, CircuitCubeNomenclature.cubePortB, CircuitCubeNomenclature.cubePortC])
 		XCTAssertEqual(ports.compactMap(\.accessibilityValue), ports.map(\.presentedValue))
 	}
 

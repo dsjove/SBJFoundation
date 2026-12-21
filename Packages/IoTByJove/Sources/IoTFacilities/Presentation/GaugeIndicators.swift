@@ -9,7 +9,12 @@ public struct GaugeIndicators {
 	let battery: BatteryMonitor?
 	let lightPercent: Double?
 
-	public init(icon: FacilityIcon, connectionState: ConnectionState, battery: BatteryMonitor? = nil, lightPercent: Double? = nil) {
+	public init(
+		icon: FacilityIcon,
+		connectionState: ConnectionState,
+		battery: BatteryMonitor? = nil,
+		lightPercent: Double? = nil
+	) {
 		self.icon = icon
 		self.connectionState = connectionState
 		self.battery = battery
@@ -64,7 +69,7 @@ struct GaugeIndicatorsView: View {
 							Image(systemName: "lightbulb.fill")
 								.resizable().scaledToFit()
 								.foregroundStyle(Color(.displayP3, red: 0.951, green: 0.909, blue: 0.279))
-								.opacity(min(1, max(0, lights / 100)))
+								.opacity((lights / 100).clamped(to: 0...1))
 						}
 					}
 					.accessibilityLabel(Text("Requested lights \(lights.powerPercentage)"))

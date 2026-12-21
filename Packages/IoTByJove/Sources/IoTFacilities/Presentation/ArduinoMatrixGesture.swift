@@ -1,4 +1,5 @@
 import IoTVendors
+import SBJLocalization
 
 /// One continuous editing gesture in matrix-cell coordinates, independent of SwiftUI.
 struct ArduinoMatrixGesture {
@@ -34,8 +35,8 @@ struct ArduinoMatrixGesture {
 			previousCell = cell
 		case .scroll:
 			// Bound out-of-view coordinates before converting to integral offsets.
-			let x = min(max(column, -Double(matrix.columns)), Double(matrix.columns * 2))
-			let y = min(max(row, -Double(matrix.rows)), Double(matrix.rows * 2))
+			let x = column.clamped(to: -Double(matrix.columns)...Double(matrix.columns * 2))
+			let y = row.clamped(to: -Double(matrix.rows)...Double(matrix.rows * 2))
 			guard let anchor else {
 				self.anchor = (x, y)
 				return

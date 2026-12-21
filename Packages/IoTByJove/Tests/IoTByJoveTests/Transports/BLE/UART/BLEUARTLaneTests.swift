@@ -4,20 +4,24 @@ import XCTest
 
 @MainActor
 final class BLEUARTLaneTests: XCTestCase {
-	private let tx = DeviceAddress(channel: UARTChannel.tx)
-	private let rx = DeviceAddress(channel: UARTChannel.rx)
+	private let tx = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.tx)
+	private let rx = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx)
 
 	private func request(
 		_ value: UInt8,
 		owner: UUID,
-		results: AsyncStream<BLEUARTResult>.Continuation
+		results: AsyncStream<BLEUARTResult>.Continuation,
+		expectation: BLEUARTExpectation = .feedback,
+		submissionTimeout: Duration? = nil
 	) -> BLEUARTRequest {
 		BLEUARTRequest(
 			owner: owner,
 			write: BLEWrite(address: BLEAddress(tx), payload: Data([value]), mode: .withResponse),
 			timeout: .seconds(60),
 			dropKey: nil,
-			results: results
+			results: results,
+			expectation: expectation,
+			submissionTimeout: submissionTimeout
 		)
 	}
 
@@ -51,10 +55,8 @@ final class BLEUARTLaneTests: XCTestCase {
 		let key = BLEUARTKey(session: BLESessionID(peripheral: UUID()), feedback: BLEAddress(rx))
 		let lane = BLEUARTLane(key: key, input: input.continuation)
 		let owner = UUID()
-		var first = request(1, owner: owner, results: replies.continuation)
-		first.submissionTimeout = .seconds(60)
-		var second = request(2, owner: owner, results: replies.continuation)
-		second.submissionTimeout = .seconds(60)
+		let first = request(1, owner: owner, results: replies.continuation, submissionTimeout: .seconds(60))
+		let second = request(2, owner: owner, results: replies.continuation, submissionTimeout: .seconds(60))
 		XCTAssertEqual(lane.advance(.enqueue(first)), first.write)
 		XCTAssertNil(lane.advance(.enqueue(second)))
 		lane.markSubmitted(first.write.id)
@@ -65,7 +67,7 @@ final class BLEUARTLaneTests: XCTestCase {
 		XCTAssertNil(lane.advance(.submissionDeadline(second.write.id)))
 		XCTAssertNil(lane.advance(.drained(second.write.id)))
 		XCTAssertTrue(lane.idle)
-		lane.close()
+		lane.close(.disconnected)
 		replies.continuation.finish()
 		var outcomes: [BLEUARTOutcome] = []
 		for await result in replies.stream { outcomes.append(result.outcome) }
@@ -87,7 +89,7 @@ final class BLEUARTLaneTests: XCTestCase {
 		XCTAssertNil(lane.advance(.cancel(requests[0].write.id)))
 		XCTAssertEqual(lane.advance(.drained(requests[0].write.id)), requests[2].write)
 		XCTAssertEqual(lane.advance(.failed(requests[2].write.id, .notSent(.unsupported))), requests[3].write)
-		lane.close()
+		lane.close(.disconnected)
 		replies.continuation.finish()
 		var results: [UUID: BLEUARTOutcome] = [:]
 		for await result in replies.stream {
@@ -102,7 +104,7 @@ final class BLEUARTLaneTests: XCTestCase {
 	}
 
 	func testTwoSessionsAdvanceIndependentlyAndAckIsNotFeedback() async {
-		let port = BLECentralPort()
+		let port = BLECentralPort(transport: nil)
 		let replies = AsyncStream<BLEUARTResult>.makeStream()
 		let service = BLEServiceID(BLEServiceIdentity(name: "Fixture"))
 		let a = BLEUARTKey(session: BLESessionID(peripheral: UUID()), feedback: BLEAddress(rx))
@@ -135,7 +137,7 @@ final class BLEUARTLaneTests: XCTestCase {
 	}
 
 	func testFeedbackWaitsForActivationAndSubmissionButNotAcknowledgement() async {
-		let port = BLECentralPort()
+		let port = BLECentralPort(transport: nil)
 		let replies = AsyncStream<BLEUARTResult>.makeStream()
 		let session = BLESessionID(peripheral: UUID())
 		let key = BLEUARTKey(session: session, feedback: BLEAddress(rx))
@@ -170,7 +172,7 @@ final class BLEUARTLaneTests: XCTestCase {
 	}
 
 	func testUARTKeepsFailureDetailsAfterAdmission() async {
-		let port = BLECentralPort()
+		let port = BLECentralPort(transport: nil)
 		let replies = AsyncStream<BLEUARTResult>.makeStream()
 		let session = BLESessionID(peripheral: UUID())
 		let key = BLEUARTKey(session: session, feedback: BLEAddress(rx))
@@ -208,8 +210,7 @@ final class BLEUARTLaneTests: XCTestCase {
 		let key = BLEUARTKey(session: BLESessionID(peripheral: UUID()), feedback: BLEAddress(rx))
 		let lane = BLEUARTLane(key: key, input: input.continuation)
 		let first = request(1, owner: UUID(), results: replies.continuation)
-		var next = request(2, owner: UUID(), results: replies.continuation)
-		next.expectation = .writeOnly
+		let next = request(2, owner: UUID(), results: replies.continuation, expectation: .writeOnly)
 		lane.notification = .enabling
 		XCTAssertNil(lane.advance(.enqueue(first)))
 		XCTAssertNil(lane.advance(.enqueue(next)))

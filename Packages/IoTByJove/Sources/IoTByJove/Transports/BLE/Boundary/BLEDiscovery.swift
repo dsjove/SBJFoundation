@@ -7,7 +7,7 @@ final class BLEDiscovery {
 	private(set) var requested: BLEScanID?
 	private var consumer: Task<Void, Never>?
 
-	init(services: [BLEServiceID], transport: BLETransportFactory? = nil) {
+	init(services: [BLEServiceID], transport: BLETransportFactory?) {
 		port = BLECentralPort(transport: transport)
 		self.services = services
 		consumer = Task { [weak self, outputs = port.outputs] in

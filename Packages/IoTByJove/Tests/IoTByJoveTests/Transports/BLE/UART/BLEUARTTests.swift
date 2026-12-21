@@ -3,8 +3,8 @@ import XCTest
 
 @MainActor
 final class BLEUARTTests: XCTestCase {
-	private let tx = DeviceAddress(channel: UARTChannel.tx)
-	private let rx = DeviceAddress(channel: UARTChannel.rx)
+	private let tx = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.tx)
+	private let rx = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx)
 
 	func testOnlyCurrentRequestIsSentAndResponsesAdvanceFIFO() async throws {
 		let broadcaster = TestBroadcaster()

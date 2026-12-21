@@ -85,7 +85,7 @@ public final class FacilityEntry: Identifiable, Hashable {
 	public nonisolated let id: ID
 	public let value: any Facility
 	private let link: FacilityConnection
-	let incarnation = UUID()
+	package let incarnation = UUID()
 	private var owner: UUID { incarnation }
 	public private(set) var isRemoved = false
 	public private(set) var isActive = false

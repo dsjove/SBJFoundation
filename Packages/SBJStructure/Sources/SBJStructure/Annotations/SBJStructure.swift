@@ -1,4 +1,5 @@
-/// Generates structural metadata for accessible stored and computed properties and supported instance methods.
+/// Generates structural metadata for structs, enums and final classes, including
+/// accessible stored and computed properties and supported instance methods.
 /// Codable is independent. Stored-state comparison includes private and excluded state.
 /// No storage, property wrappers or accessors are generated.
 /// Atomic types retain their full structural definition but are presented as one business value.

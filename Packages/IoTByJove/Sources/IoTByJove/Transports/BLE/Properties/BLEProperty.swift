@@ -7,12 +7,13 @@
 
 import Foundation
 
-@MainActor
-public class BLEProperty<T: ValueTransforming>: TransformedProperty<T>
-where T.Encoded: IoTSerializable {
-	private var sink: DeviceSubscription?
+/// A transformed control configured with a Bluetooth feedback subscription.
+public typealias BLEProperty<T: ValueTransforming> = TransformedProperty<T> where T.Encoded: IoTSerializable
 
-	public init(
+@MainActor
+public extension TransformedProperty where T.Encoded: IoTSerializable {
+
+	convenience init(
 		broadcaster: any BLECharacteristicAccess,
 		controlChar: DeviceAddress,
 		feedbackChar: DeviceAddress,
@@ -24,7 +25,7 @@ where T.Encoded: IoTSerializable {
 			return nil
 		}
 
-		super.init(
+		self.init(
 			sendControl: sendControl,
 			transformer: transformer,
 			defaultValue: defaultValue
@@ -34,12 +35,12 @@ where T.Encoded: IoTSerializable {
 			receiveFeedback(encodedValue: try? Encoded(unpack: data))
 		}
 
-		sink = broadcaster.sink(id: id, to: feedbackChar) { [weak self] data in
+		retainFeedbackSubscription(broadcaster.sink(id: id, to: feedbackChar) { [weak self] data in
 			self?.receiveFeedback(encodedValue: try? Encoded(unpack: data))
-		}
+		})
 	}
 
-	public convenience init(
+	convenience init(
 		broadcaster: any BLECharacteristicAccess,
 		characteristic: DeviceAddress,
 		transformer: T,
@@ -53,5 +54,4 @@ where T.Encoded: IoTSerializable {
 			defaultValue: defaultValue
 		)
 	}
-
 }

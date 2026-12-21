@@ -55,7 +55,12 @@ public final class JoveBLEFacility: BLEFacility, StoppableFacility {
 		disconnect: { [weak self] in self?.close() }
 	)
 
-	public init(device: BLEDevice, motor: Bool = true, lighting: Bool = true, relay: Bool = false) {
+	public init(
+		device: BLEDevice,
+		motor: Bool = true,
+		lighting: Bool = true,
+		relay: Bool = false
+	) {
 		self.device = device
 		hasMotor = motor
 		hasLights = lighting
@@ -90,7 +95,10 @@ public final class JoveBLEFacility: BLEFacility, StoppableFacility {
 	}
 
 	private func channel<T: FixedWidthInteger & IoTSerializable>(
-		_ title: String, _ role: PowerRole, _ register: JoveRegister<T>, scale: T
+		_ title: String,
+		_ role: PowerRole,
+		_ register: JoveRegister<T>,
+		scale: T
 	) -> PowerChannel<BLEWriteResult> {
 		let transform = ScaledTransformer<T>(scale)
 		let generation = sessionID
@@ -128,7 +136,10 @@ public final class JoveBLEFacility: BLEFacility, StoppableFacility {
 
 public extension FacilityRegistration where Service == BLEServiceIdentity, Device == BLEDevice {
 	static func joveController(
-		_ service: BLEServiceIdentity, motor: Bool = true, lighting: Bool = true, relay: Bool = false
+		_ service: BLEServiceIdentity,
+		motor: Bool = true,
+		lighting: Bool = true,
+		relay: Bool = false
 	) -> Self {
 		Self(service) { device in
 			[JoveBLEFacility(device: device, motor: motor, lighting: lighting, relay: relay)]

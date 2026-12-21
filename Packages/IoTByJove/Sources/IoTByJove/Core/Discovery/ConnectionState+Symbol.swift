@@ -1,4 +1,5 @@
 import SBJLocalization
+import SBJStructure
 
 public extension ConnectionState {
 	var symbol: SBJSymbol {
@@ -13,14 +14,19 @@ public extension ConnectionState {
 	}
 }
 
-extension ConnectionState: SBJNomenclatureProviding, SBJTextPresentable {
+@SBJNomenclatureEnum
+extension ConnectionState: SBJTextPresentable {
+	public static let disconnectedNomenclature = IoTNomenclature.iotDisconnected
+	public static let connectingNomenclature = IoTNomenclature.iotConnecting
+	public static let connectedNomenclature = IoTNomenclature.iotConnected
+
 	public static var nomenclature: SBJNomenclature { IoTNomenclature.iotConnection }
 
 	public var stateNomenclature: SBJNomenclature {
 		switch self {
-		case .disconnected(let error): error?.valueNomenclature ?? IoTNomenclature.iotDisconnected
+		case .disconnected(let error): error?.valueNomenclature ?? Self.disconnectedNomenclature
 		case .connecting(let progress): progress.valueNomenclature
-		case .connected: IoTNomenclature.iotConnected
+		case .connected: Self.connectedNomenclature
 		}
 	}
 
@@ -28,15 +34,21 @@ extension ConnectionState: SBJNomenclatureProviding, SBJTextPresentable {
 	public var accessibilityValue: String? { stateNomenclature.accessibility.accessibilityLabel }
 }
 
-extension ConnectionProgress: SBJNomenclatureProviding, SBJTextPresentable {
+@SBJNomenclatureEnum
+extension ConnectionProgress: SBJTextPresentable {
+	public static let initiatingNomenclature = IoTNomenclature.iotConnecting
+	public static let establishingNomenclature = IoTNomenclature.iotLinkEstablishing
+	public static let discoveringNomenclature = IoTNomenclature.iotLinkDiscovering
+	public static let configuringNomenclature = IoTNomenclature.iotLinkConfiguring
+
 	public static var nomenclature: SBJNomenclature { IoTNomenclature.iotLinkProgress }
 
 	public var valueNomenclature: SBJNomenclature {
 		switch self {
-		case .initiating: IoTNomenclature.iotConnecting
-		case .establishing: IoTNomenclature.iotLinkEstablishing
-		case .discovering: IoTNomenclature.iotLinkDiscovering
-		case .configuring: IoTNomenclature.iotLinkConfiguring
+		case .initiating: Self.initiatingNomenclature
+		case .establishing: Self.establishingNomenclature
+		case .discovering: Self.discoveringNomenclature
+		case .configuring: Self.configuringNomenclature
 		}
 	}
 
@@ -44,19 +56,29 @@ extension ConnectionProgress: SBJNomenclatureProviding, SBJTextPresentable {
 	public var accessibilityValue: String? { valueNomenclature.accessibility.accessibilityLabel }
 }
 
-extension ConnectionError.Reason: SBJNomenclatureProviding, SBJTextPresentable {
+@SBJNomenclatureEnum
+extension ConnectionError.Reason: SBJTextPresentable {
+	public static let unavailableNomenclature = IoTNomenclature.iotLinkUnavailable
+	public static let permissionDeniedNomenclature = IoTNomenclature.iotLinkPermissionDenied
+	public static let deviceUnavailableNomenclature = IoTNomenclature.iotLinkDeviceUnavailable
+	public static let timedOutNomenclature = IoTNomenclature.iotLinkTimedOut
+	public static let connectionFailedNomenclature = IoTNomenclature.iotLinkConnectionFailed
+	public static let incompatibleDeviceNomenclature = IoTNomenclature.iotLinkIncompatibleDevice
+	public static let discoveryFailedNomenclature = IoTNomenclature.iotLinkDiscoveryFailed
+	public static let connectionLostNomenclature = IoTNomenclature.iotLinkConnectionLost
+
 	public static var nomenclature: SBJNomenclature { IoTNomenclature.iotLinkReason }
 
 	public var valueNomenclature: SBJNomenclature {
 		switch self {
-		case .unavailable: IoTNomenclature.iotLinkUnavailable
-		case .permissionDenied: IoTNomenclature.iotLinkPermissionDenied
-		case .deviceUnavailable: IoTNomenclature.iotLinkDeviceUnavailable
-		case .timedOut: IoTNomenclature.iotLinkTimedOut
-		case .connectionFailed: IoTNomenclature.iotLinkConnectionFailed
-		case .incompatibleDevice: IoTNomenclature.iotLinkIncompatibleDevice
-		case .discoveryFailed: IoTNomenclature.iotLinkDiscoveryFailed
-		case .connectionLost: IoTNomenclature.iotLinkConnectionLost
+		case .unavailable: Self.unavailableNomenclature
+		case .permissionDenied: Self.permissionDeniedNomenclature
+		case .deviceUnavailable: Self.deviceUnavailableNomenclature
+		case .timedOut: Self.timedOutNomenclature
+		case .connectionFailed: Self.connectionFailedNomenclature
+		case .incompatibleDevice: Self.incompatibleDeviceNomenclature
+		case .discoveryFailed: Self.discoveryFailedNomenclature
+		case .connectionLost: Self.connectionLostNomenclature
 		}
 	}
 
@@ -64,7 +86,7 @@ extension ConnectionError.Reason: SBJNomenclatureProviding, SBJTextPresentable {
 	public var accessibilityValue: String? { valueNomenclature.accessibility.accessibilityLabel }
 }
 
-extension ConnectionError: SBJNomenclatureProviding, SBJTextPresentable {
+extension ConnectionError: SBJTextPresentable {
 	public static var nomenclature: SBJNomenclature { IoTNomenclature.iotLinkFailure }
 
 	public var valueNomenclature: SBJNomenclature {

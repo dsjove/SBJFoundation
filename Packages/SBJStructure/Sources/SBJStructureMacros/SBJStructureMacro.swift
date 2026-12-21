@@ -27,7 +27,7 @@ public struct SBJStructureMacro: MemberMacro, ExtensionMacro {
         var extensions = try SBJStructureGeneration.extensions(of: declaration, type: type, layers: [])
         if try atomicArgument(node), !extensions.isEmpty {
             let atomic: DeclSyntax = """
-            extension \(type.trimmed): SBJAtomicStructuralValue {}
+            extension \(type.trimmed): \(raw: SBJStructureGeneration.isolationPrefix(of: declaration))SBJAtomicStructuralValue {}
             """
             extensions.append(atomic.cast(ExtensionDeclSyntax.self))
         }

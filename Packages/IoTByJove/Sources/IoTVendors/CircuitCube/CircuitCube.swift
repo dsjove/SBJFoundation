@@ -43,13 +43,22 @@ public final class CircuitCube {
 
 	public var id: UUID { device.id }
 
-	public init(device: BLEDevice) {
+	public convenience init(device: BLEDevice, powerDelivery: PowerDelivery = .paced) {
+		self.init(device: device, broadcaster: device, powerDelivery: powerDelivery)
+	}
+
+	init(
+		device: BLEDevice,
+		broadcaster: any BLECharacteristicAccess,
+		powerDelivery: PowerDelivery
+	) {
 		self.device = device
+		self.powerDelivery = powerDelivery
 		let command = Self.Service.baseAddress.apply(channel: UARTChannel.tx)
 		let response = Self.Service.baseAddress.apply(channel: UARTChannel.rx)
 		device.registerCharacteristicNomenclature(CircuitCubeNomenclature.cubeUARTCommand, for: command)
 		device.registerCharacteristicNomenclature(CircuitCubeNomenclature.cubeUARTResponse, for: response)
-		uart = BLEUART(command, response, device)
+		uart = BLEUART(command, response, broadcaster)
 	}
 
 	public func connect() {
@@ -83,7 +92,7 @@ public final class CircuitCube {
 		case writeOnly
 	}
 
-	public var powerDelivery: PowerDelivery = .paced
+	public let powerDelivery: PowerDelivery
 
 	nonisolated static func voltage(_ bytes: Data) -> Double? {
 		guard let text = String(data: bytes, encoding: .ascii) else { return nil }
@@ -205,7 +214,7 @@ public final class CircuitCube {
 		guard !Task.isCancelled, generation == sessionGeneration, device.connectionState == .connected else {
 			return .unverified(observed: nil, writeError: Self.renameWriteError(result))
 		}
-		let verification = await Self.verifyRename(name, after: result) {
+		let verification = await Self.verifyRename(name, after: result, intervals: [.zero, .milliseconds(200), .milliseconds(400), .milliseconds(800)]) {
 			guard generation == self.sessionGeneration, self.device.connectionState == .connected, !Task.isCancelled else { return nil }
 			let stored = await self.readName(trace: true)
 			self.traceName("Readback: \(stored ?? "<no valid name>")")
@@ -251,13 +260,13 @@ public final class CircuitCube {
 	static func verifyRename(
 		_ name: String,
 		after result: BLEUARTOutcome,
+		intervals: [Duration],
 		read: @MainActor () async -> String?
 	) async -> RenameResult {
 		let writeError = renameWriteError(result)
 		// A write error is not proof the name was unchanged. Verify while the
 		// session is available, preserving the write diagnostic on failure.
 		// Never retry the write itself.
-		let intervals: [Duration] = [.zero, .milliseconds(200), .milliseconds(400), .milliseconds(800)]
 		var lastObserved: String?
 		for interval in intervals {
 			guard !Task.isCancelled else { return .unverified(observed: nil, writeError: writeError) }
@@ -280,11 +289,19 @@ public final class CircuitCube {
 		case c
 	}
 
-	public func power(set value: Int16, on port: Port, dropKey: String? = nil) async {
+	public func power(
+		set value: Int16,
+		on port: Port,
+		dropKey: String? = nil
+	) async {
 		await power(set: [port: value], dropKey: dropKey)
 	}
 
-	public func power(set value: Int16, on ports: [Port], dropKey: String? = nil) async {
+	public func power(
+		set value: Int16,
+		on ports: [Port],
+		dropKey: String? = nil
+	) async {
 		await power(
 			set: ports.reduce(into: [:]) { $0[$1] = value },
 			dropKey: dropKey

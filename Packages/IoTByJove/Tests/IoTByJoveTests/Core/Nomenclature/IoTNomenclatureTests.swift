@@ -17,7 +17,7 @@ final class IoTNomenclatureTests: XCTestCase {
 
 	func testConnectionPresentationTracksStateAndSymbol() {
 		let states: [(ConnectionState, String)] = [
-			(.connecting(), "iot.connecting"), (.connected, "iot.connected"), (.disconnected(), "iot.disconnected")
+			(.connecting(.initiating), "iot.connecting"), (.connected, "iot.connected"), (.disconnected(nil), "iot.disconnected")
 		]
 		for (state, key) in states {
 			XCTAssertEqual(state.stateNomenclature, IoTNomenclature.all[key])
@@ -100,7 +100,7 @@ extension IoTNomenclatureTests {
 		let results: [BLEWriteResult] = [
 			.notSent(.disconnected), .sentOnly, .responseReceived, .error(NSError(domain: "test", code: 1))
 		]
-		XCTAssertEqual(results.map(\.presentedValue), ["Not sent", "Sent", "Response received", "Write failed"])
+		XCTAssertEqual(results.map(\.valueNomenclature), [IoTNomenclature.iotBleNotSent, IoTNomenclature.iotBleSentOnly, IoTNomenclature.iotBleResponseReceived, IoTNomenclature.iotBleWriteError])
 		for result in results {
 			XCTAssertEqual(result.accessibilityValue, result.presentedValue)
 		}

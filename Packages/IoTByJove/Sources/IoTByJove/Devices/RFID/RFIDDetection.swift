@@ -1,15 +1,25 @@
 import Foundation
 import SBJLocalization
+import SBJStructure
 
+@SBJStructure
 public struct RFIDDetection: Equatable, Hashable, Codable, IoTSerializable, CustomStringConvertible, Sendable {
 	public let reader: UInt32
 	public let timestampMS: UInt32
+	@SBJData(max: CountedBytes.maximumByteCount)
 	public let id: Data
 
+	public static let readerNomenclature = IoTNomenclature.iotRfidReader
+	public static let timestampMSNomenclature = IoTNomenclature.iotRfidTimestamp
+	public static let idNomenclature = IoTNomenclature.iotRfidTag
+	public static let nomenclature = IoTNomenclature.iotRfidDetection
+
+	@SBJExclude
 	public var packedSize: Int {
 		reader.packedSize + timestampMS.packedSize + UInt8.packedSize + id.count
 	}
 
+	@SBJExclude
 	public var description: String {
 		"\(reader)-\(timestampMS)-\(id.sbjHexFormat())"
 	}
@@ -20,9 +30,14 @@ public struct RFIDDetection: Equatable, Hashable, Codable, IoTSerializable, Cust
 		id = .init()
 	}
 
-	public init(reader: UInt32, timeStampMS: UInt32 = 0, id: Data) {
+	@SBJDesignatedInit
+	public init(
+		reader: UInt32,
+		timeStampMS: UInt32 = 0,
+		id: Data
+	) {
 		self.reader = reader
-		timestampMS = timeStampMS
+		self.timestampMS = timeStampMS
 		self.id = id
 	}
 

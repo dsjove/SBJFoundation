@@ -1,5 +1,4 @@
 import SwiftUI
-import CoreBluetooth
 import IoTByJove
 import SBJLocalization
 

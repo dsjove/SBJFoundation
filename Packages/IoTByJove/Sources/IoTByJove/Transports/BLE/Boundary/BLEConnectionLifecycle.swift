@@ -25,7 +25,7 @@ enum BLEConnectionLifecycle {
 		return closing ? nil : failure(error, availability: availability)
 	}
 
-	func failure(_ error: Error?, availability: ConnectionError.Reason? = nil) -> ConnectionError {
+	func failure(_ error: Error?, availability: ConnectionError.Reason?) -> ConnectionError {
 		if case .failed(let failure) = self { return failure }
 		let reason: ConnectionError.Reason
 		if let availability {

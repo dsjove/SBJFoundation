@@ -1,6 +1,8 @@
 import Network
 import Foundation
 import Observation
+import SBJStructure
+import SBJLocalization
 
 /// Bonjour device discovery used alongside BLE discovery.
 ///
@@ -9,13 +11,21 @@ import Observation
 /// same isolation model as the Bluetooth scanners.
 @MainActor
 @Observable
+@SBJStructure
 public final class MDNSClient: DeviceScanner {
 	private let services: [String]
 	private let hardwareNames: [String: String]
+	@SBJExcludeFromStructuralEquivalence
 	private var browsers: [String: NWBrowser] = [:]
+	@SBJExcludeFromStructuralEquivalence
 	private var endpointsByService: [String: Set<NWEndpoint>] = [:]
+	@SBJExcludeFromStructuralEquivalence
 	private var known: [NWEndpoint: MDNSDevice] = [:]
+	@SBJExcludeFromStructuralEquivalence
 	private var resolutionConnections: [NWEndpoint: NWConnection] = [:]
+
+	public static let scanningNomenclature = SBJNomenclature(title: "Scanning requested", summary: "Changing this value requests or pauses discovery.")
+	public static let devicesNomenclature = SBJNomenclature(title: "Discovered devices", summary: "Current observable discovery inventory.")
 
 	public private(set) var devices: [MDNSDevice] = []
 
@@ -91,7 +101,11 @@ public final class MDNSClient: DeviceScanner {
 		publishDevices()
 	}
 
-	private func resolveService(endpoint: NWEndpoint, name: String, service: String) {
+	private func resolveService(
+		endpoint: NWEndpoint,
+		name: String,
+		service: String
+	) {
 		discoverDevice(endpoint: endpoint, name: name, service: service, advertisedData: "")
 
 		guard resolutionConnections[endpoint] == nil else { return }
@@ -119,7 +133,12 @@ public final class MDNSClient: DeviceScanner {
 		connection.start(queue: .main)
 	}
 
-	private func discoverDevice(endpoint: NWEndpoint, name: String, service: String, advertisedData: String) {
+	private func discoverDevice(
+		endpoint: NWEndpoint,
+		name: String,
+		service: String,
+		advertisedData: String
+	) {
 		if let existing = known[endpoint] {
 			existing.updateAdvertisedName(name)
 			existing.advertisedData = advertisedData

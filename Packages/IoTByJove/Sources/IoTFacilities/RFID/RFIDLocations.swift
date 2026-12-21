@@ -22,7 +22,11 @@ public final class RFIDLocations {
 
 	public init() {}
 
-	public func assign(tag: Data, to device: UUID, name: String? = nil) throws {
+	public func assign(
+		tag: Data,
+		to device: UUID,
+		name: String? = nil
+	) throws {
 		guard tag.contains(where: { $0 != 0 }) else { throw Conflict.emptyTag }
 		if assignments[device] == tag { return }
 		guard assignments[device] == nil else { throw Conflict.duplicateDevice }
@@ -45,7 +49,11 @@ public final class RFIDLocations {
 		return history[tag]
 	}
 
-	public func record(_ sample: SampledRFIDDetection, station: UUID, location: String) {
+	public func record(
+		_ sample: SampledRFIDDetection,
+		station: UUID,
+		location: String
+	) {
 		let tag = sample.rfid.id
 		guard tag.contains(where: { $0 != 0 }) else { return }
 		let sighting = Sighting(station: station, location: location, sample: sample)

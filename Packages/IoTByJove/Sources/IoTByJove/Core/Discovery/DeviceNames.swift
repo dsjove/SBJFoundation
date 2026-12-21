@@ -1,6 +1,9 @@
 import Foundation
 import Observation
+import SBJStructure
+import SBJLocalization
 
+@SBJStructure
 public enum APINameWriteResult: Equatable, Sendable {
 	case verified(String)
 	case invalidName
@@ -21,6 +24,7 @@ public enum APINameWriteResult: Equatable, Sendable {
 /// One identity shared by discovery, vendor adapters and facilities.
 @MainActor
 @Observable
+@SBJStructure
 public final class DeviceNames {
 	public typealias Read = @MainActor () async -> String?
 	public typealias Write = @MainActor (String) async -> APINameWriteResult
@@ -39,17 +43,27 @@ public final class DeviceNames {
 			didChange?()
 		}
 	}
+	@SBJExcludeFromStructuralEquivalence
 	private var reader: Read?
+	@SBJExcludeFromStructuralEquivalence
 	private var writer: Write?
+	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var generation = UUID()
+	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var writeRevision = UUID()
+	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var activeWrite: UUID?
+	@SBJExcludeFromStructuralEquivalence
+	@SBJExclude
 	@ObservationIgnored var didChange: (@MainActor () -> Void)?
 
 	public init(
-		hardware: String? = nil, advertised: String? = nil,
-		reported: String? = nil, fallback: String = "Device",
-		read: Read? = nil, write: Write? = nil
+		hardware: String? = nil,
+		advertised: String? = nil,
+		reported: String? = nil,
+		fallback: String = "Device",
+		read: Read? = nil,
+		write: Write? = nil
 	) {
 		self.hardware = Self.usable(hardware)
 		self.advertised = Self.usable(advertised)
@@ -57,6 +71,22 @@ public final class DeviceNames {
 		self.fallback = fallback
 		reader = read
 		writer = write
+	}
+
+	public static let hardwareNomenclature = #SBJAutoNomenclature(summary: "Immutable hardware identification supplied at discovery.")
+	public static let fallbackNomenclature = #SBJAutoNomenclature(summary: "Construction-time name used when no other name is available.")
+	public static let advertisedNomenclature = #SBJAutoNomenclature(summary: "Last usable transport advertising name.")
+	public static let apiNomenclature = SBJNomenclature(title: "API name", summary: "Last verified or decoded vendor name.")
+	public static let reportedNomenclature = SBJNomenclature(title: "Reported name", summary: "Application label; changing it does not write to hardware.")
+	public static let displayNameNomenclature = #SBJAutoNomenclature(summary: "Effective name in application, vendor, advertised and hardware precedence.")
+	public static let canReadAPINameNomenclature = #SBJAutoNomenclature(summary: "The vendor supplies a name reader.")
+	public static let canWriteAPINameNomenclature = #SBJAutoNomenclature(summary: "The vendor supplies a name writer; not permission to invoke it.")
+
+	/// Operation closures and in-flight tokens are not semantic state.
+	public func sbjStructuralEquals(_ other: DeviceNames) -> Bool {
+		_sbjStructuralEquals(other) &&
+			canReadAPIName == other.canReadAPIName &&
+			canWriteAPIName == other.canWriteAPIName
 	}
 
 	public var displayName: String { reported ?? api ?? advertised ?? hardware ?? fallback }

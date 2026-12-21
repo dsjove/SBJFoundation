@@ -1,6 +1,6 @@
 # Structural model guide
 
-`SBJStructure` describes Swift structures and enums independently of any user interface. Apply `@SBJStructure` to a model to generate structural metadata and the supporting model capabilities.
+`SBJStructure` describes Swift structures, enums and final classes independently of any user interface. Apply `@SBJStructure` to a model to generate structural metadata and the supporting model capabilities.
 
 ```swift
 import SBJStructure
@@ -25,6 +25,36 @@ struct MeasurementRecord: Codable {
 `SBJStructuralTraversal.definition(of:)` describes a type without an instance and includes immutable and computed properties. `schema(of:)` and `visitValues(in:_:)` operate on writable structures. `SBJMutableStructure` exposes writable-property capabilities for consumers that need mutation.
 
 `SBJTraversalOptions` filters the canonical definition. Private and fileprivate properties and `@SBJExclude` declarations are not part of the published definition. `@SBJFieldPresentation(exclude: true)` is excluded by default from Editor and AI traversal and included by `.definition`. The caller may explicitly include presentation-excluded fields.
+
+## Reference models
+
+Final classes adopt the same structural protocols, property annotations, nomenclature, structural comparison, content, validation, default construction and method discovery as structures. A writable descriptor applies the original Swift setter; with a reference receiver the object identity is retained. Observation and property wrappers continue to use their normal Swift accessors.
+
+```swift
+import Observation
+import SBJLocalization
+import SBJStructure
+
+@MainActor
+@Observable
+@SBJStructure
+final class Oven {
+	@SBJInteger(range: 0...250)
+	var temperature = 180
+
+	static let temperatureNomenclature = SBJNomenclature(
+		title: "Requested temperature"
+	)
+}
+```
+
+The model's declared global actor governs access. Explicit MainActor declarations get isolated structural conformances; other global actors and inferred isolation depend on the consumer's Swift isolated-conformance inference. An ordinary class has no additional actor requirement. No unchecked sendability or executor hopping is introduced.
+
+Default construction follows the existing initializer rules. An explicit initializer with defaults can produce an independent instance; a model needing host dependencies can provide its own factory or remain non-default-constructible. A class has no synthesized memberwise initializer. When an inheritance clause makes the implicit initializer ambiguous to the macro, declare an initializer or factory explicitly. The macro describes the members declared on the final class; a superclass's hidden state or inherited construction contract requires explicit model handling. Non-final classes cannot satisfy the invariant concrete-root descriptor contract.
+
+Structural equivalence compares contents, not object identity or sharing topology. During synchronous recursive operations, active reference paths bound traversal; comparing a previously active pair succeeds for that back edge. Shared children at distinct noncyclic paths are still visited. Source encoding describes value reconstruction, not arbitrary reference graph persistence; recursive source expressions report a cyclic-reference limitation. Host-defined Codable implementations must also handle cycles if they participate in construction or export.
+
+A writable property does not imply that effects are safe to stage or that an external device has acknowledged a command. Validation and mutation retain the same contracts as value-model descriptors. Use explicit [structural isolation](StructuralIsolation.md) for detached transactions; direct mutation of a reference model changes the original object.
 
 ## Content, validation and comparison
 

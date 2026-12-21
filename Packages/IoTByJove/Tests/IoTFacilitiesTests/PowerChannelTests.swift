@@ -9,7 +9,9 @@ final class PowerChannelTests: XCTestCase {
 		let channel = PowerChannel<BLEUARTOutcome>(
 			nomenclature: .init(title: "Drive"),
 			role: .motor(idlePercent: 25),
-			available: { true }
+			allowsCalibration: false,
+			available: { true },
+			feedback: { nil }
 		) { _, completion in completions.append(completion) }
 		channel.control = 80
 		channel.control = 0
@@ -33,6 +35,7 @@ final class PowerChannelTests: XCTestCase {
 		let channel = PowerChannel<Bool>(
 			nomenclature: .init(title: "Light"),
 			role: .lighting,
+			allowsCalibration: false,
 			available: { true },
 			feedback: { 37 }
 		) { value, done in

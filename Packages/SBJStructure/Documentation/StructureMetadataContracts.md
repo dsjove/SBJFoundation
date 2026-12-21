@@ -6,6 +6,8 @@ The structural `@SBJStructure` declaration generates a canonical definition of a
 
 `@SBJDesignatedInit` records the initializer's argument order, external labels, defaults, and simple direct self-property assignments in `sbjSwiftInitializerParameters`. The representation is intended for Swift-source construction, not default-value synthesis. Complex expressions assigned to stored properties are not inferred as parameter mappings.
 
+Final classes use concrete-root key paths rather than covariant class Self in invariant generic positions. Their property descriptors, comparison, validation and initializer metadata otherwise follow the same structural contracts. See [reference models](StructuralModelGuide.md#reference-models).
+
 ## Regression checks
 
 - Extension-provided property information appears in `propertyNomenclature(for:)` and `sbjProperties[].info`.

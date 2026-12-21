@@ -20,24 +20,26 @@ Read the [package README](README.md) for the public overview. Read the relevant 
 
 - [DomainProblem.md](Documentation/DomainProblem.md) — Organizational costs, duplicated knowledge, technical debt, package justification and tradeoffs in the shared domain. Read before changes affecting this subject.
 - [Architecture.md](Documentation/Architecture.md) — Component responsibilities, ownership, dependencies and interactions. Read before changes affecting this subject.
-- [PublicInterfaces.md](Documentation/PublicInterfaces.md) — Supported public API, usage and integration patterns. Read before changes affecting this subject.
-- [APIReference.md](Documentation/APIReference.md) — Source-linked declaration reference and signatures. Read before changes affecting this subject.
-- [Testing.md](Documentation/Testing.md) — Verification scope, regression coverage and limitations. Read before changes affecting this subject.
-- [FutureArchitecture.md](Documentation/FutureArchitecture.md) — Proposed direction and boundaries; not implemented guarantees. Read before changes affecting this subject.
-- [Explorer.md](Documentation/Explorer.md) — Read before changing the reusable views, device reports or assistant permissions.
-- [PowerCapabilities.md](Documentation/PowerCapabilities.md) — Read before editing property feedback, calibrated controls, Cube wiring or stop order.
-- [Facilities.md](Documentation/Facilities.md) — Read before changing registration, identity or lifecycle.
-- [DeviceProperty.md](Documentation/DeviceProperty.md) — Static device address declaration and per-device property construction with the macro. Read before changes affecting this subject.
+- [Transport architecture](Documentation/IoTByJove/Architecture.md) and [Public interfaces](Documentation/IoTByJove/PublicInterfaces.md) — Read before changes to transport ownership or public behavior.
+- [DeviceProperty](Documentation/IoTByJove/DeviceProperty.md) — Read before address factory or plugin changes.
+- [Vendor adapters](Documentation/IoTVendors/VendorAdapters.md), [Circuit Cubes protocol](Documentation/IoTVendors/Circuit%20Cubes.pdf) and [Vendor testing](Documentation/IoTVendors/Testing.md) — Read before modifying adapter framing, timing, feedback or acceptance.
+- [Facilities](Documentation/IoTFacilities/Facilities.md) — Read before registration, identity or lifecycle changes.
+- [Power capabilities](Documentation/IoTFacilities/PowerCapabilities.md) and [Power Functions](Documentation/IoTFacilities/PowerFunctions.md) — Read before calibration, wiring, RFID routing or stop changes.
+- [Presentation](Documentation/IoTFacilities/Presentation.md) — Read before editing reusable control and inspection views.
+- [Assistant integration](Documentation/IoTAI/AI.md) — Read before changing assistant projections, permissions or reviewed routing.
+- [Explorer](Documentation/IoTExplorer/Explorer.md) — Read before modifying application integration or persistence.
+- [Testing](Documentation/Testing.md) and the relevant [transport](Documentation/IoTByJove/Testing.md), [facilities](Documentation/IoTFacilities/Testing.md), [AI](Documentation/IoTAI/Testing.md) or [Explorer](Documentation/IoTExplorer/Testing.md) guide — Read before changing tests or acceptance.
+- [Future architecture](Documentation/FutureArchitecture.md) — Read when changing proposed boundaries; these are not implemented guarantees.
 
 Keep the root README documentation links, domain problem and applicable feature guides synchronized with supported behavior. Update umbrella documents only when the corresponding cross-package contract changes. Distinguish supported behavior, proposed architecture and verification evidence.
 
 ## Package-specific guidance
 
-Follow the shared [repository instructions](../../AGENTS.md). Use tabs for indentation.
+Keep permanent documentation in target-named subdirectories under Documentation, with cross-target guidance at its root. Keep sample composition domain-neutral. Preserve deployed transport identities independently of display names.
 
-- Keep CoreBluetooth discovery, connection, identity and communication in Sources/IoTByJove/Transports/BLE and Bonjour discovery in Transports/Bonjour. Keep shared discovery contracts and binary codecs in Core. Keep vendor references out of the base target and its tests.
-- Keep vendor wire protocols in IoTVendors. Compose equipment in IoTFacilities. Keep reusable SwiftUI controls and SBJGauge in IoTFacilities; keep SBJStructuredAI in the sample app. Preserve typed scanner factories and test shared ownership, rediscovery and feedback continuity.
+- Keep CoreBluetooth discovery, connection, identity and communication in Sources/IoTByJove/Transports/BLE and Bonjour discovery in Transports/Bonjour. Keep shared discovery contracts and binary codecs in Core. Keep vendor references out of the base target and its tests. Declare recognized Bluetooth SIG assigned numbers as typed BLE identities; do not add vendor or application UUID assignments to the transport.
+- Keep vendor wire protocols in IoTVendors. Compose equipment in IoTFacilities. Keep reusable equipment controls and SBJGauge in IoTFacilities. Keep assistant-specific projections, command review/routing and reusable assistant presentation in IoTAI. The host owns permissions, lifecycle and device operations; the base and vendor layers must not depend on AI. Preserve typed scanner factories and test shared ownership, rediscovery and feedback continuity.
 - Place product-specific wrappers in Sources/IoTVendors and their regression tests in IoTVendorsTests. Check SBJLego and Jove’s Landing when changing public contracts.
-- Keep addressing, control and feedback independent of CoreBluetooth. Use SBJLocalization for clamping and UUID conversion. Keep RFID models independent of the reader adapter.
+- Keep addressing, control and feedback independent of CoreBluetooth. Use SBJLocalization for clamping, nomenclature and UUID conversion; use SBJStructure for transport value and live-model metadata and explicit validation. Do not turn a structural descriptor into authority to issue hardware operations. Keep RFID models independent of the reader adapter.
 - Preserve hardware-verified wire bytes, timing, ordering, calibration and feedback semantics. Characterize existing behavior before changing it. Record any hardware checks that remain outstanding.
 - Defer consumer migrations. Treat SBJLego and Jove’s Landing as references for a future application rewrite.

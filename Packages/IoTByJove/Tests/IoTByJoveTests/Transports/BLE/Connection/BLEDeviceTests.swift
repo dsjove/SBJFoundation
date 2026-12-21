@@ -12,9 +12,9 @@ final class BLEDeviceTests: XCTestCase {
 			makeConnection: { requests.append($0) }
 		)
 
-		XCTAssertEqual(device.connectionState, .disconnected())
+		XCTAssertEqual(device.connectionState, .disconnected(nil))
 		device.connect()
-		XCTAssertEqual(device.connectionState, .connecting())
+		XCTAssertEqual(device.connectionState, .connecting(.initiating))
 		XCTAssertEqual(requests, [true])
 
 		device.updatePreviewConnection(.connected)
@@ -22,8 +22,8 @@ final class BLEDeviceTests: XCTestCase {
 
 		device.disconnect()
 		XCTAssertEqual(requests, [true, false])
-		device.updatePreviewConnection(.disconnected())
-		XCTAssertEqual(device.connectionState, .disconnected())
+		device.updatePreviewConnection(.disconnected(nil))
+		XCTAssertEqual(device.connectionState, .disconnected(nil))
 	}
 
 	func testSendWithoutHardwareReportsNotSent() {
@@ -61,8 +61,8 @@ final class BLEDeviceTests: XCTestCase {
 
 	func testBackpressureKeepsLatestPerAddressUntilModeChanges() {
 		var waiting = BLEWaitingWrites()
-		let address = BLEAddress(DeviceAddress(channel: UARTChannel.tx))
-		let other = BLEAddress(DeviceAddress(channel: UARTChannel.rx))
+		let address = BLEAddress(DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.tx))
+		let other = BLEAddress(DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx))
 		let first = BLEWrite(address: address, payload: Data([1]), mode: .withoutResponse)
 		let second = BLEWrite(address: address, payload: Data([2]), mode: .withoutResponse)
 		let stop = BLEWrite(address: address, payload: Data([0]), mode: .withResponse)
@@ -104,7 +104,7 @@ extension BLEDeviceTests {
 		let device = BLEDevice(preview: "Test")
 		let error = NSError(domain: "fixture", code: 19, userInfo: [NSLocalizedDescriptionKey: "Original"])
 		device.connect()
-		device.updatePreviewConnection(.disconnected(BLEConnectionLifecycle.preparing(.establishing).failure(error)))
+		device.updatePreviewConnection(.disconnected(BLEConnectionLifecycle.preparing(.establishing).failure(error, availability: nil)))
 		guard case .disconnected(let failure?) = device.connectionState else {
 			return XCTFail("Expected a connection failure")
 		}
@@ -113,7 +113,7 @@ extension BLEDeviceTests {
 		XCTAssertEqual(failure.domain, "fixture")
 		XCTAssertEqual(failure.code, 19)
 		XCTAssertEqual(failure.diagnostic, "Original")
-		device.updatePreviewConnection(.disconnected())
+		device.updatePreviewConnection(.disconnected(nil))
 		XCTAssertEqual(device.connectionState, .disconnected(failure))
 		device.connect()
 		XCTAssertEqual(device.connectionState, .connecting(.initiating))
@@ -123,12 +123,12 @@ extension BLEDeviceTests {
 		let device = BLEDevice(preview: "Test")
 		device.connect()
 		device.updatePreviewConnection(.connected)
-		device.updatePreviewConnection(.disconnected(BLEConnectionLifecycle.ready.failure(nil)))
+		device.updatePreviewConnection(.disconnected(BLEConnectionLifecycle.ready.failure(nil, availability: nil)))
 		XCTAssertEqual(device.connectionState, .disconnected(ConnectionError(.connectionLost)))
 		device.connect()
 		device.disconnect()
 		device.updatePreviewConnection(.disconnected(ConnectionError(.connectionFailed)))
-		XCTAssertEqual(device.connectionState, .disconnected())
+		XCTAssertEqual(device.connectionState, .disconnected(nil))
 	}
 
 	func testOriginalDiscoveryFailureSurvivesTeardown() {
@@ -140,7 +140,7 @@ extension BLEDeviceTests {
 		let lifecycle = BLEConnectionLifecycle.failed(original)
 		XCTAssertEqual(lifecycle.terminalFailure(nil, availability: nil, closing: true), original)
 		XCTAssertNil(BLEConnectionLifecycle.ready.terminalFailure(nil, availability: nil, closing: true))
-		XCTAssertEqual(lifecycle.failure(NSError(domain: "teardown", code: 1)), original)
+		XCTAssertEqual(lifecycle.failure(NSError(domain: "teardown", code: 1), availability: nil), original)
 		XCTAssertEqual(BLEConnectionLifecycle.ready.failure(nil, availability: .unavailable).reason, .unavailable)
 	}
 }

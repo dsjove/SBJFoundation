@@ -37,14 +37,14 @@ public struct PowerControl: View {
 		let action: () -> Void
 	}
 
-	let info: SBJNomenclature
+	private let info: SBJNomenclature
 	private var title: String { info.title }
-	@Binding var value: Double
-	let range: ClosedRange<Double>
-	let idle: Binding<Double>?
-	let speedEnabled: Bool
-	let idleEnabled: Bool
-	let stop: Stop
+	@Binding private var value: Double
+	private let range: ClosedRange<Double>
+	private let idle: Binding<Double>?
+	private let speedEnabled: Bool
+	private let idleEnabled: Bool
+	private let stop: Stop
 
 	#if os(watchOS)
 	@State private var editing = false
@@ -110,6 +110,7 @@ public struct PowerControl: View {
 }
 
 #if os(watchOS)
+@MainActor
 private struct CrownEditor: View {
 	let title: String
 	@Binding var value: Double
@@ -131,7 +132,7 @@ private struct CrownEditor: View {
 			Text(title).font(.headline)
 			Group {
 				if range.lowerBound < 0 {
-					PowerGauge(value: value, range: range, idle: idle)
+					PowerGauge(value: value, range: range, idle: idle, indicators: nil)
 						.frame(maxWidth: 108, maxHeight: 108)
 				} else {
 					Text(value.powerPercentage).font(.title2).monospacedDigit()

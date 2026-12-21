@@ -61,7 +61,7 @@ public struct SBJNomenclatureMacro: MemberMacro {
             "if keyPath == \\\(typeName).\(name) {\n\(index == 0 ? "        " : "    ")return Self.\(name)Nomenclature\n}"
         }.joined(separator: "\n")
 
-        let fallback = "return Self._nomenclature(for: keyPath)"
+        let fallback = "return \(typeName)._nomenclature(for: keyPath)"
 
         // Use direct key-path equality rather than switching on AnyKeyPath.
         // The latter can crash SILGen for class extensions in Swift 6.4.
@@ -74,7 +74,7 @@ public struct SBJNomenclatureMacro: MemberMacro {
         if !hasCustomPublicLookup {
             members.append(DeclSyntax(stringLiteral: """
             public static func propertyNomenclature<Value>(for keyPath: KeyPath<\(typeName), Value>) -> SBJNomenclature? {
-                SBJNomenclatureResolver.resolve(_extensionNomenclature(for: keyPath), for: Value.self)
+                SBJNomenclatureResolver.resolve(\(typeName)._extensionNomenclature(for: keyPath), for: Value.self)
             }
             """))
         }

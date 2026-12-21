@@ -6,9 +6,9 @@ The `@SBJStructure` and property metadata annotations are declared in SBJStructu
 
 ## `@SBJStructure`
 
-Attaches structural metadata generation to a Swift struct or enum.
+Attaches structural metadata generation to a Swift struct, enum or final class.
 
-For structs:
+For structs and final classes:
 
 - accessible instance stored and computed properties share one metadata definition;
 - `private` and `fileprivate` properties are not published;
@@ -16,6 +16,8 @@ For structs:
 - `@SBJFieldPresentation(exclude: true)` hides a property from Editor and AI while preserving Report metadata;
 - immutable and read-only properties remain discoverable but have no writable capability;
 - Codable and CodingKeys are independent of discovery.
+
+For reference-specific behavior, see [reference models](StructuralModelGuide.md#reference-models).
 
 For enums, associated-value case metadata is generated for recursive editing and source export.
 

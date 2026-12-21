@@ -4,8 +4,8 @@ import XCTest
 
 @MainActor
 final class BLEUARTContinuousInputTests: XCTestCase {
-	private let tx = DeviceAddress(channel: UARTChannel.tx)
-	private let rx = DeviceAddress(channel: UARTChannel.rx)
+	private let tx = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.tx)
+	private let rx = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx)
 
 	func testZeroUsesOrdinaryKeysWithoutOvertakingAnUnkeyedRead() async throws {
 		let link = TestBroadcaster()
@@ -141,14 +141,14 @@ private final class Fixture {
 	let owner = UUID()
 	private let input = AsyncStream<BLECentralInput>.makeStream()
 	private let results = AsyncStream<BLEUARTResult>.makeStream()
-	private let tx = BLEAddress(DeviceAddress(channel: UARTChannel.tx))
+	private let tx = BLEAddress(DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.tx))
 	private let lane: BLEUARTLane
 	private(set) var writes: [BLEWrite] = []
 	private var expected: [UUID: BLEUARTOutcome] = [:]
 
 	init() {
 		let session = BLESessionID(peripheral: UUID())
-		let key = BLEUARTKey(session: session, feedback: BLEAddress(DeviceAddress(channel: UARTChannel.rx)))
+		let key = BLEUARTKey(session: session, feedback: BLEAddress(DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx)))
 		lane = BLEUARTLane(key: key, input: input.continuation)
 	}
 
@@ -164,7 +164,9 @@ private final class Fixture {
 			write: write,
 			timeout: .seconds(60),
 			dropKey: key,
-			results: results.continuation
+			results: results.continuation,
+			expectation: .feedback,
+			submissionTimeout: nil
 		)))
 		return write
 	}
@@ -178,7 +180,7 @@ private final class Fixture {
 	}
 
 	func reply() { advance(.feedback(Data([42]))) }
-	func close() { lane.close() }
+	func close() { lane.close(.disconnected) }
 
 	func verify() async {
 		XCTAssertTrue(lane.idle)

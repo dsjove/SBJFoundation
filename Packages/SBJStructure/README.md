@@ -1,6 +1,6 @@
 # SBJStructure
 
-Annotate normal Swift types at compile time, without wrapping property storage or intercepting access. Generated metadata enables automatic discovery of accessible stored and computed properties and supported instance methods with explicit nomenclature, and allows tools to apply SBJLocalization semantics. Codable is not required. The Codables area supplies the reusable value types Apple should have supplied, including units, colors and fonts.
+Annotate Swift structs, enums and final classes at compile time, without wrapping property storage or intercepting access. Generated metadata enables automatic discovery of accessible stored and computed properties and supported instance methods with explicit nomenclature, and allows tools to apply SBJLocalization semantics. Codable is not required. The Codables area supplies the reusable value types Apple should have supplied, including units, colors and fonts.
 
 
 Beyond field inspection, the model distinguishes meaningful content, stored-state equivalence, discovery and validity. Typed construction and method metadata, atomic values, referenced-content traversal and isolated transaction contracts support consumers without duplicating domain rules.
@@ -17,6 +17,8 @@ struct Note {
     var summary: String { title }
 }
 ```
+
+Final classes use the same structural interfaces as structs, including actor-isolated observation models. See [reference models](Documentation/StructuralModelGuide.md#reference-models) for the identity and isolation contracts.
 
 ## When to use it
 

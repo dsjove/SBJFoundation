@@ -1,0 +1,11 @@
+# IoT Explorer
+
+Open [the sample project](../../IoTExplorer/IoTExplorer.xcodeproj) with a compatible Xcode and the sibling Foundation packages. The sample shows discovery, configured Cube and Jove controls, characteristic inspection, a display/RFID station and optional assistance. The [catalog](../../IoTExplorer/Shared/SampleCatalog.swift) is the application-specific composition and the source of truth for registered services and output mappings. It preserves deployed service identities independently of displayed names.
+
+[ExplorerController](../../IoTExplorer/ExplorerController.swift) owns discovery intent, selection, connection sessions and lifecycle. Navigation does not own the physical connection on Mac, phone, tablet, TV or Vision Pro: changing selection retains connected sessions. Watch allows one connection owned by the navigation destination. A scan pause survives navigation and lifecycle changes. Reset scanner closes existing sessions and constructs fresh discovery state; it does not reset peripheral firmware.
+
+The app composes [facility presentation](../IoTFacilities/Presentation.md) with a browser, controls, diagnostic report and a status/assistant surface. Preferences are application-owned. [AssistantView](../../IoTExplorer/AssistantView.swift) binds the reusable IoTAI adapter and presentation to the controller; unsupported or unready model destinations retain the status line. The app's operation closures enforce the same lifecycle and connection restrictions for reviewed requests and manual controls. See [assistant integration](../IoTAI/AI.md).
+
+RFID assignments, last sightings and reported labels are stored locally. They are application records, not device names written to hardware and not evidence of current connectivity or motion. The station can report a tagged device that is disconnected. Historical sightings are separate from current samples. Backgrounding or explicit exit attempts the ordinary shutdown sequence; confirm physical outputs before leaving connected equipment unattended.
+
+Follow [Explorer acceptance](Testing.md) on the supported destinations. For reuse in applications with other equipment, use the [facility factory](../IoTFacilities/Facilities.md) rather than copying the sample's service registrations.

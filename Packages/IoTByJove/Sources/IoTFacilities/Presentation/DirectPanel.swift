@@ -25,6 +25,7 @@ public struct DirectPanel: View {
 	}
 }
 
+@MainActor
 private struct CalibrationEditor: View {
 	let title: String
 	let register: JoveRegister<UInt8>

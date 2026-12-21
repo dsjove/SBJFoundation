@@ -48,8 +48,8 @@ struct BLEUARTRequest: Sendable {
 	let dropKey: String?
 	let results: AsyncStream<BLEUARTResult>.Continuation
 
-	var expectation: BLEUARTExpectation = .feedback
-	var submissionTimeout: Duration? = nil
+	let expectation: BLEUARTExpectation
+	let submissionTimeout: Duration?
 
 	func complete(_ outcome: BLEUARTOutcome) {
 		results.yield(BLEUARTResult(token: write.id, outcome: outcome))
@@ -238,7 +238,7 @@ final class BLEUARTLane {
 		}
 	}
 
-	func close(_ outcome: BLEUARTOutcome = .disconnected) {
+	func close(_ outcome: BLEUARTOutcome) {
 		timer?.cancel()
 		timer = nil
 		draining = nil

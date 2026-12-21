@@ -40,8 +40,7 @@ public final class CubeFacility: StoppableFacility, BLEFacility {
 	private func open() {
 		guard device.connectionState.isDisconnected else { return }
 		close()
-		let cube = CircuitCube(device: device)
-		cube.powerDelivery = delivery
+		let cube = CircuitCube(device: device, powerDelivery: delivery)
 		session = CubeSession(cube: cube, device: device, wiring: wiring)
 		cube.connect()
 	}

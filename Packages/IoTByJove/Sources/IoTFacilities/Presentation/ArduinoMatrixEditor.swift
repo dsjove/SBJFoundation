@@ -88,7 +88,11 @@ public struct ArduinoMatrixEditor: View {
 	}
 
 	#if !os(tvOS) && !os(watchOS)
-	private func update(_ location: CGPoint, origin: CGPoint, side: CGFloat) {
+	private func update(
+		_ location: CGPoint,
+		origin: CGPoint,
+		side: CGFloat
+	) {
 		var frame = matrix
 		stroke.update(
 			column: Double((location.x - origin.x) / side),

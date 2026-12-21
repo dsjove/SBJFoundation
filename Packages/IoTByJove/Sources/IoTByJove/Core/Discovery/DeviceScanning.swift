@@ -6,8 +6,11 @@
 //
 
 import Foundation
+import SBJStructure
+import SBJLocalization
 
 /// A nil failure denotes the initial state or an intentional disconnect.
+@SBJStructure
 public enum ConnectionState: Hashable, Sendable {
 	case disconnected(ConnectionError? = nil)
 	case connecting(ConnectionProgress = .initiating)
@@ -20,6 +23,7 @@ public enum ConnectionState: Hashable, Sendable {
 }
 
 /// Transports may skip phases. Progress conveys no additional readiness requirements.
+@SBJStructure
 public enum ConnectionProgress: String, Hashable, Sendable {
 	case initiating
 	case establishing
@@ -28,7 +32,9 @@ public enum ConnectionProgress: String, Hashable, Sendable {
 }
 
 /// A transport-independent reason and a value snapshot of the underlying error.
+@SBJStructure
 public struct ConnectionError: LocalizedError, Hashable, Sendable {
+	@SBJStructure
 	public enum Reason: String, Hashable, Sendable {
 		case unavailable
 		case permissionDenied
@@ -44,7 +50,14 @@ public struct ConnectionError: LocalizedError, Hashable, Sendable {
 	public let progress: ConnectionProgress?
 	public let domain: String?
 	public let code: Int?
+	@SBJFieldPresentation(exclude: true)
 	public let diagnostic: String?
+
+	public static let reasonNomenclature = IoTNomenclature.iotLinkReason
+	public static let progressNomenclature = IoTNomenclature.iotLinkProgress
+	public static let domainNomenclature = #SBJAutoNomenclature(summary: "Underlying error domain, when supplied.")
+	public static let codeNomenclature = #SBJAutoNomenclature(summary: "Underlying error code, when supplied.")
+	public static let diagnosticNomenclature = #SBJAutoNomenclature(summary: "Underlying diagnostic text; not the user-facing connection status.")
 
 	public init(
 		_ reason: Reason,
@@ -59,6 +72,7 @@ public struct ConnectionError: LocalizedError, Hashable, Sendable {
 		diagnostic = source?.localizedDescription
 	}
 
+	@SBJExclude
 	public var errorDescription: String? { presentedValue }
 }
 

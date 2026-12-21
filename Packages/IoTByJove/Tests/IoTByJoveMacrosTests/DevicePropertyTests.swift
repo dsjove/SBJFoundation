@@ -8,7 +8,8 @@ private enum Motor {
 	static let power = DeviceAddress(
 		component: EmptyComponent(2),
 		category: EmptyCategory(3),
-		subCategory: EmptySubCategory(4)
+		subCategory: EmptySubCategory(4),
+		channel: PropertyChannel.property
 	)
 }
 
@@ -31,7 +32,11 @@ private final class Link: BLECharacteristicAccess {
 		confirmed?(.sentOnly)
 	}
 
-	func sink(id: UUID, to characteristic: DeviceAddress, with receive: @escaping @MainActor (Data) -> Void) -> DeviceSubscription {
+	func sink(
+		id: UUID,
+		to characteristic: DeviceAddress,
+		with receive: @escaping @MainActor (Data) -> Void
+	) -> DeviceSubscription {
 		subscribed = characteristic
 		deliver = receive
 		return DeviceSubscription { [weak self] in self?.deliver = nil }

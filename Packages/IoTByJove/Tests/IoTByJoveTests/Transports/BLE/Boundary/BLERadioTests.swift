@@ -36,7 +36,7 @@ private final class RadioFixture: BLETransport {
 			sender.yield(.event(.radio(.scanning)))
 			guard let service = services.first else { return }
 			let found = BLEEvent.discovered(scan, peripheral: peripheral, service: service,
-				advertisedName: "Cube", peripheralName: initialPeripheralName)
+				advertisedName: "Sensor", peripheralName: initialPeripheralName)
 			sender.yield(.event(found))
 			sender.yield(.event(found))
 			if exerciseNames {
@@ -160,11 +160,16 @@ final class BLERadioTests: XCTestCase {
 
 	private func makeClient(failNextRead: Bool = false) -> BLEClient {
 		let service = BLEServiceIdentity(name: "Fixture")
-		let addresses = [DeviceAddress(channel: PropertyChannel.feedback), DeviceAddress(channel: UARTChannel.rx)]
+		let addresses = [DeviceAddress(
+			component: EmptyComponent(0),
+			category: EmptyCategory(0),
+			subCategory: EmptySubCategory(0),
+			channel: PropertyChannel.feedback
+		), DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx)]
 		let snapshot = BLECharacteristicInventory(entries: addresses.map {
 			.init(identity: service.characteristic(for: $0), capabilities: [.read, .write, .writeWithoutResponse, .notify])
 		})
-		return BLEClient(services: [service]) {
+		return BLEClient(services: [service], hardwareNames: [:]) {
 			let radio = RadioFixture(queue: $0, sender: $1)
 			radio.failNextRead = failNextRead
 			radio.inventory = snapshot
@@ -189,7 +194,7 @@ final class BLERadioTests: XCTestCase {
 		client.scanning = false
 		try await eventually { client.radioState == .ready }
 		let device = try XCTUnwrap(client.devices.first)
-		let key = DeviceAddress(channel: UARTChannel.rx)
+		let key = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx)
 		var readings: [Data] = []
 		let token = device.sink(id: UUID(), to: key) { readings.append($0) }
 		defer { token.cancel() }
@@ -211,7 +216,7 @@ final class BLERadioTests: XCTestCase {
 		client.scanning = true
 		try await eventually { !client.devices.isEmpty }
 		let device = try XCTUnwrap(client.devices.first)
-		let address = DeviceAddress(channel: UARTChannel.rx)
+		let address = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx)
 		let owner = UUID()
 		var readings: [Data] = []
 		var otherReadings: [Data] = []
@@ -264,9 +269,14 @@ final class BLERadioTests: XCTestCase {
 		client.scanning = true
 		try await eventually { !client.devices.isEmpty }
 		let device = try XCTUnwrap(client.devices.first)
-		XCTAssertEqual(device.name, "Cube")
+		XCTAssertEqual(device.name, "Sensor")
 		client.scanning = false
-		let key = DeviceAddress(channel: PropertyChannel.feedback)
+		let key = DeviceAddress(
+			component: EmptyComponent(0),
+			category: EmptyCategory(0),
+			subCategory: EmptySubCategory(0),
+			channel: PropertyChannel.feedback
+		)
 		var readings: [Data] = []
 		let sink = device.sink(id: UUID(), to: key) { value in
 			MainActor.preconditionIsolated()
@@ -289,7 +299,7 @@ final class BLERadioTests: XCTestCase {
 		}
 		try await eventually { results.count == 2 }
 		device.send(data: Data([0]), to: key) { result in
-			XCTAssertEqual(device.connectionState, .disconnected())
+			XCTAssertEqual(device.connectionState, .disconnected(nil))
 			if case .notSent(.disconnected) = result { results.append("interrupted") }
 		}
 		device.disconnect()
@@ -307,7 +317,7 @@ final class BLERadioTests: XCTestCase {
 		client.scanning = true
 		try await eventually { !client.devices.isEmpty }
 		let device = try XCTUnwrap(client.devices.first)
-		let address = DeviceAddress(channel: UARTChannel.rx)
+		let address = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx)
 		var readings: [Data] = []
 		var cancelled: [Data] = []
 		let keep = device.sink(id: UUID(), to: address) { readings.append($0) }
@@ -342,7 +352,7 @@ final class BLERadioTests: XCTestCase {
 		let device = try XCTUnwrap(client.devices.first)
 		device.connect()
 		try await eventually { device.connectionState == .connected }
-		device.send(data: Data([251]), to: DeviceAddress(channel: UARTChannel.tx))
+		device.send(data: Data([251]), to: DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.tx))
 		try await eventually { device.connectionState.isDisconnected }
 		XCTAssertEqual(device.connectionState, .disconnected(ConnectionError(.discoveryFailed, progress: .discovering)))
 		XCTAssertEqual(device.inventory, .empty)
@@ -353,8 +363,8 @@ final class BLERadioTests: XCTestCase {
 		client.scanning = true
 		try await eventually { !client.devices.isEmpty }
 		let device = try XCTUnwrap(client.devices.first)
-		let rx = DeviceAddress(channel: UARTChannel.rx)
-		let uart = BLEUART(DeviceAddress(channel: UARTChannel.tx), rx, device)
+		let rx = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx)
+		let uart = BLEUART(DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.tx), rx, device)
 		device.connect()
 		uart.connect()
 		defer { uart.disconnect() }
@@ -378,8 +388,8 @@ final class BLERadioTests: XCTestCase {
 		client.scanning = true
 		try await eventually { !client.devices.isEmpty }
 		let device = try XCTUnwrap(client.devices.first)
-		let rx = DeviceAddress(channel: UARTChannel.rx)
-		let uart = BLEUART(DeviceAddress(channel: UARTChannel.tx), rx, device)
+		let rx = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx)
+		let uart = BLEUART(DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.tx), rx, device)
 		device.connect()
 		uart.connect()
 		defer { uart.disconnect() }
@@ -408,7 +418,7 @@ final class BLERadioTests: XCTestCase {
 		device.disconnect()
 		device.disconnect()
 		try await eventually { device.connectionState.isDisconnected }
-		XCTAssertEqual(device.connectionState, .disconnected())
+		XCTAssertEqual(device.connectionState, .disconnected(nil))
 		device.connect()
 		try await eventually { device.connectionState == .connected }
 		XCTAssertEqual(client.devices.count, 1)
@@ -425,7 +435,7 @@ final class BLERadioTests: XCTestCase {
 		device.send(data: Data([0]), to: DeviceAddress()) { _ in calls += 1 }
 		client.removeDevice(device)
 		device.connect()
-		XCTAssertEqual(device.connectionState, .disconnected())
+		XCTAssertEqual(device.connectionState, .disconnected(nil))
 		XCTAssertEqual(calls, 1)
 		XCTAssertTrue(client.devices.isEmpty)
 	}
@@ -460,7 +470,7 @@ final class BLERadioTests: XCTestCase {
 
 	func testReleasingClientClosesTransport() async throws {
 		let shutdown = AsyncStream<Void>.makeStream()
-		var client: BLEClient? = BLEClient(services: [BLEServiceIdentity(name: "Fixture")]) {
+		var client: BLEClient? = BLEClient(services: [BLEServiceIdentity(name: "Fixture")], hardwareNames: [:]) {
 			let fixture = RadioFixture(queue: $0, sender: $1)
 			fixture.onShutdown = { shutdown.continuation.finish() }
 			return fixture
@@ -484,7 +494,7 @@ final class BLERadioTests: XCTestCase {
 
 extension BLERadioTests {
 	func testManagedDiscoveryFailureAllowsRetryWithoutRemovingDevice() async throws {
-		let client = BLEClient(services: [BLEServiceIdentity(name: "Fixture")]) {
+		let client = BLEClient(services: [BLEServiceIdentity(name: "Fixture")], hardwareNames: [:]) {
 			let radio = RadioFixture(queue: $0, sender: $1)
 			radio.failFirstConnection = true
 			return radio
@@ -504,7 +514,7 @@ extension BLERadioTests {
 
 extension BLERadioTests {
 	func testNameUpdatesPreserveIdentityAndExplicitNameAcrossScans() async throws {
-		let client = BLEClient(services: [BLEServiceIdentity(name: "Fixture")]) {
+		let client = BLEClient(services: [BLEServiceIdentity(name: "Fixture")], hardwareNames: [:]) {
 			let radio = RadioFixture(queue: $0, sender: $1)
 			radio.exerciseNames = true
 			return radio
@@ -522,15 +532,15 @@ extension BLERadioTests {
 		XCTAssertEqual(device.peripheralName, "Connected name")
 		XCTAssertNil(device.names.hardware)
 		XCTAssertEqual(device.name, "Short")
-		device.name = "Train"
+		device.name = "Panel"
 		device.disconnect()
 		try await eventually { device.connectionState.isDisconnected }
 		client.scanning = true
 		try await eventually { device.peripheralName == "Full name" }
 		XCTAssertEqual(client.devices.count, 1)
 		XCTAssertTrue(client.devices.first === device)
-		XCTAssertEqual(device.name, "Train")
-		XCTAssertEqual(device.reportedName, "Train")
+		XCTAssertEqual(device.name, "Panel")
+		XCTAssertEqual(device.reportedName, "Panel")
 		XCTAssertNil(device.names.hardware)
 		device.name = ""
 		XCTAssertEqual(device.name, "Short")
@@ -588,14 +598,14 @@ extension BLERadioTests {
 		let device = try XCTUnwrap(client.devices.first)
 		device.connect()
 		device.updatePreviewConnection(.connected)
-		XCTAssertEqual(device.connectionState, .connecting())
+		XCTAssertEqual(device.connectionState, .connecting(.initiating))
 		try await eventually { device.connectionState == .connected }
-		device.updatePreviewConnection(.disconnected())
+		device.updatePreviewConnection(.disconnected(nil))
 		XCTAssertEqual(device.connectionState, .connected)
 		client.removeDevice(device)
 		device.connect()
 		device.updatePreviewConnection(.connected)
-		XCTAssertEqual(device.connectionState, .disconnected())
+		XCTAssertEqual(device.connectionState, .disconnected(nil))
 	}
 
 	func testFeedbackDoesNotCrossCharacteristicAddresses() async throws {
@@ -603,8 +613,8 @@ extension BLERadioTests {
 		client.scanning = true
 		try await eventually { !client.devices.isEmpty }
 		let device = try XCTUnwrap(client.devices.first)
-		let first = DeviceAddress(channel: UARTChannel.tx)
-		let second = DeviceAddress(channel: UARTChannel.rx)
+		let first = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.tx)
+		let second = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: UARTChannel.rx)
 		var a: [Data] = []
 		var b: [Data] = []
 		let owner = UUID()
@@ -631,10 +641,10 @@ extension BLERadioTests {
 
 extension BLERadioTests {
 	func testExplicitIdentityRoutesThroughSelectedServiceOnly() async throws {
-		let service = try XCTUnwrap(BLEServiceIdentity(identifier: "180F", name: "Battery"))
-		let other = try XCTUnwrap(BLEServiceIdentity(identifier: "180A", name: "Information"))
-		let level = try XCTUnwrap(service.characteristic(identifier: "2A19"))
-		let wrong = try XCTUnwrap(other.characteristic(identifier: "2A19"))
+		let service = BLEServiceIdentity(standard: .battery)
+		let other = BLEServiceIdentity(standard: .deviceInformation)
+		let level = service.characteristic(.batteryLevel)
+		let wrong = other.characteristic(.batteryLevel)
 		let foreign = try XCTUnwrap(service.characteristic(identifier: "00002A19-1111-2222-3333-444455556666"))
 		let writeOnly = try XCTUnwrap(service.characteristic(identifier: "2A21"))
 		let inventory = BLECharacteristicInventory(entries: [
@@ -642,7 +652,7 @@ extension BLERadioTests {
 			.init(identity: level, capabilities: [.read, .notify]),
 			.init(identity: foreign, capabilities: [.read, .write])
 		])
-		let client = BLEClient(services: [service]) {
+		let client = BLEClient(services: [service], hardwareNames: [:]) {
 			let radio = RadioFixture(queue: $0, sender: $1)
 			radio.inventory = inventory
 			return radio
@@ -705,9 +715,9 @@ extension BLERadioTests {
 	}
 
 	func testRepeatedIdentifiersRemainVisibleAndUnbound() async throws {
-		let service = try XCTUnwrap(BLEServiceIdentity(identifier: "180A", name: "Information"))
-		let model = try XCTUnwrap(service.characteristic(identifier: "2A24"))
-		let client = BLEClient(services: [service]) {
+		let service = BLEServiceIdentity(standard: .deviceInformation)
+		let model = service.characteristic(.modelNumber)
+		let client = BLEClient(services: [service], hardwareNames: [:]) {
 			let radio = RadioFixture(queue: $0, sender: $1)
 			radio.inventory = .init(entries: [
 				.init(identity: model, capabilities: [.read]),

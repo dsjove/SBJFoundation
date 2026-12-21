@@ -73,7 +73,7 @@ final class FacilityRepositoryTests: XCTestCase {
 		let source = Scanner()
 		let repository = FacilityRepository()
 		repository.addScanner(source) { [Fixture($0)] }
-		source.devices = [BLEDevice(preview: "Train")]
+		source.devices = [BLEDevice(preview: "Panel")]
 		try await eventually { repository.facilities.count == 1 }
 		let entry = try XCTUnwrap(repository.facilities.first)
 		let fixture = try XCTUnwrap(entry.value as? Fixture)
@@ -90,11 +90,11 @@ final class FacilityRepositoryTests: XCTestCase {
 		let device = BLEDevice(preview: "Bridge")
 		source.devices = [device, device]
 		var calls: [Bool] = []
-		var state = ConnectionState.disconnected()
+		var state = ConnectionState.disconnected(nil)
 		let link = FacilityConnection(
 			state: { state },
-			connect: { calls.append(true); state = .connecting() },
-			disconnect: { calls.append(false); state = .disconnected() }
+			connect: { calls.append(true); state = .connecting(.initiating) },
+			disconnect: { calls.append(false); state = .disconnected(nil) }
 		)
 		let repository = FacilityRepository()
 		repository.addScanner(source) {
@@ -137,7 +137,7 @@ final class FacilityRepositoryTests: XCTestCase {
 
 		repository.setScanning(false)
 		a.disconnect()
-		first.updatePreviewConnection(.disconnected())
+		first.updatePreviewConnection(.disconnected(nil))
 		repository.setScanning(true)
 		repository.refresh()
 
@@ -151,7 +151,7 @@ final class FacilityRepositoryTests: XCTestCase {
 	func testManualConnectionFailureAndRetry() throws {
 		var requests: [Bool] = []
 		let device = BLEDevice(
-			name: "Train",
+			name: "Panel",
 			deviceID: UUID(),
 			service: BLEServiceIdentity(name: "Test"),
 			makeConnection: { requests.append($0) }
@@ -164,7 +164,7 @@ final class FacilityRepositoryTests: XCTestCase {
 		XCTAssertTrue(requests.isEmpty)
 		entry.connect()
 		entry.connect()
-		XCTAssertEqual(entry.connectionState, .connecting())
+		XCTAssertEqual(entry.connectionState, .connecting(.initiating))
 		let failure = ConnectionError(.timedOut, progress: .discovering)
 		device.updatePreviewConnection(.disconnected(failure))
 		XCTAssertEqual(entry.connectionState, .disconnected(failure))

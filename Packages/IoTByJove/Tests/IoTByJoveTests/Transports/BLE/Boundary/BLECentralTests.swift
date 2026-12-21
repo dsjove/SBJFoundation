@@ -9,11 +9,16 @@ final class BLECentralTests: XCTestCase {
 	}
 
 	private var address: BLEAddress {
-		BLEAddress(DeviceAddress(channel: PropertyChannel.control))
+		BLEAddress(DeviceAddress(
+			component: EmptyComponent(0),
+			category: EmptyCategory(0),
+			subCategory: EmptySubCategory(0),
+			channel: PropertyChannel.control
+		))
 	}
 
 	private func drain(_ inputs: [BLECentralInput]) async -> [BLECentralOutput] {
-		let port = BLECentralPort()
+		let port = BLECentralPort(transport: nil)
 		for input in inputs {
 			XCTAssertTrue(port.submit(input))
 		}
@@ -236,7 +241,7 @@ final class BLECentralTests: XCTestCase {
 	}
 
 	func testCloseDrainsAlreadySubmittedCommandsAndRejectsNewWork() async {
-		let port = BLECentralPort()
+		let port = BLECentralPort(transport: nil)
 		let session = BLESessionID(peripheral: UUID())
 		let connect = BLECommand.connect(session, service: service)
 		XCTAssertTrue(port.submit(.command(connect)))
@@ -251,7 +256,7 @@ final class BLECentralTests: XCTestCase {
 
 extension BLECentralTests {
 	func testConcurrentProducersKeepTheirOwnOrder() async {
-		let port = BLECentralPort()
+		let port = BLECentralPort(transport: nil)
 		let a = BLESessionID(peripheral: UUID())
 		let b = BLESessionID(peripheral: UUID())
 		for session in [a, b] {

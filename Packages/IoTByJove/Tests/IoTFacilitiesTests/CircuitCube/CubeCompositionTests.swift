@@ -93,7 +93,7 @@ final class CubeCompositionTests: XCTestCase {
 		scanner.devices = [device]
 		let repository = FacilityRepository()
 		let wiring = try CubeWiring([lights])
-		repository.addScanner(scanner) { [CubeFacility(device: $0, wiring: wiring)] }
+		repository.addScanner(scanner) { [CubeFacility(device: $0, wiring: wiring, locations: nil, delivery: .paced)] }
 		let entry = try XCTUnwrap(repository.facilities.first)
 		let facility = try XCTUnwrap(entry.value as? CubeFacility)
 		XCTAssertNil(facility.session)
@@ -104,7 +104,7 @@ final class CubeCompositionTests: XCTestCase {
 		device.updatePreviewConnection(.connected)
 		XCTAssertTrue(previous.isAvailable)
 		entry.disconnect()
-		device.updatePreviewConnection(.disconnected())
+		device.updatePreviewConnection(.disconnected(nil))
 		entry.connect()
 		device.updatePreviewConnection(.connected)
 		XCTAssertFalse(previous.request(60))
@@ -130,7 +130,7 @@ extension CubeCompositionTests {
 		scanner.devices = [device]
 		let repository = FacilityRepository()
 		let wiring = try CubeWiring([motor])
-		repository.addScanner(scanner) { [CubeFacility(device: $0, wiring: wiring)] }
+		repository.addScanner(scanner) { [CubeFacility(device: $0, wiring: wiring, locations: nil, delivery: .paced)] }
 		let entry = try XCTUnwrap(repository.facilities.first)
 		let facility = try XCTUnwrap(entry.value as? CubeFacility)
 		entry.connect()
@@ -148,7 +148,7 @@ extension CubeCompositionTests {
 		XCTAssertFalse(session.requestStop(matching: proposal))
 		let old = try XCTUnwrap(session.review)
 		entry.disconnect()
-		device.updatePreviewConnection(.disconnected())
+		device.updatePreviewConnection(.disconnected(nil))
 		entry.connect()
 		device.updatePreviewConnection(.connected)
 		let next = try XCTUnwrap(facility.session)
@@ -205,9 +205,9 @@ extension CubeCompositionTests {
 		let scanner = CubeScanner()
 		scanner.devices = [BLEDevice(preview: "Alpha"), BLEDevice(preview: "Beta")]
 		let repository = FacilityRepository()
-		let system = FacilitySystem(repository: repository)
+		let system = FacilitySystem(repository: repository, locations: RFIDLocations(), radio: { "" }, disclose: { _ in false })
 		let wiring = try CubeWiring([motor])
-		repository.addScanner(scanner) { [CubeFacility(device: $0, wiring: wiring)] }
+		repository.addScanner(scanner) { [CubeFacility(device: $0, wiring: wiring, locations: nil, delivery: .paced)] }
 		let initial = system.report()
 		XCTAssertEqual(initial.status.devices.count, 2)
 		XCTAssertFalse(system.requestAllOff(matching: initial))

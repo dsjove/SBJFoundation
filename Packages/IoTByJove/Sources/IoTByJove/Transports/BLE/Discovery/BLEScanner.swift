@@ -1,7 +1,9 @@
 import CoreBluetooth
 import SBJLocalization
+import SBJStructure
 
-public enum BLERadioState: Equatable, Sendable, SBJNomenclatureProviding, SBJTextPresentable {
+@SBJStructure
+public enum BLERadioState: Equatable, Sendable, SBJTextPresentable {
 	case initializing
 	case resetting
 	case unsupported
@@ -22,16 +24,24 @@ public enum BLERadioState: Equatable, Sendable, SBJNomenclatureProviding, SBJTex
 		}
 	}
 
+	public static let initializingNomenclature = IoTNomenclature.iotBleInitializing
+	public static let resettingNomenclature = IoTNomenclature.iotBleResetting
+	public static let unsupportedNomenclature = IoTNomenclature.iotBleUnsupported
+	public static let permissionDeniedNomenclature = IoTNomenclature.iotLinkPermissionDenied
+	public static let poweredOffNomenclature = IoTNomenclature.iotBlePoweredOff
+	public static let readyNomenclature = IoTNomenclature.iotBleReady
+	public static let scanningNomenclature = IoTNomenclature.iotBleScanning
+
 	public static var nomenclature: SBJNomenclature { IoTNomenclature.iotBleRadio }
 	public var valueNomenclature: SBJNomenclature {
 		switch self {
-		case .initializing: IoTNomenclature.iotBleInitializing
-		case .resetting: IoTNomenclature.iotBleResetting
-		case .unsupported: IoTNomenclature.iotBleUnsupported
-		case .permissionDenied: IoTNomenclature.iotLinkPermissionDenied
-		case .poweredOff: IoTNomenclature.iotBlePoweredOff
-		case .ready: IoTNomenclature.iotBleReady
-		case .scanning: IoTNomenclature.iotBleScanning
+		case .initializing: Self.initializingNomenclature
+		case .resetting: Self.resettingNomenclature
+		case .unsupported: Self.unsupportedNomenclature
+		case .permissionDenied: Self.permissionDeniedNomenclature
+		case .poweredOff: Self.poweredOffNomenclature
+		case .ready: Self.readyNomenclature
+		case .scanning: Self.scanningNomenclature
 		}
 	}
 

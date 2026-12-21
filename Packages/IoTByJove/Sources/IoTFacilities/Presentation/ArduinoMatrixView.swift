@@ -51,7 +51,11 @@ struct ArduinoMatrixGrid: View {
 	}
 
 	@ViewBuilder
-	private func cell(row: Int, column: Int, side: CGFloat) -> some View {
+	private func cell(
+		row: Int,
+		column: Int,
+		side: CGFloat
+	) -> some View {
 		let pixel = ArduinoMatrixPixel(lit: frame[row, column], side: side)
 		if let toggle {
 			#if os(tvOS) || os(watchOS)

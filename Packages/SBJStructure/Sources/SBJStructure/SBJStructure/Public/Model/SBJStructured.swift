@@ -89,11 +89,13 @@ public extension SBJStructured {
     }
 
     func sbjContainsEmptyContent(treatingAsLeaf: (Any.Type) -> Bool = { _ in false }) -> Bool {
-        if !hasContent { return true }
-        if SBJStructuralType.isAtomic(Self.self) || treatingAsLeaf(Self.self) { return false }
-        return Self.sbjProperties.filter { !$0.isPresentationExcluded }.contains { property in
-            property.containsEmptyContent(in: self, treatingAsLeaf: treatingAsLeaf)
-        }
+		SBJReferenceTraversal.visit(self, operation: .emptyContent, onCycle: false) {
+			if !hasContent { return true }
+			if SBJStructuralType.isAtomic(Self.self) || treatingAsLeaf(Self.self) { return false }
+			return Self.sbjProperties.filter { !$0.isPresentationExcluded }.contains { property in
+				property.containsEmptyContent(in: self, treatingAsLeaf: treatingAsLeaf)
+			}
+		}
     }
 
     static var sbjSwiftWritablePropertyNames: Set<String> { [] }
@@ -116,49 +118,51 @@ public extension SBJStructured {
     }
 
     func sbjSwiftExpression(using encoder: SBJSwiftEncoder, nested: Bool) -> String {
-        guard Self.sbjHasCompleteStoredDefinition else {
-            return encoder.codableReconstructionExpression(for: self)
-                ?? "/* No complete reconstruction for \(Self.self) */"
-        }
-        let stored = Self.sbjProperties.filter { $0.storage == .stored }
-        let propertiesByName = Dictionary(uniqueKeysWithValues: stored.map {
-            ($0.sourceName, $0)
-        })
-        let parameters = Self.sbjSwiftInitializerParameters
-        // Source construction must cover every stored property exactly once.
-        // An unavailable or incomplete constructor can use Codable instead.
-        let covered = parameters.map(\.propertyName)
-        guard !parameters.isEmpty,
-              covered.count == propertiesByName.count,
-              Set(covered).count == covered.count,
-              covered.allSatisfy({ propertiesByName[$0] != nil }) else {
-            // A default-constructible model can be reconstructed using a
-            // self-contained Swift closure, provided its entire stored definition is
-            // writable. Do not attempt assignments to `let` properties.
-            if Self.sbjDefaultValue() != nil,
-               Set(propertiesByName.keys).isSubset(of: Self.sbjSwiftWritablePropertyNames) {
-                let assignments = stored.map { property in
-                    let value = self[keyPath: property.keyPath]
-                    return (property.sourceName, encoder.expression(for: value))
-                }
-                return encoder.mutableStructureExpression(
-                    typeName: String(describing: Self.self),
-                    assignments: assignments
-                )
-            }
-            return encoder.codableReconstructionExpression(for: self)
-                ?? "/* No complete reconstruction for \(Self.self) */"
-        }
-        let arguments = parameters.map { parameter -> SBJSwiftArgument in
-            let metadata = propertiesByName[parameter.propertyName]!
-            let value = self[keyPath: metadata.keyPath]
-            return encoder.argument(value, parameter: parameter, info: metadata.info)
-        }
-        return encoder.structuredExpression(
-            typeName: String(describing: Self.self),
-            nested: nested,
-            arguments: arguments
-        )
+		SBJReferenceTraversal.visit(self, operation: .source, onCycle: "/* Cyclic reference cannot be reconstructed as a Swift value expression */") {
+			guard Self.sbjHasCompleteStoredDefinition else {
+				return encoder.codableReconstructionExpression(for: self)
+					?? "/* No complete reconstruction for \(Self.self) */"
+			}
+			let stored = Self.sbjProperties.filter { $0.storage == .stored }
+			let propertiesByName = Dictionary(uniqueKeysWithValues: stored.map {
+				($0.sourceName, $0)
+			})
+			let parameters = Self.sbjSwiftInitializerParameters
+			// Source construction must cover every stored property exactly once.
+			// An unavailable or incomplete constructor can use Codable instead.
+			let covered = parameters.map(\.propertyName)
+			guard !parameters.isEmpty,
+				  covered.count == propertiesByName.count,
+				  Set(covered).count == covered.count,
+				  covered.allSatisfy({ propertiesByName[$0] != nil }) else {
+				// A default-constructible model can be reconstructed using a
+				// self-contained Swift closure, provided its entire stored definition is
+				// writable. Do not attempt assignments to `let` properties.
+				if Self.sbjDefaultValue() != nil,
+				   Set(propertiesByName.keys).isSubset(of: Self.sbjSwiftWritablePropertyNames) {
+					let assignments = stored.map { property in
+						let value = self[keyPath: property.keyPath]
+						return (property.sourceName, encoder.expression(for: value))
+					}
+					return encoder.mutableStructureExpression(
+						typeName: String(describing: Self.self),
+						assignments: assignments
+					)
+				}
+				return encoder.codableReconstructionExpression(for: self)
+					?? "/* No complete reconstruction for \(Self.self) */"
+			}
+			let arguments = parameters.map { parameter -> SBJSwiftArgument in
+				let metadata = propertiesByName[parameter.propertyName]!
+				let value = self[keyPath: metadata.keyPath]
+				return encoder.argument(value, parameter: parameter, info: metadata.info)
+			}
+			return encoder.structuredExpression(
+				typeName: String(describing: Self.self),
+				nested: nested,
+				arguments: arguments
+			)
+		}
     }
 
     /// Returns the generated structural metadata for a specific property.

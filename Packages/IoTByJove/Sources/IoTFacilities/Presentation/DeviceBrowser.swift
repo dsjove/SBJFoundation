@@ -5,11 +5,11 @@ import SBJLocalization
 
 @MainActor
 public struct DeviceBrowser: View {
-	let client: BLEClient
-	let repository: FacilityRepository
-	@Binding var selection: FacilityEntry.ID?
-	let busy: Bool
-	let locations: RFIDLocations?
+	private let client: BLEClient
+	private let repository: FacilityRepository
+	@Binding private var selection: FacilityEntry.ID?
+	private let busy: Bool
+	private let locations: RFIDLocations?
 	private let setScanning: @MainActor (Bool) -> Void
 	private let reset: (@MainActor () -> Void)?
 	private let resetting: Bool

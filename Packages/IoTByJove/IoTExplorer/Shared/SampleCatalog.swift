@@ -7,12 +7,12 @@ import IoTVendors
 /// Choose the physical setup here and rebuild. Unlisted ports are unused.
 @MainActor
 enum CubeSetup {
-	static let selected = train
+	static let selected = motorAndLighting
 
-	static let train = Train.outputs
+	static let motorAndLighting = MotorAndLighting.outputs
 
 	@OutputProfile
-	enum Train {
+	enum MotorAndLighting {
 		static let motor: CubeOutput = .init("motor", title: "Motor", role: .motor(idlePercent: 25), ports: [.a])
 		static let lights: CubeOutput = .init("lighting", title: "Lights", role: .lighting, ports: [.b, .c])
 	}
@@ -95,7 +95,8 @@ final class SampleCatalog {
 			.circuitCube(wiring: wiring, locations: registry, delivery: writeOnly ? .writeOnly : .paced),
 			.init(BLEServiceIdentity(
 				baseAddress: DeviceAddress(),
-				identifier: Data("Train Statio".utf8),
+				// Fixed namespace of the deployed docking-station firmware.
+				identifier: Data([0x54, 0x72, 0x61, 0x69, 0x6E, 0x20, 0x53, 0x74, 0x61, 0x74, 0x69, 0x6F]),
 				name: "Docking Station"
 			)) { device in
 				device.registerCharacteristicNomenclature(
@@ -112,10 +113,8 @@ final class SampleCatalog {
 		rules.append(.joveController(BLEServiceIdentity(name: "Jove Express")))
 		rules.append(.joveController(BLEServiceIdentity(name: "Christof"), motor: false, relay: true))
 		rules.append(.inspect(BLEServiceIdentity(name: "TJEx"), icon: .joveBLE))
-		for (uuid, title) in [("180F", "Battery Service"), ("180A", "Device Information")] {
-			if let service = BLEServiceIdentity(identifier: uuid, name: title) {
-				rules.append(.inspect(service))
-			}
+		for standard in [BLEStandardService.battery, .deviceInformation] {
+			rules.append(.inspect(BLEServiceIdentity(standard: standard)))
 		}
 		let catalog = FacilityCatalog(rules)
 		let scanner = BLEClient(services: catalog.services, hardwareNames: catalog.hardwareNames)

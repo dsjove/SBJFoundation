@@ -22,12 +22,14 @@ let package = Package(
 	products: [
 		.library(name: "IoTByJove", targets: ["IoTByJove"]),
 		.library(name: "IoTVendors", targets: ["IoTVendors"]),
-		.library(name: "IoTFacilities", targets: ["IoTFacilities"])
+		.library(name: "IoTFacilities", targets: ["IoTFacilities"]),
+		.library(name: "IoTAI", targets: ["IoTAI"])
 	],
 	dependencies: [
 		.package(path: "../SBJLocalization"),
 		.package(path: "../SBJStructure"),
 		.package(path: "../SBJGauge"),
+		.package(path: "../SBJStructuredAI"),
 		.package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0-prerelease-2026-06-05"),
 		.package(
 			url: "https://github.com/apple/swift-collections.git",
@@ -50,6 +52,7 @@ let package = Package(
 			dependencies: [
 				"IoTByJovePlugin",
 				"SBJLocalization",
+				"SBJStructure",
 				.product(name: "Collections", package: "swift-collections")
 			],
 			swiftSettings: foundationSwiftSettings
@@ -63,6 +66,23 @@ let package = Package(
 		.target(
 			name: "IoTVendors",
 			dependencies: ["IoTByJove", "SBJLocalization"],
+			swiftSettings: foundationSwiftSettings
+		),
+		.target(
+			name: "IoTAI",
+			dependencies: [
+				"IoTByJove", "IoTVendors", "IoTFacilities", "SBJLocalization", "SBJStructure",
+				.product(
+					name: "SBJStructuredAI",
+					package: "SBJStructuredAI",
+					condition: .when(platforms: [.iOS, .macOS, .macCatalyst, .visionOS])
+				)
+			],
+			swiftSettings: foundationSwiftSettings
+		),
+		.testTarget(
+			name: "IoTAITests",
+			dependencies: ["IoTAI", "IoTFacilities", "IoTByJove"],
 			swiftSettings: foundationSwiftSettings
 		),
 		.testTarget(
@@ -82,7 +102,7 @@ let package = Package(
 		),
 		.testTarget(
 			name: "IoTByJoveTests",
-			dependencies: ["IoTByJove", "SBJLocalization"],
+			dependencies: ["IoTByJove", "SBJLocalization", "SBJStructure"],
 			swiftSettings: foundationSwiftSettings
 		),
 	]

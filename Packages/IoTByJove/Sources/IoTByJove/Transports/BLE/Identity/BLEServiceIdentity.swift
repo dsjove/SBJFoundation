@@ -1,10 +1,15 @@
 import Foundation
 import CoreBluetooth
+import SBJStructure
+import SBJLocalization
 
 /// A label can change independently of the Bluetooth service UUID.
+@SBJStructure
 public struct BLEServiceIdentity: CustomStringConvertible, Hashable {
 	public let baseAddress: DeviceAddress
 	public let name: String
+	@SBJExclude
+	@SBJExcludeFromStructuralEquivalence
 	public let identifier: CBUUID
 	let usesComposedAddresses: Bool
 
@@ -31,6 +36,17 @@ public struct BLEServiceIdentity: CustomStringConvertible, Hashable {
 		usesComposedAddresses = true
 	}
 
+	/// Use a known Bluetooth SIG service without parsing an arbitrary string.
+	public init(standard: BLEStandardService) {
+		self.init(identifier: CBUUID(data: BLEUUID.bytes(for: standard.rawValue)), name: standard.sbjCasePrimaryName)
+	}
+
+	public var standardService: BLEStandardService? {
+		BLEUUID.assignedNumber(identifier.data).flatMap(BLEStandardService.init(rawValue:))
+	}
+
+	public static let standardServiceNomenclature = #SBJAutoNomenclature(summary: "Recognized Bluetooth SIG service; absent for unknown UUIDs.")
+
 	public init(identifier: CBUUID, name: String) {
 		self.baseAddress = DeviceAddress()
 		self.name = name
@@ -43,6 +59,18 @@ public struct BLEServiceIdentity: CustomStringConvertible, Hashable {
 		self.init(identifier: uuid, name: name)
 	}
 
+	/// Canonical UUID text, independent of CoreBluetooth's short UUID spelling.
+	public var serviceUUID: String { CBUUID(data: BLEUUID.canonical(identifier.data)).uuidString }
+	public static let serviceUUIDNomenclature = #SBJAutoNomenclature(summary: "Canonical Bluetooth service identifier.")
+	public static let baseAddressNomenclature = #SBJAutoNomenclature(summary: "Base address used by composed characteristic identities.")
+	public static let nameNomenclature = #SBJAutoNomenclature(summary: "Human-readable service label, not its wire identity.")
+
+	public func sbjStructuralEquals(_ other: Self) -> Bool {
+		_sbjStructuralEquals(other) &&
+			BLEUUID.canonical(identifier.data) == BLEUUID.canonical(other.identifier.data)
+	}
+
+	@SBJExclude
 	public var description: String { name }
 
 	public static func == (lhs: Self, rhs: Self) -> Bool {
@@ -60,6 +88,10 @@ public struct BLEServiceIdentity: CustomStringConvertible, Hashable {
 	public func characteristic(for address: DeviceAddress) -> BLECharacteristicIdentity {
 		let bytes = address.pack() + BLEUUID.canonical(identifier.data).suffix(12)
 		return BLECharacteristicIdentity(service: identifier.data, characteristic: bytes)
+	}
+
+	public func characteristic(_ standard: BLEStandardCharacteristic) -> BLECharacteristicIdentity {
+		BLECharacteristicIdentity(service: identifier.data, characteristic: BLEUUID.bytes(for: standard.rawValue))
 	}
 
 	public func characteristic(identifier: CBUUID) -> BLECharacteristicIdentity {

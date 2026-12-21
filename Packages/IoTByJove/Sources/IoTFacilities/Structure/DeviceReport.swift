@@ -122,7 +122,11 @@ public struct DeviceReport: Equatable {
 	public let revisions: [UInt64]
 	public let status: DeviceStatus
 
-	public init(sessionID: UUID, revisions: [UInt64] = [], status: DeviceStatus) {
+	public init(
+		sessionID: UUID,
+		revisions: [UInt64] = [],
+		status: DeviceStatus
+	) {
 		self.sessionID = sessionID
 		self.revisions = revisions
 		self.status = status

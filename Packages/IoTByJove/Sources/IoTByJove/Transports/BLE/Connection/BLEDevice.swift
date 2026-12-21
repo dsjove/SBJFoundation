@@ -9,20 +9,31 @@ import Foundation
 import Observation
 import Collections
 import SBJLocalization
+import SBJStructure
 
 @MainActor
 @Observable
-public class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAccess {
+@SBJStructure
+public final class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAccess {
+	@SBJExcludeFromStructuralEquivalence
 	private let makeConnection: @MainActor (Bool) -> Void
 
+	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var radio: BLECentralPort?
+	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var session: BLESessionID?
 	@ObservationIgnored private var detached = false
 	@ObservationIgnored private var closing = false
+	@SBJExcludeFromStructuralEquivalence
+	@SBJExclude
 	private(set) var inventory: BLECharacteristicInventory = .empty
+	@SBJExcludeFromStructuralEquivalence
 	private var valueFailures: [BLEAddress: BLEValueFailure] = [:]
+	@SBJExcludeFromStructuralEquivalence
 	private var readings: [BLEAddress: Data] = [:]
+	@SBJExcludeFromStructuralEquivalence
 	private var characteristicDescriptions: [BLECharacteristicIdentity: SBJNomenclature] = [:]
+	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var completions: OrderedDictionary<UUID, @MainActor (BLEWriteResult) -> Void> = [:]
 
 	private struct Route {
@@ -31,22 +42,29 @@ public class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAccess {
 		let receive: @MainActor (Data) -> Void
 	}
 
+	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var routes: [BLEAddress: [UUID: Route]] = [:]
+	@SBJExcludeFromStructuralEquivalence
 	private var notificationStates: [BLEAddress: BLENotificationState] = [:]
 
 	public private(set) var connectionState: ConnectionState = .disconnected()
 	public nonisolated let names: DeviceNames
+	@SBJExclude
 	public var advertisedName: String? { names.advertised }
+	@SBJExclude
 	public var hardwareName: String? { names.hardware }
 	public private(set) var peripheralName: String?
+	@SBJExclude
 	var nameDidChange: (@MainActor () -> Void)? {
 		get { names.didChange }
 		set { names.didChange = newValue }
 	}
+	@SBJExclude
 	public var reportedName: String? {
 		get { names.reported }
 		set { names.reported = newValue }
 	}
+	@SBJExclude
 	public var name: String {
 		get { names.displayName }
 		set { names.reported = newValue }
@@ -58,6 +76,29 @@ public class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAccess {
 
 	public let service: BLEServiceIdentity
 	public nonisolated let id: UUID
+
+	public static let connectionStateNomenclature = IoTNomenclature.iotConnection
+	public static let namesNomenclature = SBJNomenclature(title: "Device names", summary: "Shared hardware, advertised, vendor and application names.")
+	public static let peripheralNameNomenclature = #SBJAutoNomenclature(summary: "Latest peripheral name reported by Bluetooth.")
+	public static let serviceNomenclature = IoTNomenclature.iotBleService
+	public static let connectNomenclature = IoTNomenclature.iotConnect
+	public static let disconnectNomenclature = IoTNomenclature.iotDisconnect
+
+	public static func methodEffect(for method: SBJMethodIdentifier) -> SBJStructuralMethodEffect {
+		switch method.sourceName {
+		case "connect", "disconnect": .externalCommand
+		default: .unspecified
+		}
+	}
+
+	/// Compare observable transport state, not callback identity or session tokens.
+	public func sbjStructuralEquals(_ other: BLEDevice) -> Bool {
+		_sbjStructuralEquals(other) &&
+			inventory == other.inventory &&
+			readings == other.readings &&
+			valueFailures == other.valueFailures &&
+			notificationStates == other.notificationStates
+	}
 
 	/// Hardware-independent initializer used by previews and unit tests.
 	public init(
@@ -132,7 +173,7 @@ public class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAccess {
 			makeConnection(false)
 			return
 		}
-		if !radio.submit(.command(.disconnect(session))) { endSession() }
+		if !radio.submit(.command(.disconnect(session))) { endSession(nil) }
 	}
 
 	public func send(
@@ -280,7 +321,7 @@ extension BLEDevice {
 		guard radio != nil else { return }
 		detached = true
 		radio = nil
-		if session != nil { endSession() }
+		if session != nil { endSession(nil) }
 	}
 
 	private func policy(for address: BLEAddress) -> BLEInitialRead? {
@@ -307,7 +348,7 @@ extension BLEDevice {
 		}
 	}
 
-	private func endSession(_ failure: ConnectionError? = nil) {
+	private func endSession(_ failure: ConnectionError?) {
 		let cause = closing ? nil : failure
 		session = nil
 		closing = false
@@ -385,6 +426,7 @@ extension BLEDevice {
 }
 
 extension BLEDevice {
+	@SBJExclude
 	var usesRadio: Bool { radio != nil || detached }
 
 	func uartEndpoint(_ feedback: DeviceAddress) -> (port: BLECentralPort, key: BLEUARTKey)? {

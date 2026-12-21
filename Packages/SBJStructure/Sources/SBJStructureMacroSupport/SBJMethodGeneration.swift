@@ -15,12 +15,7 @@ public enum SBJMethodGeneration {
 
     public static func entries(in declaration: some DeclGroupSyntax, rootType: String, defaultVisibility: String) -> [String] {
         if declaration.is(ExtensionDeclSyntax.self), declaration.modifiers.contains(where: { ["private", "fileprivate"].contains($0.name.text) }) { return [] }
-        // Do not synthesize a synchronous, nonisolated call from an explicitly
-        // global-actor-isolated owner. Isolation inherited via other mechanisms
-        // is a reason to exclude the affected method with @SBJExclude.
-        if declaration.attributes.contains(where: { element in
-            element.as(AttributeSyntax.self)?.attributeName.trimmedDescription.hasSuffix("Actor") == true
-        }) { return [] }
+        // The owner's structural conformance carries its declared isolation.
         let functions = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         // A fully typed direct call identifies ordinary overloads. If an unsupported
         // overload has the same Swift name/labels, conservatively omit that overload
@@ -34,13 +29,13 @@ public enum SBJMethodGeneration {
         }.map { entry($0, rootType: rootType, defaultVisibility: defaultVisibility) }
     }
 
-    public static func declaredMembers(of declaration: some DeclGroupSyntax, access: String) -> [DeclSyntax] {
-        let entries = entries(in: declaration, rootType: "Self", defaultVisibility: ".internalAccess")
+    public static func declaredMembers(of declaration: some DeclGroupSyntax, access: String, rootType: String = "Self") -> [DeclSyntax] {
+        let entries = entries(in: declaration, rootType: rootType, defaultVisibility: ".internalAccess")
         let names = nomenclatureNames(in: declaration)
         var result: [DeclSyntax] = []
         if !entries.isEmpty {
             result.append(DeclSyntax(stringLiteral: """
-            \(access)static var _sbjDeclaredMethods: [SBJMethodMetadata<Self>] {
+            \(access)static var _sbjDeclaredMethods: [SBJMethodMetadata<\(rootType)>] {
                 [
                     \(entries.joined(separator: ",\n"))
                 ].compactMap { $0 }
@@ -109,7 +104,7 @@ public enum SBJMethodGeneration {
         if !entries.isEmpty {
             result.append(DeclSyntax(stringLiteral: """
             public static var sbjMethods: [SBJMethodMetadata<\(typeName)>] {
-                Self._sbjDeclaredMethods + [
+                \(typeName)._sbjDeclaredMethods + [
                     \(entries.joined(separator: ",\n"))
                 ].compactMap { $0 }
             }

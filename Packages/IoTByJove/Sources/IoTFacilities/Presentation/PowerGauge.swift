@@ -4,10 +4,22 @@ import SBJGauge
 /// Shows the requested percentage. Measured feedback is shown separately.
 @MainActor
 struct PowerGauge: View {
-	let value: Double
-	let range: ClosedRange<Double>
-	let idle: Double
-	var indicators: GaugeIndicators? = nil
+	private let value: Double
+	private let range: ClosedRange<Double>
+	private let idle: Double
+	private let indicators: GaugeIndicators?
+
+	init(
+		value: Double,
+		range: ClosedRange<Double>,
+		idle: Double,
+		indicators: GaugeIndicators?
+	) {
+		self.value = value
+		self.range = range
+		self.idle = idle
+		self.indicators = indicators
+	}
 
 	private var motor: Bool { range.lowerBound < 0 }
 

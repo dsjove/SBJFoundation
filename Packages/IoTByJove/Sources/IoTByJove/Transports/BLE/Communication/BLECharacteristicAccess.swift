@@ -6,19 +6,24 @@
 //
 
 import Foundation
+import SBJStructure
 
+@SBJStructure
 public enum BLEValueFailure: Equatable, Sendable {
 	case rejected
 	case missingValue
 	case transport(domain: String, code: Int)
 }
 
+@SBJStructure
 public enum BLEInitialRead: Equatable, Sendable {
 	case ifEmpty
 	case never
 }
 
+@SBJStructure
 public enum BLENotificationState: Equatable, Sendable {
+	@SBJStructure
 	public enum Failure: Equatable, Sendable {
 		case characteristicUnavailable
 		case unsupported
@@ -35,12 +40,14 @@ public enum BLENotificationState: Equatable, Sendable {
 }
 
 /// Prefer this mode when both write types are available.
+@SBJStructure
 public enum BLEWriteMode: Hashable, Sendable {
 	case withResponse
 	case withoutResponse
 }
 
 /// Immediate admission only. Values arrive through the usual subscription.
+@SBJStructure
 public enum BLEReadRequestResult: Equatable, Sendable {
 	case queued
 	case disconnected
@@ -54,6 +61,7 @@ public enum BLEWriteError: Error, Equatable, Sendable {
 }
 
 public enum BLEWriteResult: Sendable {
+	@SBJStructure
 	public enum NotSentReason: Equatable, Sendable {
 		case disconnected
 		case characteristicUnavailable
@@ -85,7 +93,11 @@ public protocol BLECharacteristicAccess: AnyObject {
 	@discardableResult
 	func request(value: DeviceAddress) -> BLEReadRequestResult
 	func cachedValue(for value: DeviceAddress) -> Data?
-	func sink(id: UUID, to characteristic: DeviceAddress, with: @escaping @MainActor (Data) -> Void) -> DeviceSubscription
+	func sink(
+		id: UUID,
+		to characteristic: DeviceAddress,
+		with: @escaping @MainActor (Data) -> Void
+	) -> DeviceSubscription
 }
 
 public extension BLECharacteristicAccess {
@@ -121,7 +133,11 @@ public final class NullBLECharacteristicAccess: BLECharacteristicAccess {
 	@discardableResult
 	public func request(value: DeviceAddress) -> BLEReadRequestResult { .disconnected }
 	public func cachedValue(for value: DeviceAddress) -> Data? { nil }
-	public func sink(id: UUID, to characteristic: DeviceAddress, with: @escaping @MainActor (Data) -> Void) -> DeviceSubscription {
+	public func sink(
+		id: UUID,
+		to characteristic: DeviceAddress,
+		with: @escaping @MainActor (Data) -> Void
+	) -> DeviceSubscription {
 		DeviceSubscription {}
 	}
 }

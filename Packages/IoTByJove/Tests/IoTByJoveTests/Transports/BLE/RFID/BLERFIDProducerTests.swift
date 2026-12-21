@@ -6,6 +6,10 @@ final class BLERFIDProducerTests: XCTestCase {
 	func testKnownWorkingReaderSamplingSemantics() {
 		let producer = BLERFIDProducer(
 			device: NullBLECharacteristicAccess(),
+			component: EmptyComponent(0),
+			category: EmptyCategory(0),
+			subCategory: EmptySubCategory(0),
+			channel: PropertyChannel.feedback,
 			noiseThresholdMS: 3_000,
 			silenceThresholdSecs: 0
 		)
@@ -27,6 +31,11 @@ final class BLERFIDProducerTests: XCTestCase {
 	func testZeroRFIDAndResetClearCurrentDetection() {
 		let producer = BLERFIDProducer(
 			device: NullBLECharacteristicAccess(),
+			component: EmptyComponent(0),
+			category: EmptyCategory(0),
+			subCategory: EmptySubCategory(0),
+			channel: PropertyChannel.feedback,
+			noiseThresholdMS: 3_000,
 			silenceThresholdSecs: 0
 		)
 
@@ -45,8 +54,16 @@ final class BLERFIDProducerTests: XCTestCase {
 extension BLERFIDProducerTests {
 	func testIndependentSampleSubscriptions() {
 		let link = TestBroadcaster()
-		let address = DeviceAddress(component: EmptyComponent(), category: EmptyCategory(), subCategory: EmptySubCategory(), channel: PropertyChannel.feedback)
-		let producer = BLERFIDProducer(device: link, silenceThresholdSecs: 0)
+		let address = DeviceAddress(component: EmptyComponent(0), category: EmptyCategory(0), subCategory: EmptySubCategory(0), channel: PropertyChannel.feedback)
+		let producer = BLERFIDProducer(
+			device: link,
+			component: EmptyComponent(0),
+			category: EmptyCategory(0),
+			subCategory: EmptySubCategory(0),
+			channel: PropertyChannel.feedback,
+			noiseThresholdMS: 3_000,
+			silenceThresholdSecs: 0
+		)
 		let first = SampleCollector()
 		let second = SampleCollector()
 		let key = producer.subscribe(first)
@@ -70,7 +87,15 @@ private final class SampleCollector: RFIDConsumer {
 
 extension BLERFIDProducerTests {
 	func testReaderChangeStartsNewSequenceEvenForIdenticalTag() {
-		let reader = BLERFIDProducer(device: NullBLECharacteristicAccess(), silenceThresholdSecs: 0)
+		let reader = BLERFIDProducer(
+			device: NullBLECharacteristicAccess(),
+			component: EmptyComponent(0),
+			category: EmptyCategory(0),
+			subCategory: EmptySubCategory(0),
+			channel: PropertyChannel.feedback,
+			noiseThresholdMS: 3_000,
+			silenceThresholdSecs: 0
+		)
 		reader.receive(.init(reader: 1, timeStampMS: 100, id: Data([7])))
 		reader.receive(.init(reader: 2, timeStampMS: 101, id: Data([7])))
 		XCTAssertEqual(reader.currentRFID?.count, 1)

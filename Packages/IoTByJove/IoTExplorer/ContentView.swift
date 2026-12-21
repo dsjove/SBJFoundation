@@ -5,7 +5,7 @@ import IoTVendors
 
 @MainActor
 struct ContentView: View {
-	@State private var host = SystemHost(catalog: SampleCatalog())
+	@State private var host = ExplorerController(catalog: SampleCatalog())
 	@Environment(\.scenePhase) private var phase
 
 	var body: some View {
@@ -44,10 +44,10 @@ struct ContentView: View {
 	}
 }
 
-/// Native navigation owns presentation; SystemHost owns retained device connections.
+/// Native navigation owns presentation; ExplorerController owns retained device connections.
 @MainActor
 private struct ExplorerNavigationView: View {
-	let host: SystemHost
+	let host: ExplorerController
 	#if !os(watchOS)
 	@AppStorage("Explorer.Layout.discoveryVisible") private var discoveryVisible = true
 	@AppStorage("Explorer.Layout.discoveryWidth") private var discoveryWidth = 230.0

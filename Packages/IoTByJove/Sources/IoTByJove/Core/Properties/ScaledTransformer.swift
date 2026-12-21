@@ -1,9 +1,14 @@
 import SBJLocalization
+import SBJStructure
 
 /// Maps normalized values to integer device levels, truncating toward zero.
+@SBJStructure
 public struct ScaledTransformer<Encoded: FixedWidthInteger>: ValueTransforming {
 	public typealias Published = Double
 	public let magnitude: Encoded
+	public static var magnitudeNomenclature: SBJNomenclature {
+		.init(title: "Scale magnitude", summary: "Positive integer representing the normalized upper endpoint.")
+	}
 
 	public init(_ magnitude: Encoded) {
 		precondition(magnitude > 0, "Scale magnitude must be positive")

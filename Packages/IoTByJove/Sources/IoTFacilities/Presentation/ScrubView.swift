@@ -3,10 +3,21 @@ import SBJGauge
 import SBJLocalization
 
 /// Power control styling. SBJGauge owns the gesture and value conversion.
+@MainActor
 struct PowerScrub: View {
-	let info: SBJNomenclature
-	@Binding var value: Double
-	let range: ClosedRange<Double>
+	private let info: SBJNomenclature
+	@Binding private var value: Double
+	private let range: ClosedRange<Double>
+
+	init(
+		info: SBJNomenclature,
+		value: Binding<Double>,
+		range: ClosedRange<Double>
+	) {
+		self.info = info
+		_value = value
+		self.range = range
+	}
 
 	var body: some View {
 		let directional = range.lowerBound < 0 && range.upperBound > 0

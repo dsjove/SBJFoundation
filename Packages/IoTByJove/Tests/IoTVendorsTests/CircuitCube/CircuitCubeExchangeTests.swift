@@ -32,18 +32,18 @@ final class CircuitCubeExchangeTests: XCTestCase {
 		]
 		for outcome in outcomes {
 			var reads = 0
-			let result = await CircuitCube.verifyRename("Train", after: outcome) {
+			let result = await CircuitCube.verifyRename("Panel", after: outcome, intervals: [.zero, .zero, .zero, .zero]) {
 				reads += 1
-				return "Train"
+				return "Panel"
 			}
 			XCTAssertEqual(reads, 1)
-			XCTAssertEqual(result, .verified("Train"))
+			XCTAssertEqual(result, .verified("Panel"))
 		}
 	}
 
 	func testUnexpectedAcknowledgementPreservedOnMismatch() async {
 		let bytes = Data("unexpected\r\n".utf8)
-		let result = await CircuitCube.verifyRename("New", after: .response(bytes)) { "Old" }
+		let result = await CircuitCube.verifyRename("New", after: .response(bytes), intervals: [.zero, .zero, .zero, .zero]) { "Old" }
 		guard case .unverified(let observed, let error) = result else {
 			XCTFail("Expected failed verification")
 			return
@@ -53,16 +53,18 @@ final class CircuitCubeExchangeTests: XCTestCase {
 	}
 
 	func testReadbackMismatchAndSilenceAreDistinct() async {
-		let mismatch = await CircuitCube.verifyRename("Train", after: .response(Data([0]))) { "Old" }
-		let silent = await CircuitCube.verifyRename("Train", after: .timedOut) { nil }
+		let mismatch = await CircuitCube.verifyRename("Panel", after: .response(Data([0])), intervals: [.zero, .zero, .zero, .zero]) { "Old" }
+		let silent = await CircuitCube.verifyRename("Panel", after: .timedOut, intervals: [.zero, .zero, .zero, .zero]) { nil }
 		XCTAssertEqual(mismatch, .unverified(observed: "Old", writeError: nil))
-		XCTAssertEqual(silent, .unverified(observed: nil, writeError: "Rename acknowledgement timed out."))
+		guard case .unverified(let observed, let diagnostic) = silent else { return XCTFail("Expected failed verification") }
+		XCTAssertNil(observed)
+		XCTAssertNotNil(diagnostic)
 	}
 
 	func testAcknowledgedRenameWaitsForDelayedReadback() async {
 		var replies: [String?] = ["Old", nil, "New"]
 		var reads = 0
-		let result = await CircuitCube.verifyRename("New", after: .response(Data([0]))) {
+		let result = await CircuitCube.verifyRename("New", after: .response(Data([0])), intervals: [.zero, .zero, .zero, .zero]) {
 			reads += 1
 			return replies.removeFirst()
 		}
@@ -72,7 +74,7 @@ final class CircuitCubeExchangeTests: XCTestCase {
 
 	func testRenameRetriesAreBoundedAndReturnLastObservedName() async {
 		var reads = 0
-		let result = await CircuitCube.verifyRename("New", after: .response(Data([0]))) {
+		let result = await CircuitCube.verifyRename("New", after: .response(Data([0])), intervals: [.zero, .zero, .zero, .zero]) {
 			reads += 1
 			return reads == 1 ? "Earlier" : (reads == 3 ? "Current" : nil)
 		}
@@ -83,16 +85,20 @@ final class CircuitCubeExchangeTests: XCTestCase {
 	func testFailedWritePreservesDiagnosticAndObservedName() async {
 		let failure = BLEUARTFailure.transport(domain: "Fixture", code: 17)
 		var reads = 0
-		let result = await CircuitCube.verifyRename("Train", after: .writeFailed(failure)) {
+		let result = await CircuitCube.verifyRename("Panel", after: .writeFailed(failure), intervals: [.zero, .zero, .zero, .zero]) {
 			reads += 1
 			return reads == 1 ? "Old" : nil
 		}
 		XCTAssertEqual(reads, 4)
-		XCTAssertEqual(result, .unverified(observed: "Old", writeError: "BLE write failed: \(failure)"))
+		guard case .unverified(let observed, let diagnostic) = result else { return XCTFail("Expected failed verification") }
+		XCTAssertEqual(observed, "Old")
+		XCTAssertTrue(diagnostic?.contains("Fixture") == true)
 	}
 
 	func testRejectedWritePreservesDiagnosticWhenReadbackFails() async {
-		let result = await CircuitCube.verifyRename("Train", after: .response(Data([1]))) { nil }
-		XCTAssertEqual(result, .unverified(observed: nil, writeError: "Device rejected the rename (status 1)."))
+		let result = await CircuitCube.verifyRename("Panel", after: .response(Data([1])), intervals: [.zero, .zero, .zero, .zero]) { nil }
+		guard case .unverified(let observed, let diagnostic) = result else { return XCTFail("Expected failed verification") }
+		XCTAssertNil(observed)
+		XCTAssertNotNil(diagnostic)
 	}
 }

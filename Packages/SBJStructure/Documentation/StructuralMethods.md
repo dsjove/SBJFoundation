@@ -4,7 +4,7 @@ SBJStructure describes behavior as well as data. A property provides a value; an
 
 ## Declaring behavior
 
-Ordinary instance methods in an annotated structure or enum participate only when their signatures are supported and method nomenclature exists. Nomenclature is the explicit semantic inclusion filter; helpers without nomenclature are not exposed. No separate operation annotation is required. Keep the implementation in the domain type; use ordinary Swift validation and errors.
+Ordinary instance methods in an annotated structure, enum or final class participate only when their signatures are supported and method nomenclature exists. Nomenclature is the explicit semantic inclusion filter; helpers without nomenclature are not exposed. No separate operation annotation is required. Keep the implementation in the domain type; use ordinary Swift validation and errors.
 
 ```swift
 import SBJStructure
@@ -57,7 +57,7 @@ See [Semantic method navigation](../../SBJStructuredSemantics/Documentation/Stru
 
 ## Participation and limits
 
-Only methods with nomenclature participate. Supported methods are accessible, synchronous, ordinary instance functions on a structural struct or enum, including eligible functions in a marked structural extension. Overloads with distinguishable supported signatures are represented independently. Use `@SBJExclude` to omit an otherwise eligible function. Private and fileprivate methods, static/class methods, framework infrastructure, operators, generic methods, async and rethrows methods, variadic, inout and closure arguments, unsupported ownership/type syntax and methods with unsupported attributes are not exposed. Conditional members and ambiguous overload families are conservatively omitted. Generic receiver types can participate when their method signatures are supported.
+Only methods with nomenclature participate. Supported methods are accessible, synchronous, ordinary instance functions on a structural struct, enum or final class, including eligible functions in a marked structural extension. Overloads with distinguishable supported signatures are represented independently. Use `@SBJExclude` to omit an otherwise eligible function. Private and fileprivate methods, static/class methods, framework infrastructure, operators, generic methods, async and rethrows methods, variadic, inout and closure arguments, unsupported ownership/type syntax and methods with unsupported attributes are not exposed. Conditional members and ambiguous overload families are conservatively omitted. Generic receiver types can participate when their method signatures are supported.
 
 Manual `SBJMethodProviding` conformances may provide their own typed metadata and must supply method nomenclature. The metadata initializer is failable and returns nil when method nomenclature is absent. Manual property conformances using generated extension nomenclature must also provide the canonical `_sbjDeclaredPropertyName(for:)` mapping or their own property nomenclature lookup; annotated primary types generate that mapping. Enum case nomenclature remains distinct from method nomenclature.
 

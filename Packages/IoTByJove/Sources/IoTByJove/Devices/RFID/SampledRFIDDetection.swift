@@ -6,12 +6,22 @@
 //
 
 import Foundation
+import SBJStructure
+import SBJLocalization
 
+@SBJStructure
 public struct SampledRFIDDetection: Equatable, Hashable, Codable, CustomStringConvertible, Sendable {
 	public let date: Date
+	@SBJInteger(min: 1)
 	public let count: Int
 	public let anotherRound: Bool
 	public let rfid: RFIDDetection
+
+	public static let nomenclature = IoTNomenclature.iotRfidSample
+	public static let dateNomenclature = IoTNomenclature.iotRfidReceived
+	public static let countNomenclature = IoTNomenclature.iotRfidCount
+	public static let anotherRoundNomenclature = IoTNomenclature.iotRfidAnotherRound
+	public static let rfidNomenclature = IoTNomenclature.iotRfidDetection
 
 	public init(
 		date: Date = Date(),
@@ -25,6 +35,7 @@ public struct SampledRFIDDetection: Equatable, Hashable, Codable, CustomStringCo
 		self.rfid = rfid
 	}
 
+	@SBJExclude
 	public var description: String {
 		"\(date): \(count)\(anotherRound ? "*" : "") - \(rfid)"
 	}

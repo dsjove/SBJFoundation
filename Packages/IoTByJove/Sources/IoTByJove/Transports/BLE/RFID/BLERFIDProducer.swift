@@ -7,18 +7,23 @@
 
 import Foundation
 import Observation
+import SBJStructure
 import SBJLocalization
 
 /// Converts the known-working RFID reader's raw detections into sampled/current RFID state.
 /// Preserve the existing reader timing semantics unless a hardware-backed change is intentional.
 @MainActor
 @Observable
+@SBJStructure
 public final class BLERFIDProducer: RFIDProducing {
-	private let noiseThresholdMS: Int
-	private let silenceThresholdSecs: TimeInterval
+	public let noiseThresholdMS: Int
+	public let silenceThresholdSecs: TimeInterval
+	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var staleTask: Task<Void, Never>?
+	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var observation: DeviceSubscription?
 
+	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var consumers: [UUID: @MainActor (SampledRFIDDetection) -> Void] = [:]
 
 	/// Deliver each sample synchronously, including repeated sightings.
@@ -33,6 +38,11 @@ public final class BLERFIDProducer: RFIDProducing {
 	}
 
 	public private(set) var currentRFID: SampledRFIDDetection?
+
+	public static let currentRFIDNomenclature = SBJNomenclature(title: "Current RFID sample", summary: "Latest sample, cleared after reader silence or reset.")
+	public static let noiseThresholdMSNomenclature = SBJNomenclature(title: "Repeat threshold", summary: "Reader milliseconds between distinct sightings; negative values behave as zero.")
+	public static let silenceThresholdSecsNomenclature = SBJNomenclature(title: "Silence threshold", summary: "Seconds before clearing the sample; nonpositive or nonfinite values disable expiration.")
+
 
 	public init(
 		device: any BLECharacteristicAccess,

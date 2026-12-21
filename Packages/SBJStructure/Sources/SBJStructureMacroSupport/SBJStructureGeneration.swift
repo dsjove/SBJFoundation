@@ -29,6 +29,8 @@ public enum SBJStructureGeneration {
         let attributes: AttributeListSyntax
         if let declaration = declaration.as(StructDeclSyntax.self) {
             attributes = declaration.attributes
+        } else if let declaration = declaration.as(ClassDeclSyntax.self) {
+            attributes = declaration.attributes
         } else if let declaration = declaration.as(EnumDeclSyntax.self) {
             attributes = declaration.attributes
         } else {
@@ -49,10 +51,19 @@ public enum SBJStructureGeneration {
             throw SBJStructureMacroError.conflictingAnnotations
         }
         if let structDecl = declaration.as(StructDeclSyntax.self) {
-            return structMembers(for: structDecl, in: context, layers: layers)
+            return recordMembers(for: structDecl, rootType: "Self", in: context, layers: layers)
         }
         if let enumDecl = declaration.as(EnumDeclSyntax.self) {
             return enumMembers(for: enumDecl, in: context, layers: layers)
+        }
+        if let classDecl = declaration.as(ClassDeclSyntax.self), layers.isEmpty {
+            try validateClass(classDecl)
+            return recordMembers(
+                for: classDecl,
+                rootType: classDecl.name.trimmedDescription,
+                in: context,
+                layers: layers
+            )
         }
         throw SBJStructureMacroError.onlyStructsOrEnums
     }
@@ -66,16 +77,20 @@ public enum SBJStructureGeneration {
             return [] // The member expansion reports the conflict.
         }
         let isStruct = declaration.is(StructDeclSyntax.self)
-        guard isStruct || declaration.is(EnumDeclSyntax.self) else {
+        let isClass = declaration.is(ClassDeclSyntax.self)
+        if let classDecl = declaration.as(ClassDeclSyntax.self), layers.isEmpty {
+            try validateClass(classDecl)
+        }
+        guard isStruct || (isClass && layers.isEmpty) || declaration.is(EnumDeclSyntax.self) else {
             throw SBJStructureMacroError.onlyStructsOrEnums
         }
-        let hasPayload = !isStruct && enumCases(in: declaration.cast(EnumDeclSyntax.self)).contains { !$0.parameters.isEmpty }
-        var conformances = isStruct ? ["SBJMutableStructure", "SBJStructuralComparable"] :
+        let hasPayload = declaration.as(EnumDeclSyntax.self).map { enumCases(in: $0).contains { !$0.parameters.isEmpty } } ?? false
+        var conformances = (isStruct || isClass) ? ["SBJMutableStructure", "SBJStructuralComparable"] :
             (hasPayload ? ["SBJEnumCaseIdentifiable", "SBJStructuredEnum", "SBJDefaultValueCreatable", "SBJStructuralComparable"] : ["SBJEnumCaseIdentifiable", "SBJStructuralComparable"])
         for layer in layers {
             conformances.append(contentsOf: layer.additionalConformances(isStruct: isStruct, hasEnumPayload: hasPayload))
         }
-        let conformance = conformances.joined(separator: ", ")
+        let conformance = conformances.map { isolationPrefix(of: declaration) + $0 }.joined(separator: ", ")
 
         let extensionDecl: DeclSyntax = """
         extension \(type.trimmed): \(raw: conformance) {}
@@ -83,10 +98,30 @@ public enum SBJStructureGeneration {
         return [extensionDecl.cast(ExtensionDeclSyntax.self)]
     }
 
-    // MARK: - Structs
+	/// Final classes have a concrete Self for invariant generic requirements.
+	private static func validateClass(_ declaration: ClassDeclSyntax) throws {
+		guard declaration.modifiers.contains(where: { $0.name.text == "final" }) else {
+			throw SBJStructureMacroError.classMustBeFinal
+		}
+	}
 
-    private static func structMembers(
-        for structDecl: StructDeclSyntax,
+	/// Explicit MainActor works even when the consumer has not enabled isolated
+	/// conformance inference. Other global actors and inferred isolation are
+	/// resolved by the compiler when that feature is enabled.
+	public static func isolationPrefix(of declaration: some DeclGroupSyntax) -> String {
+		for element in declaration.attributes {
+			guard let name = element.as(AttributeSyntax.self)?.attributeName.trimmedDescription,
+				name == "MainActor" || name == "Swift.MainActor" else { continue }
+			return "@\(name) "
+		}
+		return ""
+	}
+
+    // MARK: - Records
+
+    private static func recordMembers(
+        for structDecl: some DeclGroupSyntax,
+        rootType: String,
         in context: some MacroExpansionContext,
         layers: [any SBJMacroGenerationLayer]
     ) -> [DeclSyntax] {
@@ -104,6 +139,12 @@ public enum SBJStructureGeneration {
         })
 
         let access = effectiveAccessPrefix(modifiers: structDecl.modifiers, in: context)
+        let isClass = structDecl.is(ClassDeclSyntax.self)
+        let observationTrackedNames = Set(structDecl.memberBlock.members.compactMap { member -> String? in
+            guard let variable = member.decl.as(VariableDeclSyntax.self),
+                  hasAttribute(named: "ObservationTracked", on: variable) else { return nil }
+            return variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
+        })
 
         var propertyEntries: [String] = []
         var writableStoredNames: [String] = []
@@ -153,8 +194,12 @@ public enum SBJStructureGeneration {
                     continue
                 }
                 let name = identifier.identifier.text
+                if isClass && hasAttribute(named: "ObservationIgnored", on: variable) &&
+                    (name == "_observationRegistrar" || (name.hasPrefix("_") && observationTrackedNames.contains(String(name.dropFirst())))) {
+                    continue
+                }
 
-                let computed = isComputed(binding)
+                let computed = isComputed(binding) && !hasAttribute(named: "ObservationTracked", on: variable)
                 if !computed {
                     stateMembers.append(name)
                     if !hasAttribute(named: "SBJExcludeFromStructuralEquivalence", on: variable) { comparisonMembers.append(name) }
@@ -168,7 +213,7 @@ public enum SBJStructureGeneration {
                 }
                 if !computed { readableStateMembers.append(name) }
                 guard isDiscoverable(variable, binding: binding) else {
-                    if !computed, let description = propertyDescription(variable: variable, binding: binding, rootType: "Self", in: context) {
+                    if !computed, let description = propertyDescription(variable: variable, binding: binding, rootType: rootType, in: context) {
                         invariantStatements += description.invariants
                     }
                     continue
@@ -177,7 +222,7 @@ public enum SBJStructureGeneration {
                 let writable = isWritable(variable, binding: binding)
                 if !computed { storedSemanticMembers.append(name) }
 
-                guard let description = propertyDescription(variable: variable, binding: binding, rootType: "Self", in: context) else { continue }
+                guard let description = propertyDescription(variable: variable, binding: binding, rootType: rootType, in: context) else { continue }
                 propertyEntries.append(description.entry)
 
                 if writable && !computed {
@@ -199,7 +244,7 @@ public enum SBJStructureGeneration {
         }
 
         if hasUninspectableState {
-            context.diagnose(Diagnostic(node: Syntax(structDecl.name), message: UninspectableStateDiagnostic()))
+            context.diagnose(Diagnostic(node: structDecl.as(StructDeclSyntax.self).map { Syntax($0.name) } ?? Syntax(structDecl), message: UninspectableStateDiagnostic()))
         }
         let hasExplicitGeneratedInfo = structDecl.memberBlock.members.contains { member in
             guard let method = member.decl.as(FunctionDeclSyntax.self) else { return false }
@@ -212,14 +257,12 @@ public enum SBJStructureGeneration {
         var result: [DeclSyntax] = []
         if !hasExplicitGeneratedInfo {
             let generatedCases = conventionalEntries.map { name in
-                "case \\Self.\(name): return Self.\(name)Nomenclature"
+                "if keyPath == \\\(rootType).\(name) { return Self.\(name)Nomenclature }"
             }.joined(separator: "\n                ")
             result.append(DeclSyntax(stringLiteral: """
-            \(access)static func _nomenclature<Value>(for keyPath: KeyPath<Self, Value>) -> SBJNomenclature? {
-                switch keyPath as AnyKeyPath {
+            \(access)static func _nomenclature<Value>(for keyPath: KeyPath<\(rootType), Value>) -> SBJNomenclature? {
                 \(generatedCases)
-                default: return nil
-                }
+                return nil
             }
             """))
         }
@@ -230,7 +273,7 @@ public enum SBJStructureGeneration {
             }
             """),
             DeclSyntax(stringLiteral: """
-            \(access)static var _sbjDeclaredProperties: [SBJPropertyMetadata<Self>] {
+            \(access)static var _sbjDeclaredProperties: [SBJPropertyMetadata<\(rootType)>] {
                 [
                     \(propertyBody)
                 ]
@@ -238,24 +281,24 @@ public enum SBJStructureGeneration {
             """),
         ]
         let sourceNameCases = semanticNames.map { name in
-            "if keyPath == \\Self.\(name) { return \(swiftStringLiteral(name)) }"
+            "if keyPath == \\\(rootType).\(name) { return \(swiftStringLiteral(name)) }"
         }.joined(separator: "\n")
         result.append(DeclSyntax(stringLiteral: """
-            \(access)static func _sbjDeclaredPropertyName(for keyPath: PartialKeyPath<Self>) -> String? {
+            \(access)static func _sbjDeclaredPropertyName(for keyPath: PartialKeyPath<\(rootType)>) -> String? {
                 \(sourceNameCases)
                 return nil
             }
             """))
-        result.append(contentsOf: SBJMethodGeneration.declaredMembers(of: structDecl, access: access))
+        result.append(contentsOf: SBJMethodGeneration.declaredMembers(of: structDecl, access: access, rootType: rootType))
         for layer in layers {
             result.append(contentsOf: layer.structMembers(access: access, fields: entries))
         }
 
-        let contentExpression = "Self.sbjProperties.contains { !$0.isPresentationExcluded && SBJContentCheck.hasContent($0.value(in: self)) }"
+        let contentExpression = "\(rootType).sbjProperties.contains { !$0.isPresentationExcluded && SBJContentCheck.hasContent($0.value(in: self)) }"
         result.append(
             DeclSyntax(stringLiteral: """
             \(access)var _hasContent: Bool {
-                \(contentExpression)
+                \(isClass ? "SBJReferenceTraversal.visit(self, operation: .content, onCycle: false) { \(contentExpression) }" : contentExpression)
             }
             """)
         )
@@ -270,11 +313,11 @@ public enum SBJStructureGeneration {
             )
         }
 
-        let invariantBody = (invariantStatements + ["for property in Self.sbjProperties { try property.validate(in: self, at: keyPath) }"]).joined(separator: "\n")
+        let invariantBody = (invariantStatements + ["for property in \(rootType).sbjProperties { try property.validate(in: self, at: keyPath) }"]).joined(separator: "\n")
         result.append(
             DeclSyntax(stringLiteral: """
             \(access)func _invariant(at keyPath: SBJValidationKeyPath) throws {
-                \(invariantBody)
+                \(isClass ? "try SBJReferenceTraversal.visit(self, operation: .validation, onCycle: ()) { \(invariantBody) }" : invariantBody)
             }
             """)
         )
@@ -293,15 +336,15 @@ public enum SBJStructureGeneration {
             : comparisonMembers.map { "SBJStructuralCompare.equals(self.\($0), other.\($0))" }.joined(separator: " &&\n")
         result.append(
             DeclSyntax(stringLiteral: """
-            \(access)func _sbjStructuralEquals(_ other: Self) -> Bool {
-                \(structuralExpression)
+            \(access)func _sbjStructuralEquals(_ other: \(rootType)) -> Bool {
+                \(isClass ? "SBJReferenceTraversal.compare(self, other) { \(structuralExpression) }" : structuralExpression)
             }
             """)
         )
         if !hasExplicitStructuralEquals {
             result.append(
                 DeclSyntax(stringLiteral: """
-                \(access)func sbjStructuralEquals(_ other: Self) -> Bool {
+                \(access)func sbjStructuralEquals(_ other: \(rootType)) -> Bool {
                     _sbjStructuralEquals(other)
                 }
                 """)
@@ -314,7 +357,7 @@ public enum SBJStructureGeneration {
             }.joined(separator: " + ")
             result.append(DeclSyntax(stringLiteral: """
                 \(access)func sbjReferencedContentOccurrences(path: String) -> [SBJReferencedContentOccurrence] {
-                    \(resourceBody.isEmpty ? "[]" : resourceBody)
+                    \(isClass ? "SBJReferenceTraversal.visit(self, operation: .resources, onCycle: []) { \(resourceBody.isEmpty ? "[]" : resourceBody) }" : resourceBody.isEmpty ? "[]" : resourceBody)
                 }
                 """))
         }
@@ -349,7 +392,7 @@ public enum SBJStructureGeneration {
     /// stored properties by internal or external parameter names. Do not guess
     /// when overloaded signatures are equally complete.
     private static func inferredSwiftInitializerParameters(
-        for declaration: StructDeclSyntax,
+        for declaration: some DeclGroupSyntax,
         properties: [String],
         access: String,
         context: some MacroExpansionContext
@@ -414,13 +457,13 @@ public enum SBJStructureGeneration {
         }
         if candidates.count > 1 {
             context.diagnose(Diagnostic(
-                node: Syntax(declaration.name),
+                node: declaration.as(StructDeclSyntax.self).map { Syntax($0.name) } ?? Syntax(declaration),
                 message: AmbiguousReconstructionInitializerDiagnostic(count: candidates.count)
             ))
         }
         // With explicit initializers, never pretend Swift's memberwise initializer
         // exists. An empty mapping requests a Codable reconstruction fallback.
-        if !initializers.isEmpty && candidates.count != 1 {
+        if (!initializers.isEmpty || declaration.is(ClassDeclSyntax.self)) && candidates.count != 1 {
             return """
             \(access)static var sbjSwiftInitializerParameters: [SBJSwiftInitializerParameter] { [] }
             """
@@ -436,7 +479,7 @@ public enum SBJStructureGeneration {
     /// Synthesize a context-free factory from the source-level designated initializer.
     /// Defaulted arguments are intentionally omitted: Swift evaluates their declared
     /// defaults, while required arguments are resolved through SBJDefaultValue.
-    private static func designatedDefaultFactory(for structDecl: StructDeclSyntax, access: String) -> String? {
+    private static func designatedDefaultFactory(for structDecl: some DeclGroupSyntax, access: String) -> String? {
         let designated = structDecl.memberBlock.members.compactMap {
             $0.decl.as(InitializerDeclSyntax.self)
         }.filter { initializer in
@@ -471,25 +514,28 @@ public enum SBJStructureGeneration {
         """
     }
 
-    private static func canInitializeWithoutArguments(_ structDecl: StructDeclSyntax) -> Bool {
+    private static func canInitializeWithoutArguments(_ structDecl: some DeclGroupSyntax) -> Bool {
         let initializers = structDecl.memberBlock.members.compactMap {
             $0.decl.as(InitializerDeclSyntax.self)
         }
 
         if !initializers.isEmpty {
-            return initializers.contains { initializer in
-                let declaration = initializer.trimmedDescription
-                let header = declaration.split(separator: "{", maxSplits: 1).first.map(String.init) ?? declaration
-                guard !header.contains("init?"),
-                      !header.contains("init!"),
-                      !header.contains(" async"),
-                      !header.contains(" throws"),
-                      !header.contains(" rethrows") else { return false }
-                return initializer.signature.parameterClause.parameters.allSatisfy { parameter in
-                    parameter.defaultValue != nil
-                }
-            }
+			let candidates = initializers.filter { initializer in
+				initializer.optionalMark == nil &&
+				initializer.signature.effectSpecifiers == nil &&
+				initializer.genericParameterClause == nil &&
+				initializer.signature.parameterClause.parameters.allSatisfy { $0.defaultValue != nil }
+			}
+			// An explicit init() wins over overloads with omitted defaults.
+			return candidates.contains { $0.signature.parameterClause.parameters.isEmpty } || candidates.count == 1
         }
+
+		// A class may inherit a superclass initializer. Syntax alone cannot
+		// distinguish a superclass from protocol conformances; an explicit
+		// initializer or explicit sbjDefaultValue resolves that case.
+		if let classDecl = structDecl.as(ClassDeclSyntax.self), classDecl.inheritanceClause != nil {
+			return false
+		}
 
         // With no explicit initializer, Swift synthesizes `init()` when every
         // stored instance property has an initializer. Computed/static members
@@ -501,7 +547,7 @@ public enum SBJStructureGeneration {
             }) { continue }
 
             for binding in variable.bindings {
-                guard binding.accessorBlock == nil else { continue }
+                guard !isComputed(binding) || hasAttribute(named: "ObservationTracked", on: variable) else { continue }
                 if binding.initializer != nil { continue }
 
                 // Stored Optional properties are implicitly initialized to nil,
@@ -1619,7 +1665,7 @@ public enum SBJStructureGeneration {
     private static func hasAttribute(named name: String, on variable: VariableDeclSyntax) -> Bool {
         variable.attributes.contains { element in
             guard case .attribute(let attribute) = element else { return false }
-            return attribute.attributeName.trimmedDescription == name
+            return attribute.attributeName.trimmedDescription == name || attribute.attributeName.trimmedDescription.hasSuffix("." + name)
         }
     }
 
@@ -1630,7 +1676,7 @@ public enum SBJStructureGeneration {
     ) -> (entry: String, invariants: [String])? {
         guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self) else { return nil }
         let name = identifier.identifier.text
-        let computed = isComputed(binding)
+        let computed = isComputed(binding) && !hasAttribute(named: "ObservationTracked", on: variable)
         let writable = isWritable(variable, binding: binding)
         var constraintMetadata: [String] = []
         var hintMetadata: [String] = []
@@ -1654,9 +1700,9 @@ public enum SBJStructureGeneration {
             ?? elementName(on: variable, annotation: "SBJSet")
             ?? elementName(on: variable, annotation: "SBJDictionary")
         if let elementName {
-            invariantStatements.append("try SBJInvariantCheck.validate(\(name), at: keyPath.appending(\\Self.\(name)), itemTitleKey: \(elementName))")
+            invariantStatements.append("try SBJInvariantCheck.validate(\(name), at: keyPath.appending(\\\(rootType).\(name)), itemTitleKey: \(elementName))")
         } else {
-            invariantStatements.append("try SBJInvariantCheck.validate(\(name), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.validate(\(name), at: keyPath.appending(\\\(rootType).\(name)))")
         }
 
         let fieldPresentations = fieldPresentations(on: variable)
@@ -1678,16 +1724,16 @@ public enum SBJStructureGeneration {
         let extraTextRules = textConstraints.allowedValues != nil || textConstraints.pattern != nil
         if extraTextRules {
             let rules = "SBJStringRules(minLength: \(textConstraints.minLength ?? "nil"), maxLength: \(textConstraints.maxLength ?? "nil"), trimming: \(textConstraints.trimming ?? ".none"), allowedValues: \(textConstraints.allowedValues ?? "nil"), pattern: \(textConstraints.pattern ?? "nil"))"
-            invariantStatements.append("try SBJInvariantCheck.requireStringRules(\(name), rule: \(rules), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireStringRules(\(name), rule: \(rules), at: keyPath.appending(\\\(rootType).\(name)))")
             constraintMetadata.append(".stringRules(\(rules))")
         } else {
             if textConstraints.minLength != nil || textConstraints.maxLength != nil || textConstraints.trimming != nil {
                 let minLength = textConstraints.minLength ?? "nil"
                 let maxLength = textConstraints.maxLength ?? "nil"
                 if let trimming = textConstraints.trimming {
-                    invariantStatements.append("try SBJInvariantCheck.requireText(\(name), minLength: \(minLength), maxLength: \(maxLength), trimming: \(trimming), at: keyPath.appending(\\Self.\(name)))")
+                    invariantStatements.append("try SBJInvariantCheck.requireText(\(name), minLength: \(minLength), maxLength: \(maxLength), trimming: \(trimming), at: keyPath.appending(\\\(rootType).\(name)))")
                 } else {
-                    invariantStatements.append("try SBJInvariantCheck.requireText(\(name), minLength: \(minLength), maxLength: \(maxLength), at: keyPath.appending(\\Self.\(name)))")
+                    invariantStatements.append("try SBJInvariantCheck.requireText(\(name), minLength: \(minLength), maxLength: \(maxLength), at: keyPath.appending(\\\(rootType).\(name)))")
                 }
             }
             if hasAnnotation("SBJString", on: variable) {
@@ -1696,14 +1742,14 @@ public enum SBJStructureGeneration {
         }
         let integerConstraints = editorIntegerConstraints(on: variable)
         if let integerRange = integerConstraints.range {
-            invariantStatements.append("try SBJInvariantCheck.requireRange(\(name), \(integerRange), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireRange(\(name), \(integerRange), at: keyPath.appending(\\\(rootType).\(name)))")
             constraintMetadata.append(".integerRules(SBJIntegerRules(range: \(integerRange)))")
         }
         if let integerMinimum = integerConstraints.min {
-            invariantStatements.append("try SBJInvariantCheck.requireMinimum(\(name), \(integerMinimum), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireMinimum(\(name), \(integerMinimum), at: keyPath.appending(\\\(rootType).\(name)))")
         }
         if let integerMaximum = integerConstraints.max {
-            invariantStatements.append("try SBJInvariantCheck.requireMaximum(\(name), \(integerMaximum), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireMaximum(\(name), \(integerMaximum), at: keyPath.appending(\\\(rootType).\(name)))")
         }
         if let minimum = integerConstraints.min, let maximum = integerConstraints.max {
             constraintMetadata.append(".integerRules(SBJIntegerRules(min: \(minimum), max: \(maximum)))")
@@ -1714,14 +1760,14 @@ public enum SBJStructureGeneration {
         }
         let numberConstraints = editorNumberConstraints(on: variable)
         if let numberRange = numberConstraints.range {
-            invariantStatements.append("try SBJInvariantCheck.requireRange(\(name), \(numberRange), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireRange(\(name), \(numberRange), at: keyPath.appending(\\\(rootType).\(name)))")
             constraintMetadata.append(".numberRules(SBJNumberRules(range: \(numberRange)))")
         }
         if let numberMinimum = numberConstraints.min {
-            invariantStatements.append("try SBJInvariantCheck.requireMinimum(\(name), \(numberMinimum), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireMinimum(\(name), \(numberMinimum), at: keyPath.appending(\\\(rootType).\(name)))")
         }
         if let numberMaximum = numberConstraints.max {
-            invariantStatements.append("try SBJInvariantCheck.requireMaximum(\(name), \(numberMaximum), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireMaximum(\(name), \(numberMaximum), at: keyPath.appending(\\\(rootType).\(name)))")
         }
         if let minimum = numberConstraints.min, let maximum = numberConstraints.max {
             constraintMetadata.append(".numberRules(SBJNumberRules(min: \(minimum), max: \(maximum)))")
@@ -1738,18 +1784,18 @@ public enum SBJStructureGeneration {
         }
         if let requiredUnit = unitValueRequired(on: variable) {
             constraintMetadata.append(".requiredUnit(SBJDefaultUnit(\(requiredUnit)))")
-            invariantStatements.append("try SBJInvariantCheck.requireUnit(\(name), \(requiredUnit), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireUnit(\(name), \(requiredUnit), at: keyPath.appending(\\\(rootType).\(name)))")
         }
         if let unitSystem = unitValueSystem(on: variable) {
             constraintMetadata.append(".unitSystem(\(unitSystem))")
-            invariantStatements.append("try SBJInvariantCheck.requireUnitSystem(\(name), \(unitSystem), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireUnitSystem(\(name), \(unitSystem), at: keyPath.appending(\\\(rootType).\(name)))")
         }
         if let unitMinimum = unitValueMinimum(on: variable) {
             constraintMetadata.append(".unitMinimum(\(unitMinimum))")
-            invariantStatements.append("try SBJInvariantCheck.requireMinimum(\(name), \(unitMinimum), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireMinimum(\(name), \(unitMinimum), at: keyPath.appending(\\\(rootType).\(name)))")
         }
         if let required = editorOptionalRequired(on: variable) {
-            invariantStatements.append("try SBJInvariantCheck.requirePresent(\(name), required: \(required), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requirePresent(\(name), required: \(required), at: keyPath.appending(\\\(rootType).\(name)))")
             constraintMetadata.append(".optionalRules(SBJOptionalRules(required: \(required)))")
         }
         if arrayOptions.unique == "true", arrayOptions.uniqueBy != nil {
@@ -1764,20 +1810,20 @@ public enum SBJStructureGeneration {
             let minCount = arrayOptions.minCount ?? "nil"
             let maxCount = arrayOptions.maxCount ?? "nil"
             if arrayOptions.minCount != nil || arrayOptions.maxCount != nil {
-                invariantStatements.append("try SBJInvariantCheck.requireCount(\(name), minCount: \(minCount), maxCount: \(maxCount), at: keyPath.appending(\\Self.\(name)))")
+                invariantStatements.append("try SBJInvariantCheck.requireCount(\(name), minCount: \(minCount), maxCount: \(maxCount), at: keyPath.appending(\\\(rootType).\(name)))")
             }
             let sorted = arrayOptions.sorted ?? "nil"
             constraintMetadata.append(".arrayRules(SBJArrayRules(minCount: \(minCount), maxCount: \(maxCount), sorted: \(sorted)))")
             if let sorted = arrayOptions.sorted {
-                invariantStatements.append("try SBJInvariantCheck.requireSorted(\(name), direction: \(sorted), at: keyPath.appending(\\Self.\(name)))")
+                invariantStatements.append("try SBJInvariantCheck.requireSorted(\(name), direction: \(sorted), at: keyPath.appending(\\\(rootType).\(name)))")
             }
         }
         if arrayOptions.unique == "true", arrayOptions.uniqueBy == nil {
-            invariantStatements.append("try SBJInvariantCheck.requireUnique(\(name), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireUnique(\(name), at: keyPath.appending(\\\(rootType).\(name)))")
             constraintMetadata.append(".unique")
         }
         if let uniqueBy = arrayOptions.uniqueBy {
-            invariantStatements.append("try SBJInvariantCheck.requireUnique(\(name), by: \(uniqueBy), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireUnique(\(name), by: \(uniqueBy), at: keyPath.appending(\\\(rootType).\(name)))")
             constraintMetadata.append(".uniqueBy(\(swiftStringLiteral(uniqueBy)))")
             hintMetadata.append(".elementIdentity(\(uniqueBy))")
         }
@@ -1785,7 +1831,7 @@ public enum SBJStructureGeneration {
         if setOptions.minCount != nil || setOptions.maxCount != nil {
             let minCount = setOptions.minCount ?? "nil"
             let maxCount = setOptions.maxCount ?? "nil"
-            invariantStatements.append("try SBJInvariantCheck.requireCount(\(name), minCount: \(minCount), maxCount: \(maxCount), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireCount(\(name), minCount: \(minCount), maxCount: \(maxCount), at: keyPath.appending(\\\(rootType).\(name)))")
             constraintMetadata.append(".setRules(SBJSetRules(minCount: \(minCount), maxCount: \(maxCount)))")
         }
 
@@ -1801,14 +1847,14 @@ public enum SBJStructureGeneration {
                 // The generated overloaded call accepts only rule types
                 // compatible with the dictionary's actual member type.
                 let entry = target == "key" ? "entry.key" : "entry.value"
-                let path = "keyPath.appending(\\Self.\(name)).appending(key: entry.key)"
+                let path = "keyPath.appending(\\\(rootType).\(name)).appending(key: entry.key)"
                 invariantStatements.append("for entry in \(name) { try SBJInvariantCheck.requireDictionaryMember(\(entry), rule: \(rule), at: \(path)) }")
             }
         }
         if dictionaryOptions.minCount != nil || dictionaryOptions.maxCount != nil {
             let minCount = dictionaryOptions.minCount ?? "nil"
             let maxCount = dictionaryOptions.maxCount ?? "nil"
-            invariantStatements.append("try SBJInvariantCheck.requireCount(\(name), minCount: \(minCount), maxCount: \(maxCount), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireCount(\(name), minCount: \(minCount), maxCount: \(maxCount), at: keyPath.appending(\\\(rootType).\(name)))")
             constraintMetadata.append(".dictionaryRules(SBJDictionaryRules(minCount: \(minCount), maxCount: \(maxCount)))")
         }
 
@@ -1817,25 +1863,25 @@ public enum SBJStructureGeneration {
             let min = dataOptions.min ?? "nil"
             let max = dataOptions.max ?? "nil"
             let modulo = dataOptions.modulo ?? "nil"
-            invariantStatements.append("try SBJInvariantCheck.requireData(\(name), min: \(min), max: \(max), modulo: \(modulo), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireData(\(name), min: \(min), max: \(max), modulo: \(modulo), at: keyPath.appending(\\\(rootType).\(name)))")
             constraintMetadata.append(".dataRules(SBJDataRules(min: \(min), max: \(max), modulo: \(modulo)))")
         }
 
         if uuidNonzero(on: variable) == "true" {
-            invariantStatements.append("try SBJInvariantCheck.requireNonzero(\(name), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireNonzero(\(name), at: keyPath.appending(\\\(rootType).\(name)))")
             constraintMetadata.append(".uuidRules(SBJUUIDRules(nonzero: true))")
         }
 
         if let durationUnits = durationUnits(on: variable) {
             constraintMetadata.append(".durationRules(SBJDurationRules(units: \(durationUnits)))")
-            invariantStatements.append("try SBJInvariantCheck.requireDuration(\(name), units: \(durationUnits), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireDuration(\(name), units: \(durationUnits), at: keyPath.appending(\\\(rootType).\(name)))")
         }
         if let dateRange = dateRange(on: variable) {
-            invariantStatements.append("try SBJInvariantCheck.requireRange(\(name), \(dateRange), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireRange(\(name), \(dateRange), at: keyPath.appending(\\\(rootType).\(name)))")
             constraintMetadata.append(".dateRules(SBJDateRules(range: \(dateRange)))")
         }
         if let allowedURLKinds = urlAllowedKinds(on: variable) {
-            invariantStatements.append("try SBJInvariantCheck.requireURL(\(name), allowed: \(allowedURLKinds), at: keyPath.appending(\\Self.\(name)))")
+            invariantStatements.append("try SBJInvariantCheck.requireURL(\(name), allowed: \(allowedURLKinds), at: keyPath.appending(\\\(rootType).\(name)))")
             constraintMetadata.append(".urlRules(SBJURLRules(allowed: \(allowedURLKinds)))")
         }
 
@@ -1868,7 +1914,7 @@ public enum SBJStructureGeneration {
 
         let dictionaryKeyGenerator: String
         if let expression = collectionPresentationOption("keyGenerator", annotation: "SBJDictionary", on: variable), expression != "true", expression != "nil" {
-            dictionaryKeyGenerator = "SBJDictionaryKeyGenerator(for: \\Self.\(name), \(expression))"
+            dictionaryKeyGenerator = "SBJDictionaryKeyGenerator(for: \\\(rootType).\(name), \(expression))"
         } else {
             dictionaryKeyGenerator = "nil"
         }
@@ -1881,7 +1927,7 @@ public enum SBJStructureGeneration {
         case "internal", "private", "fileprivate": visibility = ".internalAccess"
         default: visibility = defaultVisibility
         }
-        let entry = "SBJPropertyMetadata<\(rootType)>(sourceName: \"\(name)\", displayName: \(fieldDisplayName(on: variable, fallback: name)), keyPath: \\Self.\(name), kind: \(kind), storage: \(computed ? ".computed" : ".stored"), visibility: \(visibility), access: \(writable ? ".readWrite" : ".readOnly"), constraints: [\(constraints)], hints: [\(hints)], dictionaryKeyGenerator: \(dictionaryKeyGenerator), info: Self.propertyNomenclature(for: \\Self.\(name)), validate: { _sbjRoot, _sbjPath in let \(name) = _sbjRoot.\(name); \(invariantStatements.map { $0.replacingOccurrences(of: "keyPath.appending", with: "_sbjPath.appending") }.joined(separator: "; ")) })"
+        let entry = "SBJPropertyMetadata<\(rootType)>(sourceName: \"\(name)\", displayName: \(fieldDisplayName(on: variable, fallback: name)), keyPath: \\\(rootType).\(name), kind: \(kind), storage: \(computed ? ".computed" : ".stored"), visibility: \(visibility), access: \(writable ? ".readWrite" : ".readOnly"), constraints: [\(constraints)], hints: [\(hints)], dictionaryKeyGenerator: \(dictionaryKeyGenerator), info: \(rootType).propertyNomenclature(for: \\\(rootType).\(name)), validate: { _sbjRoot, _sbjPath in let \(name) = _sbjRoot.\(name); \(invariantStatements.map { $0.replacingOccurrences(of: "keyPath.appending", with: "_sbjPath.appending") }.joined(separator: "; ")) })"
 
         return (entry, invariantStatements)
     }
@@ -1984,11 +2030,14 @@ private struct InvalidAnnotationDeclarationDiagnostic: DiagnosticMessage {
 private enum SBJStructureMacroError: Error, CustomStringConvertible {
     case onlyStructsOrEnums
     case conflictingAnnotations
+    case classMustBeFinal
 
     var description: String {
         switch self {
         case .onlyStructsOrEnums:
-            return "@SBJStructure and @SBJEditable can be applied only to structs or enums"
+            return "@SBJStructure supports structs, enums and final classes; @SBJEditable supports structs and enums"
+        case .classMustBeFinal:
+            return "@SBJStructure requires a final class because structural metadata uses the concrete receiver type"
         case .conflictingAnnotations:
             return "Use either @SBJStructure or @SBJEditable, not both"
         }

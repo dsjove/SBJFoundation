@@ -8,6 +8,8 @@ Compiler macros generate typed structural descriptors for accessible stored and 
 
 See [Public interfaces](PublicInterfaces.md) for usage and [API reference](APIReference.md) for source declarations.
 
+Final classes share the existing structural definition and runtime interfaces. The compiler enforces isolated conformances where the model declares a global actor. Reference identity is relevant to cycle detection, original-instance mutation and detached-state guarantees, not the schema itself. See [reference models](StructuralModelGuide.md#reference-models).
+
 ## Collection ownership
 
 Generic ordering and collision-safe replacement are supplied by SBJLocalization. Structural collection operations add typed member resolution, default construction, replacement calculation and structural error reporting; they do not own independent generic collection mutation algorithms.

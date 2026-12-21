@@ -31,8 +31,12 @@ final class JoveRegisterTests: XCTestCase {
 
 	func testLightingAndReadOnlySensor() {
 		let device = RegisterDevice()
-		let sensor = DeviceAddress(component: JoveComponent.lights, category: JoveCategory.sensed,
-			channel: PropertyChannel.feedback)
+		let sensor = DeviceAddress(
+			component: JoveComponent.lights,
+			category: JoveCategory.sensed,
+			subCategory: EmptySubCategory(0),
+			channel: PropertyChannel.feedback
+		)
 		device.setRead(Data([200]), for: sensor)
 		let lights = JoveLighting(device: device)
 		XCTAssertEqual(lights.sensed.reported, 200)

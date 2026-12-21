@@ -27,7 +27,7 @@
   ],
   "files": [
     {
-      "path": "SystemHost.swift",
+      "path": "ExplorerController.swift",
       "target-membership": [
         "IoTExplorer/compile-sources",
         "IoTExplorerWatch Watch App/compile-sources",
@@ -57,19 +57,10 @@
         "IoTExplorerWatch Watch App/compile-sources",
       ],
     }, {
-      "kind": "folder",
-      "path": "AI",
+      "path": "AssistantView.swift",
       "target-membership": [
-        "IoTExplorer",
-        "IoTExplorerWatch Watch App",
-      ],
-      "membership-exceptions": [
-        {
-          "target": "IoTExplorerWatch Watch App",
-          "exclusions": [
-            "AssistantAIView.swift",
-          ],
-        },
+        "IoTExplorer/compile-sources",
+        "IoTExplorerWatch Watch App/compile-sources",
       ],
     },
     { "kind": "folder", "path": "Shared", "target-membership": [ "IoTExplorer", "IoTExplorerWatch Watch App" ] },
@@ -105,6 +96,10 @@
         }, {
           "package": "IoTByJove",
           "product-name": "IoTFacilities",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "IoTByJove",
+          "product-name": "IoTAI",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "IoTByJove",

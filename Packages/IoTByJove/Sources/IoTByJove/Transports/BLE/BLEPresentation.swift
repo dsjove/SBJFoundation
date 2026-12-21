@@ -1,6 +1,6 @@
 import SBJLocalization
 
-extension BLEServiceIdentity: SBJNomenclatureProviding, SBJTextPresentable {
+extension BLEServiceIdentity: SBJTextPresentable {
 	public static var nomenclature: SBJNomenclature { IoTNomenclature.iotBleService }
 	public var presentedValue: String { name }
 	public var accessibilityValue: String? { name }

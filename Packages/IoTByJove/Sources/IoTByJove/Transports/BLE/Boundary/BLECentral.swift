@@ -20,7 +20,7 @@ final class BLECentralPort: Sendable {
 	private let input: AsyncStream<BLECentralInput>.Continuation
 	let outputs: AsyncStream<BLECentralOutput>
 
-	init(transport: BLETransportFactory? = nil) {
+	init(transport: BLETransportFactory?) {
 		let ingress = AsyncStream<BLECentralInput>.makeStream()
 		let egress = AsyncStream<BLECentralOutput>.makeStream()
 		input = ingress.continuation
@@ -180,7 +180,7 @@ private actor BLECentral {
 			guard sessions[id.peripheral]?.id == id else { return .stale }
 			guard sessions[id.peripheral]?.phase != .disconnecting else { return .alreadyActive }
 			sessions[id.peripheral]?.phase = .disconnecting
-			closeLanes(id)
+			closeLanes(id, outcome: .disconnected)
 		case .read(let id, _), .notifications(let id, _, _), .write(let id, _):
 			guard sessions[id.peripheral]?.id == id else { return .stale }
 			guard sessions[id.peripheral]?.phase == .ready else { return .notReady }
@@ -305,7 +305,7 @@ private actor BLECentral {
 		if lane.idle { lanes.removeValue(forKey: key) }
 	}
 
-	private func closeLanes(_ id: BLESessionID, outcome: BLEUARTOutcome = .disconnected) {
+	private func closeLanes(_ id: BLESessionID, outcome: BLEUARTOutcome) {
 		for key in lanes.keys.filter({ $0.session == id }) {
 			guard let lane = lanes.removeValue(forKey: key) else { continue }
 			if let write = lane.currentWrite, sessions[id.peripheral]?.id == id {
@@ -319,7 +319,7 @@ private actor BLECentral {
 
 	private func interrupt(_ session: Session) {
 		for timer in session.deadlines.values { timer.cancel() }
-		closeLanes(session.id)
+		closeLanes(session.id, outcome: .disconnected)
 		for id in session.pending where session.uartWrites[id] == nil {
 			output.yield(.publish(.writeFinished(session.id, id: id, outcome: .interrupted)))
 		}

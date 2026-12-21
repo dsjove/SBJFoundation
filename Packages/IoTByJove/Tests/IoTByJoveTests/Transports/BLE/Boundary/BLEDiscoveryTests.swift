@@ -9,7 +9,7 @@ final class BLEDiscoveryTests: XCTestCase {
 	}
 
 	func testStopSuppressesAlreadyQueuedDiscovery() async throws {
-		let discovery = BLEDiscovery(services: [service])
+		let discovery = BLEDiscovery(services: [service], transport: nil)
 		discovery.receive = {
 			if case .publish(.discovered) = $0 { XCTFail("Published after stop") }
 		}
@@ -23,7 +23,7 @@ final class BLEDiscoveryTests: XCTestCase {
 	}
 
 	func testRepeatedStartIsIdempotentAndWrongServiceIsFiltered() async throws {
-		let discovery = BLEDiscovery(services: [service])
+		let discovery = BLEDiscovery(services: [service], transport: nil)
 		var starts = 0
 		var names: [String] = []
 		discovery.receive = { output in
@@ -49,7 +49,7 @@ final class BLEDiscoveryTests: XCTestCase {
 	}
 
 	func testRestartReadmitsSamePeripheralOnlyForCurrentGeneration() async throws {
-		let discovery = BLEDiscovery(services: [service])
+		let discovery = BLEDiscovery(services: [service], transport: nil)
 		var names: [String] = []
 		discovery.receive = { output in
 			if case .publish(.discovered(_, _, _, let name?, _)) = output {
