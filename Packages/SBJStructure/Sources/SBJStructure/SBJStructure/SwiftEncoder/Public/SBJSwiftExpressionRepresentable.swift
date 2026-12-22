@@ -4,5 +4,5 @@
 /// instead of requiring concrete knowledge of every SBJFoundation value type
 /// that needs syntax beyond Swift/Foundation primitives.
 public protocol SBJSwiftExpressionRepresentable {
-    func sbjSwiftExpression(using encoder: SBJSwiftEncoder, nested: Bool) -> String
+	func sbjSwiftExpression(using encoder: SBJSwiftEncoder, nested: Bool) -> String
 }

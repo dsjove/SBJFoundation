@@ -2,6 +2,6 @@
 /// An ordinary Optional requires no annotation. `elementName` names the wrapped member semantically.
 @attached(peer)
 public macro SBJOptional(required: Bool = true, elementName: (AnyKeyPath & Sendable)? = nil) = #externalMacro(
-    module: "SBJStructureMacros",
-    type: "SBJOptionalMacro"
+	module: "SBJStructureMacros",
+	type: "SBJOptionalMacro"
 )

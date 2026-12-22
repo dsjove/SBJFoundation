@@ -10,7 +10,7 @@ public protocol SBJTextPresentable {
 }
 
 public extension SBJTextPresentable {
-    var accessibilityValue: String? { nil }
+	var accessibilityValue: String? { nil }
 
 	var abbreviation: String {
 		presentedValue

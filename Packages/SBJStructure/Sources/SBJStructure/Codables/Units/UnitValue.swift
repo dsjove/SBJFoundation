@@ -8,26 +8,26 @@ import Foundation
 @SBJStructure(atomic: true)
 public struct UnitValue<U: UnitType>: Codable, Equatable, Sendable, Hashable {
 	public typealias Unit = U
-    public var value: Double
-    public let unit: Unit
+	public var value: Double
+	public let unit: Unit
 
-    @SBJDesignatedInit
-    public init(_ value: Double = 0, unit: Unit) {
-        self.value = value
-        self.unit = unit
-    }
+	@SBJDesignatedInit
+	public init(_ value: Double = 0, unit: Unit) {
+		self.value = value
+		self.unit = unit
+	}
 
-    public func converted(to otherUnit: Unit) -> Self {
-        .init(unit.convert(value, to: otherUnit), unit: otherUnit)
-    }
+	public func converted(to otherUnit: Unit) -> Self {
+		.init(unit.convert(value, to: otherUnit), unit: otherUnit)
+	}
 
-    public var hasContent: Bool { !value.isZero }
+	public var hasContent: Bool { !value.isZero }
 
-    // The containing @SBJStructure type enforces its @SBJUnitValue constraints.
-    // This intrinsic invariant only enforces that a numeric quantity is finite.
-    public func invariant(at keyPath: SBJValidationKeyPath) throws {
-        try _invariant(at: keyPath)
-        try SBJInvariantCheck.require(value.isFinite, at: keyPath,
+	// The containing @SBJStructure type enforces its @SBJUnitValue constraints.
+	// This intrinsic invariant only enforces that a numeric quantity is finite.
+	public func invariant(at keyPath: SBJValidationKeyPath) throws {
+		try _invariant(at: keyPath)
+		try SBJInvariantCheck.require(value.isFinite, at: keyPath,
                                       "measurement value must be finite")
-    }
+	}
 }

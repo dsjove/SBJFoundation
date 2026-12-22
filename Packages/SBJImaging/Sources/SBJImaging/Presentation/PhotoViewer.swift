@@ -14,9 +14,9 @@ import SBJUIVocabulary
 import SBJHelp
 
 public extension SBJBundledContentReference {
-    static var imageViewHelp: SBJBundledContentReference {
-        .help("Image View", bundle: .module)
-    }
+	static var imageViewHelp: SBJBundledContentReference {
+		.help("Image View", bundle: .module)
+	}
 }
 
 /// Full-screen presentation for inspecting image resource content.
@@ -27,140 +27,140 @@ public extension SBJBundledContentReference {
 /// and markup without changing the viewer's presentation contract.
 @MainActor
 public struct PhotoViewer: View {
-    private let resource: SBJResourceContent
-    private let image: SBJImage
-    private let title: String?
+	private let resource: SBJResourceContent
+	private let image: SBJImage
+	private let title: String?
 
-    @Environment(\.dismiss) private var dismiss
-    @State private var transform: PhotoViewerTransform
+	@Environment(\.dismiss) private var dismiss
+	@State private var transform: PhotoViewerTransform
 
-    public init?(
-        resource: SBJResourceContent,
-        title: String? = nil,
-        maximumScale: CGFloat = 8
-    ) {
-        let image: SBJImage?
-        if let document = try? SBJImageDocument(resourceContent: resource) {
-            image = document.renderedImage(renderIfNeeded: true)
-        } else {
-            image = resource.sbjImage
-        }
+	public init?(
+		resource: SBJResourceContent,
+		title: String? = nil,
+		maximumScale: CGFloat = 8
+	) {
+		let image: SBJImage?
+		if let document = try? SBJImageDocument(resourceContent: resource) {
+			image = document.renderedImage(renderIfNeeded: true)
+		} else {
+			image = resource.sbjImage
+		}
 
-        guard let image else { return nil }
-        self.resource = resource
-        self.image = image
-        self.title = title
-        self._transform = State(initialValue: PhotoViewerTransform(
-            sourceSize: image.size,
-            maximumScale: maximumScale
-        ))
-    }
+		guard let image else { return nil }
+		self.resource = resource
+		self.image = image
+		self.title = title
+		self._transform = State(initialValue: PhotoViewerTransform(
+			sourceSize: image.size,
+			maximumScale: maximumScale
+		))
+	}
 
-    public var body: some View {
-        SBJSharePresentationHost { sharePresenter in
-            NavigationStack {
-                GeometryReader { geometry in
-                    ZStack {
-                        Color.black
+	public var body: some View {
+		SBJSharePresentationHost { sharePresenter in
+			NavigationStack {
+				GeometryReader { geometry in
+					ZStack {
+						Color.black
 
-                        image.sbjSwiftUIImage
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(
-                                width: transform.fittedSize.width,
-                                height: transform.fittedSize.height
-                            )
-                            .scaleEffect(transform.scale)
-                            .offset(transform.offset)
-                            .contentShape(Rectangle())
-                            .gesture(transformGesture)
-                            .simultaneousGesture(
-                                TapGesture(count: 2)
-                                    .onEnded { resetPosition() }
-                            )
-                            .accessibility(AccessibleItem(
-                                label: "Photo",
-                                hint: "Pinch to zoom, drag to move the photo, or double-tap to reset its position."
-                            ))
-                    }
-                    .clipped()
-                    .onChange(of: geometry.size, initial: true) { _, newSize in
-                        transform.containerSize = newSize
-                    }
-                }
-                .sbjTitle(title)
-                .toolbar {
-                    ToolbarItemGroup(placement: leadingToolbarPlacement) {
-                        SBJDismissButton(accessibilityLabel: "Close") {
-                            dismiss()
-                        }
+						image.sbjSwiftUIImage
+							.resizable()
+							.aspectRatio(contentMode: .fit)
+							.frame(
+								width: transform.fittedSize.width,
+								height: transform.fittedSize.height
+							)
+							.scaleEffect(transform.scale)
+							.offset(transform.offset)
+							.contentShape(Rectangle())
+							.gesture(transformGesture)
+							.simultaneousGesture(
+								TapGesture(count: 2)
+									.onEnded { resetPosition() }
+							)
+							.accessibility(AccessibleItem(
+								label: "Photo",
+								hint: "Pinch to zoom, drag to move the photo, or double-tap to reset its position."
+							))
+					}
+					.clipped()
+					.onChange(of: geometry.size, initial: true) { _, newSize in
+						transform.containerSize = newSize
+					}
+				}
+				.sbjTitle(title)
+				.toolbar {
+					ToolbarItemGroup(placement: leadingToolbarPlacement) {
+						SBJDismissButton(accessibilityLabel: "Close") {
+							dismiss()
+						}
 
-                        SBJShareButton(
-                            SBJImageNomenclature.imageShare,
-                            presenter: sharePresenter,
-                            prepare: { SBJSharePayload(imageForSharing()) }
-                        ) {
-                            Image(symbol: SBJImageNomenclature.imageShare.symbol!)
-                        }
+						SBJShareButton(
+							SBJImageNomenclature.imageShare,
+							presenter: sharePresenter,
+							prepare: { SBJSharePayload(imageForSharing()) }
+						) {
+							Image(symbol: SBJImageNomenclature.imageShare.symbol!)
+						}
 
-                        SBJHelpLink(
-                            asset: .imageViewHelp,
-                            auto: false,
-                            configuration: .imageHelp
-                        )
-                    }
+						SBJHelpLink(
+							asset: .imageViewHelp,
+							auto: false,
+							configuration: .imageHelp
+						)
+					}
 
-                    ToolbarItem(placement: trailingToolbarPlacement) {
-                        SBJSymbolButton(
-                            SBJImageNomenclature.imageResetPanZoom,
-                            action: resetPosition
-                        )
-                        .disabled(transform.isAtRest)
-                    }
-                }
-            }
-        }
-    }
+					ToolbarItem(placement: trailingToolbarPlacement) {
+						SBJSymbolButton(
+							SBJImageNomenclature.imageResetPanZoom,
+							action: resetPosition
+						)
+						.disabled(transform.isAtRest)
+					}
+				}
+			}
+		}
+	}
 
-    private var leadingToolbarPlacement: ToolbarItemPlacement {
-        #if os(macOS)
-        .automatic
-        #else
-        .topBarLeading
-        #endif
-    }
+	private var leadingToolbarPlacement: ToolbarItemPlacement {
+		#if os(macOS)
+		.automatic
+		#else
+		.topBarLeading
+		#endif
+	}
 
-    private var trailingToolbarPlacement: ToolbarItemPlacement {
-        #if os(macOS)
-        .automatic
-        #else
-        .topBarTrailing
-        #endif
-    }
+	private var trailingToolbarPlacement: ToolbarItemPlacement {
+		#if os(macOS)
+		.automatic
+		#else
+		.topBarTrailing
+		#endif
+	}
 
-    private var transformGesture: some Gesture {
-        SimultaneousGesture(
-            DragGesture()
-                .onChanged { transform.dragChanged($0.translation) }
-                .onEnded { _ in transform.dragEnded() },
-            MagnificationGesture()
-                .onChanged { transform.magnificationChanged($0) }
-                .onEnded { _ in transform.magnificationEnded() }
-        )
-    }
+	private var transformGesture: some Gesture {
+		SimultaneousGesture(
+			DragGesture()
+				.onChanged { transform.dragChanged($0.translation) }
+				.onEnded { _ in transform.dragEnded() },
+			MagnificationGesture()
+				.onChanged { transform.magnificationChanged($0) }
+				.onEnded { _ in transform.magnificationEnded() }
+		)
+	}
 
-    private func resetPosition() {
-        withAnimation(.easeInOut(duration: 0.2)) {
-            transform.resetPosition()
-        }
-    }
+	private func resetPosition() {
+		withAnimation(.easeInOut(duration: 0.2)) {
+			transform.resetPosition()
+		}
+	}
 
-    /// Shares the flattened, fully rendered representation of an image document.
-    /// Ordinary image resources are already flattened and can be shared directly.
-    private func imageForSharing() -> SBJImage {
-        guard let document = try? SBJImageDocument(resourceContent: resource) else { return image }
-        return document.renderedImage(renderIfNeeded: true) ?? image
-    }
+	/// Shares the flattened, fully rendered representation of an image document.
+	/// Ordinary image resources are already flattened and can be shared directly.
+	private func imageForSharing() -> SBJImage {
+		guard let document = try? SBJImageDocument(resourceContent: resource) else { return image }
+		return document.renderedImage(renderIfNeeded: true) ?? image
+	}
 }
 
 

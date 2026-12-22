@@ -7,41 +7,41 @@ import UniformTypeIdentifiers
 @available(macOS 27.0, *)
 @available(tvOS 27.0, *)
 public struct SBJMarkdownHelpPresenter: SBJHelpContentPresenter {
-    public let contentType: UTType = UTType(filenameExtension: "md") ?? .plainText
+	public let contentType: UTType = UTType(filenameExtension: "md") ?? .plainText
 
-    public init() {}
+	public init() {}
 
-    @MainActor
-    public func makeView(source: String) -> AnyView {
-        let attributed: AttributedString
-        do {
-            attributed = try AttributedString(
-                markdown: source,
-                options: .init(interpretedSyntax: .full)
-            )
-        } catch {
-            attributed = AttributedString(source)
-        }
+	@MainActor
+	public func makeView(source: String) -> AnyView {
+		let attributed: AttributedString
+		do {
+			attributed = try AttributedString(
+				markdown: source,
+				options: .init(interpretedSyntax: .full)
+			)
+		} catch {
+			attributed = AttributedString(source)
+		}
 
-        return AnyView(
-            ScrollView {
-                Text(attributed)
-                    .sbjSelectableHelpText()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
-            }
-        )
-    }
+		return AnyView(
+			ScrollView {
+				Text(attributed)
+					.sbjSelectableHelpText()
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding()
+			}
+		)
+	}
 }
 
 
 private extension View {
-    @ViewBuilder
-    func sbjSelectableHelpText() -> some View {
+	@ViewBuilder
+	func sbjSelectableHelpText() -> some View {
 #if os(tvOS) || os(watchOS)
-        self
+		self
 #else
-        self.textSelection(.enabled)
+		self.textSelection(.enabled)
 #endif
-    }
+	}
 }

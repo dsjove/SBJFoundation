@@ -14,7 +14,11 @@ public struct PackageExternalConflict<ID: Hashable & Sendable>: Equatable, Senda
 	public let documentName: String
 	public let kind: PackageExternalConflictKind
 
-	init(id: ID, documentName: String, kind: PackageExternalConflictKind) {
+	init(
+		id: ID,
+		documentName: String,
+		kind: PackageExternalConflictKind
+	) {
 		self.id = id
 		self.documentName = documentName
 		self.kind = kind
@@ -384,7 +388,11 @@ public final class PackageDocumentLibrary<Document: PackageDocument> {
 	}
 
 	@discardableResult
-	private func enqueueNotice(kind: PackageDocumentNotice.Kind, title: String, message: String) -> UUID {
+	private func enqueueNotice(
+		kind: PackageDocumentNotice.Kind,
+		title: String,
+		message: String
+	) -> UUID {
 		let notice = PackageDocumentNotice(kind: kind, title: title, message: message)
 		notices.append(notice)
 		didChange()
@@ -516,7 +524,11 @@ public final class PackageDocumentLibrary<Document: PackageDocument> {
 		}
 	}
 
-	private func reconcilePersistenceState(id: ID, session: Session, savedAt: Date?) {
+	private func reconcilePersistenceState(
+		id: ID,
+		session: Session,
+		savedAt: Date?
+	) {
 		let current = session.currentChange
 		let persisted = session.lastPersistedChange
 		let prior = persistenceStates[id]
@@ -1033,7 +1045,11 @@ public final class PackageDocumentLibrary<Document: PackageDocument> {
 		)
 	}
 
-	private func recordSaveFailure(id: ID, change: Int, failure: PackagePersistenceFailure) {
+	private func recordSaveFailure(
+		id: ID,
+		change: Int,
+		failure: PackagePersistenceFailure
+	) {
 		let prior = persistenceStates[id]
 		guard change > (prior?.persistedChange ?? -1) else {
 			logPersistence(id: id, "ignored stale save failure: \(failure.diagnosticDescription)")

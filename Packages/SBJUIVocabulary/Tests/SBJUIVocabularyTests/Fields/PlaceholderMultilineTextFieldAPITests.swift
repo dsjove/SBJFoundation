@@ -15,9 +15,9 @@ struct PlaceholderMultilineTextFieldAPITests {
         let compact: PlaceholderMultilineTextField<Text> =
             .init({ Text("Notes") }, text: text, visibleLines: 1)
         let withAccessories: PlaceholderMultilineTextField<Text> =
-            .init({ Text("Notes") }, text: text, visibleLines: 2, onSubmit: {}) {
+            .init({ Text("Notes") }, text: text, visibleLines: 2, onSubmit: {}, sheetAccessories: {
                 Button("Example", action: {})
-            }
+            })
         // Type-check composition as a consumer, not the view's internal properties.
         _ = VStack {
             legacyText

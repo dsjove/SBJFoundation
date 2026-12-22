@@ -8,7 +8,11 @@ public struct PDFRenderResult {
 	public let document: PDFDocument?
 	public let positions: [String: PaginationPosition]
 
-	public init(data: Data, document: PDFDocument?, positions: [String: PaginationPosition]) {
+	public init(
+		data: Data,
+		document: PDFDocument?,
+		positions: [String: PaginationPosition]
+	) {
 		self.data = data
 		self.document = document
 		self.positions = positions

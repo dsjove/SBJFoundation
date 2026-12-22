@@ -5,6 +5,6 @@
 /// as RGB-only and the standard editor should not expose an alpha control.
 @attached(peer)
 public macro SBJColorPresentation(alpha: Bool) = #externalMacro(
-    module: "SBJStructureMacros",
-    type: "SBJColorPresentationMacro"
+	module: "SBJStructureMacros",
+	type: "SBJColorPresentationMacro"
 )

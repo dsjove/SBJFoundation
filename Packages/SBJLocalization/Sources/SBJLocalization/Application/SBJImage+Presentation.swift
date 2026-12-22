@@ -10,20 +10,20 @@ import AppKit
 /// Native-image adapters shared by AppKit and UIKit callers.
 /// The CGImage accessor returns backing pixels; it does not normalize EXIF/UIImage orientation.
 public extension SBJImage {
-    var sbjCGImage: CGImage? {
-        #if canImport(UIKit)
-        return cgImage
-        #else
-        return cgImage(forProposedRect: nil, context: nil, hints: nil)
-        #endif
-    }
+	var sbjCGImage: CGImage? {
+		#if canImport(UIKit)
+		return cgImage
+		#else
+		return cgImage(forProposedRect: nil, context: nil, hints: nil)
+		#endif
+	}
 
-    var sbjSwiftUIImage: Image {
-        #if canImport(UIKit)
-        return Image(uiImage: self)
-        #else
-        return Image(nsImage: self)
-        #endif
-    }
+	var sbjSwiftUIImage: Image {
+		#if canImport(UIKit)
+		return Image(uiImage: self)
+		#else
+		return Image(nsImage: self)
+		#endif
+	}
 }
 #endif

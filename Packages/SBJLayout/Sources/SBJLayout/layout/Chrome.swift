@@ -8,7 +8,11 @@ import SBJLocalization
 /// `render`.
 public protocol Chrome {
 	// Draw with unbounded allocated or measured values is undefined.
-	func render(in allocated: CGRect, measured: CGSize, align: Alignment)
+	func render(
+		in allocated: CGRect,
+		measured: CGSize,
+		align: Alignment
+	)
 }
 
 public extension Chrome {
@@ -29,7 +33,11 @@ public extension Chrome {
 	}
 
 	// Draws using the allocated size when no explicit measured size is supplied.
-	func render(in allocated: CGRect, measured: CGSize? = nil, align: Alignment = .leftTop) {
+	func render(
+		in allocated: CGRect,
+		measured: CGSize? = nil,
+		align: Alignment = .leftTop
+	) {
 		render(in: allocated, measured: measured ?? allocated.size, align: align)
 	}
 }

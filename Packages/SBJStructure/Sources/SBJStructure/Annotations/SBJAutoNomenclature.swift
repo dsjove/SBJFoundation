@@ -7,14 +7,14 @@ import SBJLocalization
 /// as well as enum-case nomenclature declarations.
 @freestanding(expression)
 public macro SBJAutoNomenclature(
-    semanticType: String? = nil,
-    summary: String? = nil,
-    details: String? = nil,
-    aliases: [String] = [],
-    symbol: SBJSymbol? = nil,
-    accessibilityLabel: String? = nil,
-    accessibilityHint: String? = nil,
-    children: [String: SBJNomenclature] = [:]
+	semanticType: String? = nil,
+	summary: String? = nil,
+	details: String? = nil,
+	aliases: [String] = [],
+	symbol: SBJSymbol? = nil,
+	accessibilityLabel: String? = nil,
+	accessibilityHint: String? = nil,
+	children: [String: SBJNomenclature] = [:]
 ) -> SBJNomenclature = #externalMacro(
-    module: "SBJStructureMacros", type: "SBJAutoNomenclatureMacro"
+	module: "SBJStructureMacros", type: "SBJAutoNomenclatureMacro"
 )

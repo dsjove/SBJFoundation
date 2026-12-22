@@ -5,6 +5,6 @@ import Testing
 import SBJFileResources
 
 @Test @MainActor func optionalImageURLRejectsMissingURL() {
-    #expect(UIImage(url: nil) == nil)
+	#expect(UIImage(url: nil) == nil)
 }
 #endif

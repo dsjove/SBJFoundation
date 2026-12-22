@@ -4,32 +4,32 @@ import Foundation
 import SwiftUI
 
 struct SBJDoubleEditor: View {
-    let label: String
-    @Binding var value: Double
-    let range: ClosedRange<Double>?
-    let focusRequest: SBJEditorFocusRequest?
-    let labelIsUnknown: Bool
-    @Environment(\.locale) private var locale
-    @FocusState private var isFocused: Bool
+	let label: String
+	@Binding var value: Double
+	let range: ClosedRange<Double>?
+	let focusRequest: SBJEditorFocusRequest?
+	let labelIsUnknown: Bool
+	@Environment(\.locale) private var locale
+	@FocusState private var isFocused: Bool
 
-    var rowStatus: SBJEditorRowStatus = .init()
+	var rowStatus: SBJEditorRowStatus = .init()
 
-    var body: some View {
-        SBJEditorLabeledField(label: label, labelIsUnknown: labelIsUnknown) {
-            TextField("", value: $value, format: .number)
-                .sbjSingleLineField(isFocused: $isFocused)
-                .sbjEditorAccessibleControl(label: label, status: rowStatus)
-                .sbjPreferredFieldWidth(SBJNumericFieldSizing.number(range: range, locale: locale))
-                .invalidDecoration(range.map { !$0.contains(value) } ?? false)
+	var body: some View {
+		SBJEditorLabeledField(label: label, labelIsUnknown: labelIsUnknown) {
+			TextField("", value: $value, format: .number)
+				.sbjSingleLineField(isFocused: $isFocused)
+				.sbjEditorAccessibleControl(label: label, status: rowStatus)
+				.sbjPreferredFieldWidth(SBJNumericFieldSizing.number(range: range, locale: locale))
+				.invalidDecoration(range.map { !$0.contains(value) } ?? false)
 #if os(iOS)
-                .keyboardType(.decimalPad)
+				.keyboardType(.decimalPad)
 #endif
-        }
-        .onAppear(perform: claimFocus)
-    }
+		}
+		.onAppear(perform: claimFocus)
+	}
 
-    private func claimFocus() {
-        focusRequest?.claim($isFocused)
-    }
+	private func claimFocus() {
+		focusRequest?.claim($isFocused)
+	}
 }
 #endif

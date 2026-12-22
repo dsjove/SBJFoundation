@@ -6,9 +6,9 @@ import SwiftSyntaxMacros
 /// Generates the initializer-label metadata consumed by `SBJSwiftEncoder`.
 public struct SBJDesignatedInitMacro: PeerMacro {
     public static func expansion(
-        of node: AttributeSyntax,
-        providingPeersOf declaration: some DeclSyntaxProtocol,
-        in context: some MacroExpansionContext
+    	of node: AttributeSyntax,
+    	providingPeersOf declaration: some DeclSyntaxProtocol,
+    	in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         guard let initializer = declaration.as(InitializerDeclSyntax.self) else {
             return []

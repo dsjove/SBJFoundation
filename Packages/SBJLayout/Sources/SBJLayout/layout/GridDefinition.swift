@@ -1,57 +1,66 @@
 import CoreGraphics
 
 public struct GridDefinition<Cell: TrackElement> {
-    public struct RowAccessory {
-        public let inputStride: Int
-        public let slot: Int
-        public let track: Track
-        public let physicalSlots: [Int]
-        public init(inputStride: Int, slot: Int, track: Track, physicalSlots: [Int]) {
-            self.inputStride = inputStride
-            self.slot = slot
-            self.track = track
-            self.physicalSlots = physicalSlots
-        }
-    }
-    public let accessories: [RowAccessory]
-    public func accessoryIndex(row: Int, accessory: RowAccessory) -> Int? {
-        let index = row * accessory.inputStride + accessory.slot
-        return index >= 0 && index < cellCount ? index : nil
-    }
-    private func accessoryContentHeight(row: Int, accessory: RowAccessory) -> CGFloat {
-        guard let index = accessoryIndex(row: row, accessory: accessory),
+	public struct RowAccessory {
+		public let inputStride: Int
+		public let slot: Int
+		public let track: Track
+		public let physicalSlots: [Int]
+		public init(
+			inputStride: Int,
+			slot: Int,
+			track: Track,
+			physicalSlots: [Int]
+		) {
+			self.inputStride = inputStride
+			self.slot = slot
+			self.track = track
+			self.physicalSlots = physicalSlots
+		}
+	}
+	public let accessories: [RowAccessory]
+	public func accessoryIndex(row: Int, accessory: RowAccessory) -> Int? {
+		let index = row * accessory.inputStride + accessory.slot
+		return index >= 0 && index < cellCount ? index : nil
+	}
+	private func accessoryContentHeight(row: Int, accessory: RowAccessory) -> CGFloat {
+		guard let index = accessoryIndex(row: row, accessory: accessory),
               measured.indices.contains(index) else { return 0 }
-        return max(0, measured[index].height)
-    }
-    private func accessoryAllocatedHeight(row: Int, accessory: RowAccessory) -> CGFloat {
-        let height = accessoryContentHeight(row: row, accessory: accessory)
-        return height > 0 ? height + max(0, accessory.track.gap) : 0
-    }
-    public func accessoryHeight(row: Int) -> CGFloat {
-        accessories.reduce(0) { $0 + accessoryAllocatedHeight(row: row, accessory: $1) }
-    }
-    private func accessoryHeight(row: Int, placement: Track.AccessoryPlacement) -> CGFloat {
-        accessories.filter { $0.track.role.accessoryPlacement == placement }
-            .reduce(0) { $0 + accessoryAllocatedHeight(row: row, accessory: $1) }
-    }
-    public func accessoryRect(_ origin: CGPoint = .zero, row: Int, accessory: RowAccessory) -> CGRect? {
-        let height = accessoryContentHeight(row: row, accessory: accessory)
-        guard height > 0 else { return nil }
-        let rowRect = allocatedRect(origin, row: row)
-        let preceding = accessories.filter {
-            $0.slot < accessory.slot && $0.track.role.accessoryPlacement == accessory.track.role.accessoryPlacement
-        }.reduce(CGFloat.zero) { $0 + accessoryAllocatedHeight(row: row, accessory: $1) }
-        let y: CGFloat
-        switch accessory.track.role.accessoryPlacement {
-        case .before:
-            y = rowRect.minY + preceding
-        case .after:
-            y = rowRect.maxY - accessoryHeight(row: row, placement: .after) + preceding + max(0, accessory.track.gap)
-        case .none:
-            return nil
-        }
-        return CGRect(x: rowRect.minX, y: y, width: rowRect.width, height: height)
-    }
+		return max(0, measured[index].height)
+	}
+	private func accessoryAllocatedHeight(row: Int, accessory: RowAccessory) -> CGFloat {
+		let height = accessoryContentHeight(row: row, accessory: accessory)
+		return height > 0 ? height + max(0, accessory.track.gap) : 0
+	}
+	public func accessoryHeight(row: Int) -> CGFloat {
+		accessories.reduce(0) { $0 + accessoryAllocatedHeight(row: row, accessory: $1) }
+	}
+	private func accessoryHeight(row: Int, placement: Track.AccessoryPlacement) -> CGFloat {
+		accessories.filter { $0.track.role.accessoryPlacement == placement }
+			.reduce(0) { $0 + accessoryAllocatedHeight(row: row, accessory: $1) }
+	}
+	public func accessoryRect(
+		_ origin: CGPoint = .zero,
+		row: Int,
+		accessory: RowAccessory
+	) -> CGRect? {
+		let height = accessoryContentHeight(row: row, accessory: accessory)
+		guard height > 0 else { return nil }
+		let rowRect = allocatedRect(origin, row: row)
+		let preceding = accessories.filter {
+			$0.slot < accessory.slot && $0.track.role.accessoryPlacement == accessory.track.role.accessoryPlacement
+		}.reduce(CGFloat.zero) { $0 + accessoryAllocatedHeight(row: row, accessory: $1) }
+		let y: CGFloat
+		switch accessory.track.role.accessoryPlacement {
+		case .before:
+			y = rowRect.minY + preceding
+		case .after:
+			y = rowRect.maxY - accessoryHeight(row: row, placement: .after) + preceding + max(0, accessory.track.gap)
+		case .none:
+			return nil
+		}
+		return CGRect(x: rowRect.minX, y: y, width: rowRect.width, height: height)
+	}
 
 	public struct TrackIteration {
 		public let definition: GridDefinition
@@ -96,11 +105,11 @@ public struct GridDefinition<Cell: TrackElement> {
 		cells: [Cell],
 		arrangement: TrackArrangement = .gaps,
 		wrapping: TrackAxis? = nil,
-        accessories: [RowAccessory] = []
+		accessories: [RowAccessory] = []
 	) {
 		self.init(
 			columnFactory: columns,
-            accessories: accessories,
+			accessories: accessories,
 			rowFactory: rows,
 			cells: cells,
 			arrangement: arrangement,
@@ -118,7 +127,7 @@ public struct GridDefinition<Cell: TrackElement> {
 
 	private init(
 		columnFactory: TrackFactory,
-        accessories: [RowAccessory],
+		accessories: [RowAccessory],
 		rowFactory: TrackFactory,
 		cells: [Cell],
 		arrangement: TrackArrangement,
@@ -217,7 +226,7 @@ public struct GridDefinition<Cell: TrackElement> {
 	) -> Self {
 		.init(
 			columnFactory: columnFactory,
-            accessories: accessories,
+			accessories: accessories,
 			rowFactory: rowFactory,
 			cells: cells,
 			arrangement: arrangement,
@@ -267,21 +276,21 @@ public struct GridDefinition<Cell: TrackElement> {
 		}
 	}
 
-    // A pagination boundary may occur only between complete resolved horizontal
-    // rows. Use the layout's own row/band assignment, not cell geometry.
-    // Vertical wrapping produces side-by-side bands, which are not a page-ordered
-    // sequence and cannot safely be paginated as rows.
-    func paginationWrapUnit(column: Int, row: Int) -> Int? {
-        guard row >= 0, row < rowCount, column >= 0, column < columnCount else { return nil }
-        switch wrapping {
-        case .none:
-            return row
-        case .horizontal:
-            return band(forWrappedTrack: column) * rowCount + row
-        case .vertical:
-            return nil
-        }
-    }
+	// A pagination boundary may occur only between complete resolved horizontal
+	// rows. Use the layout's own row/band assignment, not cell geometry.
+	// Vertical wrapping produces side-by-side bands, which are not a page-ordered
+	// sequence and cannot safely be paginated as rows.
+	func paginationWrapUnit(column: Int, row: Int) -> Int? {
+		guard row >= 0, row < rowCount, column >= 0, column < columnCount else { return nil }
+		switch wrapping {
+		case .none:
+			return row
+		case .horizontal:
+			return band(forWrappedTrack: column) * rowCount + row
+		case .vertical:
+			return nil
+		}
+	}
 
 	private func band(forWrappedTrack index: Int) -> Int {
 		wrappedBands.indices.contains(index) ? wrappedBands[index] : 0
@@ -344,7 +353,11 @@ public struct GridDefinition<Cell: TrackElement> {
 		}
 	}
 
-	public func allocatedRect(_ origin: CGPoint = .zero, column: Int, row: Int) -> CGRect {
+	public func allocatedRect(
+		_ origin: CGPoint = .zero,
+		column: Int,
+		row: Int
+	) -> CGRect {
 		var x = origin.x + columns.offsets[column]
 		var y = origin.y + rows.offsets[row]
 		switch wrapping {
@@ -401,15 +414,15 @@ public struct GridDefinition<Cell: TrackElement> {
 		}
 	}
 
-    // A table may retain zero-width columns (for example, when its header-only
-    // columns are suppressed). Do not emit a trailing separator callback for
-    // the last *visible* ordinary column in an accessory table.
-    private func hasVisibleColumn(after column: Int) -> Bool {
-        guard column + 1 < columnCount else { return false }
-        return ((column + 1)..<columnCount).contains { index in
-            columns.lengths.indices.contains(index) && columns.lengths[index] > 0
-        }
-    }
+	// A table may retain zero-width columns (for example, when its header-only
+	// columns are suppressed). Do not emit a trailing separator callback for
+	// the last *visible* ordinary column in an accessory table.
+	private func hasVisibleColumn(after column: Int) -> Bool {
+		guard column + 1 < columnCount else { return false }
+		return ((column + 1)..<columnCount).contains { index in
+			columns.lengths.indices.contains(index) && columns.lengths[index] > 0
+		}
+	}
 
 	private var hasResolvedWrapping: Bool {
 		wrapping != .none && wrappedBandSizes.count > 1
@@ -466,13 +479,13 @@ public struct GridDefinition<Cell: TrackElement> {
 					))
 				}
 			}
-            if let rColumn, !accessories.isEmpty {
-                for c in 0..<columnCount {
-                    let rect = allocatedRect(origin, column: c, row: r)
-                    guard !rect.isEmpty, hasVisibleColumn(after: c) else { continue }
-                    rColumn(.init(definition: self, track: columns.tracks[c], index: c, rect: rect))
-                }
-            }
+			if let rColumn, !accessories.isEmpty {
+				for c in 0..<columnCount {
+					let rect = allocatedRect(origin, column: c, row: r)
+					guard !rect.isEmpty, hasVisibleColumn(after: c) else { continue }
+					rColumn(.init(definition: self, track: columns.tracks[c], index: c, rect: rect))
+				}
+			}
 			for c in 0..<columnCount {
 				let rect = allocatedRect(origin, column: c, row: r)
 				if (truncate ? rect.maxX : rect.minX) > allocated.maxX { continue }
@@ -491,12 +504,12 @@ public struct GridDefinition<Cell: TrackElement> {
 					alignment: rowAlignment.union(columnAlignment)
 				))
 			}
-            for accessory in accessories {
-                guard let i = accessoryIndex(row: r, accessory: accessory),
+			for accessory in accessories {
+				guard let i = accessoryIndex(row: r, accessory: accessory),
                       let rect = accessoryRect(origin, row: r, accessory: accessory), !rect.isEmpty else { continue }
-                rCell(.init(definition: self, cell: cell(at: i), c: columnCount, r: r, i: i,
-                            rect: rect, content: measuredSize(at: i), alignment: accessory.track.align))
-            }
+				rCell(.init(definition: self, cell: cell(at: i), c: columnCount, r: r, i: i,
+							rect: rect, content: measuredSize(at: i), alignment: accessory.track.align))
+			}
 		}
 	}
 
@@ -538,13 +551,13 @@ public struct GridDefinition<Cell: TrackElement> {
 					rect: rowRect
 				))
 			}
-            if let rColumn, !accessories.isEmpty {
-                for c in 0..<columnCount {
-                    let rect = allocatedRect(origin, column: c, row: r)
-                    guard !rect.isEmpty, hasVisibleColumn(after: c) else { continue }
-                    rColumn(.init(definition: self, track: columns.tracks[c], index: c, rect: rect))
-                }
-            }
+			if let rColumn, !accessories.isEmpty {
+				for c in 0..<columnCount {
+					let rect = allocatedRect(origin, column: c, row: r)
+					guard !rect.isEmpty, hasVisibleColumn(after: c) else { continue }
+					rColumn(.init(definition: self, track: columns.tracks[c], index: c, rect: rect))
+				}
+			}
 			for c in 0..<columnCount {
 				let rect = allocatedRect(origin, column: c, row: r)
 				if (truncate ? rect.maxX : rect.minX) > maxX { break }
@@ -562,12 +575,12 @@ public struct GridDefinition<Cell: TrackElement> {
 					alignment: rowAlignment.union(columnAlignment)
 				))
 			}
-            for accessory in accessories {
-                guard let i = accessoryIndex(row: r, accessory: accessory),
+			for accessory in accessories {
+				guard let i = accessoryIndex(row: r, accessory: accessory),
                       let rect = accessoryRect(origin, row: r, accessory: accessory), !rect.isEmpty else { continue }
-                rCell(.init(definition: self, cell: cell(at: i), c: columnCount, r: r, i: i,
-                            rect: rect, content: measuredSize(at: i), alignment: accessory.track.align))
-            }
+				rCell(.init(definition: self, cell: cell(at: i), c: columnCount, r: r, i: i,
+							rect: rect, content: measuredSize(at: i), alignment: accessory.track.align))
+			}
 		}
 	}
 

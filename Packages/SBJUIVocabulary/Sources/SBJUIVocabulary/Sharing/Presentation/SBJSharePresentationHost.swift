@@ -11,71 +11,71 @@ import AppKit
 /// dependency rather than discovering it through the SwiftUI environment.
 @MainActor
 public struct SBJSharePresentationHost<Content: View>: View {
-    @Environment(\.presentationChromeSuppression) private var chromeSuppression
+	@Environment(\.presentationChromeSuppression) private var chromeSuppression
 
-    @State private var presenter = SBJSharePresenter()
-    @State private var isSuppressingChrome = false
+	@State private var presenter = SBJSharePresenter()
+	@State private var isSuppressingChrome = false
 
-    private let content: (SBJSharePresenter) -> Content
+	private let content: (SBJSharePresenter) -> Content
 
-    public init(
-        @ViewBuilder content: @escaping (SBJSharePresenter) -> Content
-    ) {
-        self.content = content
-    }
+	public init(
+		@ViewBuilder content: @escaping (SBJSharePresenter) -> Content
+	) {
+		self.content = content
+	}
 
-    public var body: some View {
-        @Bindable var bindingPresenter = presenter
-        content(presenter)
-            .sheet(item: $bindingPresenter.presentation, onDismiss: finishPresentation) { presentation in
-                #if os(macOS)
-                SBJMacShareSheet(payload: presentation.payload)
-                #else
-                ShareSheet(
-                    activityItems: presentation.payload.activityItems,
-                    applicationActivities: presentation.payload.applicationActivities
-                )
-                #endif
-            }
-            .onChange(of: presenter.presentation?.id) { _, newID in
-                synchronizeChromeSuppression(isPresented: newID != nil)
-            }
-            .onDisappear {
-                // Balance the enclosing presentation scope even if SwiftUI tears
-                // down this host without delivering the sheet's onDismiss callback.
-                synchronizeChromeSuppression(isPresented: false)
-            }
-    }
+	public var body: some View {
+		@Bindable var bindingPresenter = presenter
+		content(presenter)
+			.sheet(item: $bindingPresenter.presentation, onDismiss: finishPresentation) { presentation in
+				#if os(macOS)
+				SBJMacShareSheet(payload: presentation.payload)
+				#else
+				ShareSheet(
+					activityItems: presentation.payload.activityItems,
+					applicationActivities: presentation.payload.applicationActivities
+				)
+				#endif
+			}
+			.onChange(of: presenter.presentation?.id) { _, newID in
+				synchronizeChromeSuppression(isPresented: newID != nil)
+			}
+			.onDisappear {
+				// Balance the enclosing presentation scope even if SwiftUI tears
+				// down this host without delivering the sheet's onDismiss callback.
+				synchronizeChromeSuppression(isPresented: false)
+			}
+	}
 
-    private func finishPresentation() {
-        synchronizeChromeSuppression(isPresented: false)
-        presenter.finishPresentation()
-    }
+	private func finishPresentation() {
+		synchronizeChromeSuppression(isPresented: false)
+		presenter.finishPresentation()
+	}
 
-    private func synchronizeChromeSuppression(isPresented: Bool) {
-        if isPresented {
-            guard !isSuppressingChrome else { return }
-            isSuppressingChrome = true
-            chromeSuppression.begin()
-        } else {
-            guard isSuppressingChrome else { return }
-            isSuppressingChrome = false
-            chromeSuppression.end()
-        }
-    }
+	private func synchronizeChromeSuppression(isPresented: Bool) {
+		if isPresented {
+			guard !isSuppressingChrome else { return }
+			isSuppressingChrome = true
+			chromeSuppression.begin()
+		} else {
+			guard isSuppressingChrome else { return }
+			isSuppressingChrome = false
+			chromeSuppression.end()
+		}
+	}
 }
 #endif
 
 #if os(macOS)
 private struct SBJMacShareSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let payload: SBJSharePayload
+	@Environment(\.dismiss) private var dismiss
+	let payload: SBJSharePayload
 
-    var body: some View {
-        ShareSheet(activityItems: payload.activityItems, applicationActivities: payload.applicationActivities) {
-            dismiss()
-        }
-        .frame(minWidth: 280, minHeight: 80)
-    }
+	var body: some View {
+		ShareSheet(activityItems: payload.activityItems, applicationActivities: payload.applicationActivities) {
+			dismiss()
+		}
+		.frame(minWidth: 280, minHeight: 80)
+	}
 }
 #endif

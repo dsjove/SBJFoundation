@@ -42,7 +42,8 @@ nonisolated(unsafe) internal var debugDrawAllocated = false
 public extension Grid {
 //MARK: Convenience inits
 	init(
-		horzFlow col: Column, wrapped at: Int? = nil,
+		horzFlow col: Column,
+		wrapped at: Int? = nil,
 		paginateOnWrap: PaginationBehavior = .keepWith,
 		rows: Rows = .init(align: .left),
 		@RenderableBuilder cells: ()->Renderables,
@@ -79,7 +80,8 @@ public extension Grid {
 	}
 
 	init(
-		table cols: [Column], columnMap: ((Int)->Int)? = nil,
+		table cols: [Column],
+		columnMap: ((Int)->Int)? = nil,
 		header: Track? = nil,
 		leader: Track? = nil,
 		paginateOnWrap: PaginationBehavior = .keepWith,
@@ -206,7 +208,7 @@ public struct Grid: Renderable {
 			content: cells())
 	}
 
-    private init(
+	private init(
 		cols: Columns,
 		rows: Rows,
 		render: Render,
@@ -291,7 +293,11 @@ public struct Grid: Renderable {
 		layout.minimumMeasure(bounds: bounds)
 	}
 
-	public func render(in allocated: CGRect, measured: CGSize, align: Alignment) {
+	public func render(
+		in allocated: CGRect,
+		measured: CGSize,
+		align: Alignment
+	) {
 		let definition = layout.resolvedDefinition(for: measured)
 		let positioned = align.apply(size: definition.size, in: allocated)
 if debugDrawAllocated {

@@ -2,30 +2,37 @@ import SBJLocalization
 import Foundation
 
 public struct SBJDictionaryPresentationValue: Codable, Sendable, Equatable {
-    public var insertable: Bool
-    public var removable: Bool
-    public var sort: SBJSortDirection?
-    public var sortBy: SBJDictionarySortBy
-    public var key: SBJFieldPresentationValue?
-    public var value: SBJFieldPresentationValue?
+	public var insertable: Bool
+	public var removable: Bool
+	public var sort: SBJSortDirection?
+	public var sortBy: SBJDictionarySortBy
+	public var key: SBJFieldPresentationValue?
+	public var value: SBJFieldPresentationValue?
 
-    public init(key: SBJFieldPresentationValue? = nil, value: SBJFieldPresentationValue? = nil, insertable: Bool = true, removable: Bool = true, sort: SBJSortDirection? = nil, sortBy: SBJDictionarySortBy = .key) {
-        self.insertable = insertable
-        self.removable = removable
-        self.sort = sort
-        self.sortBy = sortBy
-        self.key = key
-        self.value = value
-    }
+	public init(
+		key: SBJFieldPresentationValue? = nil,
+		value: SBJFieldPresentationValue? = nil,
+		insertable: Bool = true,
+		removable: Bool = true,
+		sort: SBJSortDirection? = nil,
+		sortBy: SBJDictionarySortBy = .key
+	) {
+		self.insertable = insertable
+		self.removable = removable
+		self.sort = sort
+		self.sortBy = sortBy
+		self.key = key
+		self.value = value
+	}
 }
 
 /// Explicit key/value presentation without a separate annotation per value type.
 @attached(peer)
 public macro SBJDictionaryPresentation(
-    key: SBJFieldPresentationValue? = nil,
-    value: SBJFieldPresentationValue? = nil,
-    insertable: Bool = true,
-    removable: Bool = true,
-    sort: SBJSortDirection? = nil,
-    sortBy: SBJDictionarySortBy = .key
+	key: SBJFieldPresentationValue? = nil,
+	value: SBJFieldPresentationValue? = nil,
+	insertable: Bool = true,
+	removable: Bool = true,
+	sort: SBJSortDirection? = nil,
+	sortBy: SBJDictionarySortBy = .key
 ) = #externalMacro(module: "SBJStructureMacros", type: "SBJDictionaryPresentationMacro")

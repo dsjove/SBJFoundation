@@ -9,7 +9,11 @@ public struct PageContext: Equatable, Sendable {
 	/// Total source page count after measurement/pagination.
 	public let count: Int
 
-	public init(index: Int, number: Int, count: Int) {
+	public init(
+		index: Int,
+		number: Int,
+		count: Int
+	) {
 		self.index = index
 		self.number = number
 		self.count = count

@@ -23,13 +23,21 @@ public struct ComposedMessage: Sendable {
 	public let body: String
 	public let attachments: [Attachment]
 
-	public init(recipients: [String], body: String, attachments: [Attachment]) {
+	public init(
+		recipients: [String],
+		body: String,
+		attachments: [Attachment]
+	) {
 		self.recipients = Self.cleanedRecipients(recipients)
 		self.body = body
 		self.attachments = attachments
 	}
 
-	public init(recipients: String, body: String, attachments: [Attachment]) {
+	public init(
+		recipients: String,
+		body: String,
+		attachments: [Attachment]
+	) {
 		self.init(
 			recipients: recipients.split(separator: ",").map(String.init),
 			body: body,

@@ -48,7 +48,12 @@ public struct PackagePersistenceFailure: LocalizedError, Equatable, Sendable {
 	public let code: Int
 	public let filePath: String
 
-	public init(error: Error, operation: PackagePersistenceOperation, fileURL: URL, occurredAt: Date = .now) {
+	public init(
+		error: Error,
+		operation: PackagePersistenceOperation,
+		fileURL: URL,
+		occurredAt: Date = .now
+	) {
 		let nsError = error as NSError
 		self.operation = operation
 		self.occurredAt = occurredAt

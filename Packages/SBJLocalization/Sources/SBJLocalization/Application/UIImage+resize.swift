@@ -6,7 +6,7 @@ import AppKit
 #endif
 #if !os(watchOS) && (canImport(UIKit) || canImport(AppKit))
 public extension SBJImage {
-    func resized(toFit size: CGSize) -> SBJImage {
+	func resized(toFit size: CGSize) -> SBJImage {
 		guard size.width > 0, size.height > 0,
 			  self.size.width > 0, self.size.height > 0
 		else {
@@ -28,19 +28,19 @@ public extension SBJImage {
 			height: self.size.height * scale
 		)
 
-        #if canImport(UIKit)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = false
-        return UIGraphicsImageRenderer(size: targetSize, format: format).image { _ in
-            draw(in: CGRect(origin: .zero, size: targetSize))
-        }
-        #else
-        return NSImage(size: targetSize, flipped: false) { rect in
-            self.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
-            return true
-        }
-        #endif
-    }
+		#if canImport(UIKit)
+		let format = UIGraphicsImageRendererFormat()
+		format.scale = 1
+		format.opaque = false
+		return UIGraphicsImageRenderer(size: targetSize, format: format).image { _ in
+			draw(in: CGRect(origin: .zero, size: targetSize))
+		}
+		#else
+		return NSImage(size: targetSize, flipped: false) { rect in
+			self.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
+			return true
+		}
+		#endif
+	}
 }
 #endif

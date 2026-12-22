@@ -12,6 +12,6 @@ import SBJUIVocabulary
 
 @SBJStructure
 public enum PhotoMarkupCoordinateSpace: String, Codable, Equatable, Sendable {
-    /// Markup coordinates describe the visible composition/crop frame, not source pixels.
-    case composition
+	/// Markup coordinates describe the visible composition/crop frame, not source pixels.
+	case composition
 }

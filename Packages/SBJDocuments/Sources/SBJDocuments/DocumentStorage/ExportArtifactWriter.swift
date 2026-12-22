@@ -19,14 +19,22 @@ public struct ExportArtifactWriter: @unchecked Sendable {
 		fileManager.temporaryDirectory.appendingPathComponent(directoryName, isDirectory: true)
 	}
 
-	public func artifactURL(named name: String, extension ext: String, directory: URL? = nil) throws -> URL {
+	public func artifactURL(
+		named name: String,
+		extension ext: String,
+		directory: URL? = nil
+	) throws -> URL {
 		let directory = directory ?? stagingDirectory
 		try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
 		return directory.appendingPathComponent(name).appendingPathExtension(ext)
 	}
 
 	@discardableResult
-	func prepareDirectory(named name: String, extension ext: String, directory: URL? = nil) throws -> URL {
+	func prepareDirectory(
+		named name: String,
+		extension ext: String,
+		directory: URL? = nil
+	) throws -> URL {
 		let url = try artifactURL(named: name, extension: ext, directory: directory)
 		try prepareDirectory(at: url)
 		return url
@@ -44,7 +52,12 @@ public struct ExportArtifactWriter: @unchecked Sendable {
 	}
 
 	@discardableResult
-	public func write(_ data: Data, named name: String, extension ext: String, directory: URL? = nil) throws -> URL {
+	public func write(
+		_ data: Data,
+		named name: String,
+		extension ext: String,
+		directory: URL? = nil
+	) throws -> URL {
 		let url = try artifactURL(named: name, extension: ext, directory: directory)
 		try write(data, to: url)
 		return url
@@ -64,7 +77,12 @@ public struct ExportArtifactWriter: @unchecked Sendable {
 	}
 
 	@discardableResult
-	func write(_ wrapper: FileWrapper, named name: String, extension ext: String, directory: URL? = nil) throws -> URL {
+	func write(
+		_ wrapper: FileWrapper,
+		named name: String,
+		extension ext: String,
+		directory: URL? = nil
+	) throws -> URL {
 		let url = try artifactURL(named: name, extension: ext, directory: directory)
 		try removeIfExists(at: url)
 		try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -77,7 +95,11 @@ public struct ExportArtifactWriter: @unchecked Sendable {
 		try data.write(to: url, options: .atomic)
 	}
 
-	public func write(_ string: String, to url: URL, encoding: String.Encoding = .utf8) throws {
+	public func write(
+		_ string: String,
+		to url: URL,
+		encoding: String.Encoding = .utf8
+	) throws {
 		try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
 		try string.write(to: url, atomically: true, encoding: encoding)
 	}

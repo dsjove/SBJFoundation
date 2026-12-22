@@ -52,13 +52,17 @@ public struct Panel<C: Renderable>: Renderable {
 		}
 	}
 
-	public func render(in allocated: CGRect, measured: CGSize, align: Alignment) {
+	public func render(
+		in allocated: CGRect,
+		measured: CGSize,
+		align: Alignment
+	) {
 		if let content {
-            if !hasPaginationGroups ||
+			if !hasPaginationGroups ||
                !RenderableEnvironment.context.pagination.isPrepared ||
                RenderableEnvironment.context.pagination.paging == nil {
-                background?.draw(in: allocated)
-            }
+				background?.draw(in: allocated)
+			}
 			let positioned = insets.apply(to: allocated)
 			let contentMeasured = insets.apply(to: measured)
 			content.render(in: positioned, measured: contentMeasured, align: align)

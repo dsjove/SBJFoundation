@@ -20,7 +20,11 @@ public struct JCSTag: Renderable {
 	private let viewModel: Panel<Panel<JCSText>>
 	private let isEmpty: Bool
 
-	public init(displayName: String, color: CodableColor, isPrimary: Bool = false) {
+	public init(
+		displayName: String,
+		color: CodableColor,
+		isPrimary: Bool = false
+	) {
 		self.displayName = displayName
 		self.color = color
 		self.isPrimary = isPrimary
@@ -82,7 +86,11 @@ public struct JCSTag: Renderable {
 		return viewModel.minimumMeasure(bounds: bounds)
 	}
 
-	public func render(in allocated: CGRect, measured: CGSize, align: Alignment) {
+	public func render(
+		in allocated: CGRect,
+		measured: CGSize,
+		align: Alignment
+	) {
 		guard !isEmpty else { return }
 		let rect = align.apply(size: measured, in: allocated)
 		viewModel.render(in: rect, measured: measured, align: .center)
@@ -137,7 +145,11 @@ public struct JCSTagGroup: Renderable {
 		return grid.minimumMeasure(bounds: bounds)
 	}
 
-	public func render(in allocated: CGRect, measured: CGSize, align: Alignment) {
+	public func render(
+		in allocated: CGRect,
+		measured: CGSize,
+		align: Alignment
+	) {
 		guard !tags.isEmpty else { return }
 		grid.render(in: allocated, measured: measured, align: align)
 	}

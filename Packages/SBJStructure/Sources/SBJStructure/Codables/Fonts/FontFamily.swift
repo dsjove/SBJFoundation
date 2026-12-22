@@ -23,11 +23,11 @@ public struct FontFamily: Hashable, Sendable, Codable, ExpressibleByStringLitera
 }
 
 extension FontFamily: SBJStructuralComparable {
-    public func sbjStructuralEquals(_ other: Self) -> Bool { name.sbjStructuralEquals(other.name) }
+	public func sbjStructuralEquals(_ other: Self) -> Bool { name.sbjStructuralEquals(other.name) }
 }
 
 extension FontFamily: SBJSwiftExpressionRepresentable {
-    public func sbjSwiftExpression(using encoder: SBJSwiftEncoder, nested: Bool) -> String {
-        "FontFamily(\(String(reflecting: name)))"
-    }
+	public func sbjSwiftExpression(using encoder: SBJSwiftEncoder, nested: Bool) -> String {
+		"FontFamily(\(String(reflecting: name)))"
+	}
 }

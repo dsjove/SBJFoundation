@@ -10,15 +10,15 @@ import SBJFileResources
 #if canImport(UIKit) || canImport(AppKit)
 
 public extension SBJResourceContent {
-    /// Decodes ordinary image content, or resolves an SBJ image document to its persisted thumbnail cache.
-    var sbjImage: SBJImage? {
+	/// Decodes ordinary image content, or resolves an SBJ image document to its persisted thumbnail cache.
+	var sbjImage: SBJImage? {
 #if !os(watchOS)
-        if let document = try? SBJImageDocument(resourceContent: self) {
-            return document.thumbnailImage(renderIfNeeded: false)
-        }
+		if let document = try? SBJImageDocument(resourceContent: self) {
+			return document.thumbnailImage(renderIfNeeded: false)
+		}
 #endif
-        guard contentType.conforms(to: .image) else { return nil }
-        return SBJImage(data: data)
-    }
+		guard contentType.conforms(to: .image) else { return nil }
+		return SBJImage(data: data)
+	}
 }
 #endif

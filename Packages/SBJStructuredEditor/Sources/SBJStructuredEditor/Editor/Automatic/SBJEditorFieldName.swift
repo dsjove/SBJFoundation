@@ -9,25 +9,25 @@ import SwiftUI
 /// not part of the field name, and are owned by `SBJEditorRow` so they occupy
 /// stable semantic lanes.
 struct SBJEditorFieldName: View {
-    @Environment(SBJEditorPresentationModel.self) private var sbjFormattingModel: SBJEditorPresentationModel?
-    private var sbjFormatting: SBJEditorFormattingOptions { sbjFormattingModel?.formattingOptions ?? .init() }
-    let text: String
-    let isUnknown: Bool
+	@Environment(SBJEditorPresentationModel.self) private var sbjFormattingModel: SBJEditorPresentationModel?
+	private var sbjFormatting: SBJEditorFormattingOptions { sbjFormattingModel?.formattingOptions ?? .init() }
+	let text: String
+	let isUnknown: Bool
 
-    var body: some View {
-        if !text.isEmpty {
-            Group {
-                if isUnknown {
-                    Text(text)
-                        .fontWeight(.semibold)
-                        .italic()
-                } else {
-                    Text(text)
-                }
-            }
-            .frame(minHeight: sbjFormatting.firstLineMinimumHeight, alignment: .center)
-            .allowsHitTesting(false)
-        }
-    }
+	var body: some View {
+		if !text.isEmpty {
+			Group {
+				if isUnknown {
+					Text(text)
+						.fontWeight(.semibold)
+						.italic()
+				} else {
+					Text(text)
+				}
+			}
+			.frame(minHeight: sbjFormatting.firstLineMinimumHeight, alignment: .center)
+			.allowsHitTesting(false)
+		}
+	}
 }
 #endif

@@ -26,7 +26,11 @@ public struct ColorPickerView: UIViewControllerRepresentable {
 
 		public func colorPickerViewControllerDidFinish(_ viewController: UIColorPickerViewController) {}
 
-		public func colorPickerViewController(_ viewController: UIColorPickerViewController, didSelect color: UIColor, continuously: Bool) {
+		public func colorPickerViewController(
+			_ viewController: UIColorPickerViewController,
+			didSelect color: UIColor,
+			continuously: Bool
+		) {
 			parent.selectedColor = Color(uiColor: color)
 		}
 	}
@@ -59,26 +63,26 @@ import SwiftUI
 /// SwiftUI's ColorPicker uses the system color panel; no custom AppKit panel
 /// coordination or parallel color conversion is needed.
 public struct ColorPickerView: View {
-    private let title: String
-    @Binding private var selectedColor: Color
-    @Environment(\.dismiss) private var dismiss
+	private let title: String
+	@Binding private var selectedColor: Color
+	@Environment(\.dismiss) private var dismiss
 
-    public init(title: String, selectedColor: Binding<Color>) {
-        self.title = title
-        self._selectedColor = selectedColor
-    }
+	public init(title: String, selectedColor: Binding<Color>) {
+		self.title = title
+		self._selectedColor = selectedColor
+	}
 
-    public var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ColorPicker(title, selection: $selectedColor, supportsOpacity: true)
-            HStack {
-                Spacer()
-                Button("Done") { dismiss() }
-                    .keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding()
-        .frame(minWidth: 300)
-    }
+	public var body: some View {
+		VStack(alignment: .leading, spacing: 16) {
+			ColorPicker(title, selection: $selectedColor, supportsOpacity: true)
+			HStack {
+				Spacer()
+				Button("Done") { dismiss() }
+					.keyboardShortcut(.defaultAction)
+			}
+		}
+		.padding()
+		.frame(minWidth: 300)
+	}
 }
 #endif

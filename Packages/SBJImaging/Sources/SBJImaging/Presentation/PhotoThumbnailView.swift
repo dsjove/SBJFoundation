@@ -14,119 +14,119 @@ import SBJLocalization
 /// its resource store.
 @MainActor
 public struct PhotoThumbnailView: View {
-    @Binding private var resource: SBJResourceContent?
+	@Binding private var resource: SBJResourceContent?
 
-    private let options: PhotoMenuOptions
-    private let viewerTitle: String?
-    private let editImports: Bool
-    private let editorOptions: PhotoEditorOptions
-    private let placeholder: ImageReference
-    private let showsPreview: Bool
-    private let size: CGSize
+	private let options: PhotoMenuOptions
+	private let viewerTitle: String?
+	private let editImports: Bool
+	private let editorOptions: PhotoEditorOptions
+	private let placeholder: ImageReference
+	private let showsPreview: Bool
+	private let size: CGSize
 
-    public init(
-        resource: Binding<SBJResourceContent?>,
-        options: PhotoMenuOptions = .all,
-        viewerTitle: String? = nil,
-        editImports: Bool = true,
-        editorOptions: PhotoEditorOptions = .default,
-        placeholder: ImageReference = .symbol(SBJImageSymbology.photo),
-        showsPreview: Bool = true,
-        size: CGSize = .init(width: 44, height: 44)
-    ) {
-        self._resource = resource
-        self.options = options
-        self.viewerTitle = viewerTitle
-        self.editImports = editImports
-        self.editorOptions = editorOptions
-        self.placeholder = placeholder
-        self.showsPreview = showsPreview
-        self.size = size
-    }
+	public init(
+		resource: Binding<SBJResourceContent?>,
+		options: PhotoMenuOptions = .all,
+		viewerTitle: String? = nil,
+		editImports: Bool = true,
+		editorOptions: PhotoEditorOptions = .default,
+		placeholder: ImageReference = .symbol(SBJImageSymbology.photo),
+		showsPreview: Bool = true,
+		size: CGSize = .init(width: 44, height: 44)
+	) {
+		self._resource = resource
+		self.options = options
+		self.viewerTitle = viewerTitle
+		self.editImports = editImports
+		self.editorOptions = editorOptions
+		self.placeholder = placeholder
+		self.showsPreview = showsPreview
+		self.size = size
+	}
 
-    public var body: some View {
-        PhotoMenu(
-            resource: $resource,
-            options: options,
-            viewerTitle: viewerTitle,
-            editImports: editImports,
-            editorOptions: editorOptions
-        ) {
-            thumbnail
-                .sbjActiveControl(
-                    horizontalPadding: 3,
-                    verticalPadding: 3
-                )
-        }
-    }
+	public var body: some View {
+		PhotoMenu(
+			resource: $resource,
+			options: options,
+			viewerTitle: viewerTitle,
+			editImports: editImports,
+			editorOptions: editorOptions
+		) {
+			thumbnail
+				.sbjActiveControl(
+					horizontalPadding: 3,
+					verticalPadding: 3
+				)
+		}
+	}
 
-    @ViewBuilder
-    private var thumbnail: some View {
-        if showsPreview, let image = resource?.sbjImage {
-            image.sbjSwiftUIImage
-                .resizable()
-                .scaledToFill()
-                .frame(width: size.width, height: size.height)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .clipped()
-        } else if resource != nil {
-            Image(symbol: SBJImageSymbology.photoFilled)
-                .resizable()
-                .scaledToFit()
-                .frame(width: size.width, height: size.height)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .foregroundStyle(.secondary)
-        } else if !placeholder.isEmpty {
-            Image(placeholder)
-                .resizable()
-                .scaledToFit()
-                .frame(width: size.width, height: size.height)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .foregroundStyle(.secondary)
-        }
-    }
+	@ViewBuilder
+	private var thumbnail: some View {
+		if showsPreview, let image = resource?.sbjImage {
+			image.sbjSwiftUIImage
+				.resizable()
+				.scaledToFill()
+				.frame(width: size.width, height: size.height)
+				.clipShape(RoundedRectangle(cornerRadius: 8))
+				.clipped()
+		} else if resource != nil {
+			Image(symbol: SBJImageSymbology.photoFilled)
+				.resizable()
+				.scaledToFit()
+				.frame(width: size.width, height: size.height)
+				.clipShape(RoundedRectangle(cornerRadius: 8))
+				.foregroundStyle(.secondary)
+		} else if !placeholder.isEmpty {
+			Image(placeholder)
+				.resizable()
+				.scaledToFit()
+				.frame(width: size.width, height: size.height)
+				.clipShape(RoundedRectangle(cornerRadius: 8))
+				.foregroundStyle(.secondary)
+		}
+	}
 }
 
 /// Display-only rendering for image resource content with a semantic placeholder.
 @MainActor
 public struct PhotoDisplayView: View {
-    private let resource: SBJResourceContent?
-    private let placeholder: ImageReference
-    private let cornerRadius: CGFloat
+	private let resource: SBJResourceContent?
+	private let placeholder: ImageReference
+	private let cornerRadius: CGFloat
 
-    public init(
-        resource: SBJResourceContent?,
-        placeholder: ImageReference = .symbol(SBJImageSymbology.photo),
-        cornerRadius: CGFloat = 12
-    ) {
-        self.resource = resource
-        self.placeholder = placeholder
-        self.cornerRadius = cornerRadius
-    }
+	public init(
+		resource: SBJResourceContent?,
+		placeholder: ImageReference = .symbol(SBJImageSymbology.photo),
+		cornerRadius: CGFloat = 12
+	) {
+		self.resource = resource
+		self.placeholder = placeholder
+		self.cornerRadius = cornerRadius
+	}
 
-    public var body: some View {
-        if let image = resource?.sbjImage {
-            image.sbjSwiftUIImage
-                .resizable()
-                .aspectRatio(1, contentMode: .fill)
-                .frame(alignment: .center)
-                .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-                .clipped()
-        } else {
-            ZStack {
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .fill(.secondary.opacity(0.1))
+	public var body: some View {
+		if let image = resource?.sbjImage {
+			image.sbjSwiftUIImage
+				.resizable()
+				.aspectRatio(1, contentMode: .fill)
+				.frame(alignment: .center)
+				.clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+				.clipped()
+		} else {
+			ZStack {
+				RoundedRectangle(cornerRadius: cornerRadius)
+					.fill(.secondary.opacity(0.1))
 
-                if !placeholder.isEmpty {
-                    Image(placeholder)
-                        .resizable()
-                        .aspectRatio(1, contentMode: .fit)
-                        .foregroundStyle(.secondary)
-                        .padding()
-                }
-            }
-            .frame(alignment: .center)
-        }
-    }
+				if !placeholder.isEmpty {
+					Image(placeholder)
+						.resizable()
+						.aspectRatio(1, contentMode: .fit)
+						.foregroundStyle(.secondary)
+						.padding()
+				}
+			}
+			.frame(alignment: .center)
+		}
+	}
 }
 #endif

@@ -43,11 +43,11 @@ public enum SBJStructureGeneration {
     }
 
     public static func members(
-        of declaration: some DeclGroupSyntax,
-        in context: some MacroExpansionContext,
-        layers: [any SBJMacroGenerationLayer] = [],
-        structuralEquivalence: Bool = true,
-        hasContent: Bool = true
+    	of declaration: some DeclGroupSyntax,
+    	in context: some MacroExpansionContext,
+    	layers: [any SBJMacroGenerationLayer] = [],
+    	structuralEquivalence: Bool = true,
+    	hasContent: Bool = true
     ) throws -> [DeclSyntax] {
         if hasBothAnnotations(declaration) {
             throw SBJStructureMacroError.conflictingAnnotations
@@ -73,11 +73,11 @@ public enum SBJStructureGeneration {
     }
 
     public static func extensions(
-        of declaration: some DeclGroupSyntax,
-        type: some TypeSyntaxProtocol,
-        layers: [any SBJMacroGenerationLayer] = [],
-        structuralEquivalence: Bool = true,
-        hasContent: Bool = true
+    	of declaration: some DeclGroupSyntax,
+    	type: some TypeSyntaxProtocol,
+    	layers: [any SBJMacroGenerationLayer] = [],
+    	structuralEquivalence: Bool = true,
+    	hasContent: Bool = true
     ) throws -> [ExtensionDeclSyntax] {
         if hasBothAnnotations(declaration) {
             return [] // The member expansion reports the conflict.
@@ -128,12 +128,12 @@ public enum SBJStructureGeneration {
     // MARK: - Records
 
     private static func recordMembers(
-        for structDecl: some DeclGroupSyntax,
-        rootType: String,
-        in context: some MacroExpansionContext,
-        layers: [any SBJMacroGenerationLayer],
-        structuralEquivalence: Bool,
-        hasContent: Bool
+    	for structDecl: some DeclGroupSyntax,
+    	rootType: String,
+    	in context: some MacroExpansionContext,
+    	layers: [any SBJMacroGenerationLayer],
+    	structuralEquivalence: Bool,
+    	hasContent: Bool
     ) -> [DeclSyntax] {
         
         // Named static declarations (`nameNomenclature`, etc.) provide zero-boilerplate
@@ -408,10 +408,10 @@ public enum SBJStructureGeneration {
     /// stored properties by internal or external parameter names. Do not guess
     /// when overloaded signatures are equally complete.
     private static func inferredSwiftInitializerParameters(
-        for declaration: some DeclGroupSyntax,
-        properties: [String],
-        access: String,
-        context: some MacroExpansionContext
+    	for declaration: some DeclGroupSyntax,
+    	properties: [String],
+    	access: String,
+    	context: some MacroExpansionContext
     ) -> String? {
         let initializers = declaration.memberBlock.members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
         // A peer macro on the designated initializer already emits this member.
@@ -595,11 +595,11 @@ public enum SBJStructureGeneration {
     }
 
     private static func enumMembers(
-        for enumDecl: EnumDeclSyntax,
-        in context: some MacroExpansionContext,
-        layers: [any SBJMacroGenerationLayer],
-        structuralEquivalence: Bool,
-        hasContent: Bool
+    	for enumDecl: EnumDeclSyntax,
+    	in context: some MacroExpansionContext,
+    	layers: [any SBJMacroGenerationLayer],
+    	structuralEquivalence: Bool,
+    	hasContent: Bool
     ) -> [DeclSyntax] {
         let access = effectiveAccessPrefix(modifiers: enumDecl.modifiers, in: context)
         let cases = enumCases(in: enumDecl)
@@ -1198,7 +1198,11 @@ public enum SBJStructureGeneration {
         return ("nil", "nil", "true", "true", "nil", ".key")
     }
 
-    private static func collectionPresentationOption(_ name: String, annotation: String = "SBJArrayPresentation", on variable: VariableDeclSyntax) -> String? {
+    private static func collectionPresentationOption(
+    	_ name: String,
+    	annotation: String = "SBJArrayPresentation",
+    	on variable: VariableDeclSyntax
+    ) -> String? {
         for element in variable.attributes {
             guard case .attribute(let attribute) = element,
                   attribute.attributeName.trimmedDescription == annotation else { continue }
@@ -1324,11 +1328,11 @@ public enum SBJStructureGeneration {
 
 
     private static func diagnoseDeclarationIssues(
-        binding: PatternBindingSyntax,
-        variable: VariableDeclSyntax,
-        propertyName: String,
-        identifier: TokenSyntax,
-        context: some MacroExpansionContext
+    	binding: PatternBindingSyntax,
+    	variable: VariableDeclSyntax,
+    	propertyName: String,
+    	identifier: TokenSyntax,
+    	context: some MacroExpansionContext
     ) {
         if let type = binding.typeAnnotation?.type.trimmedDescription {
             let checks: [(String, (String) -> Bool, String)] = [
@@ -1480,7 +1484,11 @@ public enum SBJStructureGeneration {
         return nil
     }
 
-    private static func supportsLeafType(_ type: String, allowed: Set<String>, allowArray: Bool = false) -> Bool {
+    private static func supportsLeafType(
+    	_ type: String,
+    	allowed: Set<String>,
+    	allowArray: Bool = false
+    ) -> Bool {
         let leaf = unwrapOptional(type)
         if allowed.contains(leaf) { return true }
         if allowArray, let element = arrayElementType(leaf) { return allowed.contains(unwrapOptional(element)) }
@@ -1518,12 +1526,12 @@ public enum SBJStructureGeneration {
     }
 
     private static func diagnoseMinMax(
-        annotation: String,
-        propertyName: String,
-        min: String?,
-        max: String?,
-        identifier: TokenSyntax,
-        context: some MacroExpansionContext
+    	annotation: String,
+    	propertyName: String,
+    	min: String?,
+    	max: String?,
+    	identifier: TokenSyntax,
+    	context: some MacroExpansionContext
     ) {
         let minValue = literalInt(min)
         let maxValue = literalInt(max)
@@ -1705,8 +1713,11 @@ public enum SBJStructureGeneration {
 
     // The same annotation translator serves primary declarations and structural extensions.
     public static func propertyDescription(
-        variable: VariableDeclSyntax, binding: PatternBindingSyntax,
-        rootType: String, defaultVisibility: String = ".internalAccess", in context: some MacroExpansionContext
+    	variable: VariableDeclSyntax,
+    	binding: PatternBindingSyntax,
+    	rootType: String,
+    	defaultVisibility: String = ".internalAccess",
+    	in context: some MacroExpansionContext
     ) -> (entry: String, invariants: [String])? {
         guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self) else { return nil }
         let name = identifier.identifier.text

@@ -2,42 +2,46 @@
 import Observation
 
 public struct PDFCurrentPage: Equatable, Sendable, CustomStringConvertible {
-    public let pageNumber: Int
-    public let displayCount: Int
-    public let pageCount: Int
+	public let pageNumber: Int
+	public let displayCount: Int
+	public let pageCount: Int
 
-    public init(pageNumber: Int, displayCount: Int, pageCount: Int) {
-        self.pageNumber = pageNumber
-        self.displayCount = displayCount
-        self.pageCount = pageCount
-    }
+	public init(
+		pageNumber: Int,
+		displayCount: Int,
+		pageCount: Int
+	) {
+		self.pageNumber = pageNumber
+		self.displayCount = displayCount
+		self.pageCount = pageCount
+	}
 
-    var canGoBackward: Bool {
-        displayCount > 0 && pageCount > 0 && pageNumber > 1
-    }
+	var canGoBackward: Bool {
+		displayCount > 0 && pageCount > 0 && pageNumber > 1
+	}
 
-    var canGoForward: Bool {
-        guard pageCount > 0, pageNumber > 0, displayCount > 0 else {
-            return false
-        }
+	var canGoForward: Bool {
+		guard pageCount > 0, pageNumber > 0, displayCount > 0 else {
+			return false
+		}
 
-        return pageNumber <= pageCount && displayCount <= pageCount - pageNumber
-    }
+		return pageNumber <= pageCount && displayCount <= pageCount - pageNumber
+	}
 
-    public var description: String {
-        guard pageCount > 0, pageNumber > 0, displayCount > 0 else {
-            return ""
-        }
+	public var description: String {
+		guard pageCount > 0, pageNumber > 0, displayCount > 0 else {
+			return ""
+		}
 
-        let first = min(max(pageNumber, 1), pageCount)
-        let last = first + min(displayCount - 1, pageCount - first)
+		let first = min(max(pageNumber, 1), pageCount)
+		let last = first + min(displayCount - 1, pageCount - first)
 
-        if first == last {
-            return "\(first)/\(pageCount)"
-        }
+		if first == last {
+			return "\(first)/\(pageCount)"
+		}
 
-        return "\(first)-\(last)/\(pageCount)"
-    }
+		return "\(first)-\(last)/\(pageCount)"
+	}
 
 	public var pageAccessibilityLabel: String {
 		guard pageCount > 0, pageNumber > 0, displayCount > 0 else {
@@ -54,11 +58,11 @@ public struct PDFCurrentPage: Equatable, Sendable, CustomStringConvertible {
 		return "Pages \(first) through \(last) of \(pageCount)"
 	}
 
-    public static let empty = PDFCurrentPage(
-        pageNumber: 0,
-        displayCount: 0,
-        pageCount: 0
-    )
+	public static let empty = PDFCurrentPage(
+		pageNumber: 0,
+		displayCount: 0,
+		pageCount: 0
+	)
 }
 
 @MainActor

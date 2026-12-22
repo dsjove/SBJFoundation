@@ -7,6 +7,6 @@
 /// stored property; otherwise the encoder uses its closure or Codable fallback.
 @attached(peer, names: named(sbjSwiftInitializerParameters))
 public macro SBJDesignatedInit() = #externalMacro(
-    module: "SBJStructureMacros",
-    type: "SBJDesignatedInitMacro"
+	module: "SBJStructureMacros",
+	type: "SBJDesignatedInitMacro"
 )

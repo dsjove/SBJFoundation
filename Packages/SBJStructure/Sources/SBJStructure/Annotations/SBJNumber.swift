@@ -5,14 +5,14 @@
 /// bound.
 @attached(peer)
 public macro SBJNumber(range: ClosedRange<Double>) = #externalMacro(
-    module: "SBJStructureMacros",
-    type: "SBJNumberMacro"
+	module: "SBJStructureMacros",
+	type: "SBJNumberMacro"
 )
 
 @attached(peer)
 public macro SBJNumber(min: Double) = #externalMacro(
-    module: "SBJStructureMacros",
-    type: "SBJNumberMacro"
+	module: "SBJStructureMacros",
+	type: "SBJNumberMacro"
 )
 
 /// Constrains only the inclusive upper bound.

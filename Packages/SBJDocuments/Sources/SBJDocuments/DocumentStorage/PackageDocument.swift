@@ -56,7 +56,12 @@ public struct PackageDocumentNotice: Identifiable, Sendable, Equatable {
 	public let title: String
 	public let message: String
 
-	public init(id: UUID = UUID(), kind: Kind, title: String, message: String) {
+	public init(
+		id: UUID = UUID(),
+		kind: Kind,
+		title: String,
+		message: String
+	) {
 		self.id = id
 		self.kind = kind
 		self.title = title

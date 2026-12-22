@@ -11,13 +11,17 @@ import SwiftUI
 /// corresponding view modifier scales them with Dynamic Type before applying
 /// them to the view.
 public struct SBJFieldSizing: Sendable, Equatable {
-    public let minimum: CGFloat
-    public let ideal: CGFloat
-    public let maximum: CGFloat
+	public let minimum: CGFloat
+	public let ideal: CGFloat
+	public let maximum: CGFloat
 
-    public init(minimum: CGFloat, ideal: CGFloat, maximum: CGFloat) {
-        self.minimum = minimum
-        self.ideal = ideal
-        self.maximum = maximum
-    }
+	public init(
+		minimum: CGFloat,
+		ideal: CGFloat,
+		maximum: CGFloat
+	) {
+		self.minimum = minimum
+		self.ideal = ideal
+		self.maximum = maximum
+	}
 }

@@ -35,7 +35,7 @@ public final class GridLayout<Element: TrackElement> {
 		cells: [Element],
 		arrangement: TrackArrangement = .gaps,
 		wrapping: TrackAxis? = nil,
-        accessories: [Definition.RowAccessory] = []
+		accessories: [Definition.RowAccessory] = []
 	) {
 		let definition = Definition(
 			columns: columns,
@@ -43,7 +43,7 @@ public final class GridLayout<Element: TrackElement> {
 			cells: cells,
 			arrangement: arrangement,
 			wrapping: wrapping,
-            accessories: accessories
+			accessories: accessories
 		)
 		self.definition = definition
 		self.columns = definition.columnLayout
@@ -80,7 +80,7 @@ public final class GridLayout<Element: TrackElement> {
 
 		let revisionBeforeResolvedMeasurement = measurementRevision
 		measureElementsForResolvedColumns()
-        measureAccessories(minimum: false)
+		measureAccessories(minimum: false)
 		if measurementRevision != revisionBeforeResolvedMeasurement {
 			rows.invalidate()
 		}
@@ -159,7 +159,7 @@ public final class GridLayout<Element: TrackElement> {
 
 		let revisionBeforeResolvedMeasurement = minimumMeasurementRevision
 		minimumMeasureElementsForResolvedColumns()
-        measureAccessories(minimum: true)
+		measureAccessories(minimum: true)
 		if minimumMeasurementRevision != revisionBeforeResolvedMeasurement {
 			minimumRows.invalidate()
 		}
@@ -219,7 +219,11 @@ public final class GridLayout<Element: TrackElement> {
 		return measure(bounds: measured)
 	}
 
-	private func intrinsicColumnWidth(_ column: Int, _ track: Track, _ bound: CGFloat) -> CGFloat {
+	private func intrinsicColumnWidth(
+		_ column: Int,
+		_ track: Track,
+		_ bound: CGFloat
+	) -> CGFloat {
 		var candidates: [CGFloat] = []
 		candidates.reserveCapacity(definition.rowCount)
 		definition.forEachCell(inColumn: column) { index in
@@ -233,7 +237,11 @@ public final class GridLayout<Element: TrackElement> {
 		return track.aggregate(candidates) ?? 0
 	}
 
-	private func minimumColumnWidth(_ column: Int, _ track: Track, _ bound: CGFloat) -> CGFloat {
+	private func minimumColumnWidth(
+		_ column: Int,
+		_ track: Track,
+		_ bound: CGFloat
+	) -> CGFloat {
 		var candidates: [CGFloat] = []
 		candidates.reserveCapacity(definition.rowCount)
 		definition.forEachCell(inColumn: column) { index in
@@ -247,7 +255,11 @@ public final class GridLayout<Element: TrackElement> {
 		return track.aggregate(candidates) ?? 0
 	}
 
-	private func minimumContentColumnWidth(_ column: Int, _ track: Track, _ bound: CGFloat) -> CGFloat {
+	private func minimumContentColumnWidth(
+		_ column: Int,
+		_ track: Track,
+		_ bound: CGFloat
+	) -> CGFloat {
 		var candidates: [CGFloat] = []
 		candidates.reserveCapacity(definition.rowCount)
 		definition.forEachCell(inColumn: column) { index in
@@ -299,30 +311,34 @@ public final class GridLayout<Element: TrackElement> {
 		}
 	}
 
-    private func measureAccessories(minimum: Bool) {
-        guard !definition.accessories.isEmpty else { return }
-        let metrics = minimum ? minimumColumns.metrics : columns.metrics
-        let width = metrics.size
-        for row in 0..<definition.rowCount {
-            for accessory in definition.accessories {
-                guard let index = definition.accessoryIndex(row: row, accessory: accessory) else { continue }
-                let bounds = CGSize(width: width, height: .unbounded)
-                if minimum { _ = minimumMeasureElement(at: index, bounds: bounds) }
-                else { measureElement(at: index, bounds: bounds) }
-            }
-        }
-    }
+	private func measureAccessories(minimum: Bool) {
+		guard !definition.accessories.isEmpty else { return }
+		let metrics = minimum ? minimumColumns.metrics : columns.metrics
+		let width = metrics.size
+		for row in 0..<definition.rowCount {
+			for accessory in definition.accessories {
+				guard let index = definition.accessoryIndex(row: row, accessory: accessory) else { continue }
+				let bounds = CGSize(width: width, height: .unbounded)
+				if minimum { _ = minimumMeasureElement(at: index, bounds: bounds) }
+				else { measureElement(at: index, bounds: bounds) }
+			}
+		}
+	}
 
-    private func additionalHeight(row: Int, minimum: Bool) -> CGFloat {
-        definition.accessories.reduce(CGFloat.zero) { sum, accessory in
-            guard let index = definition.accessoryIndex(row: row, accessory: accessory) else { return sum }
-            let size = minimum ? minimumMeasurements[index]?.size : measurements[index]?.size
-            guard let size, size.height > 0 else { return sum }
-            return sum + size.height + max(0, accessory.track.gap)
-        }
-    }
+	private func additionalHeight(row: Int, minimum: Bool) -> CGFloat {
+		definition.accessories.reduce(CGFloat.zero) { sum, accessory in
+			guard let index = definition.accessoryIndex(row: row, accessory: accessory) else { return sum }
+			let size = minimum ? minimumMeasurements[index]?.size : measurements[index]?.size
+			guard let size, size.height > 0 else { return sum }
+			return sum + size.height + max(0, accessory.track.gap)
+		}
+	}
 
-	private func intrinsicRowHeight(_ row: Int, track: Track, _ bound: CGFloat) -> CGFloat {
+	private func intrinsicRowHeight(
+		_ row: Int,
+		track: Track,
+		_ bound: CGFloat
+	) -> CGFloat {
 		intrinsicRowHeight(row, track: track, bound, horizontalBand: nil, wrappedBands: [])
 	}
 
@@ -348,7 +364,11 @@ public final class GridLayout<Element: TrackElement> {
 		return (track.aggregate(candidates) ?? 0) + additionalHeight(row: row, minimum: false)
 	}
 
-	private func minimumRowHeight(_ row: Int, track: Track, _ bound: CGFloat) -> CGFloat {
+	private func minimumRowHeight(
+		_ row: Int,
+		track: Track,
+		_ bound: CGFloat
+	) -> CGFloat {
 		minimumRowHeight(row, track: track, bound, horizontalBand: nil, wrappedBands: [])
 	}
 
@@ -377,7 +397,11 @@ public final class GridLayout<Element: TrackElement> {
 		return (track.aggregate(candidates) ?? 0) + additionalHeight(row: row, minimum: true)
 	}
 
-	private func intrinsicMinimumContentRowHeight(_ row: Int, track: Track, _ bound: CGFloat) -> CGFloat {
+	private func intrinsicMinimumContentRowHeight(
+		_ row: Int,
+		track: Track,
+		_ bound: CGFloat
+	) -> CGFloat {
 		intrinsicMinimumContentRowHeight(row, track: track, bound, horizontalBand: nil, wrappedBands: [])
 	}
 
@@ -403,7 +427,11 @@ public final class GridLayout<Element: TrackElement> {
 		return (track.aggregate(candidates) ?? 0) + additionalHeight(row: row, minimum: true)
 	}
 
-	private func minimumContentRowHeight(_ row: Int, track: Track, _ bound: CGFloat) -> CGFloat {
+	private func minimumContentRowHeight(
+		_ row: Int,
+		track: Track,
+		_ bound: CGFloat
+	) -> CGFloat {
 		minimumContentRowHeight(row, track: track, bound, horizontalBand: nil, wrappedBands: [])
 	}
 

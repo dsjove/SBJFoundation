@@ -4,6 +4,6 @@ import Foundation
 /// The range lists permitted displayed units; values are stored in seconds.
 @attached(peer)
 public macro SBJDuration(units: ClosedRange<DurationUnit> = .milliseconds ... .day) = #externalMacro(
-    module: "SBJStructureMacros",
-    type: "SBJDurationMacro"
+	module: "SBJStructureMacros",
+	type: "SBJDurationMacro"
 )

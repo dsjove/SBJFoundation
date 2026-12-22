@@ -13,7 +13,11 @@ struct Position: Hashable, Identifiable {
 	let y: Int
 	let z: Int
 
-	init(x: Int = 0, y: Int = 0, z: Int = 0) {
+	init(
+		x: Int = 0,
+		y: Int = 0,
+		z: Int = 0
+	) {
 		self.x = x
 		self.y = y
 		self.z = z

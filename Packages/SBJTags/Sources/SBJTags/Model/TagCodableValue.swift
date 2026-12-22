@@ -14,7 +14,11 @@ public struct TagCodableValue<ID: Codable & Comparable & Hashable>: Tagging, Cod
 	public var name: String
 	public var color: CodableColor
 
-	public init(id: ID, name: String, color: CodableColor) {
+	public init(
+		id: ID,
+		name: String,
+		color: CodableColor
+	) {
 		self.id = id
 		self.name = name
 		self.color = color

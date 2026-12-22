@@ -19,10 +19,10 @@ public extension SBJBezierPath {
 #if canImport(AppKit) && !canImport(UIKit)
 public typealias SBJBezierPath = NSBezierPath
 public extension NSBezierPath {
-    convenience init(roundedRect rect: CGRect, cornerRadius: CGFloat) {
-        self.init(roundedRect: rect, xRadius: cornerRadius, yRadius: cornerRadius)
-    }
-    func addLine(to point: CGPoint) { line(to: point) }
+	convenience init(roundedRect rect: CGRect, cornerRadius: CGFloat) {
+		self.init(roundedRect: rect, xRadius: cornerRadius, yRadius: cornerRadius)
+	}
+	func addLine(to point: CGPoint) { line(to: point) }
 }
 #else
 public typealias SBJBezierPath = UIBezierPath

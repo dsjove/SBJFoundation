@@ -29,7 +29,7 @@ final class CameraModel: NSObject, Camera, CameraPreviewSource, @unchecked Senda
 
 	// MARK: Construction
 
-	init(simulatesFrontCameraFlash: Bool = false) {
+	init(simulatesFrontCameraFlash: Bool) {
 		self.simulatesFrontCameraFlash = simulatesFrontCameraFlash
 		super.init()
 	}
@@ -346,7 +346,7 @@ extension CameraModel {
 		selectedCameraPosition
 	}
 
-	func nextCameraPosition(requesting: CameraPosition? = nil) async throws -> CameraPosition {
+	func nextCameraPosition(requesting: CameraPosition?) async throws -> CameraPosition {
 		let proposed = requesting?.validated(by: cameraPositionAvailability) ?? selectedCameraPosition.next(by: cameraPositionAvailability)
 		return try await setCameraPosition(proposed)
 	}
@@ -443,7 +443,7 @@ extension CameraModel {
 		selectedFlashMode
 	}
 
-	func nextFlashMode(requesting: CameraFlashMode? = nil) async throws -> CameraFlashMode {
+	func nextFlashMode(requesting: CameraFlashMode?) async throws -> CameraFlashMode {
 		let proposed = requesting?.validated(by: flashAvailability) ?? selectedFlashMode.next(by: flashAvailability)
 		return try await setFlashMode(proposed)
 	}

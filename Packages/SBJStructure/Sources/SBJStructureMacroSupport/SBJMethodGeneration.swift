@@ -13,7 +13,11 @@ public enum SBJMethodGeneration {
         "propertyNomenclature", "methodMetadata", "methodNomenclature"
     ]
 
-    public static func entries(in declaration: some DeclGroupSyntax, rootType: String, defaultVisibility: String) -> [String] {
+    public static func entries(
+    	in declaration: some DeclGroupSyntax,
+    	rootType: String,
+    	defaultVisibility: String
+    ) -> [String] {
         if declaration.is(ExtensionDeclSyntax.self), declaration.modifiers.contains(where: { ["private", "fileprivate"].contains($0.name.text) }) { return [] }
         // The owner's structural conformance carries its declared isolation.
         let functions = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
@@ -29,7 +33,11 @@ public enum SBJMethodGeneration {
         }.map { entry($0, rootType: rootType, defaultVisibility: defaultVisibility) }
     }
 
-    public static func declaredMembers(of declaration: some DeclGroupSyntax, access: String, rootType: String = "Self") -> [DeclSyntax] {
+    public static func declaredMembers(
+    	of declaration: some DeclGroupSyntax,
+    	access: String,
+    	rootType: String = "Self"
+    ) -> [DeclSyntax] {
         let entries = entries(in: declaration, rootType: rootType, defaultVisibility: ".internalAccess")
         let names = nomenclatureNames(in: declaration)
         var result: [DeclSyntax] = []
@@ -165,7 +173,11 @@ public enum SBJMethodGeneration {
         return false
     }
 
-    private static func entry(_ method: FunctionDeclSyntax, rootType: String, defaultVisibility: String) -> String {
+    private static func entry(
+    	_ method: FunctionDeclSyntax,
+    	rootType: String,
+    	defaultVisibility: String
+    ) -> String {
         let name = method.name.text
         let parameters = Array(method.signature.parameterClause.parameters)
         let metadata = parameters.enumerated().map { index, parameter in

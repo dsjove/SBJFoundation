@@ -50,11 +50,11 @@ public struct PhotoMenuOptions: OptionSet, Sendable {
 	@MainActor
 	public static var canShowCamera: Bool {
 #if os(watchOS)
-        false
+		false
 #else
-        CameraView.isAvailable
+		CameraView.isAvailable
 #endif
-    }
+	}
 
 	public static var canShowFiles: Bool {
 #if os(iOS) || os(macOS) || os(visionOS)

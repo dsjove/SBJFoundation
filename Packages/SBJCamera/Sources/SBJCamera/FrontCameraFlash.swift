@@ -10,55 +10,55 @@ import SwiftUI
 @MainActor
 @Observable
 public final class FrontCameraFlash {
-    public private(set) var isActive = false
+	public private(set) var isActive = false
 
-    private let exposureDelay: Duration
-    private let shutterHoldDuration: Duration
-    // Invalidates earlier overlapping or cancelled flash operations.
-    private var operationID = 0
+	private let exposureDelay: Duration
+	private let shutterHoldDuration: Duration
+	// Invalidates earlier overlapping or cancelled flash operations.
+	private var operationID = 0
 
-    /// Creates a simulated front-camera flash coordinator.
-    ///
-    /// - Parameters:
-    ///   - exposureDelay: Time to illuminate the display before invoking the
-    ///     shutter, allowing the camera exposure to react to the added light.
-    ///   - shutterHoldDuration: Time to keep the display illuminated after the
-    ///     shutter request so the flash remains present across capture.
-    public init(
-        exposureDelay: Duration = .milliseconds(120),
-        shutterHoldDuration: Duration = .milliseconds(350)
-    ) {
-        self.exposureDelay = exposureDelay
-        self.shutterHoldDuration = shutterHoldDuration
-    }
+	/// Creates a simulated front-camera flash coordinator.
+	///
+	/// - Parameters:
+	///   - exposureDelay: Time to illuminate the display before invoking the
+	///     shutter, allowing the camera exposure to react to the added light.
+	///   - shutterHoldDuration: Time to keep the display illuminated after the
+	///     shutter request so the flash remains present across capture.
+	public init(
+		exposureDelay: Duration = .milliseconds(120),
+		shutterHoldDuration: Duration = .milliseconds(350)
+	) {
+		self.exposureDelay = exposureDelay
+		self.shutterHoldDuration = shutterHoldDuration
+	}
 
-    /// Illuminates the display, invokes the shutter action, then restores the
-    /// display after the capture interval.
-    public func perform(_ capture: @escaping @MainActor () -> Void) async {
-        operationID &+= 1
-        let thisOperation = operationID
-        isActive = true
+	/// Illuminates the display, invokes the shutter action, then restores the
+	/// display after the capture interval.
+	public func perform(_ capture: @escaping @MainActor () -> Void) async {
+		operationID &+= 1
+		let thisOperation = operationID
+		isActive = true
 
-        // Render the illumination before waiting for the exposure to adjust.
-        await Task.yield()
-        try? await Task.sleep(for: exposureDelay)
+		// Render the illumination before waiting for the exposure to adjust.
+		await Task.yield()
+		try? await Task.sleep(for: exposureDelay)
 
-        guard thisOperation == operationID, !Task.isCancelled else {
-            if thisOperation == operationID { isActive = false }
-            return
-        }
+		guard thisOperation == operationID, !Task.isCancelled else {
+			if thisOperation == operationID { isActive = false }
+			return
+		}
 
-        capture()
-        try? await Task.sleep(for: shutterHoldDuration)
-        // An older capture must not switch off a newer capture's flash.
-        if thisOperation == operationID { isActive = false }
-    }
+		capture()
+		try? await Task.sleep(for: shutterHoldDuration)
+		// An older capture must not switch off a newer capture's flash.
+		if thisOperation == operationID { isActive = false }
+	}
 
-    /// Immediately ends an in-progress simulated flash.
-    public func cancel() {
-        operationID &+= 1
-        isActive = false
-    }
+	/// Immediately ends an in-progress simulated flash.
+	public func cancel() {
+		operationID &+= 1
+		isActive = false
+	}
 }
 
 #if os(iOS)
@@ -70,87 +70,95 @@ import UIKit
 /// surface, raises the brightness of the screen hosting this view to maximum,
 /// and restores the previous brightness afterward.
 public extension View {
-    func frontCameraFlash(_ flash: FrontCameraFlash) -> some View {
-        modifier(FrontCameraFlashModifier(flash: flash))
-    }
+	func frontCameraFlash(_ flash: FrontCameraFlash) -> some View {
+		modifier(FrontCameraFlashModifier(flash: flash))
+	}
 }
 
 @MainActor
 private struct FrontCameraFlashModifier: ViewModifier {
-    let flash: FrontCameraFlash
+	private let flash: FrontCameraFlash
 
-    func body(content: Content) -> some View {
-        content
-            .background {
-                FrontCameraFlashScreenController(isActive: flash.isActive)
-                    .frame(width: 0, height: 0)
-                    .allowsHitTesting(false)
-            }
-            .overlay {
-                if flash.isActive {
-                    Color.white
-                        .ignoresSafeArea()
-                        .allowsHitTesting(false)
-                }
-            }
-    }
+	init(flash: FrontCameraFlash) {
+		self.flash = flash
+	}
+
+	func body(content: Content) -> some View {
+		content
+			.background {
+				FrontCameraFlashScreenController(isActive: flash.isActive)
+					.frame(width: 0, height: 0)
+					.allowsHitTesting(false)
+			}
+			.overlay {
+				if flash.isActive {
+					Color.white
+						.ignoresSafeArea()
+						.allowsHitTesting(false)
+				}
+			}
+	}
 }
 
 @MainActor
 private struct FrontCameraFlashScreenController: UIViewRepresentable {
-    let isActive: Bool
+	private let isActive: Bool
 
-    func makeUIView(context: Context) -> FlashHostView {
-        let view = FlashHostView()
-        view.setActive(isActive)
-        return view
-    }
+	init(isActive: Bool) {
+		self.isActive = isActive
+	}
 
-    func updateUIView(_ uiView: FlashHostView, context: Context) {
-        uiView.setActive(isActive)
-    }
+	func makeUIView(context: Context) -> FlashHostView {
+		let view = FlashHostView()
+		view.setActive(isActive)
+		return view
+	}
 
-    static func dismantleUIView(_ uiView: FlashHostView, coordinator: ()) {
-        uiView.restoreBrightness()
-    }
+	func updateUIView(_ uiView: FlashHostView, context: Context) {
+		uiView.setActive(isActive)
+	}
+
+	static func dismantleUIView(_ uiView: FlashHostView, coordinator: ()) {
+		uiView.restoreBrightness()
+	}
 }
 
 @MainActor
 private final class FlashHostView: UIView {
-    private var isActive = false
-    private weak var brightenedScreen: UIScreen?
-    private var previousBrightness: CGFloat?
+	private var isActive = false
+	private weak var brightenedScreen: UIScreen?
+	private var previousBrightness: CGFloat?
 
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        applyState()
-    }
+	override func didMoveToWindow() {
+		super.didMoveToWindow()
+		applyState()
+	}
 
-    func setActive(_ isActive: Bool) {
-        self.isActive = isActive
-        applyState()
-    }
+	func setActive(_ isActive: Bool) {
+		self.isActive = isActive
+		applyState()
+	}
 
-    func restoreBrightness() {
-        guard let screen = brightenedScreen, let previousBrightness else { return }
-        screen.brightness = previousBrightness
-        brightenedScreen = nil
-        self.previousBrightness = nil
-    }
+	func restoreBrightness() {
+		guard let screen = brightenedScreen, let previousBrightness else { return }
+		screen.brightness = previousBrightness
+		brightenedScreen = nil
+		self.previousBrightness = nil
+	}
 
-    private func applyState() {
-        if isActive {
-            guard let screen = window?.screen else { return }
-            if brightenedScreen !== screen {
-                restoreBrightness()
-                brightenedScreen = screen
-                previousBrightness = screen.brightness
-            }
-            screen.brightness = 1.0
-        } else {
-            restoreBrightness()
-        }
-    }
+	private func applyState() {
+		if isActive {
+			guard let screen = window?.screen else { return }
+			if brightenedScreen !== screen {
+				restoreBrightness()
+				brightenedScreen = screen
+				previousBrightness = screen.brightness
+			}
+			screen.brightness = 1.0
+		} else {
+			restoreBrightness()
+		}
+	}
 }
 
 #elseif os(macOS)
@@ -158,23 +166,23 @@ private final class FlashHostView: UIView {
 // macOS has no equivalent of UIScreen.brightness. Use the same SwiftUI
 // illumination overlay, without attempting to modify display brightness.
 public extension View {
-    func frontCameraFlash(_ flash: FrontCameraFlash) -> some View {
-        overlay {
-            if flash.isActive {
-                Color.white
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-            }
-        }
-    }
+	func frontCameraFlash(_ flash: FrontCameraFlash) -> some View {
+		overlay {
+			if flash.isActive {
+				Color.white
+					.ignoresSafeArea()
+					.allowsHitTesting(false)
+			}
+		}
+	}
 }
 
 #else
 
 public extension View {
-    func frontCameraFlash(_ flash: FrontCameraFlash) -> some View {
-        self
-    }
+	func frontCameraFlash(_ flash: FrontCameraFlash) -> some View {
+		self
+	}
 }
 
 #endif

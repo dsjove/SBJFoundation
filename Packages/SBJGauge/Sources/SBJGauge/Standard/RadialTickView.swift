@@ -24,7 +24,7 @@ extension Standard {
 			clockwise: Bool = true,
 			_ tick: TickSequence<Model.Value>,
 			radius: Double = 0.95,
-			 @ViewBuilder
+			@ViewBuilder
 			_ content: @escaping (TickNotch<Model.Value>) -> Content
 		) {
 			self.geom = geom

@@ -6,7 +6,7 @@
 /// when an SBJStructure consumer explicitly validates the model.
 @attached(peer)
 public macro SBJData(
-    min: Int? = nil,
-    max: Int? = nil,
-    modulo: Int? = nil
+	min: Int? = nil,
+	max: Int? = nil,
+	modulo: Int? = nil
 ) = #externalMacro(module: "SBJStructureMacros", type: "SBJDataMacro")

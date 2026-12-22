@@ -4,15 +4,15 @@ import UniformTypeIdentifiers
 /// Filename collision handling used by backups and other filesystem workflows.
 /// Returns the unmodified filename when available, then adds ` 1`, ` 2`, etc.
 extension URL {
-    public func uniqueNumberedDestination(in directory: URL,
+	public func uniqueNumberedDestination(in directory: URL,
                                    fileManager: FileManager = .default) -> URL {
-        var index = 0
-        while true {
-            let candidate = directory.appendingPathComponent(lastPathComponent.appendingNumber(index))
-            if !fileManager.fileExists(atPath: candidate.path) { return candidate }
-            index += 1
-        }
-    }
+		var index = 0
+		while true {
+			let candidate = directory.appendingPathComponent(lastPathComponent.appendingNumber(index))
+			if !fileManager.fileExists(atPath: candidate.path) { return candidate }
+			index += 1
+		}
+	}
 }
 
 public extension String {
@@ -89,24 +89,24 @@ public extension String {
 }
 
 public extension String {
-    /// Returns a non-colliding filename while preserving the original extension.
-    /// Comparison is case-insensitive to match normal user-visible file naming.
-    func uniqueFilename<S: Sequence>(existingNames: S) -> String where S.Element == String {
-        let existing = existingNames.map { $0.lowercased() }
-        guard existing.contains(lowercased()) else { return self }
+	/// Returns a non-colliding filename while preserving the original extension.
+	/// Comparison is case-insensitive to match normal user-visible file naming.
+	func uniqueFilename<S: Sequence>(existingNames: S) -> String where S.Element == String {
+		let existing = existingNames.map { $0.lowercased() }
+		guard existing.contains(lowercased()) else { return self }
 
-        let url = URL(fileURLWithPath: self)
-        let ext = url.pathExtension
-        let stem = url.deletingPathExtension().lastPathComponent
+		let url = URL(fileURLWithPath: self)
+		let ext = url.pathExtension
+		let stem = url.deletingPathExtension().lastPathComponent
 
-        var index = 2
-        while true {
-            let candidateStem = "\(stem) \(index)"
-            let candidate = ext.isEmpty ? candidateStem : "\(candidateStem).\(ext)"
-            if !existing.contains(candidate.lowercased()) {
-                return candidate
-            }
-            index += 1
-        }
-    }
+		var index = 2
+		while true {
+			let candidateStem = "\(stem) \(index)"
+			let candidate = ext.isEmpty ? candidateStem : "\(candidateStem).\(ext)"
+			if !existing.contains(candidate.lowercased()) {
+				return candidate
+			}
+			index += 1
+		}
+	}
 }

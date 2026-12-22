@@ -19,53 +19,53 @@ public typealias CameraPickerImage = NSImage
 /// UIKit and AppKit. For encoded capture data, prefer ``CameraView`` directly.
 @MainActor
 public struct CameraPickerView: View {
-    public typealias Completion = @MainActor (CameraPickerImage?) -> Void
+	public typealias Completion = @MainActor (CameraPickerImage?) -> Void
 
-    public static var isAvailable: Bool { CameraView.isAvailable }
+	public static var isAvailable: Bool { CameraView.isAvailable }
 
-    private let allowsEditing: Bool
-    private let remembersCameraDevice: Bool
-    private let completion: Completion
+	private let allowsEditing: Bool
+	private let remembersCameraDevice: Bool
+	private let completion: Completion
 
-    @Environment(\.dismiss) private var dismiss
+	@Environment(\.dismiss) private var dismiss
 
-    public init(
-        image: Binding<CameraPickerImage?>,
-        allowsEditing: Bool = false,
-        remembersCameraDevice: Bool = true
-    ) {
-        self.allowsEditing = allowsEditing
-        self.remembersCameraDevice = remembersCameraDevice
-        self.completion = { capturedImage in
-            guard let capturedImage else { return }
-            image.wrappedValue = capturedImage
-        }
-    }
+	public init(
+		image: Binding<CameraPickerImage?>,
+		allowsEditing: Bool = false,
+		remembersCameraDevice: Bool = true
+	) {
+		self.allowsEditing = allowsEditing
+		self.remembersCameraDevice = remembersCameraDevice
+		self.completion = { capturedImage in
+			guard let capturedImage else { return }
+			image.wrappedValue = capturedImage
+		}
+	}
 
-    public init(
-        allowsEditing: Bool = false,
-        remembersCameraDevice: Bool = true,
-        completion: @escaping Completion
-    ) {
-        self.allowsEditing = allowsEditing
-        self.remembersCameraDevice = remembersCameraDevice
-        self.completion = completion
-    }
+	public init(
+		allowsEditing: Bool = false,
+		remembersCameraDevice: Bool = true,
+		completion: @escaping Completion
+	) {
+		self.allowsEditing = allowsEditing
+		self.remembersCameraDevice = remembersCameraDevice
+		self.completion = completion
+	}
 
-    public var body: some View {
-        CameraView(
-            allowsEditing: allowsEditing,
-            remembersCameraDevice: remembersCameraDevice
-        ) { attachment in
-            finish(attachment)
-        }
-        .ignoresSafeArea()
-    }
+	public var body: some View {
+		CameraView(
+			allowsEditing: allowsEditing,
+			remembersCameraDevice: remembersCameraDevice
+		) { attachment in
+			finish(attachment)
+		}
+		.ignoresSafeArea()
+	}
 
-    private func finish(_ attachment: CapturedAttachment?) {
-        let image = attachment.flatMap { CameraPickerImage(data: $0.blob) }
-        completion(image)
-        dismiss()
-    }
+	private func finish(_ attachment: CapturedAttachment?) {
+		let image = attachment.flatMap { CameraPickerImage(data: $0.blob) }
+		completion(image)
+		dismiss()
+	}
 }
 #endif

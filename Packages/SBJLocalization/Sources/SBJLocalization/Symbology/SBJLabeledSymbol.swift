@@ -15,31 +15,31 @@ import Foundation
 ///
 /// These semantic conventions are not enforceable by the Swift type system.
 public struct SBJLabeledSymbol: Hashable, Sendable {
-    /// Required semantic name of the action or label, including when text is hidden.
-    /// Supply meaningful, nonempty text; a nonempty value is a usage convention.
-    public let title: String
+	/// Required semantic name of the action or label, including when text is hidden.
+	/// Supply meaningful, nonempty text; a nonempty value is a usage convention.
+	public let title: String
 
-    /// Required image used to present the action or label; not a replacement for its title.
-    public let symbol: SBJSymbol
+	/// Required image used to present the action or label; not a replacement for its title.
+	public let symbol: SBJSymbol
 
-    /// Optional accessible-name override when `title` is insufficient or ambiguous.
-    /// Consumers normally use `accessibilityLabel ?? title` on the actual control.
-    public let accessibilityLabel: String?
+	/// Optional accessible-name override when `title` is insufficient or ambiguous.
+	/// Consumers normally use `accessibilityLabel ?? title` on the actual control.
+	public let accessibilityLabel: String?
 
-    /// Optional non-obvious interaction explanation, applied by the consuming control.
-    /// Do not repeat the title or announce the control's role (such as "button").
-    public let accessibilityHint: String?
+	/// Optional non-obvious interaction explanation, applied by the consuming control.
+	/// Do not repeat the title or announce the control's role (such as "button").
+	public let accessibilityHint: String?
 
-    /// Creates a UI definition; `title` is always required, including for icon-only controls.
-    public init(
-        symbol: SBJSymbol,
-        title: String,
-        accessibilityLabel: String? = nil,
-        accessibilityHint: String? = nil
-    ) {
-        self.symbol = symbol
-        self.title = title
-        self.accessibilityLabel = accessibilityLabel
-        self.accessibilityHint = accessibilityHint
-    }
+	/// Creates a UI definition; `title` is always required, including for icon-only controls.
+	public init(
+		symbol: SBJSymbol,
+		title: String,
+		accessibilityLabel: String? = nil,
+		accessibilityHint: String? = nil
+	) {
+		self.symbol = symbol
+		self.title = title
+		self.accessibilityLabel = accessibilityLabel
+		self.accessibilityHint = accessibilityHint
+	}
 }

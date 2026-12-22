@@ -8,10 +8,10 @@ import SBJStructure
 /// Rendering/editing of non-zero values is intentionally not implemented yet.
 @SBJStructure
 public struct PhotoSkew: Codable, Hashable, Sendable {
-    public var horizontalDegrees: Double
-    public var verticalDegrees: Double
-    public init(horizontalDegrees: Double = 0, verticalDegrees: Double = 0) { self.horizontalDegrees = horizontalDegrees; self.verticalDegrees = verticalDegrees }
-    public static let identity = Self()
-    @SBJExclude
-    public var isIdentity: Bool { self == .identity }
+	public var horizontalDegrees: Double
+	public var verticalDegrees: Double
+	public init(horizontalDegrees: Double = 0, verticalDegrees: Double = 0) { self.horizontalDegrees = horizontalDegrees; self.verticalDegrees = verticalDegrees }
+	public static let identity = Self()
+	@SBJExclude
+	public var isIdentity: Bool { self == .identity }
 }

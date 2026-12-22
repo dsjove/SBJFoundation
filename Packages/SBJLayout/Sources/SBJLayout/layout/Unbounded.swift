@@ -47,7 +47,11 @@ public extension CGSize {
 }
 
 public extension CGRect {
-	init(x: CGFloat, y: CGFloat, size: CGSize) {
+	init(
+		x: CGFloat,
+		y: CGFloat,
+		size: CGSize
+	) {
 		self.init(x: x, y: y, width: size.width, height: size.height)
 	}
 
@@ -55,7 +59,12 @@ public extension CGRect {
 		.init(origin: point, size: size)
 	}
 
-	func inset(left: CGFloat, top: CGFloat, right: CGFloat, bottom: CGFloat) -> CGRect {
+	func inset(
+		left: CGFloat,
+		top: CGFloat,
+		right: CGFloat,
+		bottom: CGFloat
+	) -> CGRect {
 		.init(
 			x: minX.isUnbounded ? minX : minX + left,
 			y: minY.isUnbounded ? minY : minY + top,

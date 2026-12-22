@@ -25,11 +25,20 @@ public struct JCSRect: Chrome {
 	}
 
 	/// Resolves serializable theme colors at the drawing boundary.
-	public init(fill: CodableColor, stroke: CodableColor, lineWidth: CGFloat = 1, radius: CGFloat = 0) {
+	public init(
+		fill: CodableColor,
+		stroke: CodableColor,
+		lineWidth: CGFloat = 1,
+		radius: CGFloat = 0
+	) {
 		self.init(fill: fill.sbjColor, stroke: stroke.sbjColor, lineWidth: lineWidth, radius: radius)
 	}
 
-	public func render(in allocated: CGRect, measured: CGSize, align: Alignment) {
+	public func render(
+		in allocated: CGRect,
+		measured: CGSize,
+		align: Alignment
+	) {
 		draw(in: allocated)
 	}
 

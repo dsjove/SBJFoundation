@@ -9,10 +9,10 @@ import SBJLocalization
 /// by a compiler-checked key path on the element. Use one uniqueness form at a time.
 @attached(peer)
 public macro SBJArray(
-    elementName: (AnyKeyPath & Sendable)? = nil,
-    minCount: Int? = nil,
-    maxCount: Int? = nil,
-    sorted: SBJSortDirection? = nil,
-    unique: Bool = false,
-    uniqueBy: AnyKeyPath? = nil
+	elementName: (AnyKeyPath & Sendable)? = nil,
+	minCount: Int? = nil,
+	maxCount: Int? = nil,
+	sorted: SBJSortDirection? = nil,
+	unique: Bool = false,
+	uniqueBy: AnyKeyPath? = nil
 ) = #externalMacro(module: "SBJStructureMacros", type: "SBJArrayMacro")

@@ -9,6 +9,6 @@ import Foundation
 /// Example: `@SBJURL(allowed: [.file]) var source: URL`
 @attached(peer)
 public macro SBJURL(allowed: Set<SBJURLKind>) = #externalMacro(
-    module: "SBJStructureMacros",
-    type: "SBJURLMacro"
+	module: "SBJStructureMacros",
+	type: "SBJURLMacro"
 )

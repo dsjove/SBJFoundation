@@ -7,7 +7,7 @@
 /// `elementName` selects the semantic name of a set element.
 @attached(peer)
 public macro SBJSet(
-    elementName: (AnyKeyPath & Sendable)? = nil,
-    minCount: Int? = nil,
-    maxCount: Int? = nil
+	elementName: (AnyKeyPath & Sendable)? = nil,
+	minCount: Int? = nil,
+	maxCount: Int? = nil
 ) = #externalMacro(module: "SBJStructureMacros", type: "SBJSetMacro")

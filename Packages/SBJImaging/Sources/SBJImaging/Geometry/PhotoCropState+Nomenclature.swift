@@ -5,10 +5,10 @@ import SBJStructure
 extension PhotoCropState: SBJTextPresentable {
 	@SBJExclude
 	public var presentedValue: String {
-        if option == .free { return "Free crop, aspect ratio \(freeAspectRatio)" }
-        if option == .original && swapsDimensions { return "Original crop, dimensions swapped" }
-        return "\(option.title(swappingDimensions: swapsDimensions)) crop"
-    }
+		if option == .free { return "Free crop, aspect ratio \(freeAspectRatio)" }
+		if option == .original && swapsDimensions { return "Original crop, dimensions swapped" }
+		return "\(option.title(swappingDimensions: swapsDimensions)) crop"
+	}
 	public static let optionNomenclature = SBJNomenclature(
 		title: "Crop",
 		summary: "Active crop mode.",

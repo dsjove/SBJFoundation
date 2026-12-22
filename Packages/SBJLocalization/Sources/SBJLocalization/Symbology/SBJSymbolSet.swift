@@ -4,11 +4,11 @@ import Foundation
 /// Conforming types define their symbols once, for both Swift UI and Help.
 @dynamicMemberLookup
 public protocol SBJSymbolSet {
-    static var all: [String: SBJSymbol] { get }
+	static var all: [String: SBJSymbol] { get }
 }
 
 public extension SBJSymbolSet {
-    static subscript(dynamicMember name: String) -> SBJSymbol {
-        all[name] ?? SBJSymbol.system("exclamationmark.questionmark")
-    }
+	static subscript(dynamicMember name: String) -> SBJSymbol {
+		all[name] ?? SBJSymbol.system("exclamationmark.questionmark")
+	}
 }

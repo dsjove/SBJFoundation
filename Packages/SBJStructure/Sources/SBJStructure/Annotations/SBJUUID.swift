@@ -4,6 +4,6 @@
 /// editing. Use this annotation only when the all-zero UUID is not valid.
 @attached(peer)
 public macro SBJUUID(nonzero: Bool = true) = #externalMacro(
-    module: "SBJStructureMacros",
-    type: "SBJUUIDMacro"
+	module: "SBJStructureMacros",
+	type: "SBJUUIDMacro"
 )

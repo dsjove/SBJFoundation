@@ -7,6 +7,6 @@ import Foundation
 /// the generic editor does not restrict the values a user can enter.
 @attached(peer)
 public macro SBJDate(range: ClosedRange<Date>) = #externalMacro(
-    module: "SBJStructureMacros",
-    type: "SBJDateMacro"
+	module: "SBJStructureMacros",
+	type: "SBJDateMacro"
 )

@@ -4,10 +4,10 @@ import Foundation
 /// This annotation changes no structural or validation semantics.
 @attached(peer)
 public macro SBJUnitValuePresentation(_ mode: SBJUnitValuePresentationMode = .fixedUnit) = #externalMacro(
-    module: "SBJStructureMacros", type: "SBJUnitValuePresentationMacro"
+	module: "SBJStructureMacros", type: "SBJUnitValuePresentationMacro"
 )
 
 public enum SBJUnitValuePresentationMode: String, Codable, Sendable, Hashable {
-    case fixedUnit
-    case editable
+	case fixedUnit
+	case editable
 }

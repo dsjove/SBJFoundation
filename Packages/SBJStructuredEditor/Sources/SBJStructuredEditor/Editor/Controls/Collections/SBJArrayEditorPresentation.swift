@@ -4,12 +4,12 @@ import SBJUIVocabulary
 import Foundation
 
 enum SBJArrayEditorPresentation {
-    static func itemNumber(for underlyingIndex: Int) -> Int {
-        underlyingIndex + 1
-    }
+	static func itemNumber(for underlyingIndex: Int) -> Int {
+		underlyingIndex + 1
+	}
 
-    static func isDisplayingFilteredSubset(criteria: SBJStructuralSearchCriteria) -> Bool {
-        !criteria.isEmpty
-    }
+	static func isDisplayingFilteredSubset(criteria: SBJStructuralSearchCriteria) -> Bool {
+		!criteria.isEmpty
+	}
 }
 #endif

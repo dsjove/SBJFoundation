@@ -9,37 +9,37 @@ import Foundation
 @SBJStructure(atomic: true)
 public struct MixedUnitValue<U: UnitType>: Codable, Equatable, Hashable, Sendable {
 	public typealias Unit = U
-    public var major: UnitValue<Unit>
-    public var minor: UnitValue<Unit>
+	public var major: UnitValue<Unit>
+	public var minor: UnitValue<Unit>
 
-    @SBJDesignatedInit
-    public init(major: UnitValue<Unit>, minor: UnitValue<Unit>) {
-        self.major = major
-        self.minor = minor
-    }
+	@SBJDesignatedInit
+	public init(major: UnitValue<Unit>, minor: UnitValue<Unit>) {
+		self.major = major
+		self.minor = minor
+	}
 
-    public init(_ value: Double = 0, unit: Unit) {
-        self.major = .init(value, unit: unit)
-        self.minor = .init(0, unit: unit)
-    }
+	public init(_ value: Double = 0, unit: Unit) {
+		self.major = .init(value, unit: unit)
+		self.minor = .init(0, unit: unit)
+	}
 
-    /// Total physical measurement expressed in the requested unit.
-    public func converted(to unit: Unit) -> UnitValue<Unit> {
-        UnitValue(
-            major.unit.convert(major.value, to: unit)
-                + minor.unit.convert(minor.value, to: unit),
-            unit: unit
-        )
-    }
+	/// Total physical measurement expressed in the requested unit.
+	public func converted(to unit: Unit) -> UnitValue<Unit> {
+		UnitValue(
+			major.unit.convert(major.value, to: unit)
+				+ minor.unit.convert(minor.value, to: unit),
+			unit: unit
+		)
+	}
 
-    public var hasContent: Bool { major.hasContent || minor.hasContent }
+	public var hasContent: Bool { major.hasContent || minor.hasContent }
 
-    public func invariant(at keyPath: SBJValidationKeyPath) throws {
-        try _invariant(at: keyPath)
-        try SBJInvariantCheck.require(
-            major.value.isFinite && minor.value.isFinite,
-            at: keyPath,
-            "mixed measurement components must be finite"
-        )
-    }
+	public func invariant(at keyPath: SBJValidationKeyPath) throws {
+		try _invariant(at: keyPath)
+		try SBJInvariantCheck.require(
+			major.value.isFinite && minor.value.isFinite,
+			at: keyPath,
+			"mixed measurement components must be finite"
+		)
+	}
 }

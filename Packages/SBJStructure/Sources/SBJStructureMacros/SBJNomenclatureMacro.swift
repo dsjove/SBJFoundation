@@ -7,10 +7,10 @@ import SwiftSyntaxMacros
 /// The generated extension lookup falls back to the primary type's `_nomenclature(for:)`.
 public struct SBJNomenclatureMacro: MemberMacro {
     public static func expansion(
-        of node: AttributeSyntax,
-        providingMembersOf declaration: some DeclGroupSyntax,
-        conformingTo protocols: [TypeSyntax],
-        in context: some MacroExpansionContext
+    	of node: AttributeSyntax,
+    	providingMembersOf declaration: some DeclGroupSyntax,
+    	conformingTo protocols: [TypeSyntax],
+    	in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         guard let extensionDecl = declaration.as(ExtensionDeclSyntax.self) else {
             throw Error.onlyExtensions

@@ -688,7 +688,11 @@ public final class StablePDFHostView: UIView {
 		}
 	}
 
-	private func restore(anchor: PDFViewportState.Anchor, on page: PDFPage, in pdfView: PDFView) {
+	private func restore(
+		anchor: PDFViewportState.Anchor,
+		on page: PDFPage,
+		in pdfView: PDFView
+	) {
 		let pageBounds = page.bounds(for: pdfView.displayBox)
 		let pagePoint = CGPoint(
 			x: pageBounds.minX + anchor.normalizedPoint.x * pageBounds.width,

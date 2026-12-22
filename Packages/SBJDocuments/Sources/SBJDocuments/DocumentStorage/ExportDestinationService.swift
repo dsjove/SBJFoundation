@@ -94,7 +94,11 @@ public struct ExportDestinationService: @unchecked Sendable {
 		}
 	}
 
-	private func copy(_ source: URL, to destination: URL, replacingExisting: Bool) throws {
+	private func copy(
+		_ source: URL,
+		to destination: URL,
+		replacingExisting: Bool
+	) throws {
 		let coordinator = NSFileCoordinator(filePresenter: nil)
 		var coordinationError: NSError?
 		var copyError: Error?

@@ -4,35 +4,35 @@ import Foundation
 import SwiftUI
 
 struct SBJArrayEditor<Element>: View {
-    let label: String
-    @Binding var value: [Element]
-    let originalValue: [Element]?
-    let registry: SBJEditorRegistry
-    let textStyle: SBJStringStyle?
-    var constraints: SBJConstraintProjection = .init()
-    let integerRange: ClosedRange<Int>?
-    let numberRange: ClosedRange<Double>?
-    let insertable: Bool
-    let reorderable: Bool
-    let itemTitleKey: AnyKeyPath?
-    let identityKeyPath: AnyKeyPath?
-    let itemActions: SBJEditorItemActions?
-    let optionalControl: AnyView?
-    let focusRequest: SBJEditorFocusRequest?
-    let context: SBJEditTraversalContext
-    @Environment(SBJEditorPresentationModel.self) private var presentationModel
+	let label: String
+	@Binding var value: [Element]
+	let originalValue: [Element]?
+	let registry: SBJEditorRegistry
+	let textStyle: SBJStringStyle?
+	var constraints: SBJConstraintProjection = .init()
+	let integerRange: ClosedRange<Int>?
+	let numberRange: ClosedRange<Double>?
+	let insertable: Bool
+	let reorderable: Bool
+	let itemTitleKey: AnyKeyPath?
+	let identityKeyPath: AnyKeyPath?
+	let itemActions: SBJEditorItemActions?
+	let optionalControl: AnyView?
+	let focusRequest: SBJEditorFocusRequest?
+	let context: SBJEditTraversalContext
+	@Environment(SBJEditorPresentationModel.self) private var presentationModel
 
-    private var disclosureBinding: Binding<Bool> {
-        presentationModel.disclosureBinding(for: context)
-    }
+	private var disclosureBinding: Binding<Bool> {
+		presentationModel.disclosureBinding(for: context)
+	}
 
-    var body: some View {
-        let canAdd = registry.createArrayElement(Element.self, existing: value, constraints: constraints.collectionElement) != nil
-        return VStack(alignment: .leading, spacing: 6) {
-            SBJEditorDisclosureHeader(
-                "\(label) (\(value.count))",
-                context: context,
-                isExpanded: disclosureBinding,
+	var body: some View {
+		let canAdd = registry.createArrayElement(Element.self, existing: value, constraints: constraints.collectionElement) != nil
+		return VStack(alignment: .leading, spacing: 6) {
+			SBJEditorDisclosureHeader(
+				"\(label) (\(value.count))",
+				context: context,
+				isExpanded: disclosureBinding,
 				leadingActions: AnyView(
 					HStack(spacing: 6) {
 						SBJAddButton(
@@ -47,15 +47,15 @@ struct SBJArrayEditor<Element>: View {
 						.disabled(!canAdd || !insertable)
 					}
 				), optionalControl: optionalControl,
-                trailingActions: AnyView(
-                    HStack(spacing: 6) {
-                        if let itemActions {
-                            itemActions.trailingView
-                        }
-                    }
-                )
-            )
-        }
-    }
+				trailingActions: AnyView(
+					HStack(spacing: 6) {
+						if let itemActions {
+							itemActions.trailingView
+						}
+					}
+				)
+			)
+		}
+	}
 }
 #endif

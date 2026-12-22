@@ -6,7 +6,12 @@ public struct CodableColor: Codable, Equatable, Comparable, CustomDebugStringCon
 	public var blue: Double
 	public var opacity: Double
 
-	public init(_ red: Double, _ green: Double, _ blue: Double, _ opacity: Double = 1.0) {
+	public init(
+		_ red: Double,
+		_ green: Double,
+		_ blue: Double,
+		_ opacity: Double = 1.0
+	) {
 		self.red = red
 		self.green = green
 		self.blue = blue

@@ -9,54 +9,54 @@ import SBJFileResources
 /// instead of mirroring every resource-storage constructor.
 @MainActor
 public struct SBJHelpLink: View {
-    public let asset: SBJBundledContentReference
-    public let auto: Bool
-    public let substitutions: [String: String]
-    public let configuration: SBJHelpConfiguration
-    public let showAbout: Bool
-    public let presenter: SBJAnyHelpContentPresenter?
+	public let asset: SBJBundledContentReference
+	public let auto: Bool
+	public let substitutions: [String: String]
+	public let configuration: SBJHelpConfiguration
+	public let showAbout: Bool
+	public let presenter: SBJAnyHelpContentPresenter?
 
-    public init(
-        asset: SBJBundledContentReference,
-        auto: Bool = true,
-        substitutions: [String: String] = [:],
-        configuration: SBJHelpConfiguration = .standard,
-        showAbout: Bool = true,
-        presenter: SBJAnyHelpContentPresenter? = nil
-    ) {
-        self.asset = asset
-        self.auto = auto
-        self.substitutions = substitutions
-        self.configuration = configuration
-        self.showAbout = showAbout
-        self.presenter = presenter
-    }
+	public init(
+		asset: SBJBundledContentReference,
+		auto: Bool = true,
+		substitutions: [String: String] = [:],
+		configuration: SBJHelpConfiguration = .standard,
+		showAbout: Bool = true,
+		presenter: SBJAnyHelpContentPresenter? = nil
+	) {
+		self.asset = asset
+		self.auto = auto
+		self.substitutions = substitutions
+		self.configuration = configuration
+		self.showAbout = showAbout
+		self.presenter = presenter
+	}
 
-    public var body: some View {
-        SBJHelpTrigger(
-            asset: asset,
-            auto: auto,
-            substitutions: substitutions,
-            configuration: configuration,
-            showAbout: showAbout,
-            presenter: presenter
-        ) { action in
-            nativeOrFallbackHelpLink(action: action)
-        }
-    }
+	public var body: some View {
+		SBJHelpTrigger(
+			asset: asset,
+			auto: auto,
+			substitutions: substitutions,
+			configuration: configuration,
+			showAbout: showAbout,
+			presenter: presenter
+		) { action in
+			nativeOrFallbackHelpLink(action: action)
+		}
+	}
 
-    @ViewBuilder
-    private func nativeOrFallbackHelpLink(action: @escaping () -> Void) -> some View {
-        #if os(macOS) && !targetEnvironment(macCatalyst)
-        HelpLink(action: action)
-        #else
-        Button(action: action) {
-            Label(SBJHelpNomenclature.helpUiHelp)
-                .labelStyle(.iconOnly)
-        }
-        .accessibility(SBJHelpNomenclature.helpUiHelp.accessibility)
-        #endif
-    }
+	@ViewBuilder
+	private func nativeOrFallbackHelpLink(action: @escaping () -> Void) -> some View {
+		#if os(macOS) && !targetEnvironment(macCatalyst)
+		HelpLink(action: action)
+		#else
+		Button(action: action) {
+			Label(SBJHelpNomenclature.helpUiHelp)
+				.labelStyle(.iconOnly)
+		}
+		.accessibility(SBJHelpNomenclature.helpUiHelp.accessibility)
+		#endif
+	}
 }
 #endif
 
@@ -77,45 +77,45 @@ public struct SBJHelpLink: View {
 /// custom presenters remain owned by `SBJHelpTrigger`/`SBJHelpSheet`.
 @MainActor
 public struct SBJHelpButton: View {
-    public let asset: SBJBundledContentReference
-    public let auto: Bool
-    public let substitutions: [String: String]
-    public let configuration: SBJHelpConfiguration
-    public let showAbout: Bool
-    public let presenter: SBJAnyHelpContentPresenter?
+	public let asset: SBJBundledContentReference
+	public let auto: Bool
+	public let substitutions: [String: String]
+	public let configuration: SBJHelpConfiguration
+	public let showAbout: Bool
+	public let presenter: SBJAnyHelpContentPresenter?
 
-    public init(
-        asset: SBJBundledContentReference,
-        auto: Bool = false,
-        substitutions: [String: String] = [:],
-        configuration: SBJHelpConfiguration = .standard,
-        showAbout: Bool = true,
-        presenter: SBJAnyHelpContentPresenter? = nil
-    ) {
-        self.asset = asset
-        self.auto = auto
-        self.substitutions = substitutions
-        self.configuration = configuration
-        self.showAbout = showAbout
-        self.presenter = presenter
-    }
+	public init(
+		asset: SBJBundledContentReference,
+		auto: Bool = false,
+		substitutions: [String: String] = [:],
+		configuration: SBJHelpConfiguration = .standard,
+		showAbout: Bool = true,
+		presenter: SBJAnyHelpContentPresenter? = nil
+	) {
+		self.asset = asset
+		self.auto = auto
+		self.substitutions = substitutions
+		self.configuration = configuration
+		self.showAbout = showAbout
+		self.presenter = presenter
+	}
 
-    public var body: some View {
-        SBJHelpTrigger(
-            asset: asset,
-            auto: auto,
-            substitutions: substitutions,
-            configuration: configuration,
-            showAbout: showAbout,
-            presenter: presenter
-        ) { action in
-            Button(action: action) {
-                Label(SBJHelpNomenclature.helpUiHelp)
-                    .labelStyle(.iconOnly)
-            }
-            .accessibility(SBJHelpNomenclature.helpUiHelp.accessibility)
-        }
-    }
+	public var body: some View {
+		SBJHelpTrigger(
+			asset: asset,
+			auto: auto,
+			substitutions: substitutions,
+			configuration: configuration,
+			showAbout: showAbout,
+			presenter: presenter
+		) { action in
+			Button(action: action) {
+				Label(SBJHelpNomenclature.helpUiHelp)
+					.labelStyle(.iconOnly)
+			}
+			.accessibility(SBJHelpNomenclature.helpUiHelp.accessibility)
+		}
+	}
 }
 
 

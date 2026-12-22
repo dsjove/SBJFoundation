@@ -6,7 +6,7 @@ import SBJLocalization
 public protocol SBJAtomicStructuralValue: SBJTextPresentable {}
 
 public extension SBJStructuralType {
-    static func isAtomic(_ type: Any.Type) -> Bool {
-        type is any SBJAtomicStructuralValue.Type
-    }
+	static func isAtomic(_ type: Any.Type) -> Bool {
+		type is any SBJAtomicStructuralValue.Type
+	}
 }

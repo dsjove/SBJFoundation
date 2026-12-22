@@ -14,13 +14,21 @@ public struct PackageCatalogIssue: Identifiable, Equatable, Sendable {
 	public var packageName: String { packageURL.lastPathComponent }
 	public var userFacingName: String { displayName ?? packageName }
 
-	init(packageURL: URL, displayName: String? = nil, error: Error) {
+	init(
+		packageURL: URL,
+		displayName: String? = nil,
+		error: Error
+	) {
 		self.packageURL = packageURL
 		self.displayName = displayName
 		self.errorDescription = error.localizedDescription
 	}
 
-	init(packageURL: URL, displayName: String? = nil, errorDescription: String) {
+	init(
+		packageURL: URL,
+		displayName: String? = nil,
+		errorDescription: String
+	) {
 		self.packageURL = packageURL
 		self.displayName = displayName
 		self.errorDescription = errorDescription

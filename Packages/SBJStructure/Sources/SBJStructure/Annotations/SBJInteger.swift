@@ -6,14 +6,14 @@
 /// continues to allow out-of-range values so they can be inspected and repaired.
 @attached(peer)
 public macro SBJInteger(range: ClosedRange<Int>) = #externalMacro(
-    module: "SBJStructureMacros",
-    type: "SBJIntegerMacro"
+	module: "SBJStructureMacros",
+	type: "SBJIntegerMacro"
 )
 
 @attached(peer)
 public macro SBJInteger(min: Int) = #externalMacro(
-    module: "SBJStructureMacros",
-    type: "SBJIntegerMacro"
+	module: "SBJStructureMacros",
+	type: "SBJIntegerMacro"
 )
 
 /// Constrains only the inclusive upper bound.

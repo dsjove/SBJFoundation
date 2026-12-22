@@ -1,6 +1,6 @@
 /// Provider-independent role and authority. Keep disconnected sessions honest.
 struct SBJFoundationalInstructions {
-    let capabilities: SBJAIInstructions.Capabilities
+	let capabilities: SBJAIInstructions.Capabilities
 	let enablesNaturalConversation: Bool
 
 	var text: String {

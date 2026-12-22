@@ -6,6 +6,6 @@ import SBJStructure
 
 @SBJStructure
 public enum PhotoMirrorAxis: String, Codable, Equatable, Sendable, Hashable {
-    case horizontal
-    case vertical
+	case horizontal
+	case vertical
 }

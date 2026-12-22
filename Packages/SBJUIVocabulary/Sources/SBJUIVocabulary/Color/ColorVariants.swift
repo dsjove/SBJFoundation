@@ -15,36 +15,36 @@ import AppKit
 /// This is not itself localization policy. Concrete colors may later participate
 /// as candidates in localization/presentation-resource resolution.
 public enum ColorVariants {
-    case parts(Double, Double, Double, Double = 1.0)
-    case swiftUI(Color)
-    case asset(String)
+	case parts(Double, Double, Double, Double = 1.0)
+	case swiftUI(Color)
+	case asset(String)
 #if canImport(UIKit)
-    case uiKit(UIColor)
+	case uiKit(UIColor)
 #elseif canImport(AppKit)
-    case appKit(NSColor)
+	case appKit(NSColor)
 #endif
 }
 
 public extension CodableColor {
-    init(color: ColorVariants) {
-        switch color {
-        case let .parts(red, green, blue, opacity):
-            self.init(red, green, blue, opacity)
-        case let .swiftUI(color):
-            self.init(color: color.resolve(in: .init()))
-        case let .asset(name):
-            self.init(color: Color(name).resolve(in: .init()))
+	init(color: ColorVariants) {
+		switch color {
+		case let .parts(red, green, blue, opacity):
+			self.init(red, green, blue, opacity)
+		case let .swiftUI(color):
+			self.init(color: color.resolve(in: .init()))
+		case let .asset(name):
+			self.init(color: Color(name).resolve(in: .init()))
 #if canImport(UIKit)
-        case let .uiKit(color):
-            self.init(color: color)
+		case let .uiKit(color):
+			self.init(color: color)
 #elseif canImport(AppKit)
-        case let .appKit(color):
-            self.init(color: color)
+		case let .appKit(color):
+			self.init(color: color)
 #endif
-        }
-    }
+		}
+	}
 
-    init(color: Color) {
-        self.init(color: color.resolve(in: .init()))
-    }
+	init(color: Color) {
+		self.init(color: color.resolve(in: .init()))
+	}
 }

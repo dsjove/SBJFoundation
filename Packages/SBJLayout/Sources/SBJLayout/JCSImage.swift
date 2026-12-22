@@ -35,16 +35,20 @@ public struct JCSImage: Renderable {
 		measure(bounds: bounds)
 	}
 
-	public func render(in allocated: CGRect, measured: CGSize, align: Alignment) {
+	public func render(
+		in allocated: CGRect,
+		measured: CGSize,
+		align: Alignment
+	) {
 		if let image = image {
 			let sized = aspect.apply(size: image.size, in: allocated.size)
 			let placed = align.apply(size: sized, in: allocated)
 			#if canImport(AppKit) && !canImport(UIKit)
-            let ctx = NSGraphicsContext.current?.cgContext
+			let ctx = NSGraphicsContext.current?.cgContext
 #else
-            let ctx = UIGraphicsGetCurrentContext()
+			let ctx = UIGraphicsGetCurrentContext()
 #endif
-            if let ctx {
+			if let ctx {
 				ctx.saveGState()
 				defer { ctx.restoreGState() }
 				if cornerRadius > 0 {

@@ -7,11 +7,11 @@
 /// `elementName` selects the semantic name of a dictionary value.
 @attached(peer)
 public macro SBJDictionary(
-    elementName: (AnyKeyPath & Sendable)? = nil,
-    minCount: Int? = nil,
-    maxCount: Int? = nil,
-    key: [any SBJDictionaryMemberRule] = [],
-    value: [any SBJDictionaryMemberRule] = []
+	elementName: (AnyKeyPath & Sendable)? = nil,
+	minCount: Int? = nil,
+	maxCount: Int? = nil,
+	key: [any SBJDictionaryMemberRule] = [],
+	value: [any SBJDictionaryMemberRule] = []
 ) = #externalMacro(module: "SBJStructureMacros", type: "SBJDictionaryMacro")
 
 /// Supplies a typed key generator for editor insertion. The generator receives the
@@ -19,10 +19,10 @@ public macro SBJDictionary(
 /// Specify closure parameter types (or pass a typed function) for generic inference.
 @attached(peer)
 public macro SBJDictionary<Key: Hashable, Value>(
-    elementName: (AnyKeyPath & Sendable)? = nil,
-    minCount: Int? = nil,
-    maxCount: Int? = nil,
-    key: [any SBJDictionaryMemberRule] = [],
-    value: [any SBJDictionaryMemberRule] = [],
-    keyGenerator: @escaping ([Key: Value], Value) -> Key?
+	elementName: (AnyKeyPath & Sendable)? = nil,
+	minCount: Int? = nil,
+	maxCount: Int? = nil,
+	key: [any SBJDictionaryMemberRule] = [],
+	value: [any SBJDictionaryMemberRule] = [],
+	keyGenerator: @escaping ([Key: Value], Value) -> Key?
 ) = #externalMacro(module: "SBJStructureMacros", type: "SBJDictionaryMacro")

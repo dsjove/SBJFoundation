@@ -7,7 +7,7 @@ import Foundation
 /// belongs to presentation policy rather than to the measurement system itself.
 @SBJStructure
 public enum MeasurementSystem: String, Codable, Equatable, Sendable, CaseIterable, Hashable {
-    case metric
-    case imperial
-    case universal
+	case metric
+	case imperial
+	case universal
 }

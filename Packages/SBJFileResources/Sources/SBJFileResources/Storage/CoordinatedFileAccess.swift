@@ -9,7 +9,11 @@ public struct CoordinatedFileAccess: @unchecked Sendable {
 		self.fileManager = fileManager
 	}
 
-	public func read<T>(at url: URL, options: NSFileCoordinator.ReadingOptions = [], _ accessor: (URL) throws -> T) throws -> T {
+	public func read<T>(
+		at url: URL,
+		options: NSFileCoordinator.ReadingOptions = [],
+		_ accessor: (URL) throws -> T
+	) throws -> T {
 		var coordinationError: NSError?
 		var result: Result<T, Error>?
 		NSFileCoordinator().coordinate(readingItemAt: url, options: options, error: &coordinationError) { coordinatedURL in

@@ -167,7 +167,11 @@ public struct JCSText: Renderable {
 		return measured
 	}
 
-	private func measure(bounds: CGSize, str: NSAttributedString, lines: ClosedRange<Int>?) -> CGSize {
+	private func measure(
+		bounds: CGSize,
+		str: NSAttributedString,
+		lines: ClosedRange<Int>?
+	) -> CGSize {
 		var measured = rawMeasure(bounds: bounds, str: str, lines: lines)
 
 		if bounds.width != .unbounded {
@@ -176,7 +180,11 @@ public struct JCSText: Renderable {
 		return measured
 	}
 
-	private func minimumCharacterMeasure(bounds: CGSize, str: NSAttributedString, lines: ClosedRange<Int>?) -> CGSize {
+	private func minimumCharacterMeasure(
+		bounds: CGSize,
+		str: NSAttributedString,
+		lines: ClosedRange<Int>?
+	) -> CGSize {
 		// minChars is an explicit adaptive horizontal reserve. Unlike ordinary
 		// wrapping content, the synthetic characters are not allowed to collapse
 		// to the minimum wrapping probe. Measure their natural width, then respect
@@ -193,7 +201,11 @@ public struct JCSText: Renderable {
 		return measured
 	}
 
-	private func minimumMeasure(bounds: CGSize, str: NSAttributedString, lines: ClosedRange<Int>?) -> CGSize {
+	private func minimumMeasure(
+		bounds: CGSize,
+		str: NSAttributedString,
+		lines: ClosedRange<Int>?
+	) -> CGSize {
 		let naturalMinimumWidth: CGFloat
 		switch lineBreakMode {
 		case .byWordWrapping:
@@ -258,7 +270,11 @@ public struct JCSText: Renderable {
 		return widest
 	}
 
-	private func rawMeasure(bounds: CGSize, str: NSAttributedString, lines: ClosedRange<Int>?) -> CGSize {
+	private func rawMeasure(
+		bounds: CGSize,
+		str: NSAttributedString,
+		lines: ClosedRange<Int>?
+	) -> CGSize {
 		var measured = str.boundingRect(
 			with: bounds,
 			options: [.usesLineFragmentOrigin, .usesFontLeading],
@@ -278,7 +294,11 @@ public struct JCSText: Renderable {
 		return measured
 	}
 
-	public func render(in allocated: CGRect, measured: CGSize, align: Alignment) {
+	public func render(
+		in allocated: CGRect,
+		measured: CGSize,
+		align: Alignment
+	) {
 		guard let content else { return }
 		let renderedContent = NSMutableAttributedString(attributedString: content)
 		var r = allocated

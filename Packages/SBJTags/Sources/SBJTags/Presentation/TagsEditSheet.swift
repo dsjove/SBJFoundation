@@ -14,28 +14,28 @@ public enum SBJTagSymbology: SBJSymbolSet {
 
 /// Shared vocabulary for tag management and tag-filter actions.
 public enum SBJTagNomenclature: SBJNomenclatureSet {
-    public static let all: [String: SBJNomenclature] = [
-        "tags.add-tag": .init(title: "Add Tag", details: "Creates a new tag.", symbol: SBJSymbology.add),
-        "tags.edit-tags": .init(title: "Edit Tags", details: "Opens the tag editor.", symbol: SBJTagSymbology.tags),
-        "tags.filter-start-all": .init(title: "Begin with all", details: "Begin filtering with every item included before applying rules."),
-        "tags.filter-start": .init(title: "Starting Set", summary: "Choose whether to begin with all tags", details: "Begin with all includes every item before rules are applied; excluding the starting set begins with no items."),
-        "tags.filter-has-tag": .init(title: "Has Tag", details: "Matches items with at least one tag.", symbol: SBJSymbology.checked),
-        "tags.filter-clear": .init(title: "Clear Rules", summary: "Remove all rules while retaining the starting set", details: "Removes all tag filter rules without changing the starting set."),
-        "tags.filter-rule": .init(title: "Tag Rule", summary: "Select the tag or condition for this rule", details: "Select a specific tag or a condition that matches items with any tag."),
-        "tags.apply-tag": .init(title: "Apply Tag", details: "Applies this tag to the current item.", symbol: SBJSymbology.checked),
-        "tags.set-primary": .init(title: "Set Primary Tag", details: "Sets this tag as the current item's primary tag.", symbol: SBJTagSymbology.notPrimaryTag),
-        "tags.primary-marker": .init(title: "Primary Tag", details: "Identifies the item's primary tag.", symbol: SBJTagSymbology.primaryTag),
-        "tags.add-filter-rule": .init(title: "Add Filter Rule", details: "Adds a rule for a selected tag or for any assigned tag. Choose Include or Exclude to determine what a matching rule does.", symbol: SBJSymbology.add),
-        "tags.remove-filter-rule": .init(title: "Remove Filter Rule", details: "Removes an individual tag filter rule. Clear removes all rules without changing the starting set.", symbol: SBJSymbology.remove),
-        "tags.filter-operation": .init(title: "Rule Operation", details: "Choose whether this rule includes or excludes matching items."),
-        "tags.filter-include": .init(title: "Include", details: "Include items that match this rule."),
-        "tags.filter-exclude": .init(title: "Exclude", details: "Exclude items that match this rule."),
-        "tags.filter-invalid": .init(title: "Unavailable Tags", details: "Rules shown in red reference unavailable tags. Select a current tag or remove the rule."),
-        "tags.search": .init(title: "Search Tags", details: "Find a tag by its name."),
-        "tags.filter-title": .init(title: "Tag Filter", details: "Edit the rules that determine which tagged items are included."),
-        "tags.delete-one": .init(title: "Delete Tag", details: "Deletes the selected tag."),
-        "tags.delete-many": .init(title: "Delete Tags", details: "Deletes the selected tags."),
-    ]
+	public static let all: [String: SBJNomenclature] = [
+		"tags.add-tag": .init(title: "Add Tag", details: "Creates a new tag.", symbol: SBJSymbology.add),
+		"tags.edit-tags": .init(title: "Edit Tags", details: "Opens the tag editor.", symbol: SBJTagSymbology.tags),
+		"tags.filter-start-all": .init(title: "Begin with all", details: "Begin filtering with every item included before applying rules."),
+		"tags.filter-start": .init(title: "Starting Set", summary: "Choose whether to begin with all tags", details: "Begin with all includes every item before rules are applied; excluding the starting set begins with no items."),
+		"tags.filter-has-tag": .init(title: "Has Tag", details: "Matches items with at least one tag.", symbol: SBJSymbology.checked),
+		"tags.filter-clear": .init(title: "Clear Rules", summary: "Remove all rules while retaining the starting set", details: "Removes all tag filter rules without changing the starting set."),
+		"tags.filter-rule": .init(title: "Tag Rule", summary: "Select the tag or condition for this rule", details: "Select a specific tag or a condition that matches items with any tag."),
+		"tags.apply-tag": .init(title: "Apply Tag", details: "Applies this tag to the current item.", symbol: SBJSymbology.checked),
+		"tags.set-primary": .init(title: "Set Primary Tag", details: "Sets this tag as the current item's primary tag.", symbol: SBJTagSymbology.notPrimaryTag),
+		"tags.primary-marker": .init(title: "Primary Tag", details: "Identifies the item's primary tag.", symbol: SBJTagSymbology.primaryTag),
+		"tags.add-filter-rule": .init(title: "Add Filter Rule", details: "Adds a rule for a selected tag or for any assigned tag. Choose Include or Exclude to determine what a matching rule does.", symbol: SBJSymbology.add),
+		"tags.remove-filter-rule": .init(title: "Remove Filter Rule", details: "Removes an individual tag filter rule. Clear removes all rules without changing the starting set.", symbol: SBJSymbology.remove),
+		"tags.filter-operation": .init(title: "Rule Operation", details: "Choose whether this rule includes or excludes matching items."),
+		"tags.filter-include": .init(title: "Include", details: "Include items that match this rule."),
+		"tags.filter-exclude": .init(title: "Exclude", details: "Exclude items that match this rule."),
+		"tags.filter-invalid": .init(title: "Unavailable Tags", details: "Rules shown in red reference unavailable tags. Select a current tag or remove the rule."),
+		"tags.search": .init(title: "Search Tags", details: "Find a tag by its name."),
+		"tags.filter-title": .init(title: "Tag Filter", details: "Edit the rules that determine which tagged items are included."),
+		"tags.delete-one": .init(title: "Delete Tag", details: "Deletes the selected tag."),
+		"tags.delete-many": .init(title: "Delete Tags", details: "Deletes the selected tags."),
+	]
 }
 
 public extension SBJBundledContentReference {
@@ -48,7 +48,7 @@ public extension SBJHelpConfiguration {
 	static var editTagsHelp: Self {
 		var configuration = SBJHelpConfiguration.standard
 		configuration.addSymbolSet(SBJTagSymbology.self)
-        configuration.addNomenclatureSet(SBJTagNomenclature.self)
+		configuration.addNomenclatureSet(SBJTagNomenclature.self)
 		return configuration
 	}
 }
@@ -100,7 +100,11 @@ public struct TagsEditSheet<T: TagUser, B: TagBag> : View where T.Tag == B.Tag {
 	}
 
 	/// Writable value-model initializer. Tag edits are written back to the owner.
-	public init(tagBag: B, user: Binding<T>, onDone: (() -> Bool)? = nil) {
+	public init(
+		tagBag: B,
+		user: Binding<T>,
+		onDone: (() -> Bool)? = nil
+	) {
 		self.tagBag = tagBag
 		self.referenceUser = nil
 		self.valueUser = user
@@ -147,9 +151,9 @@ public struct TagsEditSheet<T: TagUser, B: TagBag> : View where T.Tag == B.Tag {
 					}
 				}
 			}
-            .navigationTitle(tagBag.title)
+			.navigationTitle(tagBag.title)
 #if !os(watchOS)
-            .sbjInlineNavigationTitle()
+			.sbjInlineNavigationTitle()
 #endif
 			.toolbar {
 				ToolbarItemGroup(placement: leadingToolbarPlacement) {
@@ -204,91 +208,91 @@ public struct TagsEditSheet<T: TagUser, B: TagBag> : View where T.Tag == B.Tag {
 #endif
 	}
 
-    @ViewBuilder
-    private func tagRow(_ tag: Tag) -> some View {
-        HStack {
-            tagColorControl(tag)
-            tagNameControl(tag)
-            if let user {
-                tagUserControls(tag, user: user)
-            }
-        }
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill((user?.isTagPrimary(tag) ?? false) ? Color.secondary.opacity(0.13) : Color.clear)
-                .padding(-8)
-        )
-    }
+	@ViewBuilder
+	private func tagRow(_ tag: Tag) -> some View {
+		HStack {
+			tagColorControl(tag)
+			tagNameControl(tag)
+			if let user {
+				tagUserControls(tag, user: user)
+			}
+		}
+		.background(
+			RoundedRectangle(cornerRadius: 12, style: .continuous)
+				.fill((user?.isTagPrimary(tag) ?? false) ? Color.secondary.opacity(0.13) : Color.clear)
+				.padding(-8)
+		)
+	}
 
-    private func tagColorControl(_ tag: Tag) -> some View {
-        Rectangle()
-            .fill(tag.color.swiftUIColor)
-            .frame(width: 44, height: 44)
-            .cornerRadius(8)
-            .onTapGesture { editColorTag = tag }
-            .applyIf(Tag.colorNomenclature.accessibilityLabel) { view, label in
-                view.accessibilityLabel(label)
-            }
-            .applyIf(Tag.colorNomenclature.accessibilityHint) { view, hint in
-                view.accessibilityHint(hint)
-            }
-            .accessibilityValue(tag.displayName)
-            .accessibilityAddTraits(.isButton)
-    }
+	private func tagColorControl(_ tag: Tag) -> some View {
+		Rectangle()
+			.fill(tag.color.swiftUIColor)
+			.frame(width: 44, height: 44)
+			.cornerRadius(8)
+			.onTapGesture { editColorTag = tag }
+			.applyIf(Tag.colorNomenclature.accessibilityLabel) { view, label in
+				view.accessibilityLabel(label)
+			}
+			.applyIf(Tag.colorNomenclature.accessibilityHint) { view, hint in
+				view.accessibilityHint(hint)
+			}
+			.accessibilityValue(tag.displayName)
+			.accessibilityAddTraits(.isButton)
+	}
 
-    private func tagNameControl(_ tag: Tag) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            TextField("Name", text: Binding(
-                get: { tag.name },
-                set: { var t = tag; t.name = $0 }
-            ))
-            .submitLabel(.done)
-            .onSubmit { isTagFieldFocused = nil }
+	private func tagNameControl(_ tag: Tag) -> some View {
+		VStack(alignment: .leading, spacing: 2) {
+			TextField("Name", text: Binding(
+				get: { tag.name },
+				set: { var t = tag; t.name = $0 }
+			))
+			.submitLabel(.done)
+			.onSubmit { isTagFieldFocused = nil }
 #if !os(watchOS) && !os(macOS)
-            .autocapitalization(.none)
+			.autocapitalization(.none)
 #endif
-            .disableAutocorrection(true)
-            .sbjFocusedControl(isFocused: $isTagFieldFocused, id: tag.id)
-            .applyIf(Tag.nameNomenclature.accessibilityLabel) { view, label in
-                view.accessibilityLabel(label)
-            }
-            if !isSoleUser(tag), let referenceTag = tag as? any TaggingSwiftData {
-                Text("(\(referenceTag.userCount))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
+			.disableAutocorrection(true)
+			.sbjFocusedControl(isFocused: $isTagFieldFocused, id: tag.id)
+			.applyIf(Tag.nameNomenclature.accessibilityLabel) { view, label in
+				view.accessibilityLabel(label)
+			}
+			if !isSoleUser(tag), let referenceTag = tag as? any TaggingSwiftData {
+				Text("(\(referenceTag.userCount))")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			}
+		}
+	}
 
-    @ViewBuilder
-    private func tagUserControls(_ tag: Tag, user: T) -> some View {
-        Toggle(isOn: Binding(
-            get: { user.hasTag(tag) },
-            set: { enabled in
-                updateUser { current in
-                    if enabled { current.addTag(tag) }
-                    else { current.removeTag(tag) }
-                }
-            }
-        )) {}
-        .toggleStyle(.sbjCheckbox)
-        .applyIf(T.propertyNomenclature(for: \T.__tags)?.accessibilityLabel) { view, label in
-            view.accessibilityLabel(label)
-        }
-        .applyIf(T.propertyNomenclature(for: \T.__tags)?.accessibilityHint) { view, hint in
-            view.accessibilityHint(hint)
-        }
-        .accessibilityValue(tag.displayName)
+	@ViewBuilder
+	private func tagUserControls(_ tag: Tag, user: T) -> some View {
+		Toggle(isOn: Binding(
+			get: { user.hasTag(tag) },
+			set: { enabled in
+				updateUser { current in
+					if enabled { current.addTag(tag) }
+					else { current.removeTag(tag) }
+				}
+			}
+		)) {}
+		.toggleStyle(.sbjCheckbox)
+		.applyIf(T.propertyNomenclature(for: \T.__tags)?.accessibilityLabel) { view, label in
+			view.accessibilityLabel(label)
+		}
+		.applyIf(T.propertyNomenclature(for: \T.__tags)?.accessibilityHint) { view, hint in
+			view.accessibilityHint(hint)
+		}
+		.accessibilityValue(tag.displayName)
 
-        SBJSymbolButton(
-            user.isTagPrimary(tag) ? SBJTagNomenclature.tagsPrimaryMarker.symbol! : SBJTagNomenclature.tagsSetPrimary.symbol!,
-            accessibilityLabel: T.propertyNomenclature(for: \T.__primaryTagID)?.accessibilityLabel ?? "Primary tag",
-            accessibilityHint: T.propertyNomenclature(for: \T.__primaryTagID)?.accessibilityHint
-        ) {
-            updateUser { $0.togglePrimary(tag) }
-        }
-        .accessibilityValue(tag.displayName)
-    }
+		SBJSymbolButton(
+			user.isTagPrimary(tag) ? SBJTagNomenclature.tagsPrimaryMarker.symbol! : SBJTagNomenclature.tagsSetPrimary.symbol!,
+			accessibilityLabel: T.propertyNomenclature(for: \T.__primaryTagID)?.accessibilityLabel ?? "Primary tag",
+			accessibilityHint: T.propertyNomenclature(for: \T.__primaryTagID)?.accessibilityHint
+		) {
+			updateUser { $0.togglePrimary(tag) }
+		}
+		.accessibilityValue(tag.displayName)
+	}
 
 	private var leadingToolbarPlacement: ToolbarItemPlacement {
 #if os(macOS)
