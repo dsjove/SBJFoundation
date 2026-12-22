@@ -254,7 +254,7 @@ public struct SBJEditTraversalContext: Hashable, Sendable {
 	/// are unchanged by this visual normalization.
 	public func atTreeLevel(_ level: Int) -> Self {
 		.init(treeLevel: level, itemIdentifier: itemIdentifier,
-              indexPath: indexPath, navigationPath: navigationPath, branch: branch)
+			  indexPath: indexPath, navigationPath: navigationPath, branch: branch)
 	}
 
 	public func withBranch(_ updated: SBJEditorBranchContext) -> Self {

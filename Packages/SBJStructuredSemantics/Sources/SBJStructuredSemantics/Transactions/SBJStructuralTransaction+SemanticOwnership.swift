@@ -37,8 +37,8 @@ public extension SBJStructuralTransaction {
 		authorizeOperation: @escaping () -> Bool = { true }
 	) async throws -> SBJStructuralTransactionResult {
 		try await stageTransformations([.removeMember(collection: path, member: member)], expected: expected,
-                                 catalog: catalog, limit: limit, valueBudget: .init(nodes: 0, bytes: 0),
-                                 authorizeOperation: authorizeOperation)
+								 catalog: catalog, limit: limit, valueBudget: .init(nodes: 0, bytes: 0),
+								 authorizeOperation: authorizeOperation)
 	}
 
 	/// Clear an optional or all members of a collection. The possession itself remains declared.
@@ -50,8 +50,8 @@ public extension SBJStructuralTransaction {
 		authorizeOperation: @escaping () -> Bool = { true }
 	) async throws -> SBJStructuralTransactionResult {
 		try await stageTransformations([.remove(path: path)], expected: expected,
-                                 catalog: catalog, limit: limit, valueBudget: .init(nodes: 0, bytes: 0),
-                                 authorizeOperation: authorizeOperation)
+								 catalog: catalog, limit: limit, valueBudget: .init(nodes: 0, bytes: 0),
+								 authorizeOperation: authorizeOperation)
 	}
 
 	/// Insert a typed value into an ordered possession. Nil requests the declared element factory.
@@ -81,8 +81,8 @@ public extension SBJStructuralTransaction {
 		authorizeOperation: @escaping () -> Bool = { true }
 	) async throws -> SBJStructuralTransactionResult {
 		try await stageTransformations([.move(collection: path, member: member, destination: destination)], expected: expected,
-                                 catalog: catalog, limit: limit, valueBudget: .init(nodes: 0, bytes: 0),
-                                 authorizeOperation: authorizeOperation)
+								 catalog: catalog, limit: limit, valueBudget: .init(nodes: 0, bytes: 0),
+								 authorizeOperation: authorizeOperation)
 	}
 
 	/// Insert at a position or append without first reading cardinality.
@@ -97,7 +97,7 @@ public extension SBJStructuralTransaction {
 		authorizeOperation: @escaping () -> Bool = { true }
 	) async throws -> SBJStructuralTransactionResult {
 		try await stageTransformations([.insert(collection: path, destination: destination, value: value)],
-                                 expected: expected, catalog: catalog, limit: limit, valueBudget: valueBudget,
-                                 authorizeOperation: authorizeOperation)
+								 expected: expected, catalog: catalog, limit: limit, valueBudget: valueBudget,
+								 authorizeOperation: authorizeOperation)
 	}
 }

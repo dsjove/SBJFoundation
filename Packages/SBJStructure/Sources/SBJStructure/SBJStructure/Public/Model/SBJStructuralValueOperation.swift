@@ -99,7 +99,7 @@ public enum SBJStructuralValueMutation {
 
 	public static func applying(_ operation: SBJStructuralValueOperation, to value: Any) throws -> Any {
 		guard let node = value as? any SBJStructuralValueNode,
-              node.sbjSupportedValueOperations.contains(operation.kind) else {
+			  node.sbjSupportedValueOperations.contains(operation.kind) else {
 			throw SBJStructuralValueOperationError.unsupportedOperation
 		}
 		return try node.sbjApplyingValueOperation(operation)

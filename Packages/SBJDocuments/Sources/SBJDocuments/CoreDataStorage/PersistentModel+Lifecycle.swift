@@ -45,7 +45,7 @@ public extension PersistentModel {
 		guard !isDeleted else { return }
 
 		if let teardown = self as? any Teardownable,
-           !teardown.tearDownDeletesSelf {
+		   !teardown.tearDownDeletesSelf {
 			teardown.tearDown()
 		}
 

@@ -94,7 +94,7 @@ public extension SBJStructuralTraversal {
 	/// Associated enums can also be traversed directly, without a wrapper model.
 	static func descendants<Root: SBJStructuredEnum>(in root: Root, options: SBJTraversalOptions = .all) -> [SBJStructuralValueOccurrence] {
 		SBJStructuralValueWalker.children(of: root, identityPath: [], locationPath: [], displayPath: [],
-                                          isPositional: false, ancestorsWritable: true, options: options)
+										  isPositional: false, ancestorsWritable: true, options: options)
 	}
 
 	static func visitDescendants<Root: SBJStructuredEnum>(
@@ -181,7 +181,7 @@ extension Array: SBJStructuralValueContainer {
 	public func sbjStructuralChildren(itemTitleKey: AnyKeyPath?, identityKeyPath: AnyKeyPath?) -> [SBJStructuralChild] {
 		SBJCollectionTraversal.array(self, itemTitleKey: itemTitleKey, identityKeyPath: identityKeyPath).map {
 			.init(identity: $0.identifier, location: $0.location, title: $0.title,
-                  value: $0.value, isPositional: SBJCollectionTraversal.isPositional($0))
+				  value: $0.value, isPositional: SBJCollectionTraversal.isPositional($0))
 		}
 	}
 }
@@ -198,7 +198,7 @@ extension Dictionary: SBJStructuralValueContainer {
 	public func sbjStructuralChildren(itemTitleKey: AnyKeyPath?, identityKeyPath: AnyKeyPath?) -> [SBJStructuralChild] {
 		SBJCollectionTraversal.dictionary(self, itemTitleKey: itemTitleKey).map {
 			.init(identity: $0.identifier, location: $0.location, title: $0.title, value: $0.value.value,
-                  dictionaryKey: $0.value.key as Any, dictionaryKeyType: Key.self)
+				  dictionaryKey: $0.value.key as Any, dictionaryKeyType: Key.self)
 		}
 	}
 }
@@ -214,7 +214,7 @@ private final class SBJAssociatedPayloadCollector<Root: SBJStructuredEnum>: SBJT
 		set: @escaping (inout Root, Value) -> Void
 	) {
 		children.append(.init(identity: "associated:\(children.count)", location: "associated:\(children.count)",
-                              title: name, value: get(value)))
+							  title: name, value: get(value)))
 	}
 }
 
@@ -253,10 +253,10 @@ public enum SBJStructuralValueWalker {
 			guard let container = value as? any SBJStructuralValueContainer else { return [] }
 			return container.sbjStructuralChildren(itemTitleKey: optionalTitleKey, identityKeyPath: nil).flatMap { child in
 				children(of: child.value, identityPath: identityPath, locationPath: locationPath,
-                         displayPath: child.title.isEmpty ? displayPath : displayPath + [child.title],
-                         isPositional: isPositional, ancestorsWritable: ancestorsWritable,
-                         itemTitleKey: itemTitleKey,
-                         identityKeyPath: identityKeyPath, optionalTitleKey: nil, options: options)
+						 displayPath: child.title.isEmpty ? displayPath : displayPath + [child.title],
+						 isPositional: isPositional, ancestorsWritable: ancestorsWritable,
+						 itemTitleKey: itemTitleKey,
+						 identityKeyPath: identityKeyPath, optionalTitleKey: nil, options: options)
 			}
 		}
 		if let structured = value as? any SBJStructured {
@@ -302,8 +302,8 @@ public enum SBJStructuralValueWalker {
 					isWritableProperty: ancestorsWritable, isPositional: isPositional
 				)
 				return [entry] + children(of: part.value, identityPath: ids,
-                                          locationPath: locations, displayPath: displays,
-                                          isPositional: isPositional, ancestorsWritable: ancestorsWritable, options: options)
+										  locationPath: locations, displayPath: displays,
+										  isPositional: isPositional, ancestorsWritable: ancestorsWritable, options: options)
 			}
 		}
 		return []

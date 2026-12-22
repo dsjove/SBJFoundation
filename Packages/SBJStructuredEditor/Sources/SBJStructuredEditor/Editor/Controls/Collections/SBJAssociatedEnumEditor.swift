@@ -32,7 +32,7 @@ struct SBJAssociatedEnumEditor<Value: SBJStructuredEnum>: View {
 					get: { Value.sbjStructuralEditorCases.firstIndex(where: { $0.matches(value) }) },
 					set: { index in
 						guard let index, Value.sbjStructuralEditorCases.indices.contains(index),
-                              let replacement = Value.sbjStructuralEditorCases[index].makeDefaultValue()
+							  let replacement = Value.sbjStructuralEditorCases[index].makeDefaultValue()
 						else { return }
 						guard !Value.sbjStructuralEditorCases[index].matches(value) else { return }
 						value = replacement

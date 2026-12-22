@@ -345,7 +345,7 @@ public struct PhotoEditor: View {
 			if options.allowsShare {
 				Button {
 					guard !sharePresenter.isPresenting,
-                          let renderedImageForSharing else { return }
+						  let renderedImageForSharing else { return }
 					_ = sharePresenter.present(SBJSharePayload(renderedImageForSharing))
 				} label: {
 					Image(symbol: SBJSymbology.share)

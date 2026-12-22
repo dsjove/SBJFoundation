@@ -25,7 +25,7 @@ public struct GridDefinition<Cell: TrackElement> {
 	}
 	private func accessoryContentHeight(row: Int, accessory: RowAccessory) -> CGFloat {
 		guard let index = accessoryIndex(row: row, accessory: accessory),
-              measured.indices.contains(index) else { return 0 }
+			  measured.indices.contains(index) else { return 0 }
 		return max(0, measured[index].height)
 	}
 	private func accessoryAllocatedHeight(row: Int, accessory: RowAccessory) -> CGFloat {
@@ -506,7 +506,7 @@ public struct GridDefinition<Cell: TrackElement> {
 			}
 			for accessory in accessories {
 				guard let i = accessoryIndex(row: r, accessory: accessory),
-                      let rect = accessoryRect(origin, row: r, accessory: accessory), !rect.isEmpty else { continue }
+					  let rect = accessoryRect(origin, row: r, accessory: accessory), !rect.isEmpty else { continue }
 				rCell(.init(definition: self, cell: cell(at: i), c: columnCount, r: r, i: i,
 							rect: rect, content: measuredSize(at: i), alignment: accessory.track.align))
 			}
@@ -577,7 +577,7 @@ public struct GridDefinition<Cell: TrackElement> {
 			}
 			for accessory in accessories {
 				guard let i = accessoryIndex(row: r, accessory: accessory),
-                      let rect = accessoryRect(origin, row: r, accessory: accessory), !rect.isEmpty else { continue }
+					  let rect = accessoryRect(origin, row: r, accessory: accessory), !rect.isEmpty else { continue }
 				rCell(.init(definition: self, cell: cell(at: i), c: columnCount, r: r, i: i,
 							rect: rect, content: measuredSize(at: i), alignment: accessory.track.align))
 			}

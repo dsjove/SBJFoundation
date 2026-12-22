@@ -81,7 +81,7 @@ extension Pagination {
 			// wrap break. Once input order diverges from physical row order,
 			// do not guess at boundaries from coordinates.
 			if grid.supportsWrapPagination && grid.paginateOnWrap != .keepWith && hasOrderedWrapUnits,
-               let unit = definition.paginationWrapUnit(column: cell.c, row: cell.r) {
+			   let unit = definition.paginationWrapUnit(column: cell.c, row: cell.r) {
 				if let previous = previousWrapUnit, unit > previous {
 					result.append(.wrap(grid.paginateOnWrap))
 				}
@@ -155,7 +155,7 @@ extension Pagination {
 		let pagination = self
 		let isPaginated = pagination.isPrepared && grid.hasPaginationGroups
 		if pagination.isPrepared && !grid.hasPaginationGroups &&
-           pagination.currentPageIndex != nil && !pagination.isRenderingPage {
+		   pagination.currentPageIndex != nil && !pagination.isRenderingPage {
 			return // Root/atomic nonpaginated Grid on an excluded source page.
 		}
 

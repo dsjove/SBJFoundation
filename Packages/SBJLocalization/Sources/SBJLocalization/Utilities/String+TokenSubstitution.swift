@@ -23,9 +23,9 @@ public extension String {
 			guard self[position...].hasPrefix(key) else { return false }
 			let end = index(position, offsetBy: key.count)
 			if let first = key.first, isIdentifierCharacter(first), position > startIndex,
-               isIdentifierCharacter(self[index(before: position)]) { return false }
+			   isIdentifierCharacter(self[index(before: position)]) { return false }
 			if let last = key.last, isIdentifierCharacter(last), end < endIndex,
-               isIdentifierCharacter(self[end]) { return false }
+			   isIdentifierCharacter(self[end]) { return false }
 			return true
 		}
 
@@ -33,7 +33,7 @@ public extension String {
 		var position = startIndex
 		while position < endIndex {
 			if let key = keys.first(where: { matchesCompleteToken($0, at: position) }),
-               let value = replacements[key] {
+			   let value = replacements[key] {
 				result.append(contentsOf: value)
 				position = index(position, offsetBy: key.count)
 			} else {

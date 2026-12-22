@@ -51,10 +51,10 @@ package struct SBJStaticSchemaInspection {
 			let depth = depths[declaration.id] ?? 0
 			for child in declaration.children { depths[child] = depth + 1 }
 			return .init(id: declaration.id.ordinal, path: display(declaration.path),
-                         title: declaration.nomenclature?.nonEmptyTitle, aliases: declaration.nomenclature?.aliases ?? [],
-                         typeName: declaration.typeName ?? "", depth: depth,
-                         hasUndisclosedChildren: declaration.hasUndisclosedChildren,
-                         isTruncated: declaration.isTruncated, includesDetails: declaration.details != nil)
+						 title: declaration.nomenclature?.nonEmptyTitle, aliases: declaration.nomenclature?.aliases ?? [],
+						 typeName: declaration.typeName ?? "", depth: depth,
+						 hasUndisclosedChildren: declaration.hasUndisclosedChildren,
+						 isTruncated: declaration.isTruncated, includesDetails: declaration.details != nil)
 		}
 	}
 
@@ -92,12 +92,12 @@ package struct SBJStaticSchemaInspection {
 		}
 		let nomenclature = declaration.nomenclature
 		guard let typeName = declaration.typeName, let writable = declaration.isWritable,
-              let atomic = declaration.isAtomic else { return nil }
+			  let atomic = declaration.isAtomic else { return nil }
 		return Detail(path: display(declaration.path), title: record.declaration.primaryName,
-                      aliases: nomenclature?.aliases ?? [], summary: nomenclature?.summary,
-                      details: nomenclature?.details, typeName: typeName,
-                      constraints: constraints, methods: methods, isWritable: writable,
-                      isAtomic: atomic, isTruncated: declaration.isTruncated)
+					  aliases: nomenclature?.aliases ?? [], summary: nomenclature?.summary,
+					  details: nomenclature?.details, typeName: typeName,
+					  constraints: constraints, methods: methods, isWritable: writable,
+					  isAtomic: atomic, isTruncated: declaration.isTruncated)
 	}
 
 	package enum RuntimeOperation: String, CaseIterable, Identifiable {
@@ -123,12 +123,12 @@ package struct SBJStaticSchemaInspection {
 		limit: Int
 	) async -> RuntimeResult {
 		guard ids.indices.contains(ordinal),
-              let path = source.declarationPath(for: .identifier(ids[ordinal])) else {
+			  let path = source.declarationPath(for: .identifier(ids[ordinal])) else {
 			return .init(status: "Unknown declaration", rows: [], nextOffset: nil)
 		}
 		let host = SBJAIHost<Root>(read: {
 			.init(id: "playground", revision: 0, content: instance,
-                  isolation: .valueSemantic, allowsEditing: false)
+				  isolation: .valueSemantic, allowsEditing: false)
 		})
 		let actor = SBJRuntimeSchemaActor(source: source, host: host)
 		// The developer explicitly selects wildcard traversal; no missing
@@ -143,7 +143,7 @@ package struct SBJStaticSchemaInspection {
 		case .members:
 			let resolved = await actor.respond(to: .selection(.resolve(selection, page: .init(offset: 0, limit: 2))))
 			guard case .selection(.resolved(let result)) = resolved,
-                  result.total == 1, let parent = result.elements.first else {
+				  result.total == 1, let parent = result.elements.first else {
 				if case .failure(let failure) = resolved { return runtimeFailure(failure) }
 				return .init(status: "Choose one concrete collection declaration to enumerate.", rows: [], nextOffset: nil)
 			}
@@ -163,18 +163,18 @@ package struct SBJStaticSchemaInspection {
 			let next: Int?
 			if case .next(let offset) = result.continuation { next = offset } else { next = nil }
 			return .init(status: "\(result.elements.count) evidence records (total \(result.total.map(String.init) ?? "unknown"))",
-                         rows: result.elements.map { evidence in
-                             let path = display(evidence.address.declaration)
-                             let identity = evidence.address.identityPath.joined(separator: " / ")
-                             return "\(path)\n\(identity)\n\(String(describing: evidence.content))" + (evidence.state.map { "\nState: \($0)" } ?? "")
-                         }, nextOffset: next)
+						 rows: result.elements.map { evidence in
+							 let path = display(evidence.address.declaration)
+							 let identity = evidence.address.identityPath.joined(separator: " / ")
+							 return "\(path)\n\(identity)\n\(String(describing: evidence.content))" + (evidence.state.map { "\nState: \($0)" } ?? "")
+						 }, nextOffset: next)
 		case .selection(.members(let result)):
 			let next: Int?
 			if case .next(let offset) = result.members.continuation { next = offset } else { next = nil }
 			return .init(status: "\(result.members.elements.count) members (\(result.unaddressableCount) unaddressable)",
-                         rows: result.members.elements.map { member in
-                             "\(member.title ?? member.identity)\n\(member.identity)" + (member.ordinal.map { " · index \($0)" } ?? "") + (member.dictionaryKey.map { "\nKey: \($0)" } ?? "")
-                         }, nextOffset: next)
+						 rows: result.members.elements.map { member in
+							 "\(member.title ?? member.identity)\n\(member.identity)" + (member.ordinal.map { " · index \($0)" } ?? "") + (member.dictionaryKey.map { "\nKey: \($0)" } ?? "")
+						 }, nextOffset: next)
 		case .failure(let failure): return runtimeFailure(failure)
 		default: return .init(status: "Unexpected response", rows: [], nextOffset: nil)
 		}
@@ -184,7 +184,7 @@ package struct SBJStaticSchemaInspection {
 		// Development-only diagnostics, not a wire encoding or semantic parser.
 		if case .memberRequired(let requirement) = failure {
 			return .init(status: "Explicit member selection required at step \(requirement.stepIndex).",
-                         rows: requirement.available.members.elements.map { "\($0.title ?? $0.identity) · \($0.identity)" }, nextOffset: nil)
+						 rows: requirement.available.members.elements.map { "\($0.title ?? $0.identity) · \($0.identity)" }, nextOffset: nil)
 		}
 		return .init(status: String(describing: failure), rows: [], nextOffset: nil)
 	}

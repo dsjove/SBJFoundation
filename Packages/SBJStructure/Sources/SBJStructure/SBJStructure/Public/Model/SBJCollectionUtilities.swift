@@ -34,9 +34,9 @@ public enum SBJCollectionItemIdentification {
 		itemTitleKey: AnyKeyPath?
 	) -> String? {
 		guard let itemTitleKey,
-              let raw = element[keyPath: itemTitleKey],
-              let title = displayTitle(raw),
-              !title.isEmpty else {
+			  let raw = element[keyPath: itemTitleKey],
+			  let title = displayTitle(raw),
+			  !title.isEmpty else {
 			return nil
 		}
 		return title
@@ -74,8 +74,8 @@ public enum SBJCollectionItemIdentification {
 
 	private static func declaredName<Root: SBJStructured>(in value: Root) -> String? {
 		guard let property = nameProperty(in: Root.self),
-              let title = displayTitle(value[keyPath: property.keyPath]),
-              !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+			  let title = displayTitle(value[keyPath: property.keyPath]),
+			  !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
 		return title
 	}
 
@@ -104,7 +104,7 @@ public enum SBJCollectionItemIdentification {
 
 	private static func displayTitle(_ value: Any) -> String? {
 		if case .optional? = SBJStructuralType.container(of: type(of: value)),
-           let container = value as? any SBJStructuralValueContainer {
+		   let container = value as? any SBJStructuralValueContainer {
 			guard let child = container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).first else { return nil }
 			return displayTitle(child.value)
 		}

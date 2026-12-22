@@ -111,7 +111,7 @@ public struct SBJMutableProperty<Root: SBJStructured> {
 		_ body: (WritableKeyPath<Root, Value>) throws -> Result
 	) rethrows -> Result? {
 		guard valueType == Value.self,
-              let typed = keyPath as? WritableKeyPath<Root, Value> else { return nil }
+			  let typed = keyPath as? WritableKeyPath<Root, Value> else { return nil }
 		return try body(typed)
 	}
 

@@ -28,6 +28,6 @@ public struct UnitValue<U: UnitType>: Codable, Equatable, Sendable, Hashable {
 	public func invariant(at keyPath: SBJValidationKeyPath) throws {
 		try _invariant(at: keyPath)
 		try SBJInvariantCheck.require(value.isFinite, at: keyPath,
-                                      "measurement value must be finite")
+									  "measurement value must be finite")
 	}
 }

@@ -40,7 +40,7 @@ public enum MovieAppendWorkflow {
 		guard fm.fileExists(atPath: movie.path) else { throw Error.missingOriginal }
 		guard !fm.fileExists(atPath: folder.path) else { throw Error.existingFolder(folder.lastPathComponent) }
 		guard destination.standardizedFileURL == movie.standardizedFileURL ||
-              !fm.fileExists(atPath: destination.path) else {
+			  !fm.fileExists(atPath: destination.path) else {
 			throw Error.existingOutput(destination.lastPathComponent)
 		}
 		// Validate the selected URL's resource content type, not its filename extension.
@@ -85,7 +85,9 @@ public enum MovieAppendWorkflow {
 				do { try fm.moveItem(at: stagedOriginal, to: movie) }
 				catch { throw Error.restoreFailed(folder.path, error.localizedDescription) }
 			}
-			if !movedOriginal { try? fm.removeItem(at: folder) }
+			if let contents = try? fm.contentsOfDirectory(atPath: folder.path), contents.isEmpty {
+				try? fm.removeItem(at: folder)
+			}
 			throw error
 		}
 	}

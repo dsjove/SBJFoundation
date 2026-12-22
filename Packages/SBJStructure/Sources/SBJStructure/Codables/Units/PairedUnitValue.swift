@@ -22,7 +22,7 @@ public struct PairedUnitValue<U: UnitType>: Codable, Equatable, Hashable, Sendab
 
 	public func converted(to target: Unit) -> Self {
 		.init(unit.convert(first, to: target),
-              second.map { unit.convert($0, to: target) }, unit: target)
+			  second.map { unit.convert($0, to: target) }, unit: target)
 	}
 
 	public var hasContent: Bool { !first.isZero || second != nil }
@@ -30,6 +30,6 @@ public struct PairedUnitValue<U: UnitType>: Codable, Equatable, Hashable, Sendab
 	public func invariant(at keyPath: SBJValidationKeyPath) throws {
 		try _invariant(at: keyPath)
 		try SBJInvariantCheck.require(first.isFinite && (second?.isFinite ?? true),
-                                      at: keyPath, "paired measurement values must be finite")
+									  at: keyPath, "paired measurement values must be finite")
 	}
 }

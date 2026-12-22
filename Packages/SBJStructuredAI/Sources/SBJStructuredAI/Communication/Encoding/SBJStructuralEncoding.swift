@@ -35,7 +35,7 @@ struct SBJYAMLStructuralEncoding: SBJStructuralEncoding {
 	private func vocabularyString(_ value: String) -> String {
 		let reserved = ["null", "true", "false", "yes", "no", "on", "off", "y", "n"]
 		guard value.range(of: #"\A[A-Za-z][A-Za-z0-9 _-]*\z"#, options: .regularExpression) != nil,
-              !value.hasSuffix(" "), !reserved.contains(value.lowercased()) else {
+			  !value.hasSuffix(" "), !reserved.contains(value.lowercased()) else {
 			return SBJEncodingNode.string(value).flow
 		}
 		return value

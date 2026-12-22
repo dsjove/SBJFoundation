@@ -113,7 +113,7 @@ public struct LayoutPDFPreview: View {
 	/// so user-entered values are included rather than just the initial fixture.
 	private func shareCurrentDocument() {
 		guard let document = presentation.displayedDocument,
-              let data = document.dataRepresentation()
+			  let data = document.dataRepresentation()
 		else {
 			exportError = "There is no PDF document to export."
 			return
@@ -182,11 +182,11 @@ public enum LayoutPDFPreviewAudit {
 			}
 		}
 		return Result(pages: document.pageCount,
-                      textFields: widgets.filter { $0.widgetFieldType == .text }.count,
-                      checkboxes: widgets.filter { $0.widgetControlType == .checkBoxControl }.count,
-                      radioWidgets: widgets.filter { $0.widgetControlType == .radioButtonControl }.count,
-                      fieldNames: widgets.compactMap(\.fieldName).sorted(),
-                      warnings: warnings)
+					  textFields: widgets.filter { $0.widgetFieldType == .text }.count,
+					  checkboxes: widgets.filter { $0.widgetControlType == .checkBoxControl }.count,
+					  radioWidgets: widgets.filter { $0.widgetControlType == .radioButtonControl }.count,
+					  fieldNames: widgets.compactMap(\.fieldName).sorted(),
+					  warnings: warnings)
 	}
 }
 #endif

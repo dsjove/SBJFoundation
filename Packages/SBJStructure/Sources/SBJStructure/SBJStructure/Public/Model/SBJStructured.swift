@@ -240,7 +240,7 @@ public struct SBJPropertyMetadata<Root: SBJStructured> {
 		self.typedVisit = { visitor, metadata in visitor.visit(keyPath, metadata: metadata) }
 		self.makeMutable = { metadata in
 			guard access == .readWrite,
-                  let writable = keyPath as? WritableKeyPath<Root, Value> else { return nil }
+				  let writable = keyPath as? WritableKeyPath<Root, Value> else { return nil }
 			return SBJMutableProperty(metadata: metadata, keyPath: writable)
 		}
 		self.validateAtPath = validate ?? { root, path in

@@ -60,8 +60,8 @@ public final class MovieViewerSessions {
 	// preserves the title, casting callback and scoped directory access while
 	// keeping the presentation API as simple as quickLookPreview($url).
 	private var pending: (title: String, resource: SecurityScopedFileURL,
-                          initialTime: TimeInterval?, options: MovieViewerOptions,
-                          setPoster: MoviePosterHandler?)?
+						  initialTime: TimeInterval?, options: MovieViewerOptions,
+						  setPoster: MoviePosterHandler?)?
 
 	func prepare(
 		title: String,

@@ -63,8 +63,8 @@ public final class SBJAssistantSession<Root> {
 				guard let self else { return }
 				if let assistant {
 					self.state = .acquired(.init(assistant: assistant, options: self.options,
-                                                 vocabulary: self.vocabulary, speechInput: self.speechInput,
-                                                 speechOutput: self.speechOutput, displayError: self.displayError))
+												 vocabulary: self.vocabulary, speechInput: self.speechInput,
+												 speechOutput: self.speechOutput, displayError: self.displayError))
 				} else {
 					self.state = .unsupported
 				}

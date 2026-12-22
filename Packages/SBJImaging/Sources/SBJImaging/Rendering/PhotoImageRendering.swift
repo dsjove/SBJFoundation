@@ -36,8 +36,8 @@ public func renderPhotoEdits(
 func fitPhotoImage(_ image: CGImage?, within size: CGSize?) -> CGImage? {
 	guard let image else { return nil }
 	guard let size,
-          size.width.isFinite, size.height.isFinite,
-          size.width >= 1, size.height >= 1 else { return image }
+		  size.width.isFinite, size.height.isFinite,
+		  size.width >= 1, size.height >= 1 else { return image }
 
 	let factor = min(1, size.width / CGFloat(image.width), size.height / CGFloat(image.height))
 	guard factor < 1 else { return image }

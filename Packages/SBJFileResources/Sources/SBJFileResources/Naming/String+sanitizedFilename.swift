@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 /// Returns the unmodified filename when available, then adds ` 1`, ` 2`, etc.
 extension URL {
 	public func uniqueNumberedDestination(in directory: URL,
-                                   fileManager: FileManager = .default) -> URL {
+								   fileManager: FileManager = .default) -> URL {
 		var index = 0
 		while true {
 			let candidate = directory.appendingPathComponent(lastPathComponent.appendingNumber(index))
@@ -60,6 +60,9 @@ public extension String {
 		if removeInnerWhiteSpace {
 			result = result.replacingOccurrences(of: " ", with: "")
 		}
+
+		guard !result.isEmpty, result != ".", result != "..",
+			!result.unicodeScalars.contains(where: invalid.contains) else { return "" }
 
 		let reservedWindowsNames: Set<String> = [
 			"CON", "PRN", "AUX", "NUL",

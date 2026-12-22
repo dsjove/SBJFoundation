@@ -64,7 +64,7 @@ public enum SBJDefaultValue {
 			return creatable.sbjCreateDefaultValueIfPossible() as? T
 		}
 		if let structured = T.self as? any SBJStructured.Type,
-           let value = structured.sbjDefaultValue() as? T {
+		   let value = structured.sbjDefaultValue() as? T {
 			return value
 		}
 		if let caseIterable = T.self as? any CaseIterable.Type {

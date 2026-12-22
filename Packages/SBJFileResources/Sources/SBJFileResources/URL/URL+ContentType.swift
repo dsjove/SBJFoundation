@@ -31,11 +31,11 @@ public extension URL {
 		}
 		let data = try Data(contentsOf: self)
 		guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil),
-              let dictionary = plist as? [String: Any],
-              let address = dictionary["URL"] as? String,
-              let destination = URL(string: address),
-              ["http", "https"].contains(destination.scheme?.lowercased() ?? ""),
-              destination.host != nil else {
+			  let dictionary = plist as? [String: Any],
+			  let address = dictionary["URL"] as? String,
+			  let destination = URL(string: address),
+			  ["http", "https"].contains(destination.scheme?.lowercased() ?? ""),
+			  destination.host != nil else {
 			throw WebLinkError.invalidDestination
 		}
 		return destination

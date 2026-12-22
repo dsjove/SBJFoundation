@@ -50,11 +50,13 @@ public struct CoordinatedFileAccess: @unchecked Sendable {
 		NSFileCoordinator().coordinate(
 			writingItemAt: sourceURL,
 			options: .forMoving,
+			writingItemAt: destinationURL,
+			options: [],
 			error: &coordinationError
-		) { coordinatedSourceURL in
+		) { coordinatedSourceURL, coordinatedDestinationURL in
 			do {
 				guard fileManager.fileExists(atPath: coordinatedSourceURL.path) else { return }
-				try fileManager.moveItem(at: coordinatedSourceURL, to: destinationURL)
+				try fileManager.moveItem(at: coordinatedSourceURL, to: coordinatedDestinationURL)
 			} catch {
 				operationError = error
 			}

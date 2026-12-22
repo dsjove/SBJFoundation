@@ -21,7 +21,7 @@ public struct SBJToggleButton<Leading: View>: View {
 		@ViewBuilder leading: () -> Leading
 	) {
 		precondition(!(nomenclature.accessibilityLabel ?? nomenclature.title).isEmpty,
-                     "A toggle requires an accessible name")
+					 "A toggle requires an accessible name")
 		self.title = nomenclature.title
 		self._isOn = isOn
 		self.accessibilityLabel = nomenclature.accessibilityLabel ?? nomenclature.title

@@ -21,8 +21,8 @@ public struct SBJHelpConfiguration {
 	public var semanticImages: [String: SBJSymbol]
 	/// Stable IDs resolved into a complete symbol/title/details help entry.
 	public var nomenclatures: [String: SBJNomenclature]
-	/// Optional image used by the standard `ICON` token. Apps can provide a
-	/// dedicated help-sized copy of their app icon as an ordinary image asset.
+	/// Literal template tokens mapped to independently bundled help resources.
+	/// Referenced resources are rendered recursively using this configuration.
 	public var embeddedAssets: [String: SBJBundledContentReference]
 
 	public init(

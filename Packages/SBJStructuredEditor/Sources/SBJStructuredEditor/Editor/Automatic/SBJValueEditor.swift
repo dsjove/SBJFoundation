@@ -486,8 +486,8 @@ enum SBJValueEditor {
 		if Value.self == Double.self, let durationUnits {
 			return wrapLeaf(
 				SBJDurationEditor(label: label, value: value.sbjBinding(as: Double.self),
-                                  units: durationUnits, focusRequest: focusRequest,
-                                  labelIsUnknown: labelIsUnknown, rowStatus: context.branch.status),
+								  units: durationUnits, focusRequest: focusRequest,
+								  labelIsUnknown: labelIsUnknown, rowStatus: context.branch.status),
 				itemActions: itemActions, context: context
 			)
 		}

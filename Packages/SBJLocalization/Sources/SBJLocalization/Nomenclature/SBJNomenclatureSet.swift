@@ -14,7 +14,7 @@ public extension SBJNomenclatureSet {
 	static subscript(dynamicMember name: String) -> SBJNomenclature {
 		let matchingKeys = all.keys.filter { normalizedMemberName($0) == normalizedMemberName(name) }
 		precondition(matchingKeys.count == 1,
-                     "\(Self.self).\(name) must resolve to exactly one nomenclature entry; found \(matchingKeys.count)")
+					 "\(Self.self).\(name) must resolve to exactly one nomenclature entry; found \(matchingKeys.count)")
 		return all[matchingKeys[0]]!
 	}
 

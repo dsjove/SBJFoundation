@@ -38,10 +38,10 @@ struct SBJAIInstructions {
 		}
 		if !context.capabilities.isEmpty {
 			for (name, contribution) in [("knowledgeIntegrationInstruction", context.knowledgeGuidance),
-                                         ("dataDefinitionInstruction", context.dataDefinition),
-                                         ("encodingInstruction", context.encodingGuidance),
-                                         ("communicationInstruction", context.strategyGuidance),
-                                         ("exampleInstruction", context.examples)] {
+										 ("dataDefinitionInstruction", context.dataDefinition),
+										 ("encodingInstruction", context.encodingGuidance),
+										 ("communicationInstruction", context.strategyGuidance),
+										 ("exampleInstruction", context.examples)] {
 				if let contribution, !contribution.isEmpty { layers.append((name, contribution)) }
 			}
 		}

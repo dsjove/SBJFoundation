@@ -111,9 +111,9 @@ public struct SBJImageDocument: Sendable, Equatable {
 	public static func thumbnailURL(in fileURL: URL) -> URL? {
 		fileURL.withSecurityScopedAccess { packageURL in
 			guard let manifest = try? manifest(at: packageURL),
-                  let descriptor = manifest.thumbnail,
-                  let url = componentURL(in: packageURL, path: descriptor.path),
-                  FileManager.default.fileExists(atPath: url.path) else {
+				  let descriptor = manifest.thumbnail,
+				  let url = componentURL(in: packageURL, path: descriptor.path),
+				  FileManager.default.fileExists(atPath: url.path) else {
 				return nil
 			}
 			return url
@@ -131,9 +131,9 @@ public struct SBJImageDocument: Sendable, Equatable {
 	) -> SBJImage? {
 		if let image = fileURL.withSecurityScopedAccess({ packageURL -> SBJImage? in
 			guard let manifest = try? Self.manifest(at: packageURL),
-                  let descriptor = manifest.thumbnail,
-                  let url = Self.componentURL(in: packageURL, path: descriptor.path),
-                  let data = try? Data(contentsOf: url) else { return nil }
+				  let descriptor = manifest.thumbnail,
+				  let url = Self.componentURL(in: packageURL, path: descriptor.path),
+				  let data = try? Data(contentsOf: url) else { return nil }
 			return SBJImage(data: data)
 		}) { return image }
 		guard renderIfNeeded else { return nil }
@@ -152,9 +152,9 @@ public struct SBJImageDocument: Sendable, Equatable {
 	static func renderedURL(in fileURL: URL) -> URL? {
 		fileURL.withSecurityScopedAccess { packageURL in
 			guard let manifest = try? manifest(at: packageURL),
-                  let descriptor = manifest.rendered,
-                  let url = componentURL(in: packageURL, path: descriptor.path),
-                  FileManager.default.fileExists(atPath: url.path) else {
+				  let descriptor = manifest.rendered,
+				  let url = componentURL(in: packageURL, path: descriptor.path),
+				  FileManager.default.fileExists(atPath: url.path) else {
 				return nil
 			}
 			return url
@@ -172,9 +172,9 @@ public struct SBJImageDocument: Sendable, Equatable {
 	) -> SBJImage? {
 		if let image = fileURL.withSecurityScopedAccess({ packageURL -> SBJImage? in
 			guard let manifest = try? Self.manifest(at: packageURL),
-                  let descriptor = manifest.rendered,
-                  let url = Self.componentURL(in: packageURL, path: descriptor.path),
-                  let data = try? Data(contentsOf: url) else { return nil }
+				  let descriptor = manifest.rendered,
+				  let url = Self.componentURL(in: packageURL, path: descriptor.path),
+				  let data = try? Data(contentsOf: url) else { return nil }
 			return SBJImage(data: data)
 		}) { return image }
 		guard renderIfNeeded else { return nil }
@@ -270,8 +270,8 @@ public struct SBJImageDocument: Sendable, Equatable {
 	private static func componentURL(in packageURL: URL, path: String) -> URL? {
 		let components = path.split(separator: "/", omittingEmptySubsequences: true)
 		guard !components.isEmpty,
-              !path.hasPrefix("/"),
-              components.allSatisfy({ $0 != "." && $0 != ".." }) else {
+			  !path.hasPrefix("/"),
+			  components.allSatisfy({ $0 != "." && $0 != ".." }) else {
 			return nil
 		}
 		return components.reduce(packageURL) { url, component in
@@ -281,10 +281,10 @@ public struct SBJImageDocument: Sendable, Equatable {
 
 	private init(fileWrapper: FileWrapper) throws {
 		guard fileWrapper.isDirectory,
-              let root = try? fileWrapper.sbjDirectoryContents(),
-              let manifestWrapper = root["manifest.json"],
-              manifestWrapper.isRegularFile,
-              let manifestData = try? manifestWrapper.sbjRegularFileContents() else {
+			  let root = try? fileWrapper.sbjDirectoryContents(),
+			  let manifestWrapper = root["manifest.json"],
+			  manifestWrapper.isRegularFile,
+			  let manifestData = try? manifestWrapper.sbjRegularFileContents() else {
 			throw Error.invalidPackage
 		}
 
@@ -297,8 +297,8 @@ public struct SBJImageDocument: Sendable, Equatable {
 			var current = fileWrapper
 			for part in path.split(separator: "/") {
 				guard current.isDirectory,
-                      let children = try? current.sbjDirectoryContents(),
-                      let next = children[String(part)] else {
+					  let children = try? current.sbjDirectoryContents(),
+					  let next = children[String(part)] else {
 					return nil
 				}
 				current = next
@@ -308,11 +308,11 @@ public struct SBJImageDocument: Sendable, Equatable {
 		}
 
 		guard let sourceData = data(at: manifest.source.path),
-              let sourceType = UTType(manifest.source.contentType) else {
+			  let sourceType = UTType(manifest.source.contentType) else {
 			throw Error.missingSource
 		}
 		guard let geometryData = data(at: manifest.geometry.path),
-              let colorData = data(at: manifest.color.path) else {
+			  let colorData = data(at: manifest.color.path) else {
 			throw Error.invalidComponent
 		}
 
@@ -322,7 +322,7 @@ public struct SBJImageDocument: Sendable, Equatable {
 
 		let markup: PhotoMarkup?
 		if let descriptor = manifest.markup,
-           let markupData = data(at: descriptor.path) {
+		   let markupData = data(at: descriptor.path) {
 			markup = .init(
 				data: markupData,
 				contentTypeIdentifier: descriptor.contentType,
@@ -335,8 +335,8 @@ public struct SBJImageDocument: Sendable, Equatable {
 
 		let thumbnail: SBJResourceContent?
 		if let descriptor = manifest.thumbnail,
-           let thumbnailData = data(at: descriptor.path),
-           let thumbnailType = UTType(descriptor.contentType) {
+		   let thumbnailData = data(at: descriptor.path),
+		   let thumbnailType = UTType(descriptor.contentType) {
 			thumbnail = .init(data: thumbnailData, contentType: thumbnailType)
 		} else {
 			thumbnail = nil
@@ -344,8 +344,8 @@ public struct SBJImageDocument: Sendable, Equatable {
 
 		let rendered: SBJResourceContent?
 		if let descriptor = manifest.rendered,
-           let renderedData = data(at: descriptor.path),
-           let renderedType = UTType(descriptor.contentType) {
+		   let renderedData = data(at: descriptor.path),
+		   let renderedType = UTType(descriptor.contentType) {
 			rendered = .init(data: renderedData, contentType: renderedType)
 		} else {
 			rendered = nil
@@ -353,7 +353,7 @@ public struct SBJImageDocument: Sendable, Equatable {
 
 		let location: CLLocation?
 		if let descriptor = manifest.location,
-           let locationData = data(at: descriptor.path) {
+		   let locationData = data(at: descriptor.path) {
 			location = try JSONDecoder().decode(LocationValue.self, from: locationData).location
 		} else {
 			location = nil
@@ -502,8 +502,8 @@ public struct SBJImageDocument: Sendable, Equatable {
 		guard renderCache.contains(.thumbnail) else { return nil }
 
 		if let thumbnail,
-           let image = thumbnail.sbjImage,
-           max(image.size.width, image.size.height) <= Self.thumbnailMaximumPixelDimension {
+		   let image = thumbnail.sbjImage,
+		   max(image.size.width, image.size.height) <= Self.thumbnailMaximumPixelDimension {
 			return thumbnail
 		}
 		return makeThumbnail(options: .default)
@@ -511,7 +511,7 @@ public struct SBJImageDocument: Sendable, Equatable {
 
 	private func renderedForPersistence() -> SBJResourceContent? {
 		guard renderCache.contains(.rendered),
-              let content = rendered ?? renderedContent(options: .default) else {
+			  let content = rendered ?? renderedContent(options: .default) else {
 			return nil
 		}
 		guard let location else { return content }
@@ -635,7 +635,7 @@ public extension SBJResourceContent {
 		renderCache: SBJImageDocument.RenderCache = .thumbnail
 	) -> SBJResourceContent? {
 		if contentType.conforms(to: .package),
-           (try? SBJImageDocument(resourceContent: self)) != nil {
+		   (try? SBJImageDocument(resourceContent: self)) != nil {
 			return self
 		}
 		guard self.contentType.conforms(to: .image) else { return nil }

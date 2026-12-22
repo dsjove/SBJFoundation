@@ -38,7 +38,7 @@ extension SBJProjectedSchema {
 	/// Static declaration shape, not a runtime address or an invocation contract.
 	var pathOrientationNode: SBJEncodingNode {
 		.object(["schema": s(schema), "nomenclature": s(nomenclature), "catalogTruncated": .boolean(isCatalogTruncated),
-                 "declarations": .list(declarations) { declaration in
+				 "declarations": .list(declarations) { declaration in
 			guard case .object(var fields) = declaration.encodingNode(namespace: nil) else { return .null }
 			fields.removeValue(forKey: "id")
 			fields.removeValue(forKey: "children")

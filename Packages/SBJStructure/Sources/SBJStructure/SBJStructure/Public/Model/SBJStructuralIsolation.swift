@@ -19,7 +19,7 @@ public struct SBJStructuralIsolation<Root> {
 		// Detect a trivially aliased class root without reflecting on its fields.
 		// This cannot prove that references inside a value root are detached.
 		if Swift.type(of: root as Any) is AnyObject.Type,
-           (root as AnyObject) === (copy as AnyObject) {
+		   (root as AnyObject) === (copy as AnyObject) {
 			throw SBJStructuralIsolationError.sharedReferenceRoot
 		}
 		return copy

@@ -2,7 +2,7 @@
 
 Run `swift test` from this package using Swift 6.4 and the sibling packages. The catalog and method suites use SBJStructure's canonical recipe and existing structural edge fixtures. Path tests cover exact navigation, grouped ownership, duplicate names, weighting, case folding, optional root prefix removal, resource limits and runtime state. Value tests cover typed operands, precision and bounded evidence. Nomenclature and macro integration tests reside with their respective defining packages. Tests of caller-specific interaction and transaction policies belong with their defining packages.
 
-The existing focused method-dispatch fixtures cover generic receivers, overload exclusions and immutable nested receivers not supplied by the shared samples. Prefer the shared recipe and edge types for all equivalent coverage.
+The shared method-dispatch edge sample exercises immutable nested receivers. Direct macro method-discovery and invocation regressions belong to SBJStructure.
 
 Structural transaction state transitions, application-policy enforcement and commit/readback verification are tested in SBJStructure. Tests of semantic operations should establish typed target selection and member continuity, including changes within a compound operation, independently of persistence. The transaction integration suite uses the shared recipe and the actual structural coordinator with a minimal in-memory host. It exercises exact member assignment, review and automatic commit, duplicate and missing names, stale revisions, read-only targets, invalid operands, traversal and operand bounds, revoked permission and indeterminate commit protection. The coordinator’s own state machine and persistence contracts remain tested in Structure.
 

@@ -10,9 +10,9 @@ public struct SBJAssistantTranscriptView<Root>: View {
 	public init(viewModel: SBJAssistantViewModel<Root>) { self.viewModel = viewModel }
 	public var body: some View {
 		if viewModel.messages.isEmpty,
-           viewModel.assistant.commandAcknowledgments.isEmpty,
-           viewModel.provisionalText?.isEmpty != false,
-           !viewModel.isResponding {
+		   viewModel.assistant.commandAcknowledgments.isEmpty,
+		   viewModel.provisionalText?.isEmpty != false,
+		   !viewModel.isResponding {
 			Text(viewModel.vocabulary.emptyDescription.title)
 				.foregroundStyle(.secondary)
 				.multilineTextAlignment(.center)

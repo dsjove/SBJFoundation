@@ -22,8 +22,8 @@ enum SBJEditorEnumCaseInformation {
 			return .init(sourceName: sourceName, info: info)
 		}
 		guard case .optional? = SBJStructuralType.container(of: type(of: value)),
-              let container = value as? any SBJStructuralValueContainer,
-              let child = container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).first
+			  let container = value as? any SBJStructuralValueContainer,
+			  let child = container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).first
 		else { return nil }
 		return info(for: child.value)
 	}

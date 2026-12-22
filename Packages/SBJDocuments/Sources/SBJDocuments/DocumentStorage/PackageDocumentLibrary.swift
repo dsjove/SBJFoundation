@@ -71,6 +71,24 @@ public struct PackageImportConflict<ID: Hashable & Sendable>: Equatable, Sendabl
 	}
 }
 
+/// Tracks the order of full catalog scans, whose coordinated reads can finish
+/// out of order. A failed newer scan does not invalidate an older useful result.
+struct PackageCatalogScanOrder {
+	private var issued: UInt64 = 0
+	private var applied: UInt64 = 0
+
+	mutating func begin() -> UInt64 {
+		issued += 1
+		return issued
+	}
+
+	mutating func accept(_ generation: UInt64) -> Bool {
+		guard generation > applied else { return false }
+		applied = generation
+		return true
+	}
+}
+
 /// Reusable catalog + active-package lifecycle for app-controlled package documents.
 ///
 /// Platform differences are entirely below this type: `PackageSession` uses
@@ -112,7 +130,8 @@ public final class PackageDocumentLibrary<Document: PackageDocument> {
 	/// be broader than `presentPackageNames` when a decodable package is misnamed.
 	private var catalogOccupiedPackageNames: Set<String> = []
 	private var initialLoadCompleted = false
-	private var initialLoadTask: Task<PackageCatalogScan<Snapshot>, Error>?
+	private var initialLoadTask: Task<Void, Error>?
+	private var catalogScanOrder = PackageCatalogScanOrder()
 	private var refreshTask: Task<Void, Never>?
 	private var activeFlushTask: Task<Void, Never>?
 	private var flushAgainRequested = false
@@ -168,24 +187,8 @@ public final class PackageDocumentLibrary<Document: PackageDocument> {
 
 	public func load() async throws {
 		if initialLoadCompleted { return }
-
-		if usesUbiquitousCatalog {
-			startLibraryMonitorIfNeeded()
-			let packageURLs = await libraryMonitor?.initialPackageURLs() ?? []
-			let catalog = self.catalog
-			let openIDs = Set(sessions.keys).union(deletionRequestedIDs)
-			let scan = await Task.detached(priority: .utility) {
-				catalog.scanCatalog(packageURLs: packageURLs, excludingIDs: openIDs)
-			}.value
-			reconcileCatalogScan(scan, reportUnavailable: false)
-			initialLoadCompleted = true
-			if !scan.unavailablePackageURLs.isEmpty {
-				Task { @MainActor [weak self] in
-					try? await Task.sleep(nanoseconds: 1_000_000_000)
-					guard let self else { return }
-					await self.refreshCatalog(fromMetadata: packageURLs)
-				}
-			}
+		if let existing = initialLoadTask {
+			try await existing.value
 			return
 		}
 
@@ -197,30 +200,40 @@ public final class PackageDocumentLibrary<Document: PackageDocument> {
 			)
 		}
 
-		let task: Task<PackageCatalogScan<Snapshot>, Error>
-		if let existing = initialLoadTask {
-			task = existing
-		} else {
+		let task = Task { @MainActor in
+			defer { initialLoadTask = nil }
+			if usesUbiquitousCatalog {
+				startLibraryMonitorIfNeeded()
+				_ = await libraryMonitor?.initialPackageURLs()
+			}
 			let catalog = self.catalog
 			let openIDs = Set(sessions.keys).union(deletionRequestedIDs)
-			let created = Task.detached(priority: .utility) {
-				try catalog.scanCatalog(excludingIDs: openIDs)
+			let generation = catalogScanOrder.begin()
+			let scan: PackageCatalogScan<Snapshot>
+			if usesUbiquitousCatalog {
+				let packageURLs = libraryMonitor?.currentPackageURLs() ?? []
+				scan = await Task.detached(priority: .utility) {
+					catalog.scanCatalog(packageURLs: packageURLs, excludingIDs: openIDs)
+				}.value
+			} else {
+				scan = try await Task.detached(priority: .utility) {
+					try catalog.scanCatalog(excludingIDs: openIDs)
+				}.value
 			}
-			initialLoadTask = created
-			task = created
-		}
+			reconcileCatalogScan(scan, generation: generation, reportUnavailable: !usesUbiquitousCatalog)
+			initialLoadCompleted = true
 
-		do {
-			let scan = try await task.value
-			if !initialLoadCompleted {
-				reconcileCatalogScan(scan)
-				initialLoadCompleted = true
+			if usesUbiquitousCatalog && !scan.unavailablePackageURLs.isEmpty {
+				Task { @MainActor [weak self] in
+					do { try await Task.sleep(for: .seconds(1)) }
+					catch { return }
+					guard let self, let monitor = self.libraryMonitor else { return }
+					await self.refreshCatalog(fromMetadata: monitor.currentPackageURLs())
+				}
 			}
-			initialLoadTask = nil
-		} catch {
-			initialLoadTask = nil
-			throw error
 		}
+		initialLoadTask = task
+		try await task.value
 	}
 
 	/// Loads a package supplied by a document picker or other external provider.
@@ -739,8 +752,10 @@ public final class PackageDocumentLibrary<Document: PackageDocument> {
 
 	private func reconcileCatalogScan(
 		_ scan: PackageCatalogScan<Snapshot>,
+		generation: UInt64,
 		reportUnavailable: Bool = true
 	) {
+		guard catalogScanOrder.accept(generation) else { return }
 		let deletionPackageNames = Set(deletionRequestedIDs.map { location.packageName(for: $0) })
 		catalogIssues = scan.issues.filter { !deletionPackageNames.contains($0.packageName) }
 		presentPackageNames = scan.presentPackageNames
@@ -786,72 +801,29 @@ public final class PackageDocumentLibrary<Document: PackageDocument> {
 	private func refreshCatalog() async throws {
 		let catalog = self.catalog
 		let openIDs = Set(sessions.keys).union(deletionRequestedIDs)
+		let generation = catalogScanOrder.begin()
 		if usesUbiquitousCatalog {
 			let packageURLs = libraryMonitor?.currentPackageURLs() ?? []
 			let scan = await Task.detached(priority: .utility) {
 				catalog.scanCatalog(packageURLs: packageURLs, excludingIDs: openIDs)
 			}.value
-			reconcileCatalogScan(scan)
+			reconcileCatalogScan(scan, generation: generation)
 		} else {
 			let scan = try await Task.detached(priority: .utility) {
 				try catalog.scanCatalog(excludingIDs: openIDs)
 			}.value
-			reconcileCatalogScan(scan)
+			reconcileCatalogScan(scan, generation: generation)
 		}
 	}
 
 	private func refreshCatalog(fromMetadata packageURLs: Set<URL>) async {
 		let catalog = self.catalog
 		let openIDs = Set(sessions.keys).union(deletionRequestedIDs)
+		let generation = catalogScanOrder.begin()
 		let scan = await Task.detached(priority: .utility) {
 			catalog.scanCatalog(packageURLs: packageURLs, excludingIDs: openIDs)
 		}.value
-		reconcileCatalogScan(scan)
-	}
-
-	private func refreshCatalog(at packageURLs: Set<URL>) async throws {
-		guard !packageURLs.isEmpty else { return }
-		let catalog = self.catalog
-		let excludedIDs = Set(sessions.keys).union(deletionRequestedIDs)
-		let openPackageNames = Set(excludedIDs.map { location.packageURL(for: $0, root: rootDirectory).lastPathComponent })
-		let urls = packageURLs.filter { !openPackageNames.contains($0.lastPathComponent) }
-		guard !urls.isEmpty else { return }
-
-		let loaded = await Task.detached(priority: .utility) {
-			urls.map { url -> (URL, Snapshot?, Bool) in
-				do { return (url, try catalog.loadCatalogPackage(at: url), true) }
-				catch { return (url, nil, false) }
-			}
-		}.value
-
-		var changed = false
-		for (url, snapshot, readSucceeded) in loaded {
-			guard readSucceeded else { continue }
-			let priorID = persistedIDs.first {
-				location.packageURL(for: $0, root: rootDirectory).lastPathComponent == url.lastPathComponent
-			}
-
-			guard let snapshot else {
-				if let priorID { changed = removeCatalogState(id: priorID) || changed }
-				continue
-			}
-
-			let id = snapshot.id
-			if let priorID, priorID != id {
-				changed = removeCatalogState(id: priorID) || changed
-			}
-			persistedIDs.insert(id)
-			guard catalogSnapshots[id] != snapshot else { continue }
-			catalogSnapshots[id] = snapshot
-			if let existing = liveDocuments[id], sessions[id] == nil {
-				existing.restoreCatalog(from: snapshot)
-			} else if liveDocuments[id] == nil {
-				liveDocuments[id] = Document(restoring: snapshot)
-			}
-			changed = true
-		}
-
-		if changed { rebuildAvailableDocuments() }
+		reconcileCatalogScan(scan, generation: generation)
 	}
 
 	private func requestCatalogRefresh(_ change: UbiquitousDirectoryMonitor.Change) {
@@ -865,7 +837,7 @@ public final class PackageDocumentLibrary<Document: PackageDocument> {
 			guard let self else { return }
 			while let urls = self.pendingMetadataSnapshot {
 				self.pendingMetadataSnapshot = nil
-				await self.refreshCatalog(fromMetadata: urls)
+				await self.refreshCatalog(fromMetadata: self.libraryMonitor?.currentPackageURLs() ?? urls)
 			}
 			self.refreshTask = nil
 		}

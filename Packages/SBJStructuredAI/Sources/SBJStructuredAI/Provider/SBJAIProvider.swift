@@ -10,7 +10,7 @@ public protocol SBJAIProvider {
 	var supportsStructuralTools: Bool { get }
 	/// Observe actual preparation payloads and component counts before a session is created.
 	func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration,
-                           observe: @MainActor (SBJAIRegistrationObservation) -> Void) async throws -> Int?
+						   observe: @MainActor (SBJAIRegistrationObservation) -> Void) async throws -> Int?
 	func contextCapacity() async throws -> Int?
 	func tokenCount(for content: String) async throws -> Int?
 	func prepare() async throws
@@ -20,7 +20,7 @@ public protocol SBJAIProvider {
 public extension SBJAIProvider {
 	var supportsStructuralTools: Bool { false }
 	func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration,
-                           observe: @MainActor (SBJAIRegistrationObservation) -> Void) async throws -> Int? {
+						   observe: @MainActor (SBJAIRegistrationObservation) -> Void) async throws -> Int? {
 		// A text count cannot establish tool registration overhead.
 		guard configuration.tools.isEmpty else { return nil }
 		return try await tokenCount(for: configuration.instructions)

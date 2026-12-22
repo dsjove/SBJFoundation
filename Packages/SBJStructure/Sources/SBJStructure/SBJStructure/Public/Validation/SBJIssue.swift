@@ -42,10 +42,10 @@ public struct SBJIssue<Kind: Hashable>: Identifiable, Hashable {
 		issues.enumerated().compactMap { index, issue in
 			let isRedundant = issues.enumerated().contains { otherIndex, other in
 				guard index != otherIndex,
-                      issue.kind == other.kind,
-                      issue.typeName == other.typeName,
-                      issue.valueDescription == other.valueDescription,
-                      issue.message == other.message else {
+					  issue.kind == other.kind,
+					  issue.typeName == other.typeName,
+					  issue.valueDescription == other.valueDescription,
+					  issue.message == other.message else {
 					return false
 				}
 
@@ -126,7 +126,7 @@ public struct SBJIssueCollection<Issue> {
 public enum SBJValueDescription {
 	public static func describe(_ value: Any) -> String? {
 		if case .optional? = SBJStructuralType.container(of: type(of: value)),
-           let container = value as? any SBJStructuralValueContainer {
+		   let container = value as? any SBJStructuralValueContainer {
 			return container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).first.flatMap { describe($0.value) }
 		}
 		if let associated = value as? any SBJEnumCaseIdentifiable { return associated.sbjCaseName }

@@ -53,7 +53,7 @@ only the display name; the sanitized display name becomes the resource filename 
 
 ## Framework-bundled and embedded help
 
-Structured-editor help resources are bundled with `SBJStructuredEditor`, not SBJFoundation or SBJHelp. Import the editor module and call `SBJHelpConfiguration.includeStructuredEditorHelp()` when configuring application Help. It registers the editor-owned `.structuredEditorCore` and `.structuredEditorSearch` bundled-content references for the two embedded HTML tokens.
+Register literal tokens in `SBJHelpConfiguration.embeddedAssets` to compose bundled help from independently owned resources. Only references in the current source are expanded; nested resources use the same configuration and repeated resource identities terminate recursion. Per-presentation substitutions override embedded tokens.
 
 
 ## Presenter dispatch and extension
@@ -174,11 +174,6 @@ Apple's own `HelpLink`, WebKit, and SwiftUI rendering behavior are not duplicate
 ## Semantic image tokens
 
 Prefer `NOM_<id>\` for documented controls and actions, so their symbol, title, and explanation come from the same nomenclature as the UI. Use `UI_name\` only when the image is illustrative and does not correspond to a full nomenclature entry. `SF_symbol.name\` and `AS_assetName\` remain available for help-specific imagery; avoid replacing semantic controls with raw image names.
-
-## Bundled Foundation help
-
-Editor-specific HTML resources belong to `SBJStructuredEditor`. Its view-level `help()` methods provide the supported entry points.
-
 
 ## Resource directory layout
 

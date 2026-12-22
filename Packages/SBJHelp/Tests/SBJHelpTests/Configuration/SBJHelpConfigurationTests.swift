@@ -6,8 +6,7 @@ import SBJFileResources
 
 final class SBJHelpPackageTests: XCTestCase {
 	func testApplicationTemplateSubstitutions() {
-		var config = SBJHelpConfiguration.standard
-		config.applicationSubstitutions["DISPLAY_NAME"] = "Example App"
+		let config = SBJHelpConfiguration.testFixture()
 		let asset = SBJBundledContentReference(displayName: "Welcome")
 		let substitutions = SBJHelpTemplateRenderer(configuration: config).standardSubstitutions(for: asset)
 		XCTAssertEqual(substitutions["TITLE"], "Welcome")
@@ -33,7 +32,7 @@ extension SBJHelpPackageTests {
 	}
 
 	func testNomenclatureTagRendersCanonicalDetailsAndEscapesHTML() {
-		var configuration = SBJHelpConfiguration.standard
+		var configuration = SBJHelpConfiguration.testFixture()
 		configuration.nomenclatures["test.action"] = .init(
 			title: "Test & Review", details: "Uses <one> canonical description"
 		)
@@ -46,12 +45,12 @@ extension SBJHelpPackageTests {
 	}
 
 	func testUnknownNomenclatureTokenRemainsVisible() {
-		let renderer = SBJHelpTemplateRenderer(configuration: .standard)
+		let renderer = SBJHelpTemplateRenderer(configuration: .testFixture())
 		XCTAssertEqual(renderer.replacingNomenclatureEntries(in: "NOM_unknown.action\\"), "NOM_unknown.action\\")
 	}
 
 	func testNomenclatureEscapesAttributesAndDetails() {
-		var configuration = SBJHelpConfiguration.standard
+		var configuration = SBJHelpConfiguration.testFixture()
 		configuration.nomenclatures["test.attribute"] = .init(
 			title: "A \"quoted\" & <named> action",
 			details: "Use <item> & inspect \"details\"."

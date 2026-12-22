@@ -78,12 +78,12 @@ final class SBJCommunicationBridge<Root> {
 		audit: SBJPreparationAudit
 	) async throws -> SBJCommunicationPlan {
 		if !recovering, let cachedPlan, cachedPlan.identity.capabilities == capabilities,
-           cachedPlan.capacity == policy.capacity,
-           policy.fitsInitial(overhead: cachedPlan.overheadTokens, initialContextBytes: cachedPlan.initialDisclosureBytes, automatic: knowledge.automatic, schema: cachedPlan.schema) {
+		   cachedPlan.capacity == policy.capacity,
+		   policy.fitsInitial(overhead: cachedPlan.overheadTokens, initialContextBytes: cachedPlan.initialDisclosureBytes, automatic: knowledge.automatic, schema: cachedPlan.schema) {
 			audit.record(.lifecycle, "Reusing measured static registration plan: \(cachedPlan.schema), nomenclature: \(cachedPlan.nomenclature).")
 			audit.record(.resourceMeasurement, "Reused registration: schema=\(cachedPlan.schema); nomenclature=\(cachedPlan.nomenclature)")
 			audit.recordBudget(policy: policy, overhead: cachedPlan.overheadTokens, bytes: cachedPlan.initialDisclosureBytes,
-                               automatic: knowledge.automatic, schema: cachedPlan.schema)
+							   automatic: knowledge.automatic, schema: cachedPlan.schema)
 			return cachedPlan
 		}
 		let strategy = configuration.communication
@@ -147,9 +147,9 @@ final class SBJCommunicationBridge<Root> {
 			audit.metric("registrationAndInitialSchemaTokens", overhead)
 			audit.flush("DataDefinition and initial context tokens")
 			return .init(identity: .init(configuration: registration, capabilities: capabilities, catalogNamespace: source.namespace, initialContextIdentity: initialContext),
-                         registrationAuditID: registrationAuditID, schema: schema, nomenclature: nomenclature, schemaBytes: definitionEvidence?.utf8Bytes ?? evidence.utf8Bytes,
-                         dataDefinitionBytes: definitionEvidence?.utf8Bytes ?? 0, initialContext: initialContext,
-                         overheadTokens: overhead, capacity: policy.capacity)
+						 registrationAuditID: registrationAuditID, schema: schema, nomenclature: nomenclature, schemaBytes: definitionEvidence?.utf8Bytes ?? evidence.utf8Bytes,
+						 dataDefinitionBytes: definitionEvidence?.utf8Bytes ?? 0, initialContext: initialContext,
+						 overheadTokens: overhead, capacity: policy.capacity)
 		}
 
 		for schema in schemas {
@@ -166,7 +166,7 @@ final class SBJCommunicationBridge<Root> {
 			// structural breadth and dialogue space. No arbitrary downgrade of
 			// an explicitly requested nomenclature policy.
 			if configuration.knowledgeIntegration.nomenclature == .automatic, schema != .discovery, schema != .dataDefinition,
-               policy.capacity != nil, let basic = candidate.overheadTokens {
+			   policy.capacity != nil, let basic = candidate.overheadTokens {
 				do {
 					let detailed = try await make(schema, .complete)
 					let fits = audit.recordBudget(policy: policy, overhead: detailed.overheadTokens, bytes: detailed.initialDisclosureBytes, automatic: automatic, schema: schema)
@@ -303,7 +303,7 @@ final class SBJBridgeTurn<Root> {
 		let response: SBJPathResponse
 		do {
 			guard let tool = SBJPathTool(rawValue: call.name),
-                  SBJPathTool.available(strategy: strategy, capabilities: capabilities).contains(tool) else {
+				  SBJPathTool.available(strategy: strategy, capabilities: capabilities).contains(tool) else {
 				throw SBJSchemaFailure.unauthorized
 			}
 			switch tool {
@@ -378,6 +378,9 @@ final class SBJBridgeTurn<Root> {
 		return encoded.text
 	}
 
+	// TODO(Resource accounting): A known individual cost can exceed the
+	// remaining budget even if the other measurement is unavailable. Review
+	// partial measurements without estimating unknown tokens from byte counts.
 	private func exceedsTokens(evidence: Int?, arguments: Int?) -> Bool {
 		guard let remaining = remainingTokens, let evidence, let arguments else { return false }
 		return evidence > remaining || arguments > remaining - evidence

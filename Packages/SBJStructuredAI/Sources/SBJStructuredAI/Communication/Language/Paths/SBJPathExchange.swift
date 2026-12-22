@@ -29,7 +29,7 @@ private extension SBJSemanticTransformation {
 	var targetPath: SBJResolvedKeyPath {
 		switch self {
 		case .write(let path, _), .remove(let path), .removeMember(let path, _),
-             .insert(let path, _, _), .move(let path, _, _): path
+			 .insert(let path, _, _), .move(let path, _, _): path
 		}
 	}
 }

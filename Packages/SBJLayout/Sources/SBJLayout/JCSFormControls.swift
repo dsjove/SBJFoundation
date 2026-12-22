@@ -38,7 +38,7 @@ public struct JCSTextField: Renderable {
 	public func measure(bounds: CGSize) -> CGSize {
 		let intrinsic = ceil(CGFloat(minChars) * font.pointSize * 0.58) + 12
 		return CGSize(width: bounds.width.isUnbounded ? intrinsic : min(bounds.width, intrinsic),
-                      height: height)
+					  height: height)
 	}
 	public func minimumMeasure(bounds: CGSize) -> CGSize { measure(bounds: bounds) }
 
@@ -124,7 +124,7 @@ public struct JCSRadioGroup: Renderable {
 	}
 	public func measure(bounds: CGSize) -> CGSize {
 		CGSize(width: options.reduce(CGFloat.zero) { $0 + itemWidth($1) } + CGFloat(max(0, options.count - 1)) * spacing,
-               height: max(side, ceil(font.lineHeight)))
+			   height: max(side, ceil(font.lineHeight)))
 	}
 	public func minimumMeasure(bounds: CGSize) -> CGSize { measure(bounds: bounds) }
 	public func render(

@@ -34,7 +34,7 @@ public struct SBJAIHost<Root> {
 			{ candidate, expected in try await commit(candidate, expected) }
 		}
 		return .init(host: .init(read: { reader?() }, commit: writer,
-                                 authorize: { authorizer($0) }), options: options)
+								 authorize: { authorizer($0) }), options: options)
 	}
 	var supportsCommit: Bool { commit != nil }
 

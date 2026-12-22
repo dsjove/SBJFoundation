@@ -113,7 +113,7 @@ private struct SystemCameraPickerController: UIViewControllerRepresentable {
 		mirrorsFrontCameraPreview: Bool
 	) {
 		guard mirrorsFrontCameraPreview,
-              picker.cameraDevice == .front else {
+			  picker.cameraDevice == .front else {
 			picker.cameraViewTransform = .identity
 			return
 		}
@@ -123,8 +123,8 @@ private struct SystemCameraPickerController: UIViewControllerRepresentable {
 
 	private static func cameraDevice(remembersCameraDevice: Bool) -> UIImagePickerController.CameraDevice? {
 		if remembersCameraDevice,
-           let preferredDevice = loadPreferredCameraDevice(),
-           UIImagePickerController.isCameraDeviceAvailable(preferredDevice) {
+		   let preferredDevice = loadPreferredCameraDevice(),
+		   UIImagePickerController.isCameraDeviceAvailable(preferredDevice) {
 			return preferredDevice
 		}
 
@@ -172,7 +172,7 @@ private struct SystemCameraPickerController: UIViewControllerRepresentable {
 			rememberCameraDevice(from: picker)
 
 			guard let image = (info[.editedImage] ?? info[.originalImage]) as? UIImage,
-                  let data = image.jpegData(compressionQuality: 1.0) else {
+				  let data = image.jpegData(compressionQuality: 1.0) else {
 				completion(nil)
 				return
 			}

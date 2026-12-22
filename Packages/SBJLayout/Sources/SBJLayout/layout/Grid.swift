@@ -32,9 +32,12 @@ Split tables (only useful for UI content scrolling)
 2) or cross grid sizing/pos sync
 */
 
-// Some cells draw this debug rectangle without resetting its origin on a new page.
+#if DEBUG
+// Developer-controlled rendering diagnostics. Set before rendering; do not mutate
+// concurrently with rendering. Cell outlines may retain their origin across pages.
 nonisolated(unsafe) internal var debugDrawCells = false
 nonisolated(unsafe) internal var debugDrawAllocated = false
+#endif
 
 //TODO: Pagination - paginateOnWrap, isFlowWrap, wrapping, FlattenedPaginationContent
 // TODO: Consider simplifying or combining these pagination parameters.
@@ -147,9 +150,11 @@ public extension Grid {
 public extension GridDefinition<TrackedElement>.CellIteration {
 	func render() {
 		cell?.element.render(in: rect, measured: content, align: alignment)
-if debugDrawCells {
-	JCSRect(stroke: .red , lineWidth: 0.5).draw(in: rect)
-}
+#if DEBUG
+		if debugDrawCells {
+			JCSRect(stroke: .red, lineWidth: 0.5).draw(in: rect)
+		}
+#endif
 	}
 }
 
@@ -300,9 +305,11 @@ public struct Grid: Renderable {
 	) {
 		let definition = layout.resolvedDefinition(for: measured)
 		let positioned = align.apply(size: definition.size, in: allocated)
-if debugDrawAllocated {
-	JCSRect(stroke: .blue.withAlphaComponent(0.5) , lineWidth: 1.5).draw(in: positioned)
-}
+#if DEBUG
+		if debugDrawAllocated {
+			JCSRect(stroke: .blue.withAlphaComponent(0.5), lineWidth: 1.5).draw(in: positioned)
+		}
+#endif
 //TODO: Pagination - better normalization of code
 	RenderableEnvironment.context.pagination.renderGrid(
 		self, definition: definition, positioned: positioned)

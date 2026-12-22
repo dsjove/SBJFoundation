@@ -3,6 +3,24 @@ import Foundation
 import Testing
 @testable import SBJDocuments
 
+@Test func catalogScanOrderRejectsLateAndDuplicateResults() {
+	var order = PackageCatalogScanOrder()
+	let initial = order.begin()
+	let metadata = order.begin()
+	let retry = order.begin()
+	// The retry has not succeeded yet; a completed metadata scan is useful.
+	let acceptedMetadata = order.accept(metadata)
+	#expect(acceptedMetadata)
+	let acceptedInitial = order.accept(initial)
+	#expect(!acceptedInitial)
+	let acceptedRetry = order.accept(retry)
+	#expect(acceptedRetry)
+	let acceptedDuplicate = order.accept(retry)
+	#expect(!acceptedDuplicate)
+	let acceptedLateMetadata = order.accept(metadata)
+	#expect(!acceptedLateMetadata)
+}
+
 @Suite("Package document library")
 struct PackageDocumentLibraryTests {
 	private struct Snapshot: PackageDocumentSnapshot, Codable, Equatable, Sendable {

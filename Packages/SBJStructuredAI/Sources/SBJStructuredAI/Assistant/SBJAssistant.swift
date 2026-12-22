@@ -200,6 +200,9 @@ public final class SBJAssistant<Root> {
 		audit.flush("Capacity")
 		audit.record(.lifecycle, "Measuring user prompt tokens.")
 		let currentPrompt = context.isEmpty ? expression : input.auditDescription
+		// TODO(Resource accounting): Normalize invalid negative prompt counts to
+		// unknown, consistent with optionalTokenCount, without swallowing provider
+		// failures or cancellation that must propagate during preparation.
 		let promptTokens = try await audit.measure("userPromptTokens") { try await model.tokenCount(for: currentPrompt) }
 		try checkCurrent(id)
 		audit.flush("Model resources")
@@ -242,7 +245,7 @@ public final class SBJAssistant<Root> {
 				var inferenceStarted = false
 				do {
 					return try await exchangeLoop(input: input, identity: identity, registrationAuditID: registrationAuditID, history: restored, turn: id, bridgeTurn: nil,
-                                                  inferenceStarted: { inferenceStarted = true })
+												  inferenceStarted: { inferenceStarted = true })
 				} catch SBJAIError.contextLimit {
 					try checkCurrent(id)
 					guard attempt == 0, inferenceStarted, reused || includesHistory else {
@@ -335,13 +338,13 @@ public final class SBJAssistant<Root> {
 				defer { exchange.finish() }
 				let staticContext: [SBJAIModelInput.Message] = plan.initialContext.isEmpty ? [] : [.context(plan.initialContext)]
 				return try await exchangeLoop(input: input, identity: plan.identity, registrationAuditID: plan.registrationAuditID, history: staticContext + restored.messages, turn: id, bridgeTurn: exchange,
-                                              inferenceStarted: { inferenceStarted = true })
+											  inferenceStarted: { inferenceStarted = true })
 			} catch SBJAIError.contextLimit {
 				audit.flush("Incomplete turn context preparation")
 				try checkCurrent(id)
 				let smallerDisclosure = configuration.knowledgeIntegration.schema == .automatic && plan.schema != .discovery
 				guard attempt == 0, permitsRetry, connected.capabilities().intersection([.mutations, .commands]).isEmpty,
-                      (inferenceStarted && (reused || includesHistory)) || smallerDisclosure else {
+					  (inferenceStarted && (reused || includesHistory)) || smallerDisclosure else {
 					record(.lifecycle, "Context limit; no safe retry with a reduced context (or retry already used).", turn: id)
 					throw SBJAIError.contextLimit
 				}
@@ -383,6 +386,9 @@ public final class SBJAssistant<Root> {
 		var bytes = 0
 		var measured = 0
 		var knowsTokens = budget != nil
+		// TODO(History restoration): Clarify disabled history (zero byte or turn
+		// budget). The mandatory omission notice below can itself exceed the byte
+		// budget and fail preparation even when no completed turns are selected.
 		let maximumBytes = configuration.resourceLimits.maximumHistoryBytes
 		for message in history.reversed() {
 			guard case .historicalTurn(let user, let answer) = message else { continue }
@@ -414,7 +420,7 @@ public final class SBJAssistant<Root> {
 			if length <= maximumBytes - bytes && tokenFits {
 				record(.lifecycle, notice, turn: id)
 				return .init(messages: [.context(notice)] + selected.reversed().map { $0.message },
-                             tokens: knowsTokens ? count.map { measured + $0 } : nil)
+							 tokens: knowsTokens ? count.map { measured + $0 } : nil)
 			}
 			guard let removed = selected.popLast() else { throw SBJAIError.contextLimit }
 			bytes -= removed.bytes
@@ -500,7 +506,7 @@ public final class SBJAssistant<Root> {
 			case .text: return output
 			case .toolCalls(let calls):
 				guard let bridgeTurn, !calls.isEmpty,
-                      identity.configuration.communication != .guided || calls.count == 1 else { throw SBJAIError.unexpectedModelOutput }
+					  identity.configuration.communication != .guided || calls.count == 1 else { throw SBJAIError.unexpectedModelOutput }
 				var results: [SBJAIModelInput.Message] = []
 				for call in calls {
 					let content = try await bridgeTurn.execute(call)
@@ -677,8 +683,8 @@ public final class SBJAssistant<Root> {
 		conversation: UUID
 	) {
 		journal.append(.init(id: UUID(), conversationID: conversation, turnID: nil,
-                             exchangeID: nil, timestamp: Date(), kind: .resourceMeasurement,
-                             payload: "\(name): \(value.map(String.init) ?? "unknown")"))
+							 exchangeID: nil, timestamp: Date(), kind: .resourceMeasurement,
+							 payload: "\(name): \(value.map(String.init) ?? "unknown")"))
 	}
 
 	private func record(
@@ -705,7 +711,7 @@ public final class SBJAssistant<Root> {
 		let id = UUID()
 		let payload = auditContentIndex.render(summary, contents: contents, eventID: id)
 		let event = SBJAIAudit.Event(id: id, conversationID: conversationID, turnID: turn,
-                                     exchangeID: exchange, timestamp: Date(), kind: kind, payload: payload)
+									 exchangeID: exchange, timestamp: Date(), kind: kind, payload: payload)
 		event.append(to: &journal)
 		return id
 	}

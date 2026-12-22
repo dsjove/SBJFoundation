@@ -8,7 +8,7 @@ What costs us money is making each group own the definition as well as its repre
 
 ## One concept, several independently varying dimensions
 
-SBJNomenclature gives a concept a common declaration with titles, semantic type, summary, detail, aliases, symbols, accessibility information and subordinate meanings. Types can supply nomenclature without adopting SBJStructure. Contextual overrides can specialize an individual property without copying the whole type definition; attribute precedence and recursive child merging retain defaults where no override is supplied.
+SBJNomenclature gives a concept a common declaration with titles, semantic type, summary, detail, aliases, symbols, accessibility information and subordinate meanings. Types can supply nomenclature without requiring structural metadata. Contextual overrides can specialize an individual property without copying the whole type definition; attribute precedence and recursive child merging retain defaults where no override is supplied.
 
 The point is not to settle on one perfect label. Consider the independent dimensions the company must manage:
 

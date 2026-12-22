@@ -6,20 +6,20 @@ import AppKit
 #endif
 
 extension SBJFont {
-    @MainActor static var sbjMultilineBody: SBJFont {
+	@MainActor static var sbjMultilineBody: SBJFont {
 #if canImport(UIKit)
-        .preferredFont(forTextStyle: .body)
+		.preferredFont(forTextStyle: .body)
 #else
-        .systemFont(ofSize: NSFont.systemFontSize)
+		.systemFont(ofSize: NSFont.systemFontSize)
 #endif
-    }
+	}
 
-    @MainActor var sbjMultilineLineHeight: CGFloat {
+	@MainActor var sbjMultilineLineHeight: CGFloat {
 #if canImport(UIKit)
-        lineHeight
+		lineHeight
 #else
-        NSLayoutManager().defaultLineHeight(for: self)
+		NSLayoutManager().defaultLineHeight(for: self)
 #endif
-    }
+	}
 }
 #endif

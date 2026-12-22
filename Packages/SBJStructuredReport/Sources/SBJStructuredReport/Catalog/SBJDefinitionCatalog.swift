@@ -106,7 +106,7 @@ public struct SBJDefinitionCatalog {
 					: cases.sorted { $0.declarationIndex < $1.declarationIndex })
 			}
 			return SBJDefinitionType(swiftType: definition.swiftType, swiftName: definition.swiftName,
-                                     content: content, methods: definition.methods, declarationIndex: definition.declarationIndex)
+									 content: content, methods: definition.methods, declarationIndex: definition.declarationIndex)
 		}
 		let ordered = options.typeSort == .alphabetical
 			? types.sorted { Self.sortNames($0.swiftName, $0.declarationIndex, $1.swiftName, $1.declarationIndex) }
@@ -159,10 +159,10 @@ public struct SBJDefinitionCatalog {
 			}
 			if options.propertySort == .alphabetical {
 				fields.sort { Self.comesFirst($0.swiftIdentifier, $0.declarationIndex,
-                                               $1.swiftIdentifier, $1.declarationIndex) }
+											   $1.swiftIdentifier, $1.declarationIndex) }
 			}
 			definitions[id] = SBJDefinitionType(swiftType: type, swiftName: String(reflecting: type),
-                                                 content: .structure(fields), methods: methodDefinitions(of: type), declarationIndex: order.count)
+												 content: .structure(fields), methods: methodDefinitions(of: type), declarationIndex: order.count)
 			order.append(id)
 		}
 
@@ -178,7 +178,7 @@ public struct SBJDefinitionCatalog {
 			guard definitions[id] == nil else { return }
 			insertEnum(type, cases: type.sbjCaseNames.enumerated().map { index, name in
 				SBJDefinitionCase(swiftIdentifier: name, info: type.sbjCaseNomenclature(for: name),
-                                  payloads: [], rawValueDescription: nil, declarationIndex: index)
+								  payloads: [], rawValueDescription: nil, declarationIndex: index)
 			})
 		}
 
@@ -191,13 +191,13 @@ public struct SBJDefinitionCatalog {
 			insertEnum(type, cases: type.sbjAssociatedCases.enumerated().map { index, enumCase in
 				let payloads = enumCase.associatedValues.enumerated().map { ordinal, payload in
 					SBJDefinitionPayload(name: payload.name, primaryName: payload.primaryName,
-                                         constructorLabel: payload.constructorLabel, declaredType: payload.valueType,
-                                         declarationIndex: ordinal)
+										 constructorLabel: payload.constructorLabel, declaredType: payload.valueType,
+										 declarationIndex: ordinal)
 				}
 				return SBJDefinitionCase(swiftIdentifier: enumCase.sourceName,
-                                         info: type.sbjCaseNomenclature(for: enumCase.sourceName),
-                                         payloads: payloads, rawValueDescription: nil,
-                                         declarationIndex: index)
+										 info: type.sbjCaseNomenclature(for: enumCase.sourceName),
+										 payloads: payloads, rawValueDescription: nil,
+										 declarationIndex: index)
 			})
 		}
 
@@ -207,7 +207,7 @@ public struct SBJDefinitionCatalog {
 			var result = cases
 			if options.caseSort == .alphabetical {
 				result.sort { Self.comesFirst($0.swiftIdentifier, $0.declarationIndex,
-                                              $1.swiftIdentifier, $1.declarationIndex) }
+											  $1.swiftIdentifier, $1.declarationIndex) }
 			}
 			definitions[id] = SBJDefinitionType(swiftType: type, swiftName: String(reflecting: type),
 												content: .enumeration(result), methods: methodDefinitions(of: type), declarationIndex: order.count)
@@ -251,7 +251,7 @@ public struct SBJDefinitionCatalog {
 			var result = order.compactMap { definitions[$0] }
 			if options.typeSort == .alphabetical {
 				result.sort { Self.comesFirst($0.swiftName, $0.declarationIndex,
-                                              $1.swiftName, $1.declarationIndex) }
+											  $1.swiftName, $1.declarationIndex) }
 			}
 			return SBJDefinitionCatalog(types: result, options: options, traversalOptions: traversalOptions)
 		}

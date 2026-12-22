@@ -41,16 +41,16 @@ public enum SBJStructuralMutation {
 public extension SBJMutableStructure {
 	func sbjReplacingStructuralValue(at location: ArraySlice<String>, with replacement: Any) throws -> Any {
 		guard let head = location.first, head.hasPrefix("field:"),
-              let ordinal = Int(head.dropFirst("field:".count)),
-              Self.sbjProperties.indices.contains(ordinal) else {
+			  let ordinal = Int(head.dropFirst("field:".count)),
+			  Self.sbjProperties.indices.contains(ordinal) else {
 			throw SBJStructuralMutationError.invalidLocation
 		}
 		let name = Self.sbjProperties[ordinal].sourceName
 		let writable = Self._sbjWritableSourceNames()
 		guard writable.contains(name),
-              let property = Self.sbjMutableProperties.first(where: {
-                  ($0.structuralMetadata.sourceName) == name
-              }) else {
+			  let property = Self.sbjMutableProperties.first(where: {
+				  ($0.structuralMetadata.sourceName) == name
+			  }) else {
 			throw SBJStructuralMutationError.immutableProperty
 		}
 		let old = property.value(in: self)
@@ -73,7 +73,7 @@ extension Optional: SBJStructuralMutationNode {
 extension Array: SBJStructuralMutationNode {
 	public func sbjReplacingStructuralValue(at location: ArraySlice<String>, with replacement: Any) throws -> Any {
 		guard let head = location.first, head.hasPrefix("index:"),
-              let index = Int(head.dropFirst("index:".count)), indices.contains(index) else {
+			  let index = Int(head.dropFirst("index:".count)), indices.contains(index) else {
 			throw SBJStructuralMutationError.invalidLocation
 		}
 		var copy = self
@@ -85,8 +85,8 @@ extension Array: SBJStructuralMutationNode {
 extension Dictionary: SBJStructuralMutationNode {
 	public func sbjReplacingStructuralValue(at location: ArraySlice<String>, with replacement: Any) throws -> Any {
 		guard let head = location.first,
-              let key = keys.first(where: { "key:\(String(reflecting: $0))" == head }),
-              let current = self[key] else { throw SBJStructuralMutationError.invalidLocation }
+			  let key = keys.first(where: { "key:\(String(reflecting: $0))" == head }),
+			  let current = self[key] else { throw SBJStructuralMutationError.invalidLocation }
 		var copy = self
 		copy[key] = try SBJStructuralMutation.replacing(current, at: location.dropFirst(), with: replacement)
 		return copy
@@ -96,9 +96,9 @@ extension Dictionary: SBJStructuralMutationNode {
 extension Set: SBJStructuralMutationNode {
 	public func sbjReplacingStructuralValue(at location: ArraySlice<String>, with replacement: Any) throws -> Any {
 		guard let head = location.first,
-              let current = first(where: {
-                  "item:\(String(reflecting: type(of: $0))):\(String(reflecting: $0))" == head
-              }) else { throw SBJStructuralMutationError.invalidLocation }
+			  let current = first(where: {
+				  "item:\(String(reflecting: type(of: $0))):\(String(reflecting: $0))" == head
+			  }) else { throw SBJStructuralMutationError.invalidLocation }
 		let updated: Element = try SBJStructuralMutation.replacing(current, at: location.dropFirst(), with: replacement)
 		var copy = self
 		guard copy.sbjReplace(current, with: updated) else { throw SBJStructuralMutationError.collectionCollision }
@@ -109,10 +109,10 @@ extension Set: SBJStructuralMutationNode {
 public extension SBJStructuredEnum {
 	func sbjReplacingStructuralValue(at location: ArraySlice<String>, with replacement: Any) throws -> Any {
 		guard let active = Self.sbjAssociatedCases.first(where: { $0.matches(self) }),
-              location.first == "case:\(active.sourceName)",
-              let component = location.dropFirst().first, component.hasPrefix("associated:"),
-              let ordinal = Int(component.dropFirst("associated:".count)),
-              active.associatedValues.indices.contains(ordinal) else {
+			  location.first == "case:\(active.sourceName)",
+			  let component = location.dropFirst().first, component.hasPrefix("associated:"),
+			  let ordinal = Int(component.dropFirst("associated:".count)),
+			  active.associatedValues.indices.contains(ordinal) else {
 			throw SBJStructuralMutationError.invalidLocation
 		}
 		let visitor = SBJAssociatedMutationVisitor(root: self, location: location.dropFirst(2), replacement: replacement)

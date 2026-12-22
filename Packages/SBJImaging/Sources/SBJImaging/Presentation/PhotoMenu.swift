@@ -79,7 +79,7 @@ public struct PhotoMenuImportSource: Identifiable {
 		load: @escaping @MainActor () async throws -> SBJResourceContent?
 	) {
 		self.init(id: id, nomenclature: .init(title: title, symbol: .system(systemImage)),
-                  systemImage: systemImage, load: load)
+				  systemImage: systemImage, load: load)
 	}
 
 	public init(
@@ -119,7 +119,7 @@ public struct PhotoMenuEditableSource: Identifiable {
 		load: @escaping @MainActor () async throws -> (any PhotoMenuEditableImage)?
 	) {
 		self.init(id: id, nomenclature: .init(title: title, symbol: .system(systemImage)),
-                  systemImage: systemImage, load: load)
+				  systemImage: systemImage, load: load)
 	}
 
 	public init(
@@ -336,7 +336,7 @@ public struct PhotoMenu<Content: View>: View {
 			menuButton(SBJImageNomenclature.imageShare, labeled: !labelIsHidden) {
 				Task { @MainActor in
 					guard let acquired = await acquireResource(),
-                          let image = acquired.sbjImage, !Task.isCancelled else { return }
+						  let image = acquired.sbjImage, !Task.isCancelled else { return }
 					sharePresenter.present(SBJSharePayload(image))
 				}
 			}
@@ -450,7 +450,7 @@ public struct PhotoMenu<Content: View>: View {
 				)
 			) {
 				if let viewingResource = state.viewingResource,
-                   let viewer = PhotoViewer(resource: viewingResource, title: viewerTitle) {
+				   let viewer = PhotoViewer(resource: viewingResource, title: viewerTitle) {
 					viewer
 				}
 			}
@@ -474,7 +474,7 @@ public struct PhotoMenu<Content: View>: View {
 								.onAppear { finishEditableImage(with: nil) }
 						}
 					} else if let document = imageDocument(from: editingResource),
-                       let editor = PhotoEditor(
+					   let editor = PhotoEditor(
 						document: document,
 						title: viewerTitle,
 						options: editorOptions,
@@ -482,7 +482,7 @@ public struct PhotoMenu<Content: View>: View {
 						onComplete: { result in
 							finishEditing(with: result?.resourceContent())
 						}
-                       ) {
+					   ) {
 						editor
 					} else if let editor = PhotoEditor(
 						resource: editingResource,
@@ -501,7 +501,7 @@ public struct PhotoMenu<Content: View>: View {
 				CameraView { attachment in
 					state.isCameraPresented = false
 					guard let attachment,
-                          let contentType = UTType(attachment.utiType) else { return }
+						  let contentType = UTType(attachment.utiType) else { return }
 					acceptImported(.init(data: attachment.blob, contentType: contentType))
 				}
 			}
@@ -556,7 +556,7 @@ public struct PhotoMenu<Content: View>: View {
 		let pasteboard = UIPasteboard.general
 		for identifier in pasteboard.types {
 			guard let type = UTType(identifier), type.conforms(to: .image),
-                  let data = pasteboard.data(forPasteboardType: identifier) else { continue }
+				  let data = pasteboard.data(forPasteboardType: identifier) else { continue }
 			acceptImported(.init(data: data, contentType: type))
 			return
 		}
@@ -566,7 +566,7 @@ public struct PhotoMenu<Content: View>: View {
 		for item in pasteboard.pasteboardItems ?? [] {
 			for identifier in item.types {
 				guard let type = UTType(identifier.rawValue), type.conforms(to: .image),
-                      let data = item.data(forType: identifier) else { continue }
+					  let data = item.data(forType: identifier) else { continue }
 				acceptImported(.init(data: data, contentType: type))
 				return
 			}

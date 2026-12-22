@@ -63,7 +63,7 @@ public extension Bundle {
 		if let iconName = object(forInfoDictionaryKey: "CFBundleIconName") as? String {
 			if let image = image(named: iconName) { return image }
 			if let url = url(forResource: iconName, withExtension: "icns"),
-               let image = SBJImage(contentsOfFile: url.path) { return image }
+			   let image = SBJImage(contentsOfFile: url.path) { return image }
 		}
 
 		#if os(macOS)
@@ -72,15 +72,15 @@ public extension Bundle {
 			let name = (iconFile as NSString).deletingPathExtension
 			if let image = image(named: name) { return image }
 			if let url = url(forResource: name, withExtension: "icns"),
-               let image = NSImage(contentsOf: url) { return image }
+			   let image = NSImage(contentsOf: url) { return image }
 		}
 		#endif
 
 		for key in ["CFBundleIcons", "CFBundleIcons~ipad"] {
 			guard let icons = infoDictionary?[key] as? [String: Any],
-                  let primary = icons["CFBundlePrimaryIcon"] as? [String: Any] else { continue }
+				  let primary = icons["CFBundlePrimaryIcon"] as? [String: Any] else { continue }
 			if let name = primary["CFBundleIconName"] as? String,
-               let image = image(named: name) { return image }
+			   let image = image(named: name) { return image }
 			if let files = primary["CFBundleIconFiles"] as? [String] {
 				for file in files.reversed() {
 					if let image = image(named: file) { return image }

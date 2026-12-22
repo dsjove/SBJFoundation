@@ -5,7 +5,7 @@ import Foundation
 public enum SBJHelpSharedStyleSheet {
 	public static var css: String {
 		guard let url = Bundle.module.url(forResource: "Help", withExtension: "css"),
-              let css = try? String(contentsOf: url, encoding: .utf8) else { return "" }
+			  let css = try? String(contentsOf: url, encoding: .utf8) else { return "" }
 		return css
 	}
 }

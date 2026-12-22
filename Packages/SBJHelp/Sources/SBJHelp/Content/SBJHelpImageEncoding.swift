@@ -42,7 +42,7 @@ enum SBJHelpImageEncoding {
 		NSGraphicsContext.saveGraphicsState()
 		NSGraphicsContext.current = context
 		image.draw(in: CGRect(x: 0, y: 0, width: width, height: height),
-                   from: .zero, operation: .sourceOver, fraction: 1)
+				   from: .zero, operation: .sourceOver, fraction: 1)
 		context.flushGraphics()
 		NSGraphicsContext.restoreGraphicsState()
 		return bitmap.representation(using: .png, properties: [:])

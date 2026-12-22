@@ -21,7 +21,7 @@ public struct SBJPathNavigation {
 		/// a guarantee that a particular candidate will satisfy constraints.
 		public var supportedOwnershipOperations: Set<SBJCollectionOperationKind> {
 			guard enumCase == nil, !declaration.isAtomic, let occurrence,
-                  occurrence.isWritable, occurrence.locationPath != nil else { return [] }
+				  occurrence.isWritable, occurrence.locationPath != nil else { return [] }
 			let supported = SBJStructuralCollectionMutation.supportedOperations(for: occurrence.value)
 			switch declaration.kind {
 			case .array: return supported.intersection([.remove, .clear, .insert, .move])
@@ -121,7 +121,7 @@ public struct SBJPathNavigation {
 
 	func locateMember(of parent: Node, member: SBJSemanticMemberReference) throws(SBJPathFailure.Reason) -> Node {
 		guard parent.enumCase == nil, !parent.declaration.isAtomic,
-              parent.occurrence != nil else { throw .unsupportedOperation }
+			  parent.occurrence != nil else { throw .unsupportedOperation }
 		switch parent.declaration.kind {
 		case .array, .set, .dictionary: break
 		default: throw .unsupportedOperation
@@ -248,7 +248,7 @@ public struct SBJPathNavigation {
 		inactive: [String]
 	) -> Children {
 		.init(entries: Array(entries.prefix(limit)), complete: complete && entries.count <= limit,
-              unavailable: unavailable, inactiveKeys: inactive)
+			  unavailable: unavailable, inactiveKeys: inactive)
 	}
 
 	private func occurrence(for declaration: SBJStructuralSemanticDeclaration, under parent: SBJStructuralSemanticOccurrence?) throws(SBJPathFailure.Reason) -> SBJStructuralSemanticOccurrence? {

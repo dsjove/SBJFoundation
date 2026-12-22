@@ -71,7 +71,7 @@ public final class PosterFrameCache {
 	) -> Key {
 		let normalized = url.standardizedFileURL
 		return Key(normalized, time,
-                   revision: time == nil ? embeddedRevisions[normalized, default: 0] : 0, geometry: geometry, color: color)
+				   revision: time == nil ? embeddedRevisions[normalized, default: 0] : 0, geometry: geometry, color: color)
 	}
 
 	/// Call only after an embedded poster is successfully written or cleared.

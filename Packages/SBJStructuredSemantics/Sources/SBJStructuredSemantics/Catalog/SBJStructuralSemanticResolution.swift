@@ -43,6 +43,8 @@ public extension SBJStructuralSemanticCatalog {
 	/// optionals and inactive enum cases produce no occurrences. An optional
 	/// at the endpoint is returned intact, including nil. All matching members
 	/// are returned unless the consumer supplies a member predicate.
+	/// A zero limit emits no occurrences but reports truncation if a match exists.
+	/// Negative limits return no occurrences and do not report truncation.
 	/// The predicate receives canonical identities as well as human titles;
 	/// consumers must not silently choose a member on an ambiguous match.
 	func resolve(
@@ -52,7 +54,7 @@ public extension SBJStructuralSemanticCatalog {
 		matchingMember: (SBJStructuralSemanticMember) -> Bool = { _ in true }
 	) -> SBJStructuralSemanticResolution {
 		guard ObjectIdentifier(type(of: root)) == ObjectIdentifier(rootType),
-              let declaration = declaration(at: path), limit > 0 else {
+			  let declaration = declaration(at: path), limit >= 0 else {
 			return .init(occurrences: [], truncated: false)
 		}
 		let canonicalPath = declaration.path
@@ -84,20 +86,20 @@ public extension SBJStructuralSemanticCatalog {
 			switch step {
 			case .optionalMember:
 				guard case .optional? = SBJStructuralType.container(of: runtimeType),
-                      let container = value as? any SBJStructuralValueContainer,
-                      let child = container.sbjStructuralChildren(itemTitleKey: SBJStructuralCollectionKeys.optionalTitle(in: hints), identityKeyPath: nil).first else { return }
+					  let container = value as? any SBJStructuralValueContainer,
+					  let child = container.sbjStructuralChildren(itemTitleKey: SBJStructuralCollectionKeys.optionalTitle(in: hints), identityKeyPath: nil).first else { return }
 				let member = SBJStructuralSemanticMember(declarationPath: Array(canonicalPath.prefix(canonicalPath.count - remaining.count + 1)), identity: child.identity, location: child.location, title: child.title, dictionaryKey: nil, isPositional: false)
 				guard !explicitSteps.contains(canonicalPath.count - remaining.count) || matchingMember(member) else { return }
 				let innerHints = hints.filter { if case .optionalElementName = $0 { return false }; return true }
 				let innerConstraints = constraints.filter { if case .optionalRules = $0 { return false }; return true }
 				walk(child.value, remaining: remaining.dropFirst(), ids: ids, locations: explicitEndpoint ? locations.map { $0 + ["optional:member"] } : locations,
-                     displays: child.title.isEmpty ? displays : displays + [child.title], members: members + [member], hints: innerHints, constraints: innerConstraints)
+					 displays: child.title.isEmpty ? displays : displays + [child.title], members: members + [member], hints: innerHints, constraints: innerConstraints)
 			case .property(let name):
 				guard let structure = value as? any SBJStructured,
-                      let child = semanticProperty(name, in: structure, options: options) else { return }
+					  let child = semanticProperty(name, in: structure, options: options) else { return }
 				walk(child.value, remaining: remaining.dropFirst(), ids: ids + [child.identity],
-                     locations: locations.map { $0 + [child.location] }, displays: displays + [child.title],
-                     members: members, hints: child.hints, constraints: child.constraints)
+					 locations: locations.map { $0 + [child.location] }, displays: displays + [child.title],
+					 members: members, hints: child.hints, constraints: child.constraints)
 			case .member:
 				guard let container = value as? any SBJStructuralValueContainer else { return }
 				let children = container.sbjStructuralChildren(itemTitleKey: SBJStructuralCollectionKeys.title(in: hints),
@@ -130,16 +132,16 @@ public extension SBJStructuralSemanticCatalog {
 						tail = tail.dropFirst()
 					}
 					walk(nextValue, remaining: tail, ids: nextIDs, locations: nextLocations,
-                         displays: nextDisplays, members: members + [member], hints: [], constraints: nextConstraints)
+						 displays: nextDisplays, members: members + [member], hints: [], constraints: nextConstraints)
 				}
 			case .enumPayload(let caseName, let name):
 				guard let enumeration = value as? any SBJStructuredEnum,
-                      enumeration.sbjCaseName == caseName,
-                      let child = enumeration.sbjActiveAssociatedChildren().first(where: { $0.title == name }) else { return }
+					  enumeration.sbjCaseName == caseName,
+					  let child = enumeration.sbjActiveAssociatedChildren().first(where: { $0.title == name }) else { return }
 				let components = ["case:\(caseName)", child.identity]
 				walk(child.value, remaining: remaining.dropFirst(), ids: ids + components,
-                     locations: locations.map { $0 + ["case:\(caseName)", child.location] },
-                     displays: displays + [name], members: members, hints: [], constraints: [])
+					 locations: locations.map { $0 + ["case:\(caseName)", child.location] },
+					 displays: displays + [name], members: members, hints: [], constraints: [])
 			case .dictionaryKey, .dictionaryValue:
 				return // Only valid immediately after a dictionary member.
 			}
@@ -165,6 +167,6 @@ private func semanticProperty<Root: SBJStructured>(
 ) -> SemanticPropertyValue? {
 	guard let property = SBJStructuralTraversal.definition(of: Root.self, options: options).first(where: { $0.sourceName == name }) else { return nil }
 	return .init(value: property.metadata.value(in: root), identity: property.identityComponent,
-                 location: property.locationComponent, title: property.displayName,
-                 hints: property.hints, constraints: property.constraints)
+				 location: property.locationComponent, title: property.displayName,
+				 hints: property.hints, constraints: property.constraints)
 }

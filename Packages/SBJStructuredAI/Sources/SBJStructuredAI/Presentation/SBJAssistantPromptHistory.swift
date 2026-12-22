@@ -10,7 +10,7 @@ struct SBJAssistantPromptHistory {
 
 	private func activeIndex(draft: String, prompts: [String]) -> Int? {
 		guard let index, prompts.indices.contains(index), recalled == draft,
-              prompts[index] == draft else { return nil }
+			  prompts[index] == draft else { return nil }
 		return index
 	}
 

@@ -41,24 +41,24 @@ extension CodableFont.Weight {
 
 #if !os(tvOS) && !os(watchOS)
 public extension CodableFont {
-    @MainActor
-    static func sbjEditorFieldIsVisuallyIneffective<Value>(
-        _ keyPath: WritableKeyPath<CodableFont, Value>,
-        in root: CodableFont
-    ) -> Bool {
-        let capabilities = CodableFontCache.shared.capabilities(forFamily: root.family)
-        let erasedKeyPath = keyPath as AnyKeyPath
+	@MainActor
+	static func sbjEditorFieldIsVisuallyIneffective<Value>(
+		_ keyPath: WritableKeyPath<CodableFont, Value>,
+		in root: CodableFont
+	) -> Bool {
+		let capabilities = CodableFontCache.shared.capabilities(forFamily: root.family)
+		let erasedKeyPath = keyPath as AnyKeyPath
 
-        if erasedKeyPath == (\CodableFont.weight as AnyKeyPath) {
-            return !capabilities.weightIsEffective
-        }
-        if erasedKeyPath == (\CodableFont.italic as AnyKeyPath) {
-            return !capabilities.italicIsEffective
-        }
-        if erasedKeyPath == (\CodableFont.width as AnyKeyPath) {
-            return !capabilities.widthIsEffective
-        }
-        return false
-    }
+		if erasedKeyPath == (\CodableFont.weight as AnyKeyPath) {
+			return !capabilities.weightIsEffective
+		}
+		if erasedKeyPath == (\CodableFont.italic as AnyKeyPath) {
+			return !capabilities.italicIsEffective
+		}
+		if erasedKeyPath == (\CodableFont.width as AnyKeyPath) {
+			return !capabilities.widthIsEffective
+		}
+		return false
+	}
 }
 #endif

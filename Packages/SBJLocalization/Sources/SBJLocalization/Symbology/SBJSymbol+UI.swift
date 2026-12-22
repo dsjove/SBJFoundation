@@ -20,8 +20,8 @@ public extension SBJSymbol {
 		case .bundleImage:
 			#if canImport(ImageIO)
 			if let url = bundledImageURL,
-               let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-               let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+			   let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+			   let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) {
 				return Image(decorative: cgImage, scale: 1)
 			}
 			#endif
@@ -70,7 +70,7 @@ public extension SBJSymbol {
 			if let bundle, bundle != .main {
 				for ext in ["png", "jpg", "jpeg", "tiff", "icns", "pdf"] {
 					if let url = bundle.url(forResource: name, withExtension: ext),
-                       let image = NSImage(contentsOf: url) { return image }
+					   let image = NSImage(contentsOf: url) { return image }
 				}
 			}
 			return NSImage(named: NSImage.Name(name))

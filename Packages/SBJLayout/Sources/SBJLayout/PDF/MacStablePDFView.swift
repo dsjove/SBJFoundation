@@ -94,7 +94,7 @@ public final class FitClampedPDFView: PDFView {
 		guard let document else { return }
 		highlightedSelections = matches.compactMap { match in
 			guard let first = match.firstFragment,
-                  let page = document.page(at: first.pageIndex) else { return nil }
+				  let page = document.page(at: first.pageIndex) else { return nil }
 			return page.selection(for: first.pageRect)
 		}
 	}
@@ -113,9 +113,9 @@ extension PDFView {
 		guard pageRect.width > 0, pageRect.height > 0 else { return }
 		let frame = position.frame
 		let converted = CGRect(x: b.minX + (frame.minX-pageRect.minX)/pageRect.width*b.width,
-                               y: b.maxY - (frame.maxY-pageRect.minY)/pageRect.height*b.height,
-                               width: frame.width/pageRect.width*b.width,
-                               height: frame.height/pageRect.height*b.height)
+							   y: b.maxY - (frame.maxY-pageRect.minY)/pageRect.height*b.height,
+							   width: frame.width/pageRect.width*b.width,
+							   height: frame.height/pageRect.height*b.height)
 		go(to: converted, on: page)
 	}
 }

@@ -11,9 +11,9 @@ public struct SBJAutoNomenclatureMacro: ExpressionMacro {
 	) throws -> ExprSyntax {
 		guard let declaration = context.lexicalContext
 			.compactMap({ $0.as(VariableDeclSyntax.self) }).first,
-              let name = declaration.bindings.first?.pattern
+			  let name = declaration.bindings.first?.pattern
 				.as(IdentifierPatternSyntax.self)?.identifier.text,
-              name.hasSuffix("Nomenclature"), name.count > "Nomenclature".count else {
+			  name.hasSuffix("Nomenclature"), name.count > "Nomenclature".count else {
 			throw ExpansionError.requiresNomenclatureDeclaration
 		}
 		let sourceName = String(name.dropLast("Nomenclature".count))

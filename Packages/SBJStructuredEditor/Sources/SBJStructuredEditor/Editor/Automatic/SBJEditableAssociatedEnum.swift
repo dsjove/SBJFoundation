@@ -247,7 +247,7 @@ extension SBJStructuredEnum {
 		value: Any, context: SBJEditTraversalContext
 	) -> [SBJEditorTraversalNode] {
 		guard let value = value as? Self,
-              let selected = sbjStructuralEditorCases.first(where: { $0.matches(value) }) else { return [] }
+			  let selected = sbjStructuralEditorCases.first(where: { $0.matches(value) }) else { return [] }
 		return selected.associatedValues.enumerated().map { offset, field in
 			let childContext = SBJEditTraversalContext(
 				treeLevel: context.treeLevel + 1,
@@ -330,7 +330,7 @@ extension SBJStructuredEnum {
 		traversalOptions: SBJTraversalOptions = .editor
 	) -> [SBJEditorCapabilityIssue] {
 		guard let typed = value as? Self,
-              let selected = sbjStructuralEditorCases.first(where: { $0.matches(typed) }) else {
+			  let selected = sbjStructuralEditorCases.first(where: { $0.matches(typed) }) else {
 			return [
 				SBJEditorCapabilityIssue(
 					path: path.joined(separator: " • "),

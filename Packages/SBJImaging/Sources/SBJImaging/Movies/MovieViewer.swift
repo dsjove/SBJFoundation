@@ -92,8 +92,8 @@ final class MoviePlayback {
 		}
 		durationTask = Task { [weak self] in
 			guard let self, let item = self.player.currentItem,
-                  let duration = try? await item.asset.load(.duration),
-                  !Task.isCancelled else { return }
+				  let duration = try? await item.asset.load(.duration),
+				  !Task.isCancelled else { return }
 			let result = duration.seconds
 			self.duration = result.isFinite && result > 0 ? result : 0
 		}
@@ -211,7 +211,7 @@ private struct NativeVideoSurface: UIViewControllerRepresentable {
 		// Match only indirect trackpad scrolls. Do not steal direct touch pans
 		// from AVKit or its accessibility/playback handling.
 		let scroll = UIPanGestureRecognizer(target: context.coordinator,
-                                             action: #selector(Coordinator.scrolled(_:)))
+											 action: #selector(Coordinator.scrolled(_:)))
 		scroll.allowedScrollTypesMask = .continuous
 		scroll.allowedTouchTypes = []
 		controller.view.addGestureRecognizer(scroll)
@@ -407,7 +407,7 @@ struct MovieViewer: View {
 			NativeVideoSurface(playback: playback)
 				.frame(maxWidth: .infinity, maxHeight: .infinity)
 			if !playback.isPlaying, enhancementsEnabled,
-               !enhancements.isNeutral, let pausedPreviewFrame {
+			   !enhancements.isNeutral, let pausedPreviewFrame {
 				Image(decorative: pausedPreviewFrame, scale: 1)
 					.resizable()
 					.aspectRatio(contentMode: .fit)
@@ -423,7 +423,7 @@ struct MovieViewer: View {
 	/// cached source CGImage and immediately redraw it with the new recipe.
 	private func refreshPausedFrame() {
 		guard !playback.isPlaying, enhancementsEnabled,
-              !enhancements.isNeutral else {
+			  !enhancements.isNeutral else {
 			pausedFrameTask?.cancel()
 			pausedFrameTask = nil
 			pausedSourceFrame = nil
@@ -434,7 +434,7 @@ struct MovieViewer: View {
 		let time = playback.seconds
 		guard time.isFinite, time >= 0 else { return }
 		if let previous = pausedFrameTime, abs(previous - time) < 0.005,
-           pausedSourceFrame != nil { return }
+		   pausedSourceFrame != nil { return }
 		pausedFrameTask?.cancel()
 		pausedFrameTime = time
 		pausedSourceFrame = nil
@@ -443,9 +443,9 @@ struct MovieViewer: View {
 			// Limit decoding to display resolution. The saved poster still
 			// uses the original full-resolution frame-generation path.
 			let frame = try? await getPosterFrame(from: url, at: time,
-                                             fitting: CGSize(width: 1920, height: 1080))
+											 fitting: CGSize(width: 1920, height: 1080))
 			guard !Task.isCancelled, !playback.isPlaying,
-                  abs(playback.seconds - time) < 0.05 else { return }
+				  abs(playback.seconds - time) < 0.05 else { return }
 			pausedSourceFrame = frame
 			redrawPausedFrame()
 		}
@@ -576,7 +576,7 @@ struct MovieViewer: View {
 				PhotoMenu(
 					source: .deferred(hasContent: savedTime != nil, load: {
 						guard let time = savedTime,
-                              let frame = try await getPosterFrame(from: url, at: time) else { return nil }
+							  let frame = try await getPosterFrame(from: url, at: time) else { return nil }
 						return Self.posterResource(from: try renderPhotoEdits(frame, geometry: savedGeometry, color: savedColor))
 					}, save: { resource in
 						guard resource == nil else { throw castingPosterError("Unexpected flattened casting image.") }
@@ -632,7 +632,7 @@ struct MovieViewer: View {
 								let seconds = playback.seconds
 								playback.pause()
 								guard let image = try await getPosterFrame(from: url, at: seconds),
-                                      let resource = Self.posterResource(from: image) else {
+									  let resource = Self.posterResource(from: image) else {
 									throw NSError(
 										domain: "SBJImaging.MovieViewer",
 										code: 1,
@@ -686,9 +686,9 @@ struct MovieViewer: View {
 			}
 		case .frameSelection:
 			if let time = savedTime, time >= 0,
-               let frame = try? await getPosterFrame(from: url, at: time) {
+			   let frame = try? await getPosterFrame(from: url, at: time) {
 				image = try? renderPhotoEdits(frame, geometry: savedGeometry,
-                                              color: savedColor, fitting: posterThumbnailSize)
+											  color: savedColor, fitting: posterThumbnailSize)
 			} else {
 				image = nil
 			}
@@ -950,7 +950,7 @@ struct MovieViewer: View {
 	@MainActor
 	private func castingEditSession(at time: TimeInterval) async throws -> CastingImageSession {
 		guard let frame = try await getPosterFrame(from: url, at: time),
-              let resource = Self.posterResource(from: frame) else {
+			  let resource = Self.posterResource(from: frame) else {
 			throw castingPosterError("Could not extract the selected movie frame.")
 		}
 		let edits = PhotoEditResult(geometry: savedGeometry ?? PhotoEditGeometry(crop: .init(
@@ -1018,7 +1018,7 @@ struct MovieViewer: View {
 				} catch {
 					// PhotoMenu may replace the detailed failure with a generic alert.
 					NSLog("Movie poster clear failed for %@: %@", url.lastPathComponent,
-                          String(describing: error))
+						  String(describing: error))
 					throw error
 				}
 			}
@@ -1108,13 +1108,13 @@ private struct CatalystMovieWindowGeometry: UIViewRepresentable {
 			// Restore before observing so initial system default geometry
 			// doesn't overwrite the user's last saved dimensions.
 			if let data = UserDefaults.standard.data(forKey: Self.frameKey),
-               let frame = try? JSONDecoder().decode(CGRect.self, from: data),
-               frame.width > 200, frame.height > 200,
-               frame.width <= newScene.screen.bounds.width,
-               frame.height <= newScene.screen.bounds.height,
-               frame.minX >= 0, frame.minY >= 0,
-               frame.maxX <= newScene.screen.bounds.maxX,
-               frame.maxY <= newScene.screen.bounds.maxY {
+			   let frame = try? JSONDecoder().decode(CGRect.self, from: data),
+			   frame.width > 200, frame.height > 200,
+			   frame.width <= newScene.screen.bounds.width,
+			   frame.height <= newScene.screen.bounds.height,
+			   frame.minX >= 0, frame.minY >= 0,
+			   frame.maxX <= newScene.screen.bounds.maxX,
+			   frame.maxY <= newScene.screen.bounds.maxY {
 				newScene.requestGeometryUpdate(.Mac(systemFrame: frame)) { error in
 					print("Movie window frame restoration: \(error.localizedDescription)")
 				}
@@ -1123,12 +1123,12 @@ private struct CatalystMovieWindowGeometry: UIViewRepresentable {
 				// Allow geometry restoration to finish before saving changes.
 				try? await Task.sleep(for: .milliseconds(500))
 				guard !Task.isCancelled, let self, let newScene,
-                      self.scene === newScene else { return }
+					  self.scene === newScene else { return }
 				self.observation = newScene.observe(\.effectiveGeometry, options: [.new]) { _, change in
 					guard let frame = change.newValue?.systemFrame,
-                          frame.width > 200, frame.height > 200,
-                          frame.origin != .zero,
-                          let data = try? JSONEncoder().encode(frame) else { return }
+						  frame.width > 200, frame.height > 200,
+						  frame.origin != .zero,
+						  let data = try? JSONEncoder().encode(frame) else { return }
 					UserDefaults.standard.set(data, forKey: Self.frameKey)
 				}
 			}

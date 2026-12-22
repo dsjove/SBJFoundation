@@ -3,9 +3,20 @@ import Foundation
 public extension String {
 	/// Parse colon-separated duration fields from the right (e.g. 1:02:03.5).
 	/// The last whole-number field is the smallest whole unit in `units`.
+	/// A whole number followed by ms denotes milliseconds when permitted.
+	/// In a milliseconds-only range, a bare whole number also denotes milliseconds.
 	/// Out-of-bounds values carry naturally. Extra finer input units are
 	/// truncated at the lower bound; fractional seconds round at whole seconds.
 	func timeInterval(units: ClosedRange<DurationUnit> = .milliseconds ... .day) -> TimeInterval? {
+		if hasSuffix("ms") || units.upperBound == .milliseconds {
+			guard units.lowerBound == .milliseconds else { return nil }
+			let digits = hasSuffix("ms") ? dropLast(2) : self[...]
+			guard !digits.isEmpty,
+				digits.allSatisfy({ $0.isASCII && $0.isNumber }),
+				let milliseconds = Double(digits), milliseconds.isFinite
+			else { return nil }
+			return milliseconds / 1000
+		}
 		let smallest = units.lowerBound
 		let largest = units.upperBound
 		let permitted = DurationUnit.ordered.filter {
@@ -28,16 +39,16 @@ public extension String {
 			let unit = extended[index]
 			let pieces = field.split(separator: ".", omittingEmptySubsequences: false)
 			guard pieces.count == 1 || (index == 0 && unit == .second && pieces.count == 2),
-                  !pieces[0].isEmpty,
-                  pieces[0].allSatisfy({ $0.isASCII && $0.isNumber }),
-                  let number = Double(pieces[0]), number.isFinite
+				  !pieces[0].isEmpty,
+				  pieces[0].allSatisfy({ $0.isASCII && $0.isNumber }),
+				  let number = Double(pieces[0]), number.isFinite
 			else { return nil }
 			var value = number
 			if pieces.count == 2 {
 				let fraction = pieces[1]
 				guard !fraction.isEmpty, fraction.count <= 3,
-                      fraction.allSatisfy({ $0.isASCII && $0.isNumber }),
-                      let fractional = Double("0." + fraction)
+					  fraction.allSatisfy({ $0.isASCII && $0.isNumber }),
+					  let fractional = Double("0." + fraction)
 				else { return nil }
 				value += fractional
 			}
@@ -67,25 +78,24 @@ public extension TimeInterval {
 		fractionalDigits: Int? = nil
 	) -> String {
 		guard isFinite, self >= 0,
-              self < Double(Int64.max) / 1000 else { return "" }
-		// With whole-second precision, distinguish positive subsecond times
-		// from an actual zero-length interval.
-		if fractionalDigits == 0 && units.lowerBound == .milliseconds {
-			if self == 0 { return "0" }
-			if self < 1 { return "\(Int((self * 1000).rounded()))ms" }
-		}
+			  self < Double(Int64.max) / 1000 else { return "" }
+
 		let small = units.lowerBound
 		let wholeUnits = DurationUnit.ordered.filter {
 			$0 >= .second && $0 >= small && $0 <= units.upperBound
 		}.reversed()
-		guard !wholeUnits.isEmpty else { return "" }
 		let scaledMilliseconds = (self * 1000).rounded()
 		// A floating-point value below the Int64 limit can still round up to
 		// 2^63 when converted to milliseconds. Check the scaled value before conversion.
 		guard scaledMilliseconds.isFinite,
-              scaledMilliseconds >= 0,
-              scaledMilliseconds < Double(Int64.max) else { return "" }
+			  scaledMilliseconds >= 0,
+			  scaledMilliseconds < Double(Int64.max) else { return "" }
 		let milliseconds = Int64(scaledMilliseconds)
+		if units.upperBound == .milliseconds { return "\(milliseconds)ms" }
+		guard !wholeUnits.isEmpty else { return "" }
+		if fractionalDigits == 0 && small == .milliseconds && milliseconds < 1000 {
+			return milliseconds == 0 ? "0" : "\(milliseconds)ms"
+		}
 		let quantum: Int64 = small == .milliseconds ? 1 : Int64(small.seconds * 1000)
 		// Whole-second display precision must round BEFORE splitting the
 		// duration into fields, so carry propagates (e.g. 65.5 -> 1:06).
@@ -94,7 +104,7 @@ public extension TimeInterval {
 		if fractionalDigits == 0 || small == .second {
 			let roundedMilliseconds = (Double(milliseconds) / 1000).rounded() * 1000
 			guard roundedMilliseconds.isFinite,
-                  roundedMilliseconds < Double(Int64.max) else { return "" }
+				  roundedMilliseconds < Double(Int64.max) else { return "" }
 			adjusted = Int64(roundedMilliseconds)
 		} else {
 			adjusted = milliseconds / quantum * quantum

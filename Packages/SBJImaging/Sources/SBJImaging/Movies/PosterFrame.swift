@@ -124,7 +124,7 @@ private func readPosterFrame(
 		return image
 	}
 	if let scheme = url.scheme?.lowercased(),
-       (scheme == "https" || scheme == "http"), isLikelyImageURL(url) {
+	   (scheme == "https" || scheme == "http"), isLikelyImageURL(url) {
 		return try await loadRemoteImage(from: url, fitting: size)
 	}
 	throw PosterFrameReadError.unsupportedURL
@@ -208,15 +208,15 @@ private func isLikelyImageURL(_ url: URL) -> Bool {
 /// Reject incomplete sources instead of displaying partial progressive images.
 private func imageFromSource(_ source: CGImageSource, fitting size: CGSize?) -> CGImage? {
 	guard CGImageSourceGetCount(source) > 0,
-          CGImageSourceGetStatus(source) == .statusComplete,
-          CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else { return nil }
+		  CGImageSourceGetStatus(source) == .statusComplete,
+		  CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else { return nil }
 
 	let baseOptions: [CFString: Any] = [
 		kCGImageSourceShouldCache: true,
 		kCGImageSourceShouldCacheImmediately: true
 	]
 	if let size, size.width.isFinite, size.height.isFinite,
-       size.width >= 1, size.height >= 1 {
+	   size.width >= 1, size.height >= 1 {
 		let maxPixels = max(size.width, size.height).rounded(.up)
 		let options: [CFString: Any] = [
 			kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -236,14 +236,14 @@ private func decodeImage(_ data: Data, fitting size: CGSize? = nil) -> CGImage? 
 
 private func loadLocalImage(from url: URL, fitting size: CGSize? = nil) -> CGImage? {
 	if let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-       let image = imageFromSource(source, fitting: size) {
+	   let image = imageFromSource(source, fitting: size) {
 		return image
 	}
 	// Some file types (notably WebP on certain OS versions) are supported by
 	// the platform image loader even when ImageIO cannot decode them directly.
 	#if os(macOS)
 	if let image = NSImage(contentsOf: url),
-       let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+	   let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
 		return fitPhotoImage(cgImage, within: size)
 	}
 	#elseif os(iOS) || os(tvOS) || os(visionOS)
@@ -295,7 +295,7 @@ private func extractNativeEmbeddedPoster(from url: URL) async throws -> CGImage?
 			return decodeImage(data)
 		}
 		if let values = value as? [String: Any],
-           let time = values["time"] as? CMTime {
+		   let time = values["time"] as? CMTime {
 			return try await generateFrameAtTime(from: asset, at: time)
 		}
 	} catch {
@@ -309,7 +309,7 @@ private func extractNativeEmbeddedPoster(from url: URL) async throws -> CGImage?
 private func boundedPosterTime(_ time: TimeInterval, in asset: AVAsset) async -> TimeInterval {
 	let minimum = max(0, time)
 	guard let duration = try? await asset.load(.duration),
-          duration.isNumeric else { return minimum }
+		  duration.isNumeric else { return minimum }
 	let seconds = CMTimeGetSeconds(duration)
 	guard seconds.isFinite, seconds > 0 else { return minimum }
 	return min(minimum, max(0, seconds - 0.001))
@@ -594,7 +594,7 @@ private func writePosterMetadata(
 	}
 	do {
 		_ = try FileManager.default.replaceItemAt(url, withItemAt: stagingURL,
-                                                  backupItemName: nil, options: [])
+												  backupItemName: nil, options: [])
 	} catch {
 		throw PosterFrameWriteError.replacementFailed(error.localizedDescription)
 	}

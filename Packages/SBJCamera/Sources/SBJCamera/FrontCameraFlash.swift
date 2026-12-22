@@ -148,7 +148,10 @@ private final class FlashHostView: UIView {
 
 	private func applyState() {
 		if isActive {
-			guard let screen = window?.screen else { return }
+			guard let screen = window?.screen else {
+				restoreBrightness()
+				return
+			}
 			if brightenedScreen !== screen {
 				restoreBrightness()
 				brightenedScreen = screen

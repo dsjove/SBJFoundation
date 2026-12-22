@@ -42,8 +42,8 @@ public enum ImageReference: Sendable, Hashable {
 		let name = ext.isEmpty ? String(lastComponent) : lastComponent.deletingPathExtension
 		let directory = path.deletingLastPathComponent
 		return .resource(name: name, extension: ext.isEmpty ? nil : ext,
-                         subdirectory: directory.isEmpty || directory == "." ? nil : directory,
-                         bundle: bundle)
+						 subdirectory: directory.isEmpty || directory == "." ? nil : directory,
+						 bundle: bundle)
 	}
 	@available(*, deprecated, renamed: "asset(_:bundle:)")
 	public static func bundled(_ name: String, bundle: Bundle? = nil) -> Self { .asset(name, bundle: bundle) }

@@ -12,7 +12,9 @@ extension SBJAIResourceLimits {
 		maximumToolCalls: Int = 16,
 		maximumArgumentBytes: Int = 16_384,
 		maximumUnmeasuredExchanges: Int = 12,
-		maximumResponseTokens: Int = 768
+		maximumResponseTokens: Int = 768,
+		turnTimeoutSeconds: Int = 120,
+		maximumGuidedCorrectionAttempts: Int = 2
 	) -> Self {
 		.init(
 			maximumStaticEncodingBytes: 131_072,
@@ -29,9 +31,9 @@ extension SBJAIResourceLimits {
 			maximumHistoryBytes: 8_192,
 			maximumHistoryTurns: 8,
 			maximumRepeatedExchanges: 2,
-			turnTimeoutSeconds: 120,
+			turnTimeoutSeconds: turnTimeoutSeconds,
 			maximumResponseTokens: maximumResponseTokens,
-			maximumGuidedCorrectionAttempts: 2
+			maximumGuidedCorrectionAttempts: maximumGuidedCorrectionAttempts
 		)
 	}
 }
@@ -51,10 +53,13 @@ extension SBJDataDefinitionOptions {
 extension SBJAIConfiguration {
 	static func testFixture(
 		model: SBJLanguageModel = .none,
+		isEnabled: Bool = true,
 		communication: SBJAICommunication = .autonomous,
 		streamsResponses: Bool = false,
 		knowledgeIntegration: SBJAIKnowledgeIntegration = .init(initialDisclosure: .vocabulary(options: .testVocabulary(aliases: true))),
+		domainInstructions: String = "",
 		enablesNaturalConversation: Bool = true,
+		verbosity: SBJAIVerbosity = .concise,
 		includesInstructionExamples: Bool = false,
 		toolingStrategy: SBJAIToolingStrategy = .consolidated,
 		toolScope: SBJAIToolScope = .resolution,
@@ -64,20 +69,36 @@ extension SBJAIConfiguration {
 	) -> Self {
 		.init(
 			model: model,
-			isEnabled: true,
+			isEnabled: isEnabled,
 			communication: communication,
 			streamsResponses: streamsResponses,
 			knowledgeIntegration: knowledgeIntegration,
 			encoding: .yaml(anchors: false),
-			domainInstructions: "",
+			domainInstructions: domainInstructions,
 			enablesNaturalConversation: enablesNaturalConversation,
-			verbosity: .concise,
+			verbosity: verbosity,
 			includesInstructionExamples: includesInstructionExamples,
 			toolingStrategy: toolingStrategy,
 			toolScope: toolScope,
 			automaticVocabularyReserveTokens: automaticVocabularyReserveTokens,
 			responseReserveTokens: responseReserveTokens,
 			resourceLimits: resourceLimits
+		)
+	}
+}
+
+extension SBJAssistantViewOptions {
+	static func testFixture(hasFeedbackDialog: Bool = true, hasMicrophoneToggle: Bool = true) -> Self {
+		.init(
+			hasSpeechToggle: true,
+			hasMicrophoneToggle: hasMicrophoneToggle,
+			hasDiagnostics: true,
+			hasShareDialog: true,
+			hasFeedbackDialog: hasFeedbackDialog,
+			simpleCommands: true,
+			hasResetButton: true,
+			allowsTextInput: true,
+			hasSearch: false
 		)
 	}
 }

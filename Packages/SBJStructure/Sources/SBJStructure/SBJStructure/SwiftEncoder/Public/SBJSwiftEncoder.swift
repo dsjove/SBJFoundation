@@ -32,8 +32,8 @@ public struct SBJInitializerMember: Sendable, Equatable {
 
 	public init(parameter: SBJSwiftInitializerParameter, nomenclature: SBJNomenclature?) {
 		self.init(parameter: parameter,
-                  primaryName: SBJNomenclature.resolvedTitle(nomenclature, fallback: parameter.propertyName.uncamelCased),
-                  aliases: nomenclature?.aliases ?? [])
+				  primaryName: SBJNomenclature.resolvedTitle(nomenclature, fallback: parameter.propertyName.uncamelCased),
+				  aliases: nomenclature?.aliases ?? [])
 	}
 
 	init(
@@ -102,8 +102,8 @@ public struct SBJSwiftEncoder {
 	/// The generated expression requires Foundation at its call site.
 	func codableReconstructionExpression(for value: Any) -> String? {
 		guard let encodable = value as? any Encodable,
-              type(of: value) is any Decodable.Type,
-              let bytes = try? JSONEncoder().encode(encodable) else { return nil }
+			  type(of: value) is any Decodable.Type,
+			  let bytes = try? JSONEncoder().encode(encodable) else { return nil }
 		let encoded = bytes.base64EncodedString()
 		return "try! JSONDecoder().decode(\(String(describing: type(of: value))).self, from: Data(base64Encoded: \(String(reflecting: encoded)))!)"
 	}
@@ -182,7 +182,7 @@ public struct SBJSwiftEncoder {
 		// the clearer exported spelling is `[]` / `[:]`.
 		if declared == ".init()" {
 			if let kind = SBJStructuralType.container(of: type(of: value)),
-               let container = value as? any SBJStructuralValueContainer {
+			   let container = value as? any SBJStructuralValueContainer {
 				switch kind {
 				case .array, .set, .dictionary:
 					return container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).isEmpty
@@ -225,7 +225,7 @@ public struct SBJSwiftEncoder {
 
 	private func expression(forAny value: Any, nested: Bool) -> String {
 		if let kind = SBJStructuralType.container(of: type(of: value)),
-           let container = value as? any SBJStructuralValueContainer {
+		   let container = value as? any SBJStructuralValueContainer {
 			return containerExpression(container, kind: kind)
 		}
 		if let representable = value as? any SBJSwiftExpressionRepresentable {

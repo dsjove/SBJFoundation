@@ -37,7 +37,7 @@ final class SBJPDFRenderer {
 		let data = NSMutableData()
 		var mediaBox = bounds
 		guard let consumer = CGDataConsumer(data: data as CFMutableData),
-              let graphics = CGContext(consumer: consumer, mediaBox: &mediaBox, format.documentInfo as CFDictionary)
+			  let graphics = CGContext(consumer: consumer, mediaBox: &mediaBox, format.documentInfo as CFDictionary)
 		else { return Data() }
 		let previous = NSGraphicsContext.current
 		let context = Context(graphics: graphics, bounds: bounds)

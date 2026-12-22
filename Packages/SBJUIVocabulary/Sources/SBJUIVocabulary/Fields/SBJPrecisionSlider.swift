@@ -21,7 +21,7 @@ public struct SBJPrecisionSlider: View {
 	private var fraction: CGFloat {
 		guard range.upperBound > range.lowerBound else { return 0 }
 		return CGFloat(min(1, max(0, (value - range.lowerBound) /
-                              (range.upperBound - range.lowerBound))))
+							  (range.upperBound - range.lowerBound))))
 	}
 
 	public var body: some View {

@@ -27,6 +27,13 @@ final class FilenameTests: XCTestCase {
 		XCTAssertEqual("  My  document  ".sanitizedFilename(removeInnerWhiteSpace: true), "Mydocument")
 	}
 
+	func testSanitizedFilenameRejectsSpecialComponentsAndUnsafeReplacement() {
+		XCTAssertEqual(".".sanitizedFilename(), "")
+		XCTAssertEqual("..".sanitizedFilename(), "")
+		XCTAssertEqual("a/b".sanitizedFilename(replacement: "/"), "")
+		XCTAssertEqual("a/b".sanitizedFilename(replacement: "_"), "a_b")
+	}
+
 	func testUniqueFilenameReturnsUnusedNameUnchanged() {
 		XCTAssertEqual("notes.pdf".uniqueFilename(existingNames: ["map.pdf"]), "notes.pdf")
 	}

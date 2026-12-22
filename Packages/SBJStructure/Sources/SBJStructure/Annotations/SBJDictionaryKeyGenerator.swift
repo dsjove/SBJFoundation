@@ -9,7 +9,7 @@ public struct SBJDictionaryKeyGenerator {
 	) {
 		generate = { dictionary, value in
 			guard let dictionary = dictionary as? [Key: Value],
-                  let value = value as? Value else { return nil }
+				  let value = value as? Value else { return nil }
 			return generator(dictionary, value).map { $0 as Any }
 		}
 	}
@@ -20,7 +20,7 @@ public struct SBJDictionaryKeyGenerator {
 	) {
 		generate = { dictionary, value in
 			guard let dictionary = dictionary as? [Key: Value],
-                  let value = value as? Value else { return nil }
+				  let value = value as? Value else { return nil }
 			return generator(dictionary, value).map { $0 as Any }
 		}
 	}

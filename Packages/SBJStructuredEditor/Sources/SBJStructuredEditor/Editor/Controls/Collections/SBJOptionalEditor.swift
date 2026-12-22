@@ -84,7 +84,7 @@ struct SBJOptionalEditor<Wrapped>: View {
 				}
 			)
 			if Wrapped.self is any SBJEditorBoundTraversableValue.Type,
-               !(Wrapped.self is any SBJMutableStructure.Type) {
+			   !(Wrapped.self is any SBJMutableStructure.Type) {
 				// Collections need their own disclosure/add header. Wrapping
 				// them in a generic optional row hides the collection actions.
 					SBJValueEditor.makeView(
@@ -106,8 +106,8 @@ struct SBJOptionalEditor<Wrapped>: View {
 					)
 
 			} else if !(SBJEditorValueTraversal.isLeaf(Wrapped.self)),
-                      let structural = Wrapped.self as? any SBJMutableStructure.Type,
-                      structural._sbjStructuralFieldCount(traversalOptions: context.branch.traversalOptions) > 1 {
+					  let structural = Wrapped.self as? any SBJMutableStructure.Type,
+					  structural._sbjStructuralFieldCount(traversalOptions: context.branch.traversalOptions) > 1 {
 				SBJEditorDisclosureHeader(
 					label,
 					context: context,

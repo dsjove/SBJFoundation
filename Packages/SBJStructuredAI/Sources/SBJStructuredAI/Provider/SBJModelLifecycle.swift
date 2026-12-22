@@ -16,7 +16,7 @@ final class SBJModelLifecycle {
 	var supportsStructuralTools: Bool { provider?.supportsStructuralTools == true }
 
 	func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration,
-                           observe: @MainActor (SBJAIRegistrationObservation) -> Void) async throws -> Int? {
+						   observe: @MainActor (SBJAIRegistrationObservation) -> Void) async throws -> Int? {
 		try await prepare()
 		return try await provider?.sessionTokenCount(for: configuration, observe: observe)
 	}

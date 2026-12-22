@@ -82,7 +82,7 @@ public struct PDFPageControlView<Controller: PDFPageNavigating & PDFTextSearchin
 	private var searchMatchDescription: String {
 		guard !controller.searchQuery.isEmpty else { return "" }
 		guard let current = controller.currentSearchMatchNumber,
-              controller.searchMatchCount > 0
+			  controller.searchMatchCount > 0
 		else { return "0/0" }
 		return "\(current)/\(controller.searchMatchCount)"
 	}
@@ -90,7 +90,7 @@ public struct PDFPageControlView<Controller: PDFPageNavigating & PDFTextSearchin
 	private var searchMatchAccessibilityLabel: String {
 		guard !controller.searchQuery.isEmpty else { return "Enter a search term" }
 		guard let current = controller.currentSearchMatchNumber,
-              controller.searchMatchCount > 0
+			  controller.searchMatchCount > 0
 		else { return "No search results" }
 		return "Search result \(current) of \(controller.searchMatchCount)"
 	}

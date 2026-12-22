@@ -231,7 +231,7 @@ private struct SBJHTMLHelpView: NSViewRepresentable {
 			decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
 		) {
 			guard navigationAction.navigationType == .linkActivated,
-                  let url = navigationAction.request.url else {
+				  let url = navigationAction.request.url else {
 				decisionHandler(.allow)
 				return
 			}

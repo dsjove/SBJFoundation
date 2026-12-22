@@ -51,8 +51,8 @@ public struct PhotoCropState: Codable, Hashable, Sendable {
 		sourceSize: CGSize
 	) {
 		guard !supportedOptions.isEmpty,
-              !supportedOptions.contains(option),
-              let fallback = supportedOptions.first else {
+			  !supportedOptions.contains(option),
+			  let fallback = supportedOptions.first else {
 			return
 		}
 

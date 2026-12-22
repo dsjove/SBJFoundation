@@ -5,9 +5,9 @@ import SBJUIVocabulary
 
 struct SBJTypeErasureTests {
 
-    @Test func originalValueRecordsAndRecoversItsConcreteType() {
-        let erased = SBJEditorOriginalValue("before")
-        #expect(ObjectIdentifier(erased.valueType) == ObjectIdentifier(String.self))
-        #expect(erased.value(as: String.self) == "before")
-    }
+	@Test func originalValueRecordsAndRecoversItsConcreteType() {
+		let erased = SBJEditorOriginalValue("before")
+		#expect(ObjectIdentifier(erased.valueType) == ObjectIdentifier(String.self))
+		#expect(erased.value(as: String.self) == "before")
+	}
 }

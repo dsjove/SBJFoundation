@@ -3,7 +3,7 @@ import Testing
 
 @Suite("String equivalence")
 struct StringEquivalenceTests {
-    @Test func caseInsensitiveComparison() {
-        #expect("  Hello ".isEquivalent(to: "hello"))
-    }
+	@Test func caseInsensitiveComparison() {
+		#expect("  Hello ".isEquivalent(to: "hello"))
+	}
 }

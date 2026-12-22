@@ -71,7 +71,7 @@ public enum MovieFolderJoiner {
 	}
 
 	public static func join(directory: URL,
-                     update: @escaping @MainActor (String) -> Void) async throws -> URL {
+					 update: @escaping @MainActor (String) -> Void) async throws -> URL {
 		let sourceScope = directory.startAccessingSecurityScopedResource()
 		defer {
 			if sourceScope { directory.stopAccessingSecurityScopedResource() }
@@ -84,8 +84,8 @@ public enum MovieFolderJoiner {
 			throw JoinError.outputExists(final.lastPathComponent)
 		}
 		let contents = try fileManager.contentsOfDirectory(at: directory,
-                                                           includingPropertiesForKeys: [.isRegularFileKey],
-                                                           options: [.skipsHiddenFiles])
+														   includingPropertiesForKeys: [.isRegularFileKey],
+														   options: [.skipsHiddenFiles])
 		let urls = contents.filter { url in
 			guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .contentTypeKey]) else {
 				return false
@@ -108,23 +108,23 @@ public enum MovieFolderJoiner {
 			let transform = try await video.load(.preferredTransform)
 			let bounds = Self.orientedBounds(size: size, transform: transform)
 			guard duration.isNumeric, duration.seconds > 0,
-                  bounds.width > 0, bounds.height > 0,
-                  bounds.width.isFinite, bounds.height.isFinite else {
+				  bounds.width > 0, bounds.height > 0,
+				  bounds.width.isFinite, bounds.height.isFinite else {
 				throw JoinError.badVideo(url.lastPathComponent)
 			}
 			let audio = try await asset.loadTracks(withMediaType: .audio).first
 			width = max(width, bounds.width)
 			height = max(height, bounds.height)
 			clips.append(Clip(url: url, asset: asset, video: video, audio: audio,
-                              duration: duration, naturalSize: size, preferredTransform: transform,
-                              displayRect: bounds))
+							  duration: duration, naturalSize: size, preferredTransform: transform,
+							  displayRect: bounds))
 		}
 		// Video encoders typically require even canvas dimensions.
 		let canvas = CGSize(width: ceil(width / 2) * 2, height: ceil(height / 2) * 2)
 		let composition = AVMutableComposition()
 		guard let videoTrack = composition.addMutableTrack(withMediaType: .video,
 															preferredTrackID: kCMPersistentTrackID_Invalid),
-              let audioTrack = composition.addMutableTrack(withMediaType: .audio,
+			  let audioTrack = composition.addMutableTrack(withMediaType: .audio,
 															preferredTrackID: kCMPersistentTrackID_Invalid) else {
 			throw JoinError.unsupportedExport
 		}
@@ -143,8 +143,8 @@ public enum MovieFolderJoiner {
 			instruction.timeRange = CMTimeRange(start: cursor, duration: clip.duration)
 			let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: videoTrack)
 			layer.setTransform(Self.aspectFitTransform(size: clip.naturalSize,
-                                                  preferredTransform: clip.preferredTransform,
-                                                  canvas: canvas), at: cursor)
+												  preferredTransform: clip.preferredTransform,
+												  canvas: canvas), at: cursor)
 			instruction.layerInstructions = [layer]
 			instructions.append(instruction)
 			chapterStarts.append(("Chapter \(index + 1)", cursor, clip.duration))
@@ -156,8 +156,8 @@ public enum MovieFolderJoiner {
 		videoComposition.instructions = instructions
 
 		guard let session = AVAssetExportSession(asset: composition,
-                                                  presetName: AVAssetExportPresetHighestQuality),
-              session.supportedFileTypes.contains(.mov) else {
+												  presetName: AVAssetExportPresetHighestQuality),
+			  session.supportedFileTypes.contains(.mov) else {
 			throw JoinError.unsupportedExport
 		}
 		session.videoComposition = videoComposition
@@ -196,7 +196,7 @@ public enum MovieFolderJoiner {
 	) async throws {
 		let sourceMovie = AVMovie(url: source, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
 		let movie = try AVMutableMovie(settingsFrom: sourceMovie,
-                                       options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+									   options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
 		movie.defaultMediaDataStorage = AVMediaDataStorage(url: destination)
 		let originalTracks = try await sourceMovie.load(.tracks)
 		let destinationTracks = movie.addMutableTracksCopyingSettings(from: originalTracks)
@@ -209,13 +209,13 @@ public enum MovieFolderJoiner {
 			try copy.insertTimeRange(trackRange, of: original, at: .zero, copySampleData: true)
 		}
 		guard let movieVideo = destinationTracks.first(where: { $0.mediaType == .video }),
-              let textTrack = movie.addMutableTrack(withMediaType: .text, copySettingsFrom: nil) else {
+			  let textTrack = movie.addMutableTrack(withMediaType: .text, copySettingsFrom: nil) else {
 			throw JoinError.chapterWrite("Unable to create chapter text track")
 		}
 		let format = try chapterFormat()
 		for chapter in chapters {
 			try appendChapter(chapter.name, at: chapter.start, duration: chapter.duration,
-                              format: format, track: textTrack)
+							  format: format, track: textTrack)
 		}
 		movieVideo.addTrackAssociation(to: textTrack, type: .chapterList)
 		textTrack.isEnabled = false
@@ -261,7 +261,7 @@ public enum MovieFolderJoiner {
 		}
 		let copyStatus = data.withUnsafeBytes { bytes in
 			CMBlockBufferReplaceDataBytes(with: bytes.baseAddress!, blockBuffer: block,
-                                          offsetIntoDestination: 0, dataLength: data.count)
+										  offsetIntoDestination: 0, dataLength: data.count)
 		}
 		guard copyStatus == noErr else { throw JoinError.chapterWrite("Could not write text sample") }
 		var timing = CMSampleTimingInfo(duration: duration, presentationTimeStamp: start,

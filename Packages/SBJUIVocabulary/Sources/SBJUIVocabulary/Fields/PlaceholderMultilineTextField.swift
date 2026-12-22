@@ -145,8 +145,8 @@ public struct PlaceholderMultilineTextField<Placeholder: View>: View {
 		HStack(alignment: .center, spacing: 4) {
 			ZStack(alignment: .topLeading) {
 				SBJNativeMultilineEditor(draft: $text, focused: $nativeIsFocused, focusRequest: nativeFocusRequest,
-                                         presentation: presentation, send: onSubmit,
-                                         showsVerticalScrollIndicator: numberOfLines > 1)
+										 presentation: presentation, send: onSubmit,
+										 showsVerticalScrollIndicator: numberOfLines > 1)
 					.frame(maxWidth: .infinity)
 					.frame(height: compactEditorHeight)
 					.disabled(!isTextEditable)

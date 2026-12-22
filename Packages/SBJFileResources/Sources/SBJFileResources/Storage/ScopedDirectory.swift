@@ -53,8 +53,8 @@ public struct ScopedFile: Sendable {
 	public init(directory: ScopedDirectory, relativePath: String) throws {
 		let components = relativePath.split(separator: "/", omittingEmptySubsequences: false)
 		guard !relativePath.hasPrefix("/"), !relativePath.hasSuffix("/"),
-              !components.isEmpty,
-              components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else {
+			  !components.isEmpty,
+			  components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else {
 			throw ScopedFileError.invalidRelativePath
 		}
 		self.directory = directory

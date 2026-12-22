@@ -48,9 +48,9 @@ enum PhotoEditRenderer {
 			.applyOrientationProperty: true
 		]) else { return nil }
 		guard let output = raster(input: input, geometry: geometry, color: color,
-                                  options: options, markup: markup,
-                                  markupCanvasSize: markupCanvasSize,
-                                  maximumPixelDimension: maximumPixelDimension) else { return nil }
+								  options: options, markup: markup,
+								  markupCanvasSize: markupCanvasSize,
+								  maximumPixelDimension: maximumPixelDimension) else { return nil }
 		return encode(output, preferred: resource.contentType, encoding: encoding)
 	}
 
@@ -61,8 +61,8 @@ enum PhotoEditRenderer {
 		options: PhotoEditorOptions
 	) -> CGImage? {
 		raster(input: CIImage(cgImage: image), geometry: geometry, color: color,
-               options: options, markup: nil, markupCanvasSize: .zero,
-               maximumPixelDimension: nil)
+			   options: options, markup: nil, markupCanvasSize: .zero,
+			   maximumPixelDimension: nil)
 	}
 
 	private static func raster(
@@ -81,7 +81,7 @@ enum PhotoEditRenderer {
 		let oriented = color.applying(to: input)
 		let extent = oriented.extent.integral
 		guard extent.width > 0, extent.height > 0,
-              let source = ciContext.createCGImage(oriented, from: extent) else {
+			  let source = ciContext.createCGImage(oriented, from: extent) else {
 			return nil
 		}
 		let sourceSize = CGSize(width: CGFloat(source.width), height: CGFloat(source.height))
@@ -125,11 +125,11 @@ enum PhotoEditRenderer {
 
 		#if canImport(UIKit) && canImport(PencilKit)
 		if let drawing, !drawing.bounds.isEmpty,
-           markupCanvasSize.width > 0, markupCanvasSize.height > 0 {
+		   markupCanvasSize.width > 0, markupCanvasSize.height > 0 {
 			let raster = drawing.image(
 				from: CGRect(origin: .zero, size: markupCanvasSize),
 				scale: max(size.width / markupCanvasSize.width,
-                           size.height / markupCanvasSize.height)
+						   size.height / markupCanvasSize.height)
 			)
 			if let cg = raster.cgImage {
 				context.saveGState()
@@ -137,7 +137,7 @@ enum PhotoEditRenderer {
 									y: layout.frameRect.maxY)
 				context.scaleBy(x: 1, y: -1)
 				context.draw(cg, in: CGRect(origin: .zero,
-                                           size: layout.frameRect.size))
+										   size: layout.frameRect.size))
 				context.restoreGState()
 			}
 		}
@@ -150,7 +150,7 @@ enum PhotoEditRenderer {
 		maximumPixelDimension: CGFloat?
 	) -> CGSize {
 		guard let maximumPixelDimension,
-              maximumPixelDimension > 0 else {
+			  maximumPixelDimension > 0 else {
 			return size
 		}
 

@@ -53,7 +53,7 @@ public final class SBJAppleSpeechInput: SBJSpeechInput {
 		try Task.checkCancellation()
 		guard generation == nil else { throw SBJAIError.operationInProgress }
 		guard Bundle.main.object(forInfoDictionaryKey: "NSSpeechRecognitionUsageDescription") != nil,
-              Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil else { throw SBJNativeSpeechError.missingUsageDescription }
+			  Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil else { throw SBJNativeSpeechError.missingUsageDescription }
 		let id = UUID()
 		generation = id
 		transcript = ""
@@ -89,7 +89,7 @@ public final class SBJAppleSpeechInput: SBJSpeechInput {
 		let hardware = input.inputFormat(forBus: 0)
 		let format = input.outputFormat(forBus: 0)
 		guard hardware.sampleRate.isFinite, hardware.sampleRate > 0, hardware.channelCount > 0,
-              format.sampleRate.isFinite, format.sampleRate > 0, format.channelCount > 0 else { throw SBJNativeSpeechError.noAudio }
+			  format.sampleRate.isFinite, format.sampleRate > 0, format.channelCount > 0 else { throw SBJNativeSpeechError.noAudio }
 		input.installTap(onBus: 0, bufferSize: 1024, format: format) { @Sendable buffer, _ in audio.append(buffer) }
 		installed = true
 		engine.prepare()

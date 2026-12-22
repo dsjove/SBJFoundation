@@ -59,8 +59,8 @@ public struct Panel<C: Renderable>: Renderable {
 	) {
 		if let content {
 			if !hasPaginationGroups ||
-               !RenderableEnvironment.context.pagination.isPrepared ||
-               RenderableEnvironment.context.pagination.paging == nil {
+			   !RenderableEnvironment.context.pagination.isPrepared ||
+			   RenderableEnvironment.context.pagination.paging == nil {
 				background?.draw(in: allocated)
 			}
 			let positioned = insets.apply(to: allocated)

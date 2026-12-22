@@ -72,7 +72,7 @@ struct SBJAppleAIProvider: SBJAIProvider {
 	}
 
 	func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration,
-                           observe: @MainActor (SBJAIRegistrationObservation) -> Void) async throws -> Int? {
+						   observe: @MainActor (SBJAIRegistrationObservation) -> Void) async throws -> Int? {
 		let registered = try SBJNativeTools(definitions: configuration.tools, relay: SBJNativeToolRelay())
 		let guided = configuration.communication == .guided && !registered.isEmpty
 		let nativeTools: [any Tool] = guided ? [] : registered

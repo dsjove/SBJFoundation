@@ -29,9 +29,9 @@ final class PhotoViewerTransform {
 
 	var fittedSize: CGSize {
 		guard sourceSize.width > 0,
-              sourceSize.height > 0,
-              containerSize.width > 0,
-              containerSize.height > 0
+			  sourceSize.height > 0,
+			  containerSize.width > 0,
+			  containerSize.height > 0
 		else { return .zero }
 
 		let fit = min(

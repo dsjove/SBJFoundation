@@ -149,7 +149,7 @@ public struct SBJEditorRegistry {
 		}
 		if type is any SBJCollectionElementCreatable.Type {
 			guard let candidate: Element = SBJCollectionElementCreation.create(existing: Array(existing)),
-                  !existing.contains(candidate) else { return nil }
+				  !existing.contains(candidate) else { return nil }
 			return candidate
 		}
 		if let cases = sbjCaseIterableOptions(for: type) {
@@ -169,10 +169,10 @@ public struct SBJEditorRegistry {
 		valueConstraints: SBJConstraintProjection = .init()
 	) -> (Key, Value)? {
 		guard let generator,
-              let newValue = create(value, constraints: valueConstraints),
-              let candidate = generator.key(for: existing, value: newValue),
-              !existing.keys.contains(candidate),
-              keyConstraints.scalarValidationError(for: candidate) == nil else { return nil }
+			  let newValue = create(value, constraints: valueConstraints),
+			  let candidate = generator.key(for: existing, value: newValue),
+			  !existing.keys.contains(candidate),
+			  keyConstraints.scalarValidationError(for: candidate) == nil else { return nil }
 		return (candidate, newValue)
 	}
 

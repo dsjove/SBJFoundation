@@ -103,6 +103,8 @@ final class UbiquitousDirectoryMonitor {
 	private func currentTopLevelPackageURLs() -> Set<URL> {
 		let root = directoryURL().standardizedFileURL
 		var result: Set<URL> = []
+		query.disableUpdates()
+		defer { query.enableUpdates() }
 		for case let item as NSMetadataItem in query.results {
 			guard let itemURL = item.value(forAttribute: NSMetadataItemURLKey) as? URL,
 				let topLevel = topLevelURL(containing: itemURL, under: root),

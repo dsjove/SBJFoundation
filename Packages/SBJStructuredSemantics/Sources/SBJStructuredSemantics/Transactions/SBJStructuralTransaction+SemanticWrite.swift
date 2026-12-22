@@ -16,7 +16,7 @@ public extension SBJStructuralTransaction {
 		authorizeOperation: @escaping () -> Bool = { true }
 	) async throws -> SBJStructuralTransactionResult {
 		try await stageTransformations([.write(path: path, value: value)], expected: expected,
-                                 catalog: catalog, limit: limit, valueBudget: valueBudget,
-                                 authorizeOperation: authorizeOperation)
+								 catalog: catalog, limit: limit, valueBudget: valueBudget,
+								 authorizeOperation: authorizeOperation)
 	}
 }

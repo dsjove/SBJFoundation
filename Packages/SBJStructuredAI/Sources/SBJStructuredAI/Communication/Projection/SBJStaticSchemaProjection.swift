@@ -133,7 +133,7 @@ struct SBJStaticSchemaProjection {
 		let selectedIDs = Set(selected.map(\.id))
 		let declarations = selected.map { record in
 			record.projected(nomenclature: nomenclature, includeDetails: includeDetails, selectedIDs: selectedIDs,
-                             knownChildren: record.containedIDs.count)
+							 knownChildren: record.containedIDs.count)
 		}
 		return .init(schema: schema, nomenclature: nomenclature, declarations: declarations, isCatalogTruncated: truncated)
 	}
@@ -177,7 +177,7 @@ private extension SBJDeclarationRecord {
 	var containedIDs: [SBJDeclarationID] {
 		relationships.compactMap { relationship in
 			guard case .containment = relationship.kind,
-                  case .identifier(let id) = relationship.target else { return nil }
+				  case .identifier(let id) = relationship.target else { return nil }
 			return id
 		}
 	}
@@ -201,19 +201,19 @@ private extension SBJDeclarationRecord {
 			constraints: includesConstraints ? declaration.constraints : nil, hints: includesConstraints ? declaration.hints : nil,
 			valueOperations: includesOperations ? valueOperations : nil, collectionOperations: includesOperations ? collectionOperations : nil) : nil
 		return .init(id: id, path: declaration.path, facets: facets,
-                     kind: includesStructure ? declaration.kind : nil,
-                     typeName: includesStructure ? declaration.typeName : nil,
-                     optionalDepth: includesStructure ? declaration.optionalDepth : nil,
-                     isAtomic: includesStructure ? declaration.isAtomic : nil,
-                     isWritable: includesStructure ? declaration.isWritable : nil,
-                     nomenclature: (declaration.nomenclature ?? .init(title: declaration.primaryName)).projected(policy: effectivePolicy, primaryName: declaration.primaryName),
-                     cases: (includesStructure || effectivePolicy != .onDemand ? declaration.cases : []).map { item in
-                         .init(sourceName: item.sourceName,
-                               nomenclature: (item.nomenclature ?? .init(title: item.primaryName)).projected(policy: effectivePolicy, primaryName: item.primaryName))
-                     },
-                     methods: includesOperations ? methods.map { $0.projected(nomenclature: effectivePolicy, includeDetails: includeDetails) } : [],
-                     children: visibleChildren, hasUndisclosedChildren: visibleChildren.count != knownChildren || declaration.truncated,
-                     isTruncated: declaration.truncated, details: details)
+					 kind: includesStructure ? declaration.kind : nil,
+					 typeName: includesStructure ? declaration.typeName : nil,
+					 optionalDepth: includesStructure ? declaration.optionalDepth : nil,
+					 isAtomic: includesStructure ? declaration.isAtomic : nil,
+					 isWritable: includesStructure ? declaration.isWritable : nil,
+					 nomenclature: (declaration.nomenclature ?? .init(title: declaration.primaryName)).projected(policy: effectivePolicy, primaryName: declaration.primaryName),
+					 cases: (includesStructure || effectivePolicy != .onDemand ? declaration.cases : []).map { item in
+						 .init(sourceName: item.sourceName,
+							   nomenclature: (item.nomenclature ?? .init(title: item.primaryName)).projected(policy: effectivePolicy, primaryName: item.primaryName))
+					 },
+					 methods: includesOperations ? methods.map { $0.projected(nomenclature: effectivePolicy, includeDetails: includeDetails) } : [],
+					 children: visibleChildren, hasUndisclosedChildren: visibleChildren.count != knownChildren || declaration.truncated,
+					 isTruncated: declaration.truncated, details: details)
 	}
 }
 
@@ -224,12 +224,12 @@ private extension SBJStructuralSemanticMethod {
 			isThrowing: definition.isThrowing, visibility: definition.visibility,
 			parameters: definition.parameters.map { parameter in
 				.init(name: parameter.name, label: parameter.label, valueType: parameter.valueType,
-                      defaultExpression: parameter.defaultExpression,
-                      nomenclature: (parameter.nomenclature ?? .init(title: parameter.displayName)).projected(policy: policy, primaryName: parameter.primaryName))
+					  defaultExpression: parameter.defaultExpression,
+					  nomenclature: (parameter.nomenclature ?? .init(title: parameter.displayName)).projected(policy: policy, primaryName: parameter.primaryName))
 			}) : nil
 		return .init(identifier: definition.identifier,
-                     nomenclature: definition.nomenclature.projected(policy: policy, primaryName: definition.primaryName),
-                     effect: definition.effect, isReceiverWritable: isReceiverWritable, details: details)
+					 nomenclature: definition.nomenclature.projected(policy: policy, primaryName: definition.primaryName),
+					 effect: definition.effect, isReceiverWritable: isReceiverWritable, details: details)
 	}
 }
 
@@ -243,14 +243,14 @@ private extension SBJNomenclature {
 			return nil
 		case .essential:
 			return .init(title: primaryName, aliases: aliases,
-                         children: Dictionary(uniqueKeysWithValues: children.compactMap { key, value in
-                             value.projected(policy: policy, primaryName: SBJNomenclature.resolvedTitle(value, fallback: key.uncamelCased)).map { (key, $0) }
-                         }))
+						 children: Dictionary(uniqueKeysWithValues: children.compactMap { key, value in
+							 value.projected(policy: policy, primaryName: SBJNomenclature.resolvedTitle(value, fallback: key.uncamelCased)).map { (key, $0) }
+						 }))
 		case .complete:
 			guard title != primaryName else { return self }
 			return .init(title: primaryName, summary: summary, details: details, aliases: aliases,
-                         symbol: symbol, accessibilityLabel: accessibilityLabel,
-                         accessibilityHint: accessibilityHint, children: children)
+						 symbol: symbol, accessibilityLabel: accessibilityLabel,
+						 accessibilityHint: accessibilityHint, children: children)
 		}
 	}
 }

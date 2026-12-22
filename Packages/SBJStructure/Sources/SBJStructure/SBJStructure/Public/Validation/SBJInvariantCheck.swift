@@ -560,7 +560,7 @@ public extension SBJInvariantCheck {
 	) throws {
 		if let index = values.firstOutOfOrderIndex(direction: direction) {
 			throw SBJValidationError(values[index], at: keyPath.appending(index: index),
-                                     "must be sorted \(direction.rawValue)")
+									 "must be sorted \(direction.rawValue)")
 		}
 	}
 

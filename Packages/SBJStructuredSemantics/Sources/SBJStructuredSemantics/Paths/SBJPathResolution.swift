@@ -77,14 +77,14 @@ public struct SBJPathResolution {
 		// A path request is a bounded sequence of literal keys, not arbitrary
 		// text to tokenize. Keep recursive matching and traversal bounded.
 		guard suppliedKeys.count <= 64, limits.visitedNodes > 0, limits.matchingWork > 0,
-              limits.candidates > 0, limits.memberKeysPerCandidate > 0 else { throw .resourceLimit }
+			  limits.candidates > 0, limits.memberKeysPerCandidate > 0 else { throw .resourceLimit }
 		let root = try navigation.root()
 		// An optional leading root title is orientation, not an ownership
 		// key. Remove only that occurrence before ranking relative paths.
 		let keys: [String]
 		if let first = suppliedKeys.first,
-           SBJPathMatcher.comparisonKey(first.trimmingCharacters(in: .whitespacesAndNewlines)) ==
-           SBJPathMatcher.comparisonKey(root.declaration.primaryName.trimmingCharacters(in: .whitespacesAndNewlines)) {
+		   SBJPathMatcher.comparisonKey(first.trimmingCharacters(in: .whitespacesAndNewlines)) ==
+		   SBJPathMatcher.comparisonKey(root.declaration.primaryName.trimmingCharacters(in: .whitespacesAndNewlines)) {
 			keys = Array(suppliedKeys.dropFirst())
 		} else { keys = suppliedKeys }
 		if keys.isEmpty {

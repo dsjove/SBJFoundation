@@ -1,8 +1,7 @@
 # Domain meaning in SBJLocalization
 
-`SBJLocalization` lets an ordinary Swift type express domain meaning without adopting
-SBJStructure. `SBJStructure` may build structure-aware conveniences on top of
-these contracts, but is not required to use them.
+`SBJLocalization` lets an ordinary Swift type express domain meaning without requiring
+structural metadata or generated conformances.
 
 ## Naming
 
@@ -69,4 +68,4 @@ the existing nomenclature APIs do not provide an automatic localized resolver.
 
 ## Domain questions are not storage questions
 
-A character can contain meaningful information even if an inventory is empty; two records may represent the same character yet disagree in stored state. `HasContentCheckable`, `SBJStructuralComparable` and `SBJInvariantCheck` express distinct concerns. Content checking helps decide whether information is worth retaining, structural comparison supports inspection of logical state, and invariant checking asks whether the application's rules are satisfied. None is a substitute for a domain identity or authorization decision. Generated structural behavior belongs to SBJStructure. This distinction is important when a UI, report, import or assistant would otherwise choose its own interpretation.
+A character can contain meaningful information even if an inventory is empty; two records may represent the same character yet disagree in stored state. `HasContentCheckable`, `SBJStructuralComparable` and `SBJInvariantCheck` express distinct concerns. Content checking helps decide whether information is worth retaining, structural comparison supports inspection of logical state, and invariant checking asks whether the application's rules are satisfied. None is a substitute for a domain identity or authorization decision. This distinction is important when a UI, report, import or assistant would otherwise choose its own interpretation.

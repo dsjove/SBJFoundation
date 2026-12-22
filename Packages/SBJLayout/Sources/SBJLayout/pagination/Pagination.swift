@@ -174,7 +174,7 @@ public final class Pagination {
 
 			case .endDecoration(let id):
 				precondition(activeDecorations.last?.id == id,
-                             "Malformed pagination decoration nesting")
+							 "Malformed pagination decoration nesting")
 				activeDecorations.removeLast()
 
 			case .wrap(let behavior):
@@ -197,7 +197,7 @@ public final class Pagination {
 			case .end(let groupID):
 				// Empty groups are harmless: no segment was ever started.
 				precondition(scopes.last?.group.id == groupID,
-                             "Malformed pagination directive nesting")
+							 "Malformed pagination directive nesting")
 				scopes.removeLast()
 
 			case .item(let id, let frame):

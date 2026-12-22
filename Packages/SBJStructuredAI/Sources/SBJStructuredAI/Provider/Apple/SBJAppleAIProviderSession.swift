@@ -77,7 +77,7 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
 					if streamsResponses {
 						observe(.lifecycle("Starting native guided streaming inference."))
 						let stream = native.streamResponse(to: request, schema: decision.schema, options: options,
-						                                   contextOptions: .init(includeSchemaInPrompt: includeSchema))
+														   contextOptions: .init(includeSchemaInPrompt: includeSchema))
 						var previous: String?
 						var receivedSnapshot = false
 						for try await snapshot in stream {

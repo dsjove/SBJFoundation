@@ -31,7 +31,7 @@ public enum SBJResourceSource {
 		switch self {
 		case .content:
 			throw NSError(domain: "SBJResourceSource", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "Immediate content is read-only; use a deferred source for edits."])
+						  userInfo: [NSLocalizedDescriptionKey: "Immediate content is read-only; use a deferred source for edits."])
 		case .deferred(_, _, let save):
 			try await save(content)
 		}

@@ -18,7 +18,7 @@ public extension SBJProjectedDataDefinition {
 
 		fileprivate func merged(with other: Self) -> Self {
 			.init(summary: summary ?? other.summary, description: description ?? other.description,
-                  aliases: Set(aliases).union(other.aliases).sorted())
+				  aliases: Set(aliases).union(other.aliases).sorted())
 		}
 	}
 
@@ -38,7 +38,7 @@ public extension SBJProjectedDataDefinition {
 		func collect(_ entry: Entry) {
 			if !entry.isStructuralSlot {
 				let meaning = Meaning(summary: entry.summary, description: entry.description,
-                                      aliases: Set(entry.aliases).sorted())
+									  aliases: Set(entry.aliases).sorted())
 				if let index = terms[entry.title]?.firstIndex(where: { $0.sameDefinition(as: meaning) }) {
 					terms[entry.title]![index] = terms[entry.title]![index].merged(with: meaning)
 				} else {

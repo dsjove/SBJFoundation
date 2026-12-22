@@ -126,7 +126,7 @@ struct SBJObjectEditor<Value: SBJMutableStructure>: View {
 
 	private var promotedTitleInfoAction: AnyView? {
 		guard let field = promotedTitleField,
-              let info = field.metadata.info else {
+			  let info = field.metadata.info else {
 			return nil
 		}
 		return AnyView(
@@ -136,7 +136,7 @@ struct SBJObjectEditor<Value: SBJMutableStructure>: View {
 
 	private func promotedHeaderContent(rootValidation: SBJEditorRootValidationResult) -> AnyView? {
 		guard isShowingContents,
-              let field = promotedTitleField else {
+			  let field = promotedTitleField else {
 			return nil
 		}
 

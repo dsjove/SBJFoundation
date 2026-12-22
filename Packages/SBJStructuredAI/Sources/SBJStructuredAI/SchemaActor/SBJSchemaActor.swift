@@ -125,7 +125,7 @@ struct SBJSchemaActor: Sendable {
 		// A path below a known truncated branch is not proven absent. Do not
 		// silently substitute its ancestor or misreport the omitted declaration.
 		if case .path(let path) = address,
-           catalog.declarations.contains(where: { $0.truncated && path.starts(with: $0.path) }) {
+		   catalog.declarations.contains(where: { $0.truncated && path.starts(with: $0.path) }) {
 			return .failure(.resourceLimit)
 		}
 		return .failure(.unknownDeclaration(address))
@@ -145,9 +145,9 @@ struct SBJSchemaActor: Sendable {
 				.init(kind: .containment, target: .identifier(.init(namespace: namespace, ordinal: $0)))
 			} : []
 		return .init(id: .init(namespace: namespace, ordinal: ordinal), declaration: declaration,
-                     methods: includeOperations ? methodsByOwner[declaration.path] ?? [] : [],
-                     facets: facets, relationships: relationships,
-                     valueOperations: valueOperations, collectionOperations: collectionOperations)
+					 methods: includeOperations ? methodsByOwner[declaration.path] ?? [] : [],
+					 facets: facets, relationships: relationships,
+					 valueOperations: valueOperations, collectionOperations: collectionOperations)
 	}
 
 	private func declarations(
@@ -174,7 +174,7 @@ struct SBJSchemaActor: Sendable {
 		if end < items.count { continuation = .next(offset: end) }
 		else { continuation = truncated ? .truncated : .complete }
 		return .init(elements: items[request.offset..<end].map(transform), offset: request.offset,
-                     total: truncated ? nil : items.count, continuation: continuation)
+					 total: truncated ? nil : items.count, continuation: continuation)
 	}
 }
 

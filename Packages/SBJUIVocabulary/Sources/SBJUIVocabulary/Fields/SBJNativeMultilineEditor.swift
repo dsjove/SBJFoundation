@@ -215,7 +215,7 @@ struct SBJNativeMultilineEditor: UIViewRepresentable {
 		) -> Bool {
 			guard parent.isEnabled else { return false }
 			guard let editor = textView as? SBJCommandTextView,
-                  text == "\n", !editor.insertsCommandNewline, !editor.isPasting, editor.markedTextRange == nil else { return true }
+				  text == "\n", !editor.insertsCommandNewline, !editor.isPasting, editor.markedTextRange == nil else { return true }
 			guard let send = parent.send else { return true }
 			send()
 			return false

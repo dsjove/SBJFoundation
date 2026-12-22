@@ -77,8 +77,8 @@ struct SBJSetEntryEditor<Element: Hashable>: View {
 					focusRequest: configuration.focusRequest,
 					context: context.withBranch(context.branch.withStatus(
 						.init(isChanged: isChanged,
-                              hasContent: (draft as? any HasContentCheckable)?.hasContent,
-                              isInvalid: isInvalid)
+							  hasContent: (draft as? any HasContentCheckable)?.hasContent,
+							  isInvalid: isInvalid)
 					))
 				)
 

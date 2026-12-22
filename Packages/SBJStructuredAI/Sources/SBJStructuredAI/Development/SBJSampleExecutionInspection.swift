@@ -23,7 +23,7 @@ package final class SBJSampleExecutionInspection {
 				guard copies.count == 1, (1...5).contains(copies[0]) else { throw SBJAIError.unexpectedModelOutput }
 			}, authorize: { _ in true }, dispatch: { [weak self] request, completion in
 				guard let self, let copies = try? JSONDecoder().decode([Int].self, from: request.selection.arguments),
-                      copies.count == 1, (1...5).contains(copies[0]) else { completion(.notExecuted("Invalid simulation request")); return }
+					  copies.count == 1, (1...5).contains(copies[0]) else { completion(.notExecuted("Invalid simulation request")); return }
 				self.simulatedPrints += copies[0]
 				completion(.executed("Simulated print; no physical printer contacted."))
 			})

@@ -56,7 +56,7 @@ struct SBJNativeGuidedDecision {
 
 	func output(_ content: GeneratedContent) throws -> SBJAIModelOutput {
 		guard content.isComplete, let object = try JSONSerialization.jsonObject(with: Data(content.jsonString.utf8)) as? [String: Any],
-              object.count == 1, let name = object.keys.first else { throw SBJAIError.unexpectedModelOutput }
+			  object.count == 1, let name = object.keys.first else { throw SBJAIError.unexpectedModelOutput }
 		if name == "response" {
 			guard let text = object[name] as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw SBJAIError.unexpectedModelOutput }
 			return .text(text)

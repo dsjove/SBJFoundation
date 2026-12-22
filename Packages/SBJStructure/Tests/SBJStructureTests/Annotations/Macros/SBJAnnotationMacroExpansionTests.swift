@@ -4,32 +4,32 @@ import XCTest
 import SBJStructureMacros
 
 final class SBJAnnotationMacroExpansionTests: XCTestCase {
-    private let macros: [String: Macro.Type] = [
-        "SBJStructureExtension": SBJStructureExtensionMacro.self,
-        "SBJNomenclatureEnum": SBJNomenclatureMacro.self,
-        "SBJDesignatedInit": SBJDesignatedInitMacro.self,
-        "SBJAutoNomenclature": SBJAutoNomenclatureMacro.self,
-    ]
+	private let macros: [String: Macro.Type] = [
+		"SBJStructureExtension": SBJStructureExtensionMacro.self,
+		"SBJNomenclatureEnum": SBJNomenclatureMacro.self,
+		"SBJDesignatedInit": SBJDesignatedInitMacro.self,
+		"SBJAutoNomenclature": SBJAutoNomenclatureMacro.self,
+	]
 
-    func testAutoNomenclatureDerivesTitleInAnnotatedExtension() {
-        assertMacroExpansion(
-            """
+	func testAutoNomenclatureDerivesTitleInAnnotatedExtension() {
+		assertMacroExpansion(
+			"""
             extension Example {
                 static let hitPointsNomenclature = #SBJAutoNomenclature(summary: "Current health")
             }
             """,
-            expandedSource: """
+			expandedSource: """
             extension Example {
                 static let hitPointsNomenclature = SBJNomenclature(title: "Hit Points", summary: "Current health")
             }
             """,
-            macros: macros
-        )
-    }
+			macros: macros
+		)
+	}
 
-    func testAutoNomenclatureMultipleArgumentsDoNotDuplicateCommas() {
-        assertMacroExpansion(
-            """
+	func testAutoNomenclatureMultipleArgumentsDoNotDuplicateCommas() {
+		assertMacroExpansion(
+			"""
             extension Example {
                 static let servingsNomenclature = #SBJAutoNomenclature(
                     summary: "Portion count",
@@ -40,18 +40,18 @@ final class SBJAnnotationMacroExpansionTests: XCTestCase {
                 )
             }
             """,
-            expandedSource: """
+			expandedSource: """
             extension Example {
                 static let servingsNomenclature = SBJNomenclature(title: "Servings", summary: "Portion count", details: "Between 1 and 24", aliases: ["Portions", "Servings"], accessibilityLabel: "Recipe servings", accessibilityHint: "Enter portions")
             }
             """,
-            macros: macros
-        )
-    }
+			macros: macros
+		)
+	}
 
-    func testExtensionNomenclatureDiscoversStaticLetAndComputedVar() {
-        assertMacroExpansion(
-            """
+	func testExtensionNomenclatureDiscoversStaticLetAndComputedVar() {
+		assertMacroExpansion(
+			"""
             @SBJStructureExtension
             extension Example {
                 public static let nameNomenclature = SBJNomenclature(
@@ -62,7 +62,7 @@ final class SBJAnnotationMacroExpansionTests: XCTestCase {
                 }
             }
             """,
-            expandedSource: """
+			expandedSource: """
             extension Example {
                 public static let nameNomenclature = SBJNomenclature(
                 	summary: "Name"
@@ -103,13 +103,13 @@ final class SBJAnnotationMacroExpansionTests: XCTestCase {
                 }
             }
             """,
-            macros: macros
-        )
-    }
+			macros: macros
+		)
+	}
 
-    func testExtensionNomenclatureSupportsExplicitPublicOverride() {
-        assertMacroExpansion(
-            """
+	func testExtensionNomenclatureSupportsExplicitPublicOverride() {
+		assertMacroExpansion(
+			"""
             @SBJStructureExtension
             extension Example {
                 public static let nameNomenclature = SBJNomenclature(
@@ -120,7 +120,7 @@ final class SBJAnnotationMacroExpansionTests: XCTestCase {
                 }
             }
             """,
-            expandedSource: """
+			expandedSource: """
             extension Example {
                 public static let nameNomenclature = SBJNomenclature(
                 	summary: "Name"
@@ -153,19 +153,19 @@ final class SBJAnnotationMacroExpansionTests: XCTestCase {
                 }
             }
             """,
-            macros: macros
-        )
-    }
+			macros: macros
+		)
+	}
 
-    func testPreferredInitCapturesExternalLabelsAndLocalPropertyNames() {
-        assertMacroExpansion(
-            """
+	func testPreferredInitCapturesExternalLabelsAndLocalPropertyNames() {
+		assertMacroExpansion(
+			"""
             struct FontLike {
                 @SBJDesignatedInit
                 init(_ name: String?, ofSize size: Double, weight: Int) {}
             }
             """,
-            expandedSource: """
+			expandedSource: """
             struct FontLike {
                 init(_ name: String?, ofSize size: Double, weight: Int) {}
 
@@ -178,14 +178,14 @@ final class SBJAnnotationMacroExpansionTests: XCTestCase {
                 }
             }
             """,
-            macros: macros
-        )
-    }
+			macros: macros
+		)
+	}
 
 
-    func testPreferredInitMapsParameterToDirectlyAssignedProperty() {
-        assertMacroExpansion(
-            """
+	func testPreferredInitMapsParameterToDirectlyAssignedProperty() {
+		assertMacroExpansion(
+			"""
             struct TitledBodyLike {
                 @SBJDesignatedInit
                 init(_ key: String, _ body: String) {
@@ -194,7 +194,7 @@ final class SBJAnnotationMacroExpansionTests: XCTestCase {
                 }
             }
             """,
-            expandedSource: """
+			expandedSource: """
             struct TitledBodyLike {
                 init(_ key: String, _ body: String) {
                     self.title = key
@@ -209,20 +209,20 @@ final class SBJAnnotationMacroExpansionTests: XCTestCase {
                 }
             }
             """,
-            macros: macros
-        )
-    }
+			macros: macros
+		)
+	}
 
 
-    func testDesignatedInitCapturesDefaultExpressions() {
-        assertMacroExpansion(
-            """
+	func testDesignatedInitCapturesDefaultExpressions() {
+		assertMacroExpansion(
+			"""
             struct SectionLike {
                 @SBJDesignatedInit
                 init(_ name: String = "", _ values: [String] = []) {}
             }
             """,
-            expandedSource: #"""
+			expandedSource: #"""
             struct SectionLike {
                 init(_ name: String = "", _ values: [String] = []) {}
 
@@ -234,12 +234,12 @@ final class SBJAnnotationMacroExpansionTests: XCTestCase {
                 }
             }
             """#,
-            macros: macros
-        )
-    }
-    func testPreferredInitMapsMultilineDirectAssignment() {
-        assertMacroExpansion(
-            """
+			macros: macros
+		)
+	}
+	func testPreferredInitMapsMultilineDirectAssignment() {
+		assertMacroExpansion(
+			"""
             struct Example {
                 @SBJDesignatedInit
                 init(_ amount: Double) {
@@ -248,7 +248,7 @@ final class SBJAnnotationMacroExpansionTests: XCTestCase {
                 }
             }
             """,
-            expandedSource: """
+			expandedSource: """
             struct Example {
                 init(_ amount: Double) {
                     self.value =
@@ -262,8 +262,8 @@ final class SBJAnnotationMacroExpansionTests: XCTestCase {
                 }
             }
             """,
-            macros: macros
-        )
-    }
+			macros: macros
+		)
+	}
 
 }

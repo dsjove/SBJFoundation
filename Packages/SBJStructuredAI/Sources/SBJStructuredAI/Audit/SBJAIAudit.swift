@@ -49,12 +49,12 @@ extension SBJAIAudit.Event {
 		}) {
 			let previous = journal.remove(at: index)
 			journal.append(.init(id: previous.id, conversationID: conversationID, turnID: turnID,
-                                 exchangeID: nil, timestamp: timestamp, kind: kind,
-                                 payload: previous.payload + "\n\n" + section))
+								 exchangeID: nil, timestamp: timestamp, kind: kind,
+								 payload: previous.payload + "\n\n" + section))
 		} else {
 			journal.append(.init(id: id, conversationID: conversationID, turnID: turnID,
-                                 exchangeID: nil, timestamp: timestamp, kind: kind,
-                                 payload: "Resource statistics:\n\n" + section))
+								 exchangeID: nil, timestamp: timestamp, kind: kind,
+								 payload: "Resource statistics:\n\n" + section))
 		}
 	}
 }

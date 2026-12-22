@@ -95,8 +95,8 @@ public extension SBJStructuralTransaction {
 		case .insert(let path, let destination, let value):
 			return try applyOwnership(path: path, to: candidate, catalog: catalog, limit: limit) { _, node, occurrence in
 				guard node.declaration.kind == .array,
-                      case .array(let elementType)? = SBJStructuralType.container(of: type(of: occurrence.value)),
-                      let count = occurrence.collectionCount else {
+					  case .array(let elementType)? = SBJStructuralType.container(of: type(of: occurrence.value)),
+					  let count = occurrence.collectionCount else {
 					throw SBJPathFailure(path: path, reason: .unsupportedOperation)
 				}
 				let index = try destination.index(count: count)
@@ -165,8 +165,8 @@ public extension SBJStructuralTransaction {
 		do throws(SBJPathFailure.Reason) { selected = try navigation.locateMember(of: node, member: member) }
 		catch { throw SBJPathFailure(path: path, reason: error) }
 		guard let occurrence = selected.occurrence,
-              let parent = node.occurrence?.locationPath, let child = occurrence.locationPath,
-              child.count == parent.count + 1, child.starts(with: parent), let location = child.last else {
+			  let parent = node.occurrence?.locationPath, let child = occurrence.locationPath,
+			  child.count == parent.count + 1, child.starts(with: parent), let location = child.last else {
 			throw SBJPathFailure(path: path, reason: .unsupportedOperation)
 		}
 		return location

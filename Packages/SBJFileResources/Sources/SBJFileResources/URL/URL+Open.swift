@@ -48,7 +48,7 @@ private func debugRevealInFinder(_ file: URL, directory: URL?) -> Bool {
 		let sharedSelector = NSSelectorFromString("sharedWorkspace")
 		let revealSelector = NSSelectorFromString("activateFileViewerSelectingURLs:")
 		guard let sharedMethod = class_getClassMethod(workspaceClass, sharedSelector),
-              let revealMethod = class_getInstanceMethod(workspaceClass, revealSelector) else {
+			  let revealMethod = class_getInstanceMethod(workspaceClass, revealSelector) else {
 			NSLog("ShowInFinder: DEBUG Finder selectors unavailable; falling back to folder")
 			return false
 		}

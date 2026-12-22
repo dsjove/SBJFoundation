@@ -64,7 +64,7 @@ internal enum PDFFormWriter {
 		let pageIndices = Dictionary(uniqueKeysWithValues: collector.pageOrder.enumerated().map { ($0.element, $0.offset) })
 		for widget in collector.widgets {
 			guard let index = pageIndices[widget.sourcePage],
-                  let page = document.page(at: index) else { continue }
+				  let page = document.page(at: index) else { continue }
 			let media = page.bounds(for: .mediaBox)
 			let translated = CGRect(x: media.minX + widget.bounds.minX,
 									y: media.maxY - widget.bounds.maxY,

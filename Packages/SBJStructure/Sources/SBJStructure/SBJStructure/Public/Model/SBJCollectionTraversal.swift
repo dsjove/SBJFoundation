@@ -67,8 +67,8 @@ public enum SBJCollectionTraversal {
 		guard let originalIndex = item.index else { return nil }
 		if !isPositional(item) {
 			guard let identityKeyPath,
-                  let token = SBJCollectionItemIdentification.stableIdentifier(for: item.value, identityKeyPath: identityKeyPath),
-                  item.identifier == "item:\(token)" else { return nil }
+				  let token = SBJCollectionItemIdentification.stableIdentifier(for: item.value, identityKeyPath: identityKeyPath),
+				  item.identifier == "item:\(token)" else { return nil }
 			return SBJCollectionItemIdentification.uniqueIndex(in: values, identifier: token, identityKeyPath: identityKeyPath)
 		}
 		return values.indices.contains(originalIndex) ? originalIndex : nil
@@ -88,8 +88,8 @@ public enum SBJCollectionTraversal {
 		SBJCollectionOrdering.sorted(values).map { element in
 			let token = "item:\(String(reflecting: type(of: element))):\(String(reflecting: element))"
 			return .init(value: element,
-                         title: SBJCollectionItemIdentification.title(for: element, itemTitleKey: itemTitleKey),
-                         identifier: token, location: token)
+						 title: SBJCollectionItemIdentification.title(for: element, itemTitleKey: itemTitleKey),
+						 identifier: token, location: token)
 		}
 	}
 
@@ -99,7 +99,7 @@ public enum SBJCollectionTraversal {
 		SBJCollectionOrdering.sortedEntries(values).map { key, value in
 			let token = "key:\(String(reflecting: key))"
 			return .init(value: (key: key, value: value), title: SBJCollectionItemIdentification.dictionarySemanticKey(for: value, key: key, elementName: itemTitleKey),
-                         identifier: token, location: token)
+						 identifier: token, location: token)
 		}
 	}
 }

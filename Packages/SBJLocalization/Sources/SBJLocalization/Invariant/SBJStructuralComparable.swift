@@ -12,7 +12,7 @@ public protocol SBJStructuralComparable {
 public extension SBJStructuralComparable {
 	func _sbjStructuralEqualsAny(_ other: Any) -> Bool {
 		guard ObjectIdentifier(type(of: self)) == ObjectIdentifier(type(of: other)),
-              let other = other as? Self else { return false }
+			  let other = other as? Self else { return false }
 		return sbjStructuralEquals(other)
 	}
 }
@@ -31,7 +31,7 @@ public extension SBJStructuralScalar {
 public enum SBJStructuralCompare {
 	public static func equals<Value>(_ lhs: Value, _ rhs: Value) -> Bool {
 		guard ObjectIdentifier(type(of: lhs as Any)) == ObjectIdentifier(type(of: rhs as Any)),
-              let structural = lhs as? any SBJStructuralComparable else { return false }
+			  let structural = lhs as? any SBJStructuralComparable else { return false }
 		return structural._sbjStructuralEqualsAny(rhs)
 	}
 }

@@ -41,8 +41,8 @@ public struct SBJStructuralDocument<Root> {
 		content: Root
 	) {
 		self.init(id: id, revision: revision, content: content,
-                  isolation: .init { _ in throw SBJStructuralTransactionError.prohibited },
-                  allowsEditing: false)
+				  isolation: .init { _ in throw SBJStructuralTransactionError.prohibited },
+				  allowsEditing: false)
 	}
 }
 
@@ -177,14 +177,14 @@ public final class SBJStructuralTransaction<Root> {
 		}
 		let current = try currentDocument(expected: expected, original: nil)
 		guard current.content is any SBJStructuralComparable,
-              current.content is any SBJStructured || current.content is any SBJStructuredEnum else {
+			  current.content is any SBJStructured || current.content is any SBJStructuredEnum else {
 			throw SBJStructuralTransactionError.unsupportedRoot
 		}
 		let (original, candidate) = try SBJStructuralMutation.detachedCandidate(
 			current.content, isolation: current.isolation, transform: transform)
 		let staged = Pending(id: UUID(), version: expected, original: original,
-                             candidate: candidate, isolation: current.isolation,
-                             authorizeOperation: authorizeOperation)
+							 candidate: candidate, isolation: current.isolation,
+							 authorizeOperation: authorizeOperation)
 		let proposal = try evidence(for: staged)
 		let policy = host.authorize(proposal)
 		guard policy != .prohibited else { throw SBJStructuralTransactionError.prohibited }
@@ -227,7 +227,7 @@ public final class SBJStructuralTransaction<Root> {
 	}
 
 	private func currentDocument(expected: SBJStructuralDocumentRevision,
-                                 original: Root?) throws -> SBJStructuralDocument<Root> {
+								 original: Root?) throws -> SBJStructuralDocument<Root> {
 		let current = host.read()
 		guard let current, current.version == expected else {
 			throw SBJStructuralTransactionError.staleRevision(expected: expected, actual: current?.version)
@@ -270,7 +270,7 @@ public final class SBJStructuralTransaction<Root> {
 	nonisolated(nonsending) private func commit(_ staged: Pending, automatic: Bool) async throws -> SBJStructuralTransactionReceipt {
 		_ = try currentDocument(expected: staged.version, original: staged.original)
 		guard let commit = host.commit, host.authorize(nil) != .prohibited,
-              staged.authorizeOperation() else { throw SBJStructuralTransactionError.prohibited }
+			  staged.authorizeOperation() else { throw SBJStructuralTransactionError.prohibited }
 		let policy = host.authorize(try evidence(for: staged))
 		guard policy != .prohibited, !automatic || policy == .automatic else {
 			throw SBJStructuralTransactionError.prohibited
@@ -282,8 +282,8 @@ public final class SBJStructuralTransaction<Root> {
 		let current = try currentDocument(expected: staged.version, original: staged.original)
 		let expectedContent = try staged.isolation.snapshot(of: staged.original)
 		let expected = SBJStructuralDocument(id: current.id, revision: current.revision,
-                                             content: expectedContent, isolation: staged.isolation,
-                                             allowsEditing: current.allowsEditing)
+											 content: expectedContent, isolation: staged.isolation,
+											 allowsEditing: current.allowsEditing)
 		// Cancellation before entering the host is not an uncertain commit.
 		try Task.checkCancellation()
 		do {
@@ -297,8 +297,8 @@ public final class SBJStructuralTransaction<Root> {
 		// requested during the commit. Do not conceal a verified state change.
 		do {
 			guard let observed = host.read(), observed.id == staged.version.documentID,
-                  observed.revision != staged.version.revision,
-                  SBJStructuralCompare.equals(observed.content, staged.candidate) else {
+				  observed.revision != staged.version.revision,
+				  SBJStructuralCompare.equals(observed.content, staged.candidate) else {
 				throw SBJStructuralTransactionError.commitIndeterminate
 			}
 			return .init(proposalID: staged.id, disposition: .committed(observed.version))

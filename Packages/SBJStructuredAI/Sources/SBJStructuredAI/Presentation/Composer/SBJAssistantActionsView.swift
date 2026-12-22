@@ -76,11 +76,11 @@ public struct SBJAssistantActionView<Root>: View {
 			switch action {
 			case .audit:
 				SBJAssistantAuditView(audit: viewModel.audit(), vocabulary: viewModel.vocabulary,
-                                      onClose: { presentation.wrappedValue = false },
-                                      onReset: viewModel.reset)
+									  onClose: { presentation.wrappedValue = false },
+									  onReset: viewModel.reset)
 			case .feedback:
 				SBJAssistantFeedbackView(viewModel: viewModel,
-                                         onClose: { presentation.wrappedValue = false })
+										 onClose: { presentation.wrappedValue = false })
 			default:
 				EmptyView()
 			}

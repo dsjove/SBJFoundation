@@ -80,8 +80,8 @@ public enum SBJNomenclatureResolver {
 			guard let owned = typeDefaults(for: ownership.ownedType) else { return nil }
 			guard ownership.isMany else { return owned }
 			return .init(semanticType: owned.semanticType, summary: owned.summary,
-                         details: owned.details, aliases: owned.aliases,
-                         symbol: owned.symbol, children: owned.children)
+						 details: owned.details, aliases: owned.aliases,
+						 symbol: owned.symbol, children: owned.children)
 		}
 		guard let provider = type as? any SBJNomenclatureProviding.Type else { return nil }
 		let declared = provider.nomenclature

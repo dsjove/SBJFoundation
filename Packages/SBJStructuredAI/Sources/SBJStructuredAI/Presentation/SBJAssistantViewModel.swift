@@ -138,7 +138,7 @@ public final class SBJAssistantViewModel<Root> {
 			return
 		}
 		guard !Task.isCancelled, availability == .ready,
-              activity == .idle || activity == .preparing else { return }
+			  activity == .idle || activity == .preparing else { return }
 		clearPreparationFailure()
 		guard !assistant.isModelPrepared else { return }
 		let id = UUID()
@@ -300,7 +300,7 @@ public final class SBJAssistantViewModel<Root> {
 
 	private func speakNewMessage(after previousMessageID: UUID?) {
 		guard let message = messages.last(where: { $0.role != .status }), message.id != previousMessageID,
-              message.role == .assistant || message.role == .error else { return }
+			  message.role == .assistant || message.role == .error else { return }
 		speak(displayText(for: message))
 	}
 
@@ -332,7 +332,7 @@ public final class SBJAssistantViewModel<Root> {
 	/// The default inspector rates only the latest completed response, never an older answer after a failure.
 	public var feedbackTarget: SBJAssistantMessage? {
 		guard options.hasFeedbackDialog, !isResponding,
-              let message = messages.last(where: { $0.role != .status }), message.role == .assistant else { return nil }
+			  let message = messages.last(where: { $0.role != .status }), message.role == .assistant else { return nil }
 		return message
 	}
 

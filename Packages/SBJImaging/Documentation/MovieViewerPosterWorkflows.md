@@ -1,4 +1,4 @@
-# MovieViewer poster workflows — Phase 2
+# MovieViewer poster workflows
 
 `MovieViewerOptions.posterMode` selects exactly one of `.none`, `.frameSelection`, `.embeddedArtwork`. The latter is the default. Playback color adjustments are independently configurable. Frame selection uses PhotoMenu, not dedicated timestamp buttons.
 

@@ -151,13 +151,6 @@
         "identifier" : "IoTByJoveMacrosTests",
         "name" : "IoTByJoveMacrosTests"
       }
-    },
-    {
-      "target" : {
-        "containerPath" : "container:..\/IoTByJove",
-        "identifier" : "IoTAITests",
-        "name" : "IoTAITests"
-      }
     }
   ],
   "version" : 1

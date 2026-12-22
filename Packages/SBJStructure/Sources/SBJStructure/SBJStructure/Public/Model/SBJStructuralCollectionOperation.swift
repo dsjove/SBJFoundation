@@ -133,8 +133,8 @@ public enum SBJCollectionScalar {
 		if T.self == Float.self, let value = Float(trimmed), value.isFinite { return value }
 		if T.self == Bool.self, let value = Bool(trimmed.lowercased()) { return value }
 		if trimmed.first == "{",
-           let structured = T.self as? any SBJStructured.Type,
-           let data = trimmed.data(using: .utf8) {
+		   let structured = T.self as? any SBJStructured.Type,
+		   let data = trimmed.data(using: .utf8) {
 			return try structured.sbjConstructRuntime(fromJSON: data)
 		}
 		throw SBJStructuralCollectionOperationError.typeMismatch
@@ -234,8 +234,8 @@ extension Array: SBJStructuralCollectionNode {
 
 	private static func sbjIndex(from location: String, count: Int) throws -> Int {
 		guard location.hasPrefix("index:"),
-              let index = Int(location.dropFirst("index:".count)),
-              (0..<count).contains(index) else {
+			  let index = Int(location.dropFirst("index:".count)),
+			  (0..<count).contains(index) else {
 			throw SBJStructuralCollectionOperationError.invalidIndex
 		}
 		return index

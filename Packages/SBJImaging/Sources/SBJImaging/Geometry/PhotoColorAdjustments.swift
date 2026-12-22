@@ -110,7 +110,7 @@ public struct PhotoColorAdjustments: Codable, Hashable, Sendable {
 	public func applying(to image: SBJImage, context: CIContext = CIContext()) -> SBJImage? {
 		guard !isNeutral else { return image }
 		guard let source = image.sbjCGImage,
-              let result = applying(to: source, context: context) else { return nil }
+			  let result = applying(to: source, context: context) else { return nil }
 		return image.sbjReplacingPixels(with: result)
 	}
 	#endif

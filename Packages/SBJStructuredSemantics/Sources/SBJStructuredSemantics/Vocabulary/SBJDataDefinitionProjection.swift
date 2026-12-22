@@ -70,7 +70,7 @@ private struct SBJDataDefinitionProjection {
 		let summary = options.summary ? meaning?.summary.flatMap { $0.isEmpty ? nil : $0 } : nil
 		let description = options.description ? meaning?.details.flatMap { $0.isEmpty ? nil : $0 } : nil
 		return .init(title: title, aliases: aliases, summary: summary, description: description,
-                     children: children, isStructuralSlot: slot)
+					 children: children, isStructuralSlot: slot)
 	}
 
 	var projected: SBJProjectedDataDefinition {
@@ -116,7 +116,7 @@ private struct SBJDataDefinitionProjection {
 			default: slot = false
 			}
 			return [entry(title: declaration.primaryName, meaning: slot ? nil : declaration.nomenclature,
-                          children: direct, slot: slot)]
+						  children: direct, slot: slot)]
 		}
 		let entries = byPath[[]].map(visit) ?? []
 		return .init(entries: entries, options: options, isCatalogTruncated: declarations.contains(where: \.truncated))

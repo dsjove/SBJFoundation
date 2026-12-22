@@ -75,8 +75,8 @@ public struct SBJResourceContent: Sendable, Equatable {
 		// as a regular file. Disk reads do not rely on UTType inference and set the shape from
 		// the actual wrapper instead.
 		if contentType.conforms(to: .package),
-           let wrapper = FileWrapper(serializedRepresentation: data),
-           wrapper.isDirectory {
+		   let wrapper = FileWrapper(serializedRepresentation: data),
+		   wrapper.isDirectory {
 			self.storageRepresentation = .directory
 		} else {
 			self.storageRepresentation = .regularFile

@@ -63,13 +63,13 @@ public enum SBJDefinitionPDFReport {
 			var cells: [Grid.Cell] = []
 			for (label, value) in propertyMetadata {
 				cells.append(JCSText(verbatim: label.uppercased(),
-                                     font: .boldSystemFont(ofSize: 8), color: muted))
+									 font: .boldSystemFont(ofSize: 8), color: muted))
 				cells.append(JCSText(verbatim: value, font: .systemFont(ofSize: 8.5),
-                                     color: ink, lines: nil, lineBreakMode: .byWordWrapping))
+									 color: ink, lines: nil, lineBreakMode: .byWordWrapping))
 			}
 			let table = Grid(table: [.init(.intrinsic(), align: .leftTop, gap: 8),
-                                     .init(.fill(1), align: .leftTop)],
-                             rows: .init(align: .leftTop, gap: 2)) {
+									 .init(.fill(1), align: .leftTop)],
+							 rows: .init(align: .leftTop, gap: 2)) {
 				Renderables(cells.map { .content($0) })
 			}
 			nodes.append(.group(PaginationGroup(behavior: .keepWith) { table }))
@@ -84,8 +84,8 @@ public enum SBJDefinitionPDFReport {
 		) {
 			if insideProperty { flushPropertyMetadata() }
 			let item = JCSText(verbatim: value,
-                               font: bold ? .boldSystemFont(ofSize: size) : .systemFont(ofSize: size),
-                               color: color ?? ink, lines: nil, lineBreakMode: .byWordWrapping)
+							   font: bold ? .boldSystemFont(ofSize: size) : .systemFont(ofSize: size),
+							   color: color ?? ink, lines: nil, lineBreakMode: .byWordWrapping)
 			if let section {
 				nodes.append(.group(PaginationGroup(sectionID: section) { item }))
 			} else {
@@ -111,8 +111,8 @@ public enum SBJDefinitionPDFReport {
 				return
 			}
 			let row = Grid(table: [.init(.intrinsic(), align: .leftTop, gap: 8),
-                                   .init(.fill(1), align: .leftTop)],
-                           rows: .init(align: .leftTop, gap: 0)) {
+								   .init(.fill(1), align: .leftTop)],
+						   rows: .init(align: .leftTop, gap: 0)) {
 				JCSText(verbatim: label.uppercased(), font: .boldSystemFont(ofSize: 8), color: muted)
 				JCSText(verbatim: value, font: .systemFont(ofSize: 8.5), color: ink,
 						lines: nil, lineBreakMode: .byWordWrapping)
@@ -174,32 +174,32 @@ public enum SBJDefinitionPDFReport {
 			case .structure(let fields):
 				return ["struct", String(definition.isAtomic)] + fields.map { field in
 					[field.swiftIdentifier, field.primaryName,
-                     field.info?.summary ?? "", field.info?.details ?? "",
-                     String(describing: field.info?.symbol),
-                     String(describing: field.info?.accessibilityLabel),
-                     String(describing: field.info?.accessibilityHint),
-                     String(describing: field.kind), String(describing: field.storage),
-                     String(describing: field.access), String(describing: field.visibility), String(field.isPresentationExcluded),
-                     field.info?.aliases.joined(separator: "|") ?? "",
-                     field.constraints.map(\.description).joined(separator: "|"),
-                     field.hints.map(\.description).joined(separator: "|")].joined(separator: "\u{1f}")
+					 field.info?.summary ?? "", field.info?.details ?? "",
+					 String(describing: field.info?.symbol),
+					 String(describing: field.info?.accessibilityLabel),
+					 String(describing: field.info?.accessibilityHint),
+					 String(describing: field.kind), String(describing: field.storage),
+					 String(describing: field.access), String(describing: field.visibility), String(field.isPresentationExcluded),
+					 field.info?.aliases.joined(separator: "|") ?? "",
+					 field.constraints.map(\.description).joined(separator: "|"),
+					 field.hints.map(\.description).joined(separator: "|")].joined(separator: "\u{1f}")
 				}
 			case .enumeration(let cases):
 				return ["enum", String(definition.isAtomic)] + cases.map { item in
 					[item.swiftIdentifier, item.primaryName, item.info?.summary ?? "",
-                     item.info?.details ?? "", String(describing: item.info?.symbol),
-                     item.payloads.map { "\($0.name):\($0.primaryName):\($0.constructorLabel ?? "_"):\($0.typeName)" }.joined(separator: "|"),
-                     item.rawValueDescription ?? ""].joined(separator: "\u{1f}")
+					 item.info?.details ?? "", String(describing: item.info?.symbol),
+					 item.payloads.map { "\($0.name):\($0.primaryName):\($0.constructorLabel ?? "_"):\($0.typeName)" }.joined(separator: "|"),
+					 item.rawValueDescription ?? ""].joined(separator: "\u{1f}")
 				}
 			}
 		}
 		var sections: [[SBJDefinitionType]] = []
 		for definition in catalog.types {
 			if let family = familyName(definition),
-               let section = sections.indices.first(where: {
-                   guard let first = sections[$0].first, first.methods.isEmpty, definition.methods.isEmpty else { return false }
-                   return family == familyName(first) && signature(first) == signature(definition)
-               }) {
+			   let section = sections.indices.first(where: {
+				   guard let first = sections[$0].first, first.methods.isEmpty, definition.methods.isEmpty else { return false }
+				   return family == familyName(first) && signature(first) == signature(definition)
+			   }) {
 				sections[section].append(definition)
 			} else {
 				sections.append([definition])
@@ -209,7 +209,7 @@ public enum SBJDefinitionPDFReport {
 			guard let definition = variants.first else { continue }
 			line(" ", size: 4)
 			line(String(format: "%02d  %@", index + 1, definition.primaryName), size: 16, bold: true,
-                 color: blue, section: "type-\(index)")
+				 color: blue, section: "type-\(index)")
 			if definition.isAtomic {
 				metadata("Presentation", "Atomic value; members define its business rules.", keepWithPrevious: true)
 			}

@@ -98,7 +98,7 @@ public struct SBJDefinitionReportView: View {
 			}
 			.onChange(of: pageLayout) { _, updated in
 				if let data = try? JSONEncoder().encode(updated),
-                   let value = String(data: data, encoding: .utf8) {
+				   let value = String(data: data, encoding: .utf8) {
 					storedPageLayout = value
 				}
 			}
@@ -126,11 +126,11 @@ public struct SBJDefinitionReportView: View {
 
 	private var renderKey: RenderKey {
 		RenderKey(typeSort: typeSort,
-                  propertySort: propertySort,
-                  caseSort: caseSort,
-                  pageLayout: pageLayout,
-                  title: title,
-                  catalogTypes: catalog.types.map { ObjectIdentifier($0.swiftType) })
+				  propertySort: propertySort,
+				  caseSort: caseSort,
+				  pageLayout: pageLayout,
+				  title: title,
+				  catalogTypes: catalog.types.map { ObjectIdentifier($0.swiftType) })
 	}
 
 	private var sortOptions: SBJDefinitionCatalogOptions {

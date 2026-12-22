@@ -123,7 +123,7 @@ public final class SBJEditorPresentationModel {
 		return Binding(
 			get: {
 				self.resolved(identifier, mode: mode, search: search,
-                              navigation: self.navigationTarget?.contains(path) == true)
+							  navigation: self.navigationTarget?.contains(path) == true)
 			},
 			set: { self.setUserExpansion($0, for: identifier, search: search) }
 		)

@@ -58,6 +58,8 @@ Text search and changed/empty filters are presentation controls over structural 
 
 The `SBJStructuredEditorNomenclature` and `SBJStructuredEditorSymbology` sets provide shared client-visible metadata. `SBJHelpConfiguration.structuredEditorHelp` registers editor and structure-report nomenclature and symbols. `SBJStructuredReport` supplies the report viewer without moving report functionality into this package.
 
+On platforms supporting interactive editor views, the view-level `help()` methods present editor-owned help. To embed those resources in application help, register `SBJBundledContentReference.structuredEditorCoreHelp` and `.structuredEditorSearchHelp` under your own literal tokens in the help configuration’s `embeddedAssets`. See [embedded help](../../SBJHelp/Documentation/HelpSystem.md#framework-bundled-and-embedded-help).
+
 ## Platform behavior and tests
 
 Interactive editor views are unavailable on watchOS and tvOS. Shared model/validation behavior belongs to lower-level packages and is tested there. Editor tests focus on projection, binding, collection mutation, navigation state, and creation rules—not the compiler, exact wording, or SwiftUI rendering snapshots. Interactive focus and scrolling should also be checked in a host application on supported platforms.

@@ -9,7 +9,7 @@ enum SBJEditorSearchMatcher {
 		traversalOptions: SBJTraversalOptions
 	) -> Bool {
 		sbjPredicated(label: label, value: value, search: query,
-                      traversalOptions: traversalOptions)
+					  traversalOptions: traversalOptions)
 	}
 }
 #endif

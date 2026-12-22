@@ -84,7 +84,7 @@ final class SBJRuntimeSchemaActor<Root> {
 		case .selection, .read: break
 		}
 		guard host.supportsRuntimeAccess, let schemaType = host.schemaType,
-              ObjectIdentifier(schemaType) == ObjectIdentifier(source.catalog.rootType) else { return .failure(.unsupportedOperation) }
+			  ObjectIdentifier(schemaType) == ObjectIdentifier(source.catalog.rootType) else { return .failure(.unsupportedOperation) }
 		guard let document = host.readDocument() else {
 			references.removeAll()
 			referenceIDs.removeAll()
@@ -133,8 +133,8 @@ final class SBJRuntimeSchemaActor<Root> {
 			}
 		}
 		guard let schemaType = host.schemaType,
-              ObjectIdentifier(schemaType) == ObjectIdentifier(source.catalog.rootType),
-              let document = host.readDocument() else {
+			  ObjectIdentifier(schemaType) == ObjectIdentifier(source.catalog.rootType),
+			  let document = host.readDocument() else {
 			invalidatePathEvidence()
 			return .failure(.init(path: request.exactPath, reason: .unavailable))
 		}
@@ -293,7 +293,7 @@ final class SBJRuntimeSchemaActor<Root> {
 
 	private func address(_ occurrence: Occurrence, context: Context) -> SBJInstanceAddress {
 		.init(declaration: occurrence.declarationPath, identityPath: occurrence.identityPath,
-              observedAt: context.revision, isPositional: occurrence.isPositional)
+			  observedAt: context.revision, isPositional: occurrence.isPositional)
 	}
 
 	private func issue(_ occurrence: Occurrence, context: Context) throws -> SBJResolvedReference {
@@ -312,7 +312,7 @@ final class SBJRuntimeSchemaActor<Root> {
 		// A reused key or index does not prove continuity. Until the host has
 		// an explicit continuity contract, even stable IDs expire on revision.
 		guard reference.address.observedAt == context.revision,
-              references[reference.referenceID] == reference.address else {
+			  references[reference.referenceID] == reference.address else {
 			throw SBJSchemaFailure.staleReference(reference)
 		}
 		return try exact(reference.address, context: context)
@@ -352,7 +352,7 @@ final class SBJRuntimeSchemaActor<Root> {
 		}
 		return try resolve(path, context: context) { member in
 			guard member.declarationPath.last == .member,
-                  let locations = allowed[member.declarationPath.count - 1] else { return true }
+				  let locations = allowed[member.declarationPath.count - 1] else { return true }
 			return locations.contains(member.location)
 		}
 	}
@@ -378,7 +378,7 @@ final class SBJRuntimeSchemaActor<Root> {
 		}
 		let matches = occurrences.filter { $0.identityPath == target.identityPath }
 		guard matches.count == 1, let occurrence = matches.first,
-              occurrence.isPositional == target.isPositional else {
+			  occurrence.isPositional == target.isPositional else {
 			throw SBJSchemaFailure.unresolvedAddress(target)
 		}
 		return occurrence
@@ -390,7 +390,7 @@ final class SBJRuntimeSchemaActor<Root> {
 		}
 		let end = request.offset + min(request.limit, values.count - request.offset)
 		return .init(elements: Array(values[request.offset..<end]), offset: request.offset, total: values.count,
-                     continuation: end < values.count ? .next(offset: end) : .complete)
+					 continuation: end < values.count ? .next(offset: end) : .complete)
 	}
 
 	private func memberPath(for step: Int, in path: SBJDeclarationPath) -> SBJDeclarationPath {
@@ -590,13 +590,13 @@ final class SBJRuntimeSchemaActor<Root> {
 		let counts = Dictionary(grouping: values, by: \.identityPath)
 		let members = values.compactMap { occurrence -> SBJRuntimeMember? in
 			guard counts[occurrence.identityPath]?.count == 1,
-                  let member = occurrence.members.last else { return nil }
+				  let member = occurrence.members.last else { return nil }
 			let ordinal: Int?
 			if declared.kind == .array, member.location.hasPrefix("index:") { ordinal = Int(member.location.dropFirst(6)) }
 			else { ordinal = nil }
 			return .init(address: address(occurrence, context: context), identity: member.identity,
-                         title: member.title.isEmpty ? nil : member.title, ordinal: ordinal,
-                         dictionaryKey: member.dictionaryKey.flatMap { SBJSchemaValue.read($0, options: source.catalog.options) })
+						 title: member.title.isEmpty ? nil : member.title, ordinal: ordinal,
+						 dictionaryKey: member.dictionaryKey.flatMap { SBJSchemaValue.read($0, options: source.catalog.options) })
 		}
 		return .init(collection: target, members: try page(members, request: request), unaddressableCount: values.count - members.count)
 	}
@@ -707,7 +707,7 @@ final class SBJRuntimeSchemaActor<Root> {
 				let children = source.catalog.declarations.filter { $0.path.count == target.declaration.count + 1 && $0.path.starts(with: target.declaration) }
 				let fields: [SBJReadChild] = children.compactMap { child in
 					if case .enumPayload(let caseName, _)? = child.path.last,
-                       (occurrence.value as? any SBJStructuredEnum)?.sbjCaseName != caseName { return nil }
+					   (occurrence.value as? any SBJStructuredEnum)?.sbjCaseName != caseName { return nil }
 					return .field(.path(child.path), title: child.title)
 				}
 				content = .children(try page(fields, request: request))
@@ -715,7 +715,7 @@ final class SBJRuntimeSchemaActor<Root> {
 		case .properties: throw SBJSchemaFailure.unsupportedOperation
 		}
 		return .init(address: target, title: occurrence.displayPath.last ?? declared.title, content: content,
-                     state: state, collectionCount: count, isWritable: host.supportsCommit && context.document.allowsEditing && occurrence.isWritable)
+					 state: state, collectionCount: count, isWritable: host.supportsCommit && context.document.allowsEditing && occurrence.isWritable)
 	}
 
 	private func calculate(_ invocation: SBJMethodInvocation, context: Context) throws -> SBJExecutionResult {
@@ -723,7 +723,7 @@ final class SBJRuntimeSchemaActor<Root> {
 		let receiver = try exact(invocation.receiver, context: context)
 		let candidates = source.catalog.methods(at: receiver.declarationPath).filter { $0.definition.identifier == invocation.method }
 		guard candidates.count == 1, let method = candidates.first, method.definition.effect == .calculation,
-              method.definition.returnsValue else { throw SBJSchemaFailure.unsupportedOperation }
+			  method.definition.returnsValue else { throw SBJSchemaFailure.unsupportedOperation }
 		guard host.permitsCalculation(method) else { throw SBJSchemaFailure.unauthorized }
 		let parameters = method.definition.parameters
 		guard invocation.arguments.count == parameters.count else {
@@ -957,7 +957,7 @@ extension SBJRuntimeSchemaActor {
 			var omitted = false
 			if case .committed(let revision) = receipt.disposition {
 				if let original, let observed = host.readDocument(), observed.version == revision,
-                   let projected = try? committedChanges(before: original, after: observed.content) {
+				   let projected = try? committedChanges(before: original, after: observed.content) {
 					changes = projected
 				} else { omitted = true }
 			}
@@ -1019,7 +1019,7 @@ extension SBJRuntimeSchemaActor {
 
 	private func stage(_ request: SBJExecutionRequest, context: Context) async throws -> SBJExecutionResult {
 		guard presentedProposal == nil, pendingCommand == nil, !performingEffect,
-              !transaction.hasIndeterminateCommit, host.mutationEnabled, context.document.allowsEditing else {
+			  !transaction.hasIndeterminateCommit, host.mutationEnabled, context.document.allowsEditing else {
 			throw SBJSchemaFailure.unauthorized
 		}
 		let operations: [SBJExecutionRequest]
@@ -1078,7 +1078,7 @@ extension SBJRuntimeSchemaActor {
 				let occurrence = try exact(target, context: stagedContext)
 				if !priorTargets.isEmpty, boundary != nil {
 					guard originalOccurrence.locationPath == occurrence.locationPath,
-                          SBJStructuralCompare.equals(originalOccurrence.value, occurrence.value) else {
+						  SBJStructuralCompare.equals(originalOccurrence.value, occurrence.value) else {
 						throw SBJSchemaFailure.invalidSelection("Earlier operation changed the selected member; resolve in a separate proposal.")
 					}
 				}
@@ -1202,13 +1202,13 @@ private extension SBJValueTransformation {
 private extension SBJRuntimeSchemaActor {
 	private func stageCommand(_ invocation: SBJMethodInvocation, context: Context) throws -> SBJExecutionResult {
 		guard presentedProposal == nil, pendingCommand == nil, !performingEffect, commandLifecycle.canDispatch,
-              let handler = host.commands else { throw SBJSchemaFailure.unauthorized }
+			  let handler = host.commands else { throw SBJSchemaFailure.unauthorized }
 		performingEffect = true
 		defer { performingEffect = false }
 		let receiver = try exact(invocation.receiver, context: context)
 		let methods = source.catalog.methods(at: receiver.declarationPath).filter { $0.definition.identifier == invocation.method }
 		guard methods.count == 1, let method = methods.first, method.definition.effect == .externalCommand,
-              !method.definition.isMutating, ObjectIdentifier(type(of: receiver.value)) == ObjectIdentifier(method.ownerType) else { throw SBJSchemaFailure.unsupportedOperation }
+			  !method.definition.isMutating, ObjectIdentifier(type(of: receiver.value)) == ObjectIdentifier(method.ownerType) else { throw SBJSchemaFailure.unsupportedOperation }
 		guard host.permitsCommand(method) else { throw SBJSchemaFailure.unauthorized }
 		let parameters = method.definition.parameters
 		guard parameters.count == invocation.arguments.count else { throw SBJSchemaFailure.invalidArgument(index: 0, expectedType: "\(parameters.count) arguments", diagnostic: "Argument count mismatch") }

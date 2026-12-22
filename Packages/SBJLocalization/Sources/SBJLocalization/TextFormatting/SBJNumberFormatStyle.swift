@@ -48,8 +48,8 @@ private func fractionString(for value: Double) -> String? {
 		}
 	}
 	guard let numerator = bestNumerator,
-          let denominator = bestDenominator,
-          bestError < 0.01 else { return nil }
+		  let denominator = bestDenominator,
+		  bestError < 0.01 else { return nil }
 
 	var carryWhole = whole
 	var num = numerator

@@ -18,7 +18,7 @@ public extension Image {
 			#if canImport(ImageIO)
 			self = url.withSecurityScopedAccess { scopedURL in
 				if let source = CGImageSourceCreateWithURL(scopedURL as CFURL, nil),
-                   let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+				   let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) {
 					return Image(decorative: cgImage, scale: 1)
 				}
 				#if canImport(UIKit) && !os(watchOS) && !os(tvOS)

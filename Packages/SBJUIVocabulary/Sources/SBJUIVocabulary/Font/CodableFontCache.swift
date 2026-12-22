@@ -19,12 +19,12 @@ public extension CodableFont {
 
 #if canImport(UIKit)
 public extension CodableFont {
-    func uiFont(scale: Double = 1) -> UIFont { nativeFont(scale: scale) }
+	func uiFont(scale: Double = 1) -> UIFont { nativeFont(scale: scale) }
 }
 #elseif canImport(AppKit)
 public typealias SBJFontDescriptor = NSFontDescriptor
 public extension CodableFont {
-    func nsFont(scale: Double = 1) -> NSFont { nativeFont(scale: scale) }
+	func nsFont(scale: Double = 1) -> NSFont { nativeFont(scale: scale) }
 }
 #endif
 
@@ -132,21 +132,21 @@ public final class CodableFontCache: @unchecked Sendable {
 		// metadata for those faces. What matters to the editor is whether the same
 		// SBJFontDescriptor matching path used by `makeFont` actually resolves a
 		// different face when an attribute is requested.
-        #if os(macOS)
-        let members = NSFontManager.shared.availableMembers(ofFontFamily: family) ?? []
-        let weightValues = Set(members.compactMap { ($0.count > 2 ? $0[2] : nil) as? Int })
-        let italicValues = Set(members.map { member in
-            let traits = (member.count > 3 ? member[3] : nil) as? UInt ?? 0
-            return (traits & NSFontTraitMask.italicFontMask.rawValue) != 0
-        })
-        let widthValues = Set(members.map { member in
-            let name = String(describing: member.first ?? "").lowercased()
-            return name.contains("condensed") ? -1 : (name.contains("expanded") ? 1 : 0)
-        })
-        let weightCount = weightValues.count
-        let italicCount = italicValues.count
-        let widthCount = widthValues.count
-        #else
+		#if os(macOS)
+		let members = NSFontManager.shared.availableMembers(ofFontFamily: family) ?? []
+		let weightValues = Set(members.compactMap { ($0.count > 2 ? $0[2] : nil) as? Int })
+		let italicValues = Set(members.map { member in
+			let traits = (member.count > 3 ? member[3] : nil) as? UInt ?? 0
+			return (traits & NSFontTraitMask.italicFontMask.rawValue) != 0
+		})
+		let widthValues = Set(members.map { member in
+			let name = String(describing: member.first ?? "").lowercased()
+			return name.contains("condensed") ? -1 : (name.contains("expanded") ? 1 : 0)
+		})
+		let weightCount = weightValues.count
+		let italicCount = italicValues.count
+		let widthCount = widthValues.count
+		#else
 		let base = SBJFontDescriptor(fontAttributes: [.family: family])
 
 		func matchedFontName(_ traits: [SBJFontDescriptor.TraitKey: Any]) -> String {
@@ -173,10 +173,10 @@ public final class CodableFontCache: @unchecked Sendable {
 			matchedFontName([.width: 0.5])
 		])
 
-        let weightCount = weightNames.count
-        let italicCount = italicNames.count
-        let widthCount = widthNames.count
-        #endif
+		let weightCount = weightNames.count
+		let italicCount = italicNames.count
+		let widthCount = widthNames.count
+		#endif
 		return FamilyCapabilities(
 			weightIsEffective: weightCount > 1,
 			italicIsEffective: italicCount > 1,
@@ -210,47 +210,47 @@ public final class CodableFontCache: @unchecked Sendable {
 		makeFont(for: font, scale: scale)
 	}
 
-    #if os(macOS)
-    private func makeFont(for font: CodableFont, scale: Double) -> SBJFont {
-        let size = CGFloat(font.size * scale)
-        let manager = NSFontManager.shared
-        let weight: Int = switch font.weight {
-        case .ultraLight: 1
-        case .thin: 2
-        case .light: 3
-        case .regular: 5
-        case .medium: 6
-        case .semibold: 8
-        case .bold: 9
-        case .heavy: 12
-        case .black: 14
-        }
-        var traits: NSFontTraitMask = []
-        if font.italic { traits.insert(.italicFontMask) }
-        switch font.width {
-        case .condensed: traits.insert(.condensedFontMask)
-        case .expanded: traits.insert(.expandedFontMask)
-        case .standard: break
-        }
-        var result: NSFont
-        if let family = font.family?.name {
-            result = manager.font(withFamily: family, traits: traits, weight: weight, size: size)
-                ?? NSFont(name: family, size: size)
-                ?? .systemFont(ofSize: size, weight: font.weight.nativeWeight)
-        } else {
-            result = .systemFont(ofSize: size, weight: font.weight.nativeWeight)
-        }
-        if font.italic && !manager.traits(of: result).contains(.italicFontMask) {
-            result = manager.convert(result, toHaveTrait: .italicFontMask)
-        }
-        if font.width == .condensed && !manager.traits(of: result).contains(.condensedFontMask) {
-            result = manager.convert(result, toHaveTrait: .condensedFontMask)
-        } else if font.width == .expanded && !manager.traits(of: result).contains(.expandedFontMask) {
-            result = manager.convert(result, toHaveTrait: .expandedFontMask)
-        }
-        return result
-    }
-    #else
+	#if os(macOS)
+	private func makeFont(for font: CodableFont, scale: Double) -> SBJFont {
+		let size = CGFloat(font.size * scale)
+		let manager = NSFontManager.shared
+		let weight: Int = switch font.weight {
+		case .ultraLight: 1
+		case .thin: 2
+		case .light: 3
+		case .regular: 5
+		case .medium: 6
+		case .semibold: 8
+		case .bold: 9
+		case .heavy: 12
+		case .black: 14
+		}
+		var traits: NSFontTraitMask = []
+		if font.italic { traits.insert(.italicFontMask) }
+		switch font.width {
+		case .condensed: traits.insert(.condensedFontMask)
+		case .expanded: traits.insert(.expandedFontMask)
+		case .standard: break
+		}
+		var result: NSFont
+		if let family = font.family?.name {
+			result = manager.font(withFamily: family, traits: traits, weight: weight, size: size)
+				?? NSFont(name: family, size: size)
+				?? .systemFont(ofSize: size, weight: font.weight.nativeWeight)
+		} else {
+			result = .systemFont(ofSize: size, weight: font.weight.nativeWeight)
+		}
+		if font.italic && !manager.traits(of: result).contains(.italicFontMask) {
+			result = manager.convert(result, toHaveTrait: .italicFontMask)
+		}
+		if font.width == .condensed && !manager.traits(of: result).contains(.condensedFontMask) {
+			result = manager.convert(result, toHaveTrait: .condensedFontMask)
+		} else if font.width == .expanded && !manager.traits(of: result).contains(.expandedFontMask) {
+			result = manager.convert(result, toHaveTrait: .expandedFontMask)
+		}
+		return result
+	}
+	#else
 	private func makeFont(for font: CodableFont, scale: Double) -> SBJFont {
 		let size = CGFloat(font.size * scale)
 
@@ -326,7 +326,7 @@ public final class CodableFontCache: @unchecked Sendable {
 		return descriptor.addingAttributes([.traits: traits])
 	}
 
-    #endif
+	#endif
 
 	private func catalog() -> Catalog {
 		catalogLock.sbjWithLock {
@@ -339,29 +339,29 @@ public final class CodableFontCache: @unchecked Sendable {
 		}
 	}
 
-    #if os(macOS)
-    private static func buildCatalog() -> Catalog {
-        let manager = NSFontManager.shared
-        let families = manager.availableFontFamilies.sorted {
-            $0.localizedStandardCompare($1) == .orderedAscending
-        }
-        var facesByFamily: [String: [Face]] = [:]
-        for family in families {
-            facesByFamily[family] = (manager.availableMembers(ofFontFamily: family) ?? []).compactMap { member in
-                guard let name = member.first as? String else { return nil }
-                let traits = (member.count > 3 ? member[3] : nil) as? UInt ?? 0
-                let lower = name.lowercased()
-                return Face(
-                    postScriptName: name,
-                    weight: CGFloat((member.count > 2 ? member[2] : nil) as? Int ?? 5),
-                    italic: (traits & NSFontTraitMask.italicFontMask.rawValue) != 0,
-                    width: lower.contains("condensed") ? .condensed : (lower.contains("expanded") ? .expanded : .standard)
-                )
-            }
-        }
-        return Catalog(families: families, facesByFamily: facesByFamily)
-    }
-    #else
+	#if os(macOS)
+	private static func buildCatalog() -> Catalog {
+		let manager = NSFontManager.shared
+		let families = manager.availableFontFamilies.sorted {
+			$0.localizedStandardCompare($1) == .orderedAscending
+		}
+		var facesByFamily: [String: [Face]] = [:]
+		for family in families {
+			facesByFamily[family] = (manager.availableMembers(ofFontFamily: family) ?? []).compactMap { member in
+				guard let name = member.first as? String else { return nil }
+				let traits = (member.count > 3 ? member[3] : nil) as? UInt ?? 0
+				let lower = name.lowercased()
+				return Face(
+					postScriptName: name,
+					weight: CGFloat((member.count > 2 ? member[2] : nil) as? Int ?? 5),
+					italic: (traits & NSFontTraitMask.italicFontMask.rawValue) != 0,
+					width: lower.contains("condensed") ? .condensed : (lower.contains("expanded") ? .expanded : .standard)
+				)
+			}
+		}
+		return Catalog(families: families, facesByFamily: facesByFamily)
+	}
+	#else
 	private static func buildCatalog() -> Catalog {
 		let families = SBJFont.familyNames.sorted {
 			$0.localizedStandardCompare($1) == .orderedAscending
@@ -399,7 +399,7 @@ public final class CodableFontCache: @unchecked Sendable {
 
 		return Catalog(families: families, facesByFamily: facesByFamily)
 	}
-    #endif
+	#endif
 
 }
 

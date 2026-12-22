@@ -3,28 +3,33 @@ import Observation
 
 //TODO: find a better home, is there a builtin equivelent?
 
-/// Lifetime token for an observation installed by ``observeValue``.
+fileprivate final class ObserveCancellation: @unchecked Sendable {
+	private let lock = NSLock()
+	private var cancelled = false
+
+	func cancel() {
+		lock.withLock { cancelled = true }
+	}
+
+	var isCancelled: Bool {
+		lock.withLock { cancelled }
+	}
+}
+
+/// Lifetime token for an observation installed by ``observeValue``. Retain it
+/// for as long as callbacks are needed; releasing it cancels the observation.
 ///
 /// Cancellation is synchronous: once `cancel()` returns, callbacks scheduled
 /// after that point will not be delivered. A callback already executing on the
 /// main actor is allowed to finish.
 public final class ObserveToken: @unchecked Sendable {
-	private let lock = NSLock()
-	private var cancelled = false
+	fileprivate let cancellation = ObserveCancellation()
 
 	public init() {}
 
-	public func cancel() {
-		lock.withLock { cancelled = true }
-	}
+	public func cancel() { cancellation.cancel() }
 
-	fileprivate var isCancelled: Bool {
-		lock.withLock { cancelled }
-	}
-
-	deinit {
-		cancel()
-	}
+	deinit { cancel() }
 }
 
 /// Owns the deliberately non-Sendable observation ingredients. Observation's
@@ -36,43 +41,42 @@ private final class ObserveValueState<S: AnyObject, C: AnyObject, V>: @unchecked
 	weak var context: C?
 	let requiresContext: Bool
 	let path: KeyPath<S, V>
-	let token: ObserveToken
+	let cancellation: ObserveCancellation
 	let change: @MainActor (S, V, C?) -> Void
 
 	init(
 		source: S,
 		path: KeyPath<S, V>,
 		context: C?,
-		token: ObserveToken,
+		cancellation: ObserveCancellation,
 		change: @escaping @MainActor (S, V, C?) -> Void
 	) {
 		self.source = source
 		self.path = path
 		self.context = context
 		self.requiresContext = context != nil
-		self.token = token
+		self.cancellation = cancellation
 		self.change = change
 	}
 
 	@MainActor
 	func push() {
-		guard !token.isCancelled, let source else { return }
+		guard !cancellation.isCancelled, let source else { return }
 		guard !requiresContext || context != nil else { return }
 		change(source, source[keyPath: path], context)
 	}
 
 	func track() {
-		guard !token.isCancelled, let source else { return }
+		guard !cancellation.isCancelled, let source else { return }
 		guard !requiresContext || context != nil else { return }
 
 		withObservationTracking {
 			_ = source[keyPath: path]
 		} onChange: { [self] in
 			Task { @MainActor [self] in
-				guard !token.isCancelled else { return }
-				push()
-				guard !token.isCancelled else { return }
+				guard !cancellation.isCancelled else { return }
 				track()
+				push()
 			}
 		}
 	}
@@ -82,7 +86,9 @@ private final class ObserveValueState<S: AnyObject, C: AnyObject, V>: @unchecked
 private final class ObserveNoContext {}
 
 /// Context-free convenience overload. Use the `with:` overload when the
-/// observation lifetime should also be tied weakly to a context object.
+/// observation lifetime should also be tied weakly to a context object. Retain
+/// the returned token for the desired observation lifetime. The initial push,
+/// if requested, is asynchronous on the main actor.
 @discardableResult
 public func observeValue<S: AnyObject, V>(
 	of source: S?,
@@ -105,7 +111,9 @@ public func observeValue<S: AnyObject, V>(
 /// weakly and observation ends when that context is released.
 ///
 /// The value and callback are delivered on the main actor, matching the common
-/// UI use case for this helper.
+/// UI use case for this helper. Retain the returned token to continue observing;
+/// releasing it or calling cancel() stops subsequent delivery. The initial push,
+/// if requested, is asynchronous on the main actor.
 @discardableResult
 public func observeValue<S: AnyObject, C: AnyObject, V>(
 	of source: S?,
@@ -121,15 +129,14 @@ public func observeValue<S: AnyObject, C: AnyObject, V>(
 		source: source,
 		path: path,
 		context: context,
-		token: token,
+		cancellation: token.cancellation,
 		change: change
 	)
 
 	if initialPush {
 		Task { @MainActor [state] in
-			state.push()
-			guard !token.isCancelled else { return }
 			state.track()
+			state.push()
 		}
 	} else {
 		state.track()

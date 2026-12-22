@@ -3,6 +3,15 @@ import Foundation
 /// Typed, UI-independent construction of SBJStructure values from JSON object fields.
 /// Input keys may use Swift member names, initializer labels, or member nomenclature.
 /// No source code is generated or executed at runtime.
+///
+/// Member lookup currently combines programmatic identifiers and semantic names
+/// in one case- and diacritic-insensitive search. Exact Swift names do not take
+/// precedence over aliases; ambiguous matches are rejected.
+///
+/// - Important: The Codable reconstruction path uses Swift stored-property names
+///   as JSON keys. Custom `CodingKeys` or custom decoding that expects different
+///   keys may reject input or silently ignore a supplied value. Successful
+///   decoding and validation do not guarantee every supplied field was applied.
 public enum SBJRuntimeConstruction {
 	public enum Failure: Error, Equatable {
 		case expectedObject
@@ -23,6 +32,10 @@ public enum SBJRuntimeConstruction {
 		let members = type.sbjProperties.filter { $0.storage == .stored }
 		let initializerMembers = type.sbjInitializerMembers
 		var resolved: [String: Any] = [:]
+		// TODO: Distinguish programmatic construction (literal member identity)
+		// from semantic construction (nomenclature matching and ambiguity).
+		// Do not give exact Swift names priority in both contexts without
+		// establishing which contract the caller is using.
 		for (name, value) in supplied {
 			let matches = members.filter { property in
 				let labels = [property.sourceName, property.displayName] +
@@ -79,11 +92,11 @@ public enum SBJRuntimeConstruction {
 		}
 		for property in type.sbjProperties {
 			guard let jsonValue = fields[property.sourceName],
-                  let writableProperty = byName[property.sourceName] else { continue }
+				  let writableProperty = byName[property.sourceName] else { continue }
 			let visitor = SBJRuntimePropertyDecoder<T>(jsonValue: jsonValue)
 			guard writableProperty.visitTypedProperty(with: visitor),
-                  visitor.error == nil, let value = visitor.value,
-                  writableProperty.setValue(value, in: &candidate) else {
+				  visitor.error == nil, let value = visitor.value,
+				  writableProperty.setValue(value, in: &candidate) else {
 				throw Failure.invalidValue(property.sourceName)
 			}
 		}
@@ -101,7 +114,7 @@ public enum SBJRuntimeConstruction {
 		for (name, value) in fields { representation[name] = value }
 		let data = try JSONSerialization.data(withJSONObject: representation, options: [.fragmentsAllowed])
 		guard let decodable = type as? any Decodable.Type,
-              let candidate = try JSONDecoder().decode(decodable, from: data) as? T else { throw Failure.notDecodable }
+			  let candidate = try JSONDecoder().decode(decodable, from: data) as? T else { throw Failure.notDecodable }
 		try SBJInvariantCheck.validate(candidate, at: .root)
 		return candidate
 	}

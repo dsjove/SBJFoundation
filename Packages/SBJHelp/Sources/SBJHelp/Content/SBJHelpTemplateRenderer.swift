@@ -43,19 +43,33 @@ public struct SBJHelpTemplateRenderer {
 		return values
 	}
 
+	private struct ResourceIdentity: Hashable {
+		let bundle: Bundle
+		let storage: SBJBundledContentReference.Storage
+		init(_ asset: SBJBundledContentReference) {
+			bundle = asset.bundle
+			storage = asset.storage
+		}
+	}
+
 	private func renderedSource(
 		for asset: SBJBundledContentReference,
 		substitutions: [String: String],
-		embeddedStack: Set<String>
+		embeddedStack: Set<ResourceIdentity>
 	) -> String? {
 		guard let source = asset.stringValue() else { return nil }
 
 		var replacements = standardSubstitutions(for: asset)
 		replacements.merge(configuration.substitutions) { _, new in new }
 
-		let nextStack = embeddedStack.union([asset.fullName])
+		let nextStack = embeddedStack.union([ResourceIdentity(asset)])
 		for (token, embeddedAsset) in configuration.embeddedAssets {
-			guard !nextStack.contains(embeddedAsset.fullName) else { continue }
+			// Only references in this source can be inserted by the one-pass
+			// substitution. Use the same literal-token boundary rules as rendering.
+			guard substitutions[token] == nil,
+				!nextStack.contains(ResourceIdentity(embeddedAsset)),
+				source.replacingOccurrences(using: [token: ""]) != source
+			else { continue }
 			if let embedded = renderedSource(
 				for: embeddedAsset,
 				substitutions: [:],
@@ -90,7 +104,7 @@ public struct SBJHelpTemplateRenderer {
 		var result = html
 		for match in matches.reversed() {
 			guard let fullRange = Range(match.range, in: result),
-                  let keyRange = Range(match.range(at: 1), in: result) else { continue }
+				  let keyRange = Range(match.range(at: 1), in: result) else { continue }
 			let key = String(result[keyRange])
 			guard let item = configuration.nomenclatures[key] else { continue }
 			let title = escapeHTML((item.nonEmptyTitle ?? key))
@@ -116,10 +130,10 @@ public struct SBJHelpTemplateRenderer {
 
 	private func escapeHTML(_ value: String) -> String {
 		value.replacingOccurrences(of: "&", with: "&amp;")
-             .replacingOccurrences(of: "<", with: "&lt;")
-             .replacingOccurrences(of: ">", with: "&gt;")
-             .replacingOccurrences(of: "\"", with: "&quot;")
-             .replacingOccurrences(of: "'", with: "&#39;")
+			 .replacingOccurrences(of: "<", with: "&lt;")
+			 .replacingOccurrences(of: ">", with: "&gt;")
+			 .replacingOccurrences(of: "\"", with: "&quot;")
+			 .replacingOccurrences(of: "'", with: "&#39;")
 	}
 
 	private func extractSemanticImageSubstitutions(from html: String) -> [String: String] {

@@ -27,8 +27,8 @@ final class SBJSessionLifecycle {
 		observeProvider: @escaping @MainActor (SBJAIProviderObservation) -> Void
 	) async throws -> SBJAIModelOutput {
 		try await respond(to: input, identity: requested, history: history, observe: observe,
-                          observeProvider: observeProvider, observeLifecycle: { _ in },
-                          executeTool: { _ in throw SBJAIError.unsupportedModelInput })
+						  observeProvider: observeProvider, observeLifecycle: { _ in },
+						  executeTool: { _ in throw SBJAIError.unsupportedModelInput })
 	}
 
 	func requiresReplacement(for requested: SBJSessionIdentity) -> Bool { session == nil || identity != requested }

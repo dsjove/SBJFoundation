@@ -111,7 +111,7 @@ public struct SBJValidationKeyPath: @unchecked Sendable, CustomStringConvertible
 	private static func presentationPropertyName(for keyPath: AnyKeyPath) -> String? {
 		let raw = String(describing: keyPath)
 		guard let property = raw.split(separator: ".").last.map(String.init),
-              property != "self" else {
+			  property != "self" else {
 			return nil
 		}
 		return property.uncamelCased

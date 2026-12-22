@@ -6,7 +6,7 @@ import Foundation
 extension Data {
 	var providerAuditPayload: String {
 		if let object = try? JSONSerialization.jsonObject(with: self, options: [.fragmentsAllowed]),
-           let rendered = try? JSONSerialization.data(withJSONObject: object, options: [.fragmentsAllowed, .prettyPrinted, .sortedKeys]) {
+		   let rendered = try? JSONSerialization.data(withJSONObject: object, options: [.fragmentsAllowed, .prettyPrinted, .sortedKeys]) {
 			return String(decoding: rendered, as: UTF8.self)
 		}
 		return "base64: " + base64EncodedString()
@@ -23,7 +23,7 @@ extension SBJAIProviderSessionConfiguration {
 extension SBJAIToolDefinition {
 	var auditContents: [SBJAuditContent] {
 		[.init(name: "Neutral tool \(name) description", text: description),
-         .init(name: "Neutral tool \(name) schema", text: schema.providerAuditPayload)]
+		 .init(name: "Neutral tool \(name) schema", text: schema.providerAuditPayload)]
 	}
 
 	var auditDescription: String {

@@ -26,7 +26,7 @@ public struct SBJAssistantView<Root>: View {
 		displayError: @escaping @MainActor (String) -> String = { $0 }
 	) {
 		source = .owned(.init(assistant: assistant, options: options, vocabulary: vocabulary,
-                              speechInput: speechInput, speechOutput: speechOutput, displayError: displayError))
+							  speechInput: speechInput, speechOutput: speechOutput, displayError: displayError))
 	}
 
 	/// Use a retained session when the application must acquire its model asynchronously.

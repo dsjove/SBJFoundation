@@ -62,7 +62,7 @@ public extension SBJSchemaValue {
 			var payload: [String: Self] = [:]
 			for child in associated.sbjActiveAssociatedChildren() {
 				guard budget.consume(nodes: 0, bytes: child.title.utf8.count), payload[child.title] == nil,
-                      let value = read(child.value, options: options, depth: depth + 1, budget: &budget) else { return nil }
+					  let value = read(child.value, options: options, depth: depth + 1, budget: &budget) else { return nil }
 				payload[child.title] = value
 			}
 			return .enumeration(caseName: associated.sbjCaseName, payload: payload)
@@ -77,8 +77,8 @@ public extension SBJSchemaValue {
 				var entries: [Entry] = []
 				for child in children {
 					guard let rawKey = child.dictionaryKey,
-                          let key = read(rawKey, options: options, depth: depth + 1, budget: &budget),
-                          let value = read(child.value, options: options, depth: depth + 1, budget: &budget) else { return nil }
+						  let key = read(rawKey, options: options, depth: depth + 1, budget: &budget),
+						  let value = read(child.value, options: options, depth: depth + 1, budget: &budget) else { return nil }
 					entries.append(.init(key: key, value: value))
 				}
 				return .dictionary(entries)
@@ -93,7 +93,7 @@ public extension SBJSchemaValue {
 		if (value is any SBJStructuralScalar || value is any CaseIterable), let raw = value as? any RawRepresentable {
 			let rawValue = raw.rawValue
 			if Swift.type(of: rawValue) != type,
-               rawValue is String || rawValue is any FixedWidthInteger || rawValue is any BinaryFloatingPoint {
+			   rawValue is String || rawValue is any FixedWidthInteger || rawValue is any BinaryFloatingPoint {
 				return read(rawValue, options: options, depth: depth + 1, budget: &budget)
 			}
 		}
@@ -113,8 +113,8 @@ public extension SBJSchemaValue {
 		var properties: [String: Self] = [:]
 		for property in SBJStructuralTraversal.definition(of: Value.self, options: options) {
 			guard budget.consume(nodes: 0, bytes: property.sourceName.utf8.count), properties[property.sourceName] == nil,
-                  let child = read(property.metadata.value(in: value), options: options,
-                                   depth: depth + 1, budget: &budget) else { return nil }
+				  let child = read(property.metadata.value(in: value), options: options,
+								   depth: depth + 1, budget: &budget) else { return nil }
 			properties[property.sourceName] = child
 		}
 		return .object(properties)
@@ -145,15 +145,15 @@ public extension SBJSchemaValue {
 
 	private func structuredOperand<Value: SBJMutableStructure>(_ type: Value.Type) -> Any? {
 		guard case .object(let fields) = self, !SBJStructuralType.isAtomic(type),
-              !(type is AnyObject.Type), var candidate = type.sbjDefaultValue() else { return nil }
+			  !(type is AnyObject.Type), var candidate = type.sbjDefaultValue() else { return nil }
 		// Use the declared writable-property mechanism, never inferred key paths
 		// or arbitrary Codable coercion. Omitted properties retain declared defaults.
 		for name in fields.keys.sorted() {
 			guard let input = fields[name],
-                  let property = type.sbjProperties.enumerated().first(where: { $0.element.sourceName == name }),
-                  property.element.storage == .stored, property.element.access == .readWrite,
-                  let operand = input.swiftOperand(as: property.element.valueType),
-                  let next = try? SBJStructuralMutation.replacing(candidate, at: ["field:\(property.offset)"][...], with: operand) else { return nil }
+				  let property = type.sbjProperties.enumerated().first(where: { $0.element.sourceName == name }),
+				  property.element.storage == .stored, property.element.access == .readWrite,
+				  let operand = input.swiftOperand(as: property.element.valueType),
+				  let next = try? SBJStructuralMutation.replacing(candidate, at: ["field:\(property.offset)"][...], with: operand) else { return nil }
 			candidate = next
 		}
 		do { try SBJInvariantCheck.validate(candidate, at: .root) } catch { return nil }
@@ -184,7 +184,7 @@ public extension SBJSchemaValue {
 	private func enumOperand<Value: CaseIterable>(_ type: Value.Type) -> Any? {
 		let matches = Value.allCases.filter { candidate in
 			if case .enumeration(let name, let payload) = self,
-               payload.isEmpty, let named = candidate as? any SBJEnumCaseIdentifiable { return name == named.sbjCaseName }
+			   payload.isEmpty, let named = candidate as? any SBJEnumCaseIdentifiable { return name == named.sbjCaseName }
 			if let raw = candidate as? any RawRepresentable {
 				return Self.read(raw.rawValue, options: .all) == self
 			}
@@ -251,8 +251,8 @@ extension Dictionary: SBJSchemaOperandContainer {
 		var result: Self = [:]
 		for entry in entries {
 			guard let key = entry.key.swiftOperand(as: Key.self) as? Key,
-                  let value = entry.value.swiftOperand(as: Value.self) as? Value,
-                  result.index(forKey: key) == nil else { return nil }
+				  let value = entry.value.swiftOperand(as: Value.self) as? Value,
+				  result.index(forKey: key) == nil else { return nil }
 			result.updateValue(value, forKey: key)
 		}
 		return result

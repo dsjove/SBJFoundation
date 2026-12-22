@@ -98,7 +98,7 @@ public struct SBJAssistantVocabulary: Sendable, Equatable {
 
 	public init(overrides: [String: SBJNomenclature] = [:]) {
 		precondition(overrides.keys.allSatisfy { SBJAssistantNomenclature.all[$0] != nil },
-                     "Unknown assistant nomenclature key")
+					 "Unknown assistant nomenclature key")
 		entries = SBJAssistantNomenclature.all.merging(overrides) { original, override in
 			SBJNomenclature(title: override.title, summary: override.summary,
 							details: override.details, aliases: override.aliases,

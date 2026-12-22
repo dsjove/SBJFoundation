@@ -75,7 +75,7 @@ struct SBJWireScalar: Codable, Sendable {
 		case .decimal:
 			// Decimal(string:) can accept a numeric prefix; require full syntax first.
 			guard value.range(of: #"^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"#, options: .regularExpression) != nil,
-                  let v = Decimal(string: value, locale: Locale(identifier: "en_US_POSIX")), !v.isNaN else { throw invalid() }
+				  let v = Decimal(string: value, locale: Locale(identifier: "en_US_POSIX")), !v.isNaN else { throw invalid() }
 			return .decimal(v)
 		case .text: return .text(value)
 		case .date:

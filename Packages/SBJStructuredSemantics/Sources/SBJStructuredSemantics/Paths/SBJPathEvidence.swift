@@ -142,9 +142,9 @@ public struct SBJPathDescription: Sendable, Equatable {
 		self.path = path
 		// Describe only the addressed node, not subordinate nomenclature trees.
 		self.nomenclature = .init(title: nomenclature.title, semanticType: nomenclature.semanticType, summary: nomenclature.summary,
-                                  details: nomenclature.details, aliases: nomenclature.aliases,
-                                  symbol: nomenclature.symbol, accessibilityLabel: nomenclature.accessibilityLabel,
-                                  accessibilityHint: nomenclature.accessibilityHint, children: [:])
+								  details: nomenclature.details, aliases: nomenclature.aliases,
+								  symbol: nomenclature.symbol, accessibilityLabel: nomenclature.accessibilityLabel,
+								  accessibilityHint: nomenclature.accessibilityHint, children: [:])
 		self.children = children
 		self.complete = complete
 	}

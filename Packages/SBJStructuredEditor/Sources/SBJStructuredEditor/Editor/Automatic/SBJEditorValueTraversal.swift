@@ -49,7 +49,7 @@ enum SBJEditorValueTraversal {
 		}
 		// An enum root needs its own selector, including when its active case has no payload.
 		return [boundNode(named: String(describing: Value.self), binding: binding, originalValue: originalValue,
-                          context: context.withBranch(context.branch.withDisclosureMode(.alwaysOpen)), registry: registry)]
+						  context: context.withBranch(context.branch.withDisclosureMode(.alwaysOpen)), registry: registry)]
 	}
 
 	static func isLeaf(_ type: Any.Type) -> Bool {
@@ -158,7 +158,7 @@ enum SBJEditorValueTraversal {
 					),
 					matchesSearch: { query in
 						SBJEditorSearchMatcher.matches(label: name, value: binding.wrappedValue, query: query,
-                                                       traversalOptions: context.branch.traversalOptions)
+													   traversalOptions: context.branch.traversalOptions)
 					}
 				)
 			},
@@ -442,7 +442,7 @@ extension Set: SBJEditorBoundTraversableValue {
 						),
 						matchesSearch: { query in
 							SBJEditorSearchMatcher.matches(label: title, value: element, query: query,
-                                                           traversalOptions: context.branch.traversalOptions)
+														   traversalOptions: context.branch.traversalOptions)
 						}
 					)
 				}

@@ -34,7 +34,7 @@ public struct ShowInFinder: View {
 			}
 			.buttonStyle(.plain)
 			.accessibility(label: "\(SBJFileNavigationNomenclature.showInFinder.title): \(url.lastPathComponent)",
-                           hint: SBJFileNavigationNomenclature.showInFinder.summary)
+						   hint: SBJFileNavigationNomenclature.showInFinder.summary)
 			.help(SBJFileNavigationNomenclature.showInFinder.title)
 		}
 	}

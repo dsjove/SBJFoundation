@@ -51,7 +51,7 @@ Use `validateAttachmentURL(maximumAttachmentBytes:)` to apply the provided polic
 
 ## Scope
 
-For document lifecycle operations, use `SBJDocuments`. For user-facing share and export presentation, use `SBJUIVocabulary`. Domain nomenclature, accessibility, and semantic value contracts are provided by `SBJLocalization`, on which this package depends.
+Document lifecycle and user-facing share or export presentation are outside the scope of this package. Domain nomenclature, accessibility, and semantic value contracts are provided by `SBJLocalization`, on which this package depends.
 
 ## Coordinated operations and native image loading
 

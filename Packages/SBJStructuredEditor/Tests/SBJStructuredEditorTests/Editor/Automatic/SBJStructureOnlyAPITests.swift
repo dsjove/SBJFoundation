@@ -3,12 +3,12 @@ import XCTest
 
 @SBJStructure
 private struct EditableModel: Codable {
-    var value: Int = 3
+	var value: Int = 3
 }
 
 final class SBJStructureOnlyAPITests: XCTestCase {
-    @MainActor
-    func testStructuralProjectionUsesDataDefinitionMetadata() {
-        XCTAssertEqual(SBJStructuralFieldProjection.fields(of: EditableModel.self).count, 1)
-    }
+	@MainActor
+	func testStructuralProjectionUsesDataDefinitionMetadata() {
+		XCTAssertEqual(SBJStructuralFieldProjection.fields(of: EditableModel.self).count, 1)
+	}
 }

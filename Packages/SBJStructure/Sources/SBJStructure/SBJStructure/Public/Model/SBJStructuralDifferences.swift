@@ -38,7 +38,7 @@ public enum SBJStructuralDifferences {
 
 	private static func rootOccurrence<Root>(_ value: Root) -> SBJStructuralValueOccurrence {
 		.init(identityPath: [], locationPath: [], displayPath: [], value: value,
-              valueType: Root.self, info: nil, isWritableProperty: false, isPositional: false)
+			  valueType: Root.self, info: nil, isWritableProperty: false, isPositional: false)
 	}
 
 	private static func compare(_ left: [SBJStructuralValueOccurrence],
@@ -75,7 +75,7 @@ public enum SBJStructuralDifferences {
 				// A dictionary identity token is a locator, not proof of typed
 				// key equality. Never discard a changed/unsupported actual key.
 				if let lk = lhs.dictionaryKey, let rk = rhs.dictionaryKey,
-                   !SBJStructuralCompare.equals(lk, rk) {
+				   !SBJStructuralCompare.equals(lk, rk) {
 					let keyKind: SBJStructuralDifference.Kind = lk is any SBJStructuralComparable && rk is any SBJStructuralComparable ? .changed : .indeterminate
 					result.append(.init(kind: keyKind, before: lhs, after: rhs))
 					return

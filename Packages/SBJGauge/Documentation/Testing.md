@@ -2,7 +2,7 @@
 
 Use the Swift 6.4 toolchain and an Apple SDK. Run the SBJGauge scheme in Xcode or run `swift test` from this package on macOS with SBJLocalization alongside it. The [shared plan](../../../Testing.xctestplan) selects SBJGaugeTests.
 
-The [regression suite](../Tests/SBJGaugeTests/SBJGaugeTests.swift) exercises range conversion, mutation, angle mapping, clock hands, power intervals, overlapping spans, filtered and fractional ticks, stride limits and scrub proposals. These calculations require no radio, account or network.
+The [regression suite](../Tests/SBJGaugeTests/) exercises range conversion, mutation, angle mapping, clock hands, power intervals, overlapping spans, filtered and fractional ticks, stride limits and scrub proposals. These calculations require no radio, account or network.
 
 ## UI acceptance
 

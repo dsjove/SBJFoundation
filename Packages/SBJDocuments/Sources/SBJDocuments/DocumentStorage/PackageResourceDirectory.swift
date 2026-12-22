@@ -145,7 +145,7 @@ public enum PackageResourceDirectory {
 		var result: [String: SBJResourceContent] = [:]
 		for (filename, child) in wrappers {
 			guard let name = logicalName(filename), nameIsValid(name),
-                  let resource = SBJResourceContent(storageFileWrapper: child, filename: filename)
+				  let resource = SBJResourceContent(storageFileWrapper: child, filename: filename)
 			else { continue }
 			result[name] = resource
 		}
@@ -161,19 +161,19 @@ public enum PackageResourceDirectory {
 		var isDirectory: ObjCBool = false
 		let fileManager = FileManager.default
 		guard fileManager.fileExists(atPath: directory.path, isDirectory: &isDirectory), isDirectory.boolValue,
-              let files = try? fileManager.contentsOfDirectory(
+			  let files = try? fileManager.contentsOfDirectory(
 				at: directory,
 				includingPropertiesForKeys: [.isRegularFileKey, .isPackageKey, .contentTypeKey],
 				options: [.skipsHiddenFiles]
-              )
+			  )
 		else { return [:] }
 
 		var result: [String: SBJResourceContent] = [:]
 		for url in files {
 			let filename = url.lastPathComponent
 			guard let name = logicalName(filename), nameIsValid(name),
-                  let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isPackageKey, .contentTypeKey]),
-                  values.isRegularFile == true || (allowsPackages && values.isPackage == true)
+				  let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isPackageKey, .contentTypeKey]),
+				  values.isRegularFile == true || (allowsPackages && values.isPackage == true)
 			else { continue }
 
 			let wrapper: FileWrapper?
@@ -185,11 +185,11 @@ public enum PackageResourceDirectory {
 				wrapper = nil
 			}
 			guard let wrapper,
-                  let resource = SBJResourceContent(
+				  let resource = SBJResourceContent(
 					storageFileWrapper: wrapper,
 					filename: filename,
 					fallbackContentType: values.contentType
-                  )
+				  )
 			else { continue }
 			result[name] = resource
 		}
