@@ -211,3 +211,29 @@ incorrect description. Embed a complete entry rather than a fragment such
 as `Use NOM_add\ to ...`, which would duplicate its descriptive content.
 
 Use nomenclature-aware UI controls directly. Do not recreate its label and symbol in an intermediate `SBJLabeledSymbol`, and do not use the removed `SBJNomenclature.labeledSymbol` conversion property. See [Nomenclature integration](../../SBJLocalization/Documentation/NomenclatureIntegration.md).
+
+## Help integration details
+
+## HTML help
+
+A complete control/action entry in help is authored as a standalone token:
+
+```html
+NOM_restoreAttachment\
+```
+
+The token's ID must match a registered `SBJNomenclatureSet` key (the ID above is illustrative, not a guarantee that such a key exists in every application). The HTML file must not repeat the action explanation beside the token. Higher-level workflows and conceptual documentation remain ordinary HTML prose. Use `UI_<id>\` only for decorative/reference-only imagery without an appropriate nomenclature entry.
+
+Register the owning set in the configuration passed to the help renderer:
+
+```swift
+var configuration = SBJHelpConfiguration.standard
+configuration.addNomenclatureSet(MyFeatureNomenclature.self)
+```
+
+The configuration includes common/help nomenclature by default; embedded help from other packages requires the corresponding sets to be registered. `addNomenclatureSet(_:)` merges keys, with later values taking precedence, so collisions are design defects rather than a localization mechanism. Unknown `NOM_` references remain visible to expose registration errors.
+
+## Shared stylesheet
+
+Every full help document loads the `SBJHelp` stylesheet via `<style>STYLE_SHEET</style>`. The canonical CSS is `SBJHelp/Sources/SBJHelp/Resources/Help.css`. The renderer creates the semantic `sbj-nomenclature` section, heading, title, summary, and details elements. Keep typography, spacing, and responsive/light-dark presentation in this shared stylesheet—not in a nomenclature string or app-specific HTML block. Partial embedded help fragments intentionally inherit their host document's stylesheet. `styleSheetAsset` remains an optional exceptional additional CSS input; it is **not** an invitation for each app to maintain a competing design.
+

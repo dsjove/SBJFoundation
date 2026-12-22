@@ -38,6 +38,5 @@ Open the [gallery](Playgrounds/Gallery.swift) in the macOS Debug playground targ
 - [Domain problem](Documentation/DomainProblem.md) explains the cost of inconsistent displays.
 - [Architecture](Documentation/Architecture.md) traces value ownership and rendering.
 - [Public interfaces](Documentation/PublicInterfaces.md) explains ranges, input and composition.
-- [API reference](Documentation/APIReference.md) links declarations to source.
 - [Testing](Documentation/Testing.md) covers automated and visual checks.
 - [License](LICENSE)

@@ -53,7 +53,6 @@ let projected = try projection.invoking(on: original, arguments: [5])
 
 The generated closure checks actual Swift argument types and counts before calling the method. A throwing call propagates its error; a mutating call validates the returned receiver's invariant when supported. Results are boxed as `Any`, including `Void` and typed optional nil. For consumers with serialized input, `definition.decodeArguments(fromJSON:)` accepts an ordered JSON array and decodes each entry into the declared Decodable type. Native Swift arguments do not need Codable conformance. Default argument source expressions are exposed as metadata but are not executed as strings: callers currently supply every argument explicitly.
 
-See [Semantic method navigation](../../SBJStructuredSemantics/Documentation/StructuralMethods.md) for catalog-level discovery and nested receivers.
 
 ## Participation and limits
 

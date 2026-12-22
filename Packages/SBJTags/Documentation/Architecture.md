@@ -6,4 +6,4 @@ The model protocols define tags, owners, assignments and primary designation ind
 
 [SBJLocalization](../../SBJLocalization/README.md), [SBJDocuments](../../SBJDocuments/README.md), [SBJUIVocabulary](../../SBJUIVocabulary/README.md), [SBJFileResources](../../SBJFileResources/README.md), [SBJHelp](../../SBJHelp/README.md), [SBJStructure](../../SBJStructure/README.md), [SBJLayout](../../SBJLayout/README.md)
 
-See [Public interfaces](PublicInterfaces.md) for usage and [API reference](APIReference.md) for source declarations.
+See [Public interfaces](PublicInterfaces.md) for usage.

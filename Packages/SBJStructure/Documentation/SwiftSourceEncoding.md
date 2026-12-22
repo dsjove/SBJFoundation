@@ -29,4 +29,4 @@ Custom types participate in source export through `SBJSwiftExpressionRepresentab
 
 ## Possible future boundary
 
-The encoder remains here because structural protocol requirements reference it directly. Its eventual placement (including reporting) is undecided. See [construction metadata and formatting boundaries](../../SBJStructuredSemantics/Documentation/FutureArchitecture.md).
+The encoder remains here because structural protocol requirements reference it directly. Its eventual placement (including reporting) is undecided.

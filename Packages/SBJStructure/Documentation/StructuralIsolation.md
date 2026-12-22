@@ -34,7 +34,7 @@ Methods remain discoverable through nomenclature. Models now explicitly classify
 - `.documentMutation`: isolated document change; no external side effects.
 - `.externalCommand`: separate host-authorized execution; never preview or stage.
 
-`SBJMethodMetadata.invokingIsolated` rejects external and unclassified methods. For nested catalog-level receiver selection, see [semantic method navigation](../../SBJStructuredSemantics/Documentation/StructuralMethods.md). The underlying typed local invocation entry point rechecks the method effect against the concrete receiver metadata before invoking it. Calculations must establish that the receiver/root has not changed using structural equivalence. Neither classification nor structural comparison replaces authorization or proves absence of external side effects. Direct invocation is a typed execution primitive; callers own authorization and execution policy.
+`SBJMethodMetadata.invokingIsolated` rejects external and unclassified methods. The underlying typed local invocation entry point rechecks the method effect against the concrete receiver metadata before invoking it. Calculations must establish that the receiver/root has not changed using structural equivalence. Neither classification nor structural comparison replaces authorization or proves absence of external side effects. Direct invocation is a typed execution primitive; callers own authorization and execution policy.
 
 ## Recipe sample
 

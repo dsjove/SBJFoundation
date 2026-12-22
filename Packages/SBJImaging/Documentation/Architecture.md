@@ -6,4 +6,4 @@ References and resource integrations bridge images into shared UI and resource t
 
 [SBJCamera](../../SBJCamera/README.md), [SBJLocation](../../SBJLocation/README.md), [SBJLocalization](../../SBJLocalization/README.md), [SBJFileResources](../../SBJFileResources/README.md), [SBJStructure](../../SBJStructure/README.md), [SBJDocuments](../../SBJDocuments/README.md), [SBJUIVocabulary](../../SBJUIVocabulary/README.md), [SBJHelp](../../SBJHelp/README.md), [SBJTags](../../SBJTags/README.md)
 
-See [Public interfaces](PublicInterfaces.md) for usage and [API reference](APIReference.md) for source declarations.
+See [Public interfaces](PublicInterfaces.md) for usage.

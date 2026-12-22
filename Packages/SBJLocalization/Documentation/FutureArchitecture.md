@@ -14,7 +14,7 @@ The system must retain semantic identity and typed values until sufficient conte
 2. **Runtime value localization — `SBJTextPresentable` (present, limited):** `presentedValue`, `abbreviation`, `multiLineDescription`, optional `accessibilityValue: String?`. A value may supply domain-specific visible/spoken forms. No automatic `accessibilityValue` fallback: `nil` means no custom value. Longer-term, these plain strings may become context-resolved, typed resources rather than eager text.
 3. **Localization resolution context — proposed:** locale, cultural formatters, vocabulary providers and sparse overrides (framework → app/vendor → document/rules/settings where appropriate), typed grammatical inputs, intentional verbatim content, and resolution policy. Exact precedence must be specified per resource class; blindly using a single override chain is risky.
 4. **`AccessibilityContext` / accessibility use — proposed:** *the context of how a resolved value is used on this view*. A field label, selected menu option, interactive slider, static display, heading, image, and document/PDF element may require different announcements. It combines declaration meaning and instance value with the view's role and behavior. **This is not another property on `SBJNomenclature` and not a mandatory protocol conformance on models.** Traits, custom actions, grouping, focus, reading order and other view semantics belong to this context or UI infrastructure, not blindly on domain values. Exact API and representation are deferred.
-5. **Layout/presentation context — proposed:** font, available bounds, writing direction, wrapping/line limits, style, and whether full/compact/abbreviated candidates fit. SBJLayout measures and renders, not translates.
+5. **Layout/presentation context — proposed:** font, available bounds, writing direction, wrapping/line limits, style, and whether full/compact/abbreviated candidates fit. Rendering measures and presents resolved candidates rather than translating them.
 
 ## Desired resolution flow
 
@@ -31,7 +31,7 @@ Layout constraints and presentation policy ─────────┘
                  SwiftUI / UIKit / PDF rendering
 ```
 
-`AccessibleItem` is today's small assembled container for label/hint/value, assembled by `SBJStructured.accessibilityItem(for:)`. It is **not** the final representation of accessibility traits, actions or context. The view should preserve framework-derived accessibility unless there is a meaningful override. Accessibility use is a view-specific concern; the proposed carrier is not a settled API name.
+`AccessibleItem` is today's small assembled container for label/hint/value, assembled by the caller. It is **not** the final representation of accessibility traits, actions or context. The view should preserve framework-derived accessibility unless there is a meaningful override. Accessibility use is a view-specific concern; the proposed carrier is not a settled API name.
 
 ## Semantic resources and localization candidates (future)
 

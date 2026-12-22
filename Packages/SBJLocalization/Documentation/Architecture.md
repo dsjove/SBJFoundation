@@ -6,4 +6,4 @@ The dependency root owns semantic declarations (`SBJNomenclature`, nomenclature 
 
 No other SBJ package declared as a direct dependency.
 
-See [Public interfaces](PublicInterfaces.md) for usage and [API reference](APIReference.md) for source declarations.
+See [Public interfaces](PublicInterfaces.md) for usage.

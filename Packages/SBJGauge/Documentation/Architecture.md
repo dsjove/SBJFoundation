@@ -16,4 +16,4 @@ SwiftUI views and indicator builders run on the main actor. Model calculations u
 
 [SBJLocalization](../../SBJLocalization/README.md) provides inclusive clamping. Endpoint conventions and radial placement are specific to gauges. SwiftUI handles composition and the package resource bundle supplies named colors. The gallery imports the library as a consumer. A device application can select a transport and a gauge independently.
 
-[Public interfaces](PublicInterfaces.md) · [Source index](APIReference.md)
+[Public interfaces](PublicInterfaces.md)

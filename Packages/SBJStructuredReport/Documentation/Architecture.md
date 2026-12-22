@@ -6,7 +6,7 @@ The catalog registers root types and follows declared nested types using SBJStru
 
 [SBJLocalization](../../SBJLocalization/README.md), [SBJStructure](../../SBJStructure/README.md), [SBJUIVocabulary](../../SBJUIVocabulary/README.md), [SBJLayout](../../SBJLayout/README.md)
 
-See [Public interfaces](PublicInterfaces.md) for usage and [API reference](APIReference.md) for source declarations.
+See [Public interfaces](PublicInterfaces.md) for usage.
 
 Report headings use SBJStructure's resolved primary names. Swift declarations are shown separately using canonical identifiers, type names and constructor labels; a title never replaces a Swift declaration. A property or case title is its resolved primary name, not an optional indicator that a title was explicitly supplied. Original declared nomenclature remains available through `info`.
 
@@ -17,3 +17,5 @@ Reports communicate declared definitions and supported constraints. They do not 
 ## Review as a release activity
 
 The definition catalog provides a common artifact for people who do not read Swift. Keep resolved labels alongside canonical Swift identifiers so that a reviewer can discuss the field while an engineer can locate the declaration. Generate from the version under review, choose traversal independently of sorting, and do not include instance data by treating a schema report as an export. A reviewer may find an optional defense rating without the expected readiness rule; that is a useful review finding, not evidence that the report should invent a rule. Use executable tests for enforcement and keep private state outside the discoverable catalog.
+
+Reporting uses property and enum-case nomenclature summaries, details and symbols while omitting accessibility overrides. Reporting visibility and formatting remain separate from nomenclature.

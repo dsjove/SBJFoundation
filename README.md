@@ -37,7 +37,7 @@ Add SBJFoundation as a package dependency when a coordinated set of libraries is
 - [DomainProblem.md](Documentation/DomainProblem.md) — Organizational costs, duplicated knowledge, technical debt, package justification and tradeoffs in the shared domain.
 - [DomainExample.md](Documentation/DomainExample.md) — Canonical illustrative character-sheet domain, rules and acceptance scenarios.
 - [CodingStandards.md](Documentation/CodingStandards.md) — Normative shared coding, API, testing and verification standards.
-- [SemanticHierarchy.md](Documentation/SemanticHierarchy.md) — Problem-first narrative and conceptual responsibilities of the semantic stack.
+- [The Story of Semantic Architecture](Documentation/The%20Story%20of%20Semantic%20Architecture.md) — Problem-first narrative and conceptual responsibilities of the semantic stack.
 - [PackageDependencies.md](Documentation/PackageDependencies.md) — Actual local manifest dependency graph.
 - [Testing.md](Documentation/Testing.md) — Verification scope, regression coverage and limitations.
 

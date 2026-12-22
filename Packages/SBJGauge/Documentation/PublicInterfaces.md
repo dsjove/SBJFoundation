@@ -35,4 +35,4 @@ Pass the same model to each layer. Use `Standard.RadialTickView` for marks, `Sta
 
 `autoCentering` proposes the supplied return value when a drag ends. Keyboard, remote and accessibility adjustments are discrete changes. Supply an explicit reset action if those interactions also need a return position. Set an accessibility label on each instance and use `.disabled(true)` while input is unavailable.
 
-[Architecture](Architecture.md) · [API reference](APIReference.md)
+[Architecture](Architecture.md)

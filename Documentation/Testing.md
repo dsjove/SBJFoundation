@@ -8,20 +8,10 @@ The shared plan includes SBJGaugeTests for gauge models and control behavior. Se
 
 ## Device communication
 
-Select all five targets for [IoTByJove](../Packages/IoTByJove/README.md). The umbrella selects only its base product, so a successful umbrella build alone gives no coverage of the facility or vendor adapters.
-
-| Target | What the tests exercise |
-| --- | --- |
-| `IoTByJoveTests` | Device addresses, packing, control and feedback, BLE subscriptions, UART ordering, RFID sampling and HTTP throttling |
-| `IoTFacilitiesTests` | Discovery, ownership, structural reports, Cube and Power Functions integration |
-| `IoTVendorsTests` | Circuit Cube identifiers, Power Functions command bytes and identity conversion |
-| `IoTAITests` | Read-only installation documents, topology revisions and shared semantic navigation against actual facilities |
-| `IoTByJoveMacrosTests` | Compile the annotation through the public module and verify generated factories using a recording transport |
-
-Use the [package verification guide](../Packages/IoTByJove/Documentation/Testing.md) to distinguish automated checks from peripheral and network checks.
+The umbrella selects only the base IoT product. The shared plan currently includes four IoT test targets; `IoTAITests` is not included. Run that target separately using its package scheme. Consult the [IoT verification guide](../Packages/IoTByJove/Documentation/Testing.md) for automated and hardware acceptance scope.
 
 ## Structural and semantic behavior
 
-Use SBJStructure’s shared recipe and edge samples for structural tests. The Chair in the [semantic hierarchy](SemanticHierarchy.md) illustrates concepts only. Structural transactions belong in `SBJStructureTests`. Semantic addressing and member continuity belong in `SBJStructuredSemanticsTests`. Consumers test their own integration, authorization presentation and outcome handling.
+Use SBJStructure’s shared recipe and edge samples for structural tests. Structural transactions belong in `SBJStructureTests`. Semantic addressing and member continuity belong in `SBJStructuredSemanticsTests`. Consumers test their own integration, authorization presentation and outcome handling.
 
 When package membership changes, check the umbrella manifest, workspace references, test target names and plan container paths together.

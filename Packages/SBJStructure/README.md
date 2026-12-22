@@ -32,12 +32,10 @@ Select the appropriate library product from this package or use the [SBJFoundati
 
 ## Documentation
 
-For the consumer-independent semantic discovery layer, see [SBJStructuredSemantics: semantic structure](../SBJStructuredSemantics/Documentation/SemanticStructure.md).
 
 - [DomainProblem.md](Documentation/DomainProblem.md) — Organizational costs, duplicated knowledge, technical debt, package justification and tradeoffs in the shared domain.
 - [Architecture.md](Documentation/Architecture.md) — Component responsibilities, ownership, dependencies and interactions.
 - [PublicInterfaces.md](Documentation/PublicInterfaces.md) — Supported public API, usage and integration patterns.
-- [APIReference.md](Documentation/APIReference.md) — Source-linked declaration reference and signatures.
 - [AnnotationsAndValues.md](Documentation/AnnotationsAndValues.md) — Structural data annotations and reusable values.
 - [CollectionAnnotations.md](Documentation/CollectionAnnotations.md) — Collection declaration metadata and member behavior.
 - [Configuration.md](Documentation/Configuration.md) — Structural configuration and customization.

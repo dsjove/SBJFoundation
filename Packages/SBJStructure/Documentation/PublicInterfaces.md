@@ -83,7 +83,7 @@ The generator is metadata, not a validation rule, and never regenerates keys whe
 
 Methods with explicit nomenclature are discovered separately from property values. Their typed signatures and nomenclature support parameterized calculations and domain operations without changing the property schema. See [Structural methods](StructuralMethods.md) for participation, invocation, nested receiver resolution and side-effect boundaries.
 
-Semantic catalogs, runtime semantic resolution and consumer-neutral address evidence belong to [SBJStructuredSemantics](../../SBJStructuredSemantics/README.md). SBJStructure supplies the generated metadata and typed access they use.
+Semantic catalogs and human-oriented address resolution are outside this package; typed metadata and access are its responsibility.
 
 ## Structural document transactions
 

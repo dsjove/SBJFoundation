@@ -1,37 +1,8 @@
 # IoTByJove
 
-## Required reading and documentation discovery
+## Required reading
 
-All links are relative to this package root. Open the linked files directly from the checkout; do not assume arbitrary Markdown files are automatically loaded.
-
-### Foundation-wide requirements
-
-- [SBJFoundation AGENTS.md](../../AGENTS.md) — mandatory repository-wide instructions; read before working in this package. Local guidance supplements these rules.
-- [CodingStandards.md](../../Documentation/CodingStandards.md) — mandatory formatting, coding style, API design, ownership, compatibility, testing and verification standards; read before source or test changes.
-- [SemanticHierarchy.md](../../Documentation/SemanticHierarchy.md) — conceptual architecture and semantic-stack responsibility boundaries; read before changes affecting cross-package behavior or ownership.
-- [PackageDependencies.md](../../Documentation/PackageDependencies.md) — actual package dependency graph; read before changing dependencies.
-- [DomainProblem.md](../../Documentation/DomainProblem.md) — umbrella purpose and package selection; read when changing package scope.
-- [DomainExample.md](../../Documentation/DomainExample.md) — shared illustrative domain and acceptance scenarios; read for domain examples, not as a replacement for canonical test fixtures.
-- [Testing.md](../../Documentation/Testing.md) — umbrella test strategy and shared test plan; consult when planning verification.
-
-### Package documentation
-
-Read the [package README](README.md) for the public overview. Read the relevant owning documents below before changing the corresponding contracts, behavior, architecture or tests.
-
-- [DomainProblem.md](Documentation/DomainProblem.md) — Organizational costs, duplicated knowledge, technical debt, package justification and tradeoffs in the shared domain. Read before changes affecting this subject.
-- [Architecture.md](Documentation/Architecture.md) — Component responsibilities, ownership, dependencies and interactions. Read before changes affecting this subject.
-- [Transport architecture](Documentation/IoTByJove/Architecture.md) and [Public interfaces](Documentation/IoTByJove/PublicInterfaces.md) — Read before changes to transport ownership or public behavior.
-- [DeviceProperty](Documentation/IoTByJove/DeviceProperty.md) — Read before address factory or plugin changes.
-- [Vendor adapters](Documentation/IoTVendors/VendorAdapters.md), [Circuit Cubes protocol](Documentation/IoTVendors/Circuit%20Cubes.pdf) and [Vendor testing](Documentation/IoTVendors/Testing.md) — Read before modifying adapter framing, timing, feedback or acceptance.
-- [Facilities](Documentation/IoTFacilities/Facilities.md) — Read before registration, identity or lifecycle changes.
-- [Power capabilities](Documentation/IoTFacilities/PowerCapabilities.md) and [Power Functions](Documentation/IoTFacilities/PowerFunctions.md) — Read before calibration, wiring, RFID routing or stop changes.
-- [Presentation](Documentation/IoTFacilities/Presentation.md) — Read before editing reusable control and inspection views.
-- [Assistant integration](Documentation/IoTAI/AI.md) — Read before changing assistant projections, permissions or reviewed routing.
-- [Explorer](Documentation/IoTExplorer/Explorer.md) — Read before modifying application integration or persistence.
-- [Testing](Documentation/Testing.md) and the relevant [transport](Documentation/IoTByJove/Testing.md), [facilities](Documentation/IoTFacilities/Testing.md), [AI](Documentation/IoTAI/Testing.md) or [Explorer](Documentation/IoTExplorer/Testing.md) guide — Read before changing tests or acceptance.
-- [Future architecture](Documentation/FutureArchitecture.md) — Read when changing proposed boundaries; these are not implemented guarantees.
-
-Keep the root README documentation links, domain problem and applicable feature guides synchronized with supported behavior. Update umbrella documents only when the corresponding cross-package contract changes. Distinguish supported behavior, proposed architecture and verification evidence.
+Read the [repository instructions](../../AGENTS.md) first, including their task-specific required reading. Use the [package README](README.md) as the shared documentation index. Read the owning architecture, interface, feature and verification guides relevant to the task before changing their contracts, implementation or tests. Open linked files directly from the checkout.
 
 ## Package-specific guidance
 

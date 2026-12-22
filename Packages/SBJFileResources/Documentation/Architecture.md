@@ -6,4 +6,4 @@ Resource representation (`SBJResourceContent`), access (`SecurityScopedFileURL`,
 
 [SBJLocalization](../../SBJLocalization/README.md)
 
-See [Public interfaces](PublicInterfaces.md) for usage and [API reference](APIReference.md) for source declarations.
+See [Public interfaces](PublicInterfaces.md) for usage.

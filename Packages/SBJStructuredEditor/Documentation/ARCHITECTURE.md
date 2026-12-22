@@ -6,7 +6,7 @@ Public SwiftUI entry points accept a mutable structural value and a session pres
 
 [SBJLocalization](../../SBJLocalization/README.md), [SBJFileResources](../../SBJFileResources/README.md), [SBJStructure](../../SBJStructure/README.md), [SBJUIVocabulary](../../SBJUIVocabulary/README.md), [SBJLayout](../../SBJLayout/README.md), [SBJHelp](../../SBJHelp/README.md), [SBJStructuredReport](../../SBJStructuredReport/README.md)
 
-See [Public interfaces](PublicInterfaces.md) for usage and [API reference](APIReference.md) for source declarations.
+See [Public interfaces](PublicInterfaces.md) for usage.
 
 ## Reusable lower-layer services
 

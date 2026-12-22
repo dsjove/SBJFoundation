@@ -6,7 +6,7 @@ Small SwiftUI views and modifiers compose semantic symbols, labels and values fr
 
 [SBJLocalization](../../SBJLocalization/README.md), [SBJFileResources](../../SBJFileResources/README.md), [SBJStructure](../../SBJStructure/README.md)
 
-See [Public interfaces](PublicInterfaces.md) for usage and [API reference](APIReference.md) for source declarations.
+See [Public interfaces](PublicInterfaces.md) for usage.
 
 ## Input infrastructure
 

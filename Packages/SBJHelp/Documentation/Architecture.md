@@ -6,4 +6,4 @@ Resource lookup belongs to SBJFileResources. `SBJHelpConfiguration` supplies app
 
 [SBJLocalization](../../SBJLocalization/README.md), [SBJFileResources](../../SBJFileResources/README.md)
 
-See [Public interfaces](PublicInterfaces.md) for usage and [API reference](APIReference.md) for source declarations.
+See [Public interfaces](PublicInterfaces.md) for usage.

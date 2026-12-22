@@ -35,7 +35,6 @@ Select the appropriate library product from this package or use the [SBJFoundati
 - [DomainProblem.md](Documentation/DomainProblem.md) — Organizational costs, duplicated knowledge, technical debt, package justification and tradeoffs in the shared domain.
 - [Architecture.md](Documentation/Architecture.md) — Component responsibilities, ownership, dependencies and interactions.
 - [PublicInterfaces.md](Documentation/PublicInterfaces.md) — Supported public API, usage and integration patterns.
-- [APIReference.md](Documentation/APIReference.md) — Source-linked declaration reference and signatures.
 - [FutureArchitecture.md](Documentation/FutureArchitecture.md) — Proposed direction and boundaries; not implemented guarantees.
 - [DomainMeaning.md](Documentation/DomainMeaning.md) — Expressing domain meaning on ordinary Swift types.
 - [NomenclatureIntegration.md](Documentation/NomenclatureIntegration.md) — Nomenclature, symbols, accessibility and help integration.

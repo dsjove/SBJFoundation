@@ -15,6 +15,20 @@ The application chooses services, facility composition, access permissions, pers
 
 Read [transport architecture](IoTByJove/Architecture.md), [facility ownership](IoTFacilities/Facilities.md) and [assistant integration](IoTAI/AI.md) for the corresponding boundaries.
 
+```mermaid
+flowchart TD
+    AI[IoTAI] --> Facilities[IoTFacilities]
+    AI --> Vendors[IoTVendors]
+    AI --> Transport[IoTByJove]
+    Facilities --> Vendors
+    Facilities --> Transport[IoTByJove]
+    Vendors --> Transport
+    Transport --> Plugin[IoTByJovePlugin]
+    Facilities --> Plugin
+```
+
+Arrows show internal target dependencies; external dependencies are omitted.
+
 ## Where responsibilities live
 
 The [source tree](../Sources) follows the dependency graph. Transport-neutral addresses, serialization, properties, discovery and connection state are in `IoTByJove/Core`. Platform-specific implementations are in `IoTByJove/Transports`; device values independent of those transports are in `IoTByJove/Devices`. Each vendor directory owns its protocol operations. The facilities target uses separate domains for application-level equipment:
