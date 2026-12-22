@@ -45,3 +45,31 @@ extension SBJSchemaValue {
 		}
 	}
 }
+
+/// The same typed value shape as the native mutation argument schema.
+/// Exact integral/decimal literals remain strings to avoid Double rounding.
+extension SBJSchemaValue {
+	var toolValueNode: SBJEncodingNode {
+		func value(_ kind: String, _ content: N) -> N { .tag(kind, ["value": content]) }
+		func fields(_ fields: [String: SBJSchemaValue]) -> N {
+			.array(fields.keys.sorted().map { .object(["name": .string($0), "value": fields[$0]!.toolValueNode]) })
+		}
+		switch self {
+		case .null: return value("null", .null)
+		case .bool(let v): return value("bool", .boolean(v))
+		case .signed(let v): return value("signed", .string(String(v)))
+		case .unsigned(let v): return value("unsigned", .string(String(v)))
+		case .number(let v): return value("number", v.isFinite ? .number(String(v)) : .string(String(v)))
+		case .decimal(let v): return value("decimal", .string(NSDecimalNumber(decimal: v).stringValue))
+		case .text(let v): return value("text", .string(v))
+		case .date(let v): return value("date", v.timeIntervalSince1970.isFinite ? .number(String(v.timeIntervalSince1970)) : .string(String(v.timeIntervalSince1970)))
+		case .url(let v): return value("url", .string(v.absoluteString))
+		case .data(let v): return value("data", .string(v.base64EncodedString()))
+		case .array(let v): return value("array", .array(v.map(\.toolValueNode)))
+		case .object(let v): return value("object", fields(v))
+		case .dictionary(let v): return value("dictionary", .array(v.map { .object(["key": $0.key.toolValueNode, "value": $0.value.toolValueNode]) }))
+		case .enumeration(let name, let payload): return value("enumeration", .object(["caseName": .string(name), "payload": fields(payload)]))
+		case .measurement(let amount, let unit): return value("measurement", .object(["amount": .string(NSDecimalNumber(decimal: amount).stringValue), "unit": .string(unit)]))
+		}
+	}
+}

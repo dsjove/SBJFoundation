@@ -42,25 +42,9 @@ public enum SBJAIAvailability: Sendable, Equatable {
 	case ready
 }
 
-public enum SBJAICommunication: Sendable, Equatable {
-	/// Explicitly selected framework-managed structured exchanges.
-	case guided
-	/// Provider-managed tool communication where supported.
-	case autonomous
-}
-
 /// Scope of tools exposed during a conversation, intersected with host authority.
 public enum SBJAIToolScope: Sendable, Equatable {
 	case resolution, readOnly, full
-}
-
-/// Model-facing projection of the shared semantic execution contract.
-public enum SBJAIToolingStrategy: Sendable, Equatable {
-	case specialized, consolidated, hybrid
-}
-
-public enum SBJAIEncoding: Sendable {
-	case yaml(anchors: Bool)
 }
 
 /// Initial disclosure of static declarations only. Runtime data is always requested on demand.
@@ -94,55 +78,56 @@ public enum SBJAINomenclatureDisclosure: Sendable, Equatable {
 public struct SBJAIConfiguration {
 	public let model: SBJLanguageModel
 	public let isEnabled: Bool
-	public let communication: SBJAICommunication
 	/// Whether the provider generates provisional response snapshots.
 	public let streamsResponses: Bool
-	public let toolingStrategy: SBJAIToolingStrategy
 	public let toolScope: SBJAIToolScope
 	/// Initial domain disclosure is a selectable policy, not a framework requirement.
 	public let knowledgeIntegration: SBJAIKnowledgeIntegration
-	public let encoding: SBJAIEncoding
 	public let domainInstructions: String
 	/// Permits general conversation in addition to application-focused dialogue.
 	public let enablesNaturalConversation: Bool
 	public let verbosity: SBJAIVerbosity
-	public let includesInstructionExamples: Bool
 	/// Minimum tokens reserved after registration and prompt for automatic vocabulary admission.
 	/// The response reserve remains a lower bound.
-	public let automaticVocabularyReserveTokens: Int
+	let automaticVocabularyReserveTokens: Int
 	/// Tokens reserved for a response during admission, reuse, history and evidence budgeting.
-	public let responseReserveTokens: Int
-	public let resourceLimits: SBJAIResourceLimits
+	let responseReserveTokens: Int
+	let resourceLimits: SBJAIResourceLimits
 
 	public init(
 		model: SBJLanguageModel = .system,
 		isEnabled: Bool = true,
-		communication: SBJAICommunication = .autonomous,
 		streamsResponses: Bool = false,
 		knowledgeIntegration: SBJAIKnowledgeIntegration = .init(),
-		encoding: SBJAIEncoding = .yaml(anchors: false),
 		domainInstructions: String = "",
 		enablesNaturalConversation: Bool = true,
 		verbosity: SBJAIVerbosity = .concise,
-		includesInstructionExamples: Bool = false,
-		toolingStrategy: SBJAIToolingStrategy = .consolidated,
+		toolScope: SBJAIToolScope = .resolution
+	) {
+		self.init(model: model, isEnabled: isEnabled, streamsResponses: streamsResponses, knowledgeIntegration: knowledgeIntegration, domainInstructions: domainInstructions, enablesNaturalConversation: enablesNaturalConversation, verbosity: verbosity, toolScope: toolScope, automaticVocabularyReserveTokens: 384, responseReserveTokens: 128, resourceLimits: .init())
+	}
+
+	init(
+		model: SBJLanguageModel = .system,
+		isEnabled: Bool = true,
+		streamsResponses: Bool = false,
+		knowledgeIntegration: SBJAIKnowledgeIntegration = .init(),
+		domainInstructions: String = "",
+		enablesNaturalConversation: Bool = true,
+		verbosity: SBJAIVerbosity = .concise,
 		toolScope: SBJAIToolScope = .resolution,
 		automaticVocabularyReserveTokens: Int = 384,
 		responseReserveTokens: Int = 128,
-		resourceLimits: SBJAIResourceLimits = .init()
+		resourceLimits: SBJAIResourceLimits
 	) {
-		self.toolingStrategy = toolingStrategy
 		self.toolScope = toolScope
 		self.model = model
 		self.isEnabled = isEnabled
-		self.communication = communication
 		self.streamsResponses = streamsResponses
 		self.knowledgeIntegration = knowledgeIntegration
-		self.encoding = encoding
 		self.domainInstructions = domainInstructions
 		self.enablesNaturalConversation = enablesNaturalConversation
 		self.verbosity = verbosity
-		self.includesInstructionExamples = includesInstructionExamples
 		self.automaticVocabularyReserveTokens = max(0, automaticVocabularyReserveTokens)
 		self.responseReserveTokens = max(0, responseReserveTokens)
 		self.resourceLimits = resourceLimits
@@ -174,7 +159,7 @@ extension SBJAIError: LocalizedError {
 		case .executionEvidenceLimit: "An operation returned an authoritative receipt, but the model could not accept its evidence. Inspect the execution audit before issuing another request."
 		case .turnTimeout: "The assistant timed out waiting for inference. The session was invalidated."
 		case .communicationLimit: "Structural communication reached its exchange or resource limit. Try a more focused request."
-		case .unsupportedModelInput: "The selected provider cannot accept this communication configuration."
+		case .unsupportedModelInput: "The selected provider cannot accept this model input."
 		case .unexpectedModelOutput: "The provider returned an invalid or unexpected response."
 		case .missingInstructions: "Session instructions are missing."
 		case .modelUnavailable(let availability): "The model is not available (\(availability))."

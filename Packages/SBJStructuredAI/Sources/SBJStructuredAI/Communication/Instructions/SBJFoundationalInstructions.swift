@@ -13,7 +13,7 @@ struct SBJFoundationalInstructions {
 		if capabilities.isEmpty {
 			layers.append("No application tools are available. Do not claim application access or execution.")
 		} else {
-			layers.append("Call tools only when the User's request needs application information or an operation. Do not invent application facts, capabilities or outcomes.")
+			layers.append("Call tools only when the User's request needs application information or an operation. Do not invent application facts, capabilities or outcomes. If further evidence is unavailable, explain what remains unknown or incomplete.")
 		}
 		layers.append("Ask the User to clarify ambiguous intent.")
 		return layers.joined(separator: "\n")

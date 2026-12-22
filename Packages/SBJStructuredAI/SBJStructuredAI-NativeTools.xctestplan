@@ -25,14 +25,6 @@
         "value": "0"
       },
       {
-        "key": "SBJ_RUN_GUIDED_EVALUATION",
-        "value": "0"
-      },
-      {
-        "key": "SBJ_GUIDED_REPORT",
-        "value": "/tmp/sbj-structuredai-guided.json"
-      },
-      {
         "key": "SBJ_RUN_COMPARATIVE_EVALUATION",
         "value": "0"
       },
@@ -63,6 +55,10 @@
       {
         "key": "SBJ_RUN_LIVE_PCC_LIFECYCLE",
         "value": "0"
+      },
+      {
+        "key": "SBJ_RUN_NATIVE_TRAJECTORIES",
+        "value": "1"
       }
     ],
     "performanceAntipatternCheckerEnabled": true,
@@ -76,7 +72,8 @@
         "name": "SBJStructuredAITests"
       },
       "selectedTests": [
-        "SBJNativeToolProbeTests"
+        "SBJNativeToolProbeTests",
+        "SBJNativeTrajectoryTests"
       ]
     }
   ],

@@ -20,10 +20,9 @@ struct SBJAIInstructions {
 		let enablesNaturalConversation: Bool
 		let verbosity: SBJAIVerbosity
 		let knowledgeGuidance: String?
-		/// Explicit contribution from the selected representation, only when connected.
+		/// Fixed representation guidance, only when connected.
 		let encodingGuidance: String?
 		let strategyGuidance: String?
-		let examples: String?
 		let dataDefinition: String?
 	}
 
@@ -40,8 +39,7 @@ struct SBJAIInstructions {
 			for (name, contribution) in [("knowledgeIntegrationInstruction", context.knowledgeGuidance),
 										 ("dataDefinitionInstruction", context.dataDefinition),
 										 ("encodingInstruction", context.encodingGuidance),
-										 ("communicationInstruction", context.strategyGuidance),
-										 ("exampleInstruction", context.examples)] {
+										 ("communicationInstruction", context.strategyGuidance)] {
 				if let contribution, !contribution.isEmpty { layers.append((name, contribution)) }
 			}
 		}

@@ -2,7 +2,7 @@ import SBJStructuredSemantics
 
 /// Only resolve accepts approximate keys. No provider arguments, encodings,
 /// inference, or internal declaration/selector identifiers enter this language.
-enum SBJPathRequest: Sendable, Equatable {
+public enum SBJPathRequest: Sendable, Equatable {
 	case resolve(keys: [String])
 	case describe(path: SBJResolvedKeyPath)
 	case read(path: SBJResolvedKeyPath)
@@ -35,15 +35,15 @@ private extension SBJSemanticTransformation {
 }
 
 /// A receipt for the entire candidate, not independent operation receipts.
-struct SBJPathTransformationResult: Sendable, Equatable {
-	enum Outcome: String, Sendable, Equatable {
+public struct SBJPathTransformationResult: Sendable, Equatable {
+	public enum Outcome: String, Sendable, Equatable {
 		case awaitingReview, committed, rejected, invalidated, indeterminate
 	}
-	let outcome: Outcome
+	public let outcome: Outcome
 }
 
-struct SBJPathWriteResult: Sendable, Equatable {
-	enum Outcome: Sendable, Equatable {
+public struct SBJPathWriteResult: Sendable, Equatable {
+	public enum Outcome: Sendable, Equatable {
 		/// The host owns review and the exact pending candidate. The model
 		/// cannot approve it or regard a proposal as a committed value.
 		case awaitingReview
@@ -53,13 +53,13 @@ struct SBJPathWriteResult: Sendable, Equatable {
 		case invalidated
 		case indeterminate
 	}
-	let path: SBJResolvedKeyPath
-	let outcome: Outcome
+	public let path: SBJResolvedKeyPath
+	public let outcome: Outcome
 }
 
 /// Only the Schema Actor supplies these results. Representation and provider
 /// adapters must not synthesize successful execution evidence.
-enum SBJPathResponse: Sendable, Equatable {
+public enum SBJPathResponse: Sendable, Equatable {
 	case resolve(SBJResolutionResult)
 	case describe(SBJPathDescription)
 	case read(SBJPathReadResult)

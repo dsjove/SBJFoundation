@@ -1,4 +1,5 @@
 # SBJStructuredAI
+See [Fixed native tool protocol](Documentation/NativeToolProtocol.md) for the current data-boundary decision.
 
 **Add a natural-language interface to a structured Swift application.**
 

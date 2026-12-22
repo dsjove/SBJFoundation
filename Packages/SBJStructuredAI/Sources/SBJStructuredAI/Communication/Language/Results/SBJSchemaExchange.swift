@@ -1,6 +1,6 @@
 import SBJStructure
 import SBJStructuredSemantics
-/// The common, typed language for guided and autonomous exchanges. It contains
+/// The common, typed language for deterministic actor exchanges. It contains
 /// no provider schemas, encoding, prompts, or executable closures.
 enum SBJSchemaRequest: Sendable {
 	case discovery(SBJDiscoveryRequest)

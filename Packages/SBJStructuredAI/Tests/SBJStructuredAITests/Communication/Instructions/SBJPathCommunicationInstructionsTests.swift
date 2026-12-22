@@ -3,25 +3,21 @@ import Testing
 
 @Suite("Path instruction composition")
 struct SBJPathCommunicationInstructionsTests {
-	private func compose(_ capabilities: SBJAIInstructions.Capabilities, examples: Bool) -> SBJAIInstructions {
+	private func compose(_ capabilities: SBJAIInstructions.Capabilities) -> SBJAIInstructions {
 		SBJPathCommunicationInstructions(context: .init(capabilities: capabilities,
-			communication: .autonomous, tooling: .consolidated, domainInstructions: "", enablesNaturalConversation: true, verbosity: .standard,
-			knowledgeGuidance: nil, encodingGuidance: nil, dataDefinition: nil, includesExamples: examples)).instructions
+			domainInstructions: "", enablesNaturalConversation: true, verbosity: .standard,
+			knowledgeGuidance: nil, encodingGuidance: nil, dataDefinition: nil)).instructions
 	}
 
-	@Test func examplesAreIndependentOfRequiredGuidance() {
-		let enabled = compose([.staticDiscovery, .runtimeSelection, .runtimeReads, .mutations], examples: true)
-		let disabled = compose([.staticDiscovery, .runtimeSelection, .runtimeReads, .mutations], examples: false)
-		#expect(enabled.contributions.contains { $0.name == "exampleInstruction" })
-		#expect(!disabled.contributions.contains { $0.name == "exampleInstruction" })
-		#expect(enabled.contributions.filter { $0.name != "exampleInstruction" }.map(\.text) == disabled.contributions.map(\.text))
+	@Test func canonicalGuidanceOmitsExamples() {
+		#expect(!compose([.staticDiscovery]).contributions.contains { $0.name == "exampleInstruction" })
 	}
 
 	@Test func unavailableCapabilitiesDoNotAddOperationalGuidance() {
-		let unavailable = compose([.calculations, .commands], examples: true)
+		let unavailable = compose([.calculations, .commands])
 		#expect(!unavailable.contributions.contains { $0.name == "communicationInstruction" || $0.name == "exampleInstruction" })
-		let staticOnly = compose([.staticDiscovery], examples: false)
-		let live = compose([.staticDiscovery, .runtimeReads, .mutations], examples: false)
+		let staticOnly = compose([.staticDiscovery])
+		let live = compose([.staticDiscovery, .runtimeReads, .mutations])
 		#expect(staticOnly.contributions.first { $0.name == "communicationInstruction" }?.text != live.contributions.first { $0.name == "communicationInstruction" }?.text)
 	}
 
@@ -30,19 +26,16 @@ struct SBJPathCommunicationInstructionsTests {
 		let live: SBJAIInstructions.Capabilities = [.staticDiscovery, .runtimeSelection, .runtimeReads]
 		let knowledge = SBJKnowledgeIntegrationStrategy(configuration: .init(initialDisclosure: .vocabulary(options: .testVocabulary(aliases: true))))
 		for capabilities in [staticOnly, live, live.union(.mutations)] {
-			for strategy in [SBJAIToolingStrategy.specialized, .consolidated, .hybrid] {
+			do {
 				for disclosed in [false, true] {
 					let instructions = SBJPathCommunicationInstructions(context: .init(
 						capabilities: capabilities,
-						communication: .autonomous,
-						tooling: strategy,
 						domainInstructions: "",
 						enablesNaturalConversation: true,
 						verbosity: .concise,
 						knowledgeGuidance: knowledge.pathGuidance(capabilities: capabilities, rootName: "Recipe", hasDataDefinition: disclosed),
 						encodingGuidance: nil,
-						dataDefinition: disclosed ? "DataDefinition: Servings" : nil,
-						includesExamples: false
+						dataDefinition: disclosed ? "DataDefinition: Servings" : nil
 					)).instructions
 					let dialogue = try #require(instructions.contributions.first { $0.name == "communicationInstruction" }).text
 					#expect(dialogue.contains("resolve") && dialogue.contains("describe"))
@@ -53,8 +46,8 @@ struct SBJPathCommunicationInstructionsTests {
 					#expect(dialogue.contains("host approval") == capabilities.contains(.mutations))
 					#expect(!instructions.text.contains("Information Source"))
 					if capabilities.contains(.mutations) {
-						#expect(dialogue.contains("Use transform") == (strategy == .consolidated))
-						#expect(dialogue.contains("ownership for") == (strategy == .hybrid))
+						#expect(dialogue.contains("Use transform") )
+						#expect(dialogue.contains("Use write"))
 					} else {
 						#expect(!dialogue.contains("atomic changes"))
 					}

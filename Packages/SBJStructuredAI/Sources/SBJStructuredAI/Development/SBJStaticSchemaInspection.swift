@@ -71,8 +71,7 @@ package struct SBJStaticSchemaInspection {
 		nomenclature: SBJAINomenclatureDisclosure,
 		anchors: Bool
 	) throws -> EncodedProjection {
-		let encoder = try SBJStructuralEncoder(encoding: .yaml(anchors: anchors),
-			context: .init(nomenclature: nomenclature, maximumUTF8Bytes: 1_000_000))
+		let encoder = try SBJStructuralEncoder(context: .init(nomenclature: nomenclature, maximumUTF8Bytes: 1_000_000), anchors: anchors)
 		let evidence = try encoder.encode(projection.project(schema: schema, nomenclature: nomenclature))
 		return .init(text: evidence.text, utf8Bytes: evidence.utf8Bytes, characterCount: evidence.characterCount)
 	}

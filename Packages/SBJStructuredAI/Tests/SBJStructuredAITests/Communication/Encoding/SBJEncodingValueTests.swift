@@ -6,7 +6,7 @@ import Testing
 @Suite("Structural evidence representations")
 struct SBJEncodingValueTests {
 	private func encoder(anchors: Bool, maximumBytes: Int) throws -> SBJStructuralEncoder {
-		try .init(encoding: .yaml(anchors: anchors), context: .init(nomenclature: .essential, maximumUTF8Bytes: maximumBytes))
+		try .init(context: .init(nomenclature: .essential, maximumUTF8Bytes: maximumBytes), anchors: anchors)
 	}
 
 	@Test func exactNumbersAndLiteralDictionaryKeys() throws {
@@ -52,8 +52,8 @@ struct SBJEncodingValueTests {
 
 	@Test func representationInstructionsOnlyAppearWithConnectedCapabilities() throws {
 		let guidance = try encoder(anchors: false, maximumBytes: 100_000).instructions
-		let disconnected = SBJAIInstructions(context: .init(capabilities: [], domainInstructions: "", enablesNaturalConversation: true, verbosity: .concise, knowledgeGuidance: nil, encodingGuidance: guidance, strategyGuidance: nil, examples: nil, dataDefinition: nil)).text
-		let connected = SBJAIInstructions(context: .init(capabilities: [.staticDiscovery], domainInstructions: "", enablesNaturalConversation: true, verbosity: .concise, knowledgeGuidance: nil, encodingGuidance: guidance, strategyGuidance: nil, examples: nil, dataDefinition: nil)).text
+		let disconnected = SBJAIInstructions(context: .init(capabilities: [], domainInstructions: "", enablesNaturalConversation: true, verbosity: .concise, knowledgeGuidance: nil, encodingGuidance: guidance, strategyGuidance: nil, dataDefinition: nil)).text
+		let connected = SBJAIInstructions(context: .init(capabilities: [.staticDiscovery], domainInstructions: "", enablesNaturalConversation: true, verbosity: .concise, knowledgeGuidance: nil, encodingGuidance: guidance, strategyGuidance: nil, dataDefinition: nil)).text
 		#expect(!disconnected.contains(guidance))
 		#expect(connected.contains(guidance))
 	}

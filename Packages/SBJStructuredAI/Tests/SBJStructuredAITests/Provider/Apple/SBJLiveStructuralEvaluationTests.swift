@@ -92,7 +92,7 @@ struct SBJLiveStructuralEvaluationTests {
 	func nativeConversationAndParticipantSelection() async throws {
 		let sample = SBJStructureSampleModel()
 		let host = SBJAIHost(read: { .init(id: "shared-recipe", revision: 1, content: sample) })
-		let configuration = SBJAIConfiguration(communication: .autonomous,
+		let configuration = SBJAIConfiguration(
 			domainInstructions: "The application domain is cooking. The connected document is a recipe.")
 		let subject = SBJAssistant(host: host, configuration: configuration)
 		try #require(subject.availability == .ready)
@@ -135,44 +135,32 @@ struct SBJLiveStructuralEvaluationTests {
 		// clarification and verbosity; markers alone are not a quality score.
 	}
 
-	@Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_GUIDED_EVALUATION")))
-	func guided() async throws {
-		let subject = assistant(.init(communication: .guided))
+	@Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_LIVE_MUTATION_TESTS")))
+	func nativeWriteRequiresHostReview() async throws {
+		let document = ReviewDocument()
+		let host = SBJAIHost(read: { document.read() }, commit: { candidate, _ in
+			document.content = candidate; document.revision += 1; document.commits += 1
+		}, authorizeMethod: { _, _ in false }, commands: nil, mutationAuthorization: { _ in .review })
+		let subject = SBJAssistant(host: host, configuration: .init(toolScope: .full))
 		try #require(subject.availability == .ready)
-		let result = await run(servings, on: subject, label: "system/guided/default")
-		try write([result], variable: "SBJ_GUIDED_REPORT", fallback: "/tmp/sbj-structuredai-guided.json")
-		#expect(result.evidenceObserved && result.answerMarkerObserved)
+		let result = await run(.init(question: "Set the recipe servings to 6.", expectedEvidence: "awaitingReview", answerMarkers: []), on: subject, label: "native/full/review")
+		try write([result], variable: "SBJ_MUTATION_REPORT", fallback: "/tmp/sbj-structuredai-mutation.json")
+		#expect(result.error == nil)
+		#expect(result.answer?.isEmpty == false)
+		#expect(document.commits == 0)
+		let review = try #require(subject.pendingReview)
+		try await subject.review(review.id, decision: .approve)
+		#expect(document.commits == 1)
+		#expect(document.content.servings == 6)
+		#expect(subject.pendingReview == nil)
 	}
 
-	@Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_GUIDED_EVALUATION")))
-	func guidedNaturalConversationAndResolution() async throws {
-		let sample = SBJStructureSampleModel()
-		let host = SBJAIHost(read: { .init(id: "shared-recipe", revision: 1, content: sample) })
-		let configuration = SBJAIConfiguration(communication: .guided)
-		let subject = SBJAssistant(host: host, configuration: configuration)
-		let fresh = SBJAssistant(host: host, configuration: configuration)
-		try #require(subject.availability == .ready)
-		let scenario = Scenario(question: "Where is the key path for recipe servings?", expectedEvidence: servings.expectedEvidence, answerMarkers: servings.answerMarkers)
-		let greeting = await run(.init(question: "hello", expectedEvidence: "", answerMarkers: ["hello", "hi", "hey"]), on: subject, label: "system/guided/greeting")
-		let resolution = await run(scenario, on: subject, label: "system/guided/unprompted-resolve")
-		let freshResolution = await run(scenario, on: fresh, label: "system/guided/fresh-unprompted-resolve")
-		try write([greeting, resolution, freshResolution], variable: "SBJ_GUIDED_CONVERSATION_REPORT", fallback: "/tmp/sbj-structuredai-guided-conversation.json")
-		#expect(greeting.error == nil)
-		#expect(greeting.answer?.isEmpty == false)
-		#expect(greeting.toolCalls == 0)
-		#expect(resolution.error == nil && resolution.evidenceObserved && resolution.answerMarkerObserved)
-		#expect(freshResolution.error == nil && freshResolution.evidenceObserved && freshResolution.answerMarkerObserved)
-		// New native sessions disclose the generation schema once. Subsequent
-		// calls in the same session use it for decoding without prompt duplication.
-		var needsSchema = true
-		var seen = Set<UUID>()
-		for event in greeting.audit.events + resolution.audit.events + freshResolution.audit.events {
-			guard seen.insert(event.id).inserted else { continue }
-			if event.kind == .sessionConfiguration { needsSchema = true }
-			if event.kind == .providerInput {
-				#expect(event.payload.contains(needsSchema ? "Native guided schema included" : "Native guided schema reused"))
-				needsSchema = false
-			}
+	@MainActor private final class ReviewDocument {
+		var content = SBJStructureSampleModel()
+		var revision = 1
+		var commits = 0
+		func read() -> SBJStructuralDocument<SBJStructureSampleModel> {
+			.init(id: "native-review", revision: revision, content: content, isolation: .valueSemantic, allowsEditing: true)
 		}
 	}
 
@@ -181,14 +169,14 @@ struct SBJLiveStructuralEvaluationTests {
 		let environment = SBJAITestEnvironment.current
 		let repetitions = max(1, min(10, Int(environment.value(for: "SBJ_MATRIX_REPETITIONS") ?? "1") ?? 1))
 		var results: [Result] = []
-		let modes: [SBJAICommunication] = [.autonomous, .guided]
-		let policies: [(SBJAIKnowledgeIntegration.InitialDisclosure, Bool)] = [(.vocabularyPreferred(), false), (.discovery, false), (.outline(depth: 1), false), (.catalog(), false), (.outline(depth: 1, nomenclature: .onDemand), false), (.outline(depth: 1, nomenclature: .complete), false), (.vocabularyPreferred(), true)]
-		for mode in modes {
-			for (disclosure, anchors) in policies {
+		
+		let policies: [SBJAIKnowledgeIntegration.InitialDisclosure] = [.vocabulary(), .vocabularyPreferred(), .discovery]
+		do {
+			for disclosure in policies {
 				for repetition in 1...repetitions {
-					let subject = assistant(.init(communication: mode, knowledgeIntegration: .init(initialDisclosure: disclosure), encoding: .yaml(anchors: anchors)))
+					let subject = assistant(.init(knowledgeIntegration: .init(initialDisclosure: disclosure)))
 					try #require(subject.availability == .ready)
-					let label = "\(mode)/\(disclosure)/anchors=\(anchors)/run=\(repetition)"
+					let label = "native/\(disclosure)/run=\(repetition)"
 					results.append(await run(servings, on: subject, label: label))
 					results.append(await run(quantity, on: subject, label: label))
 				}

@@ -40,43 +40,35 @@ struct SBJAppleAIProvider: SBJAIProvider {
 		return fallback()
 	}
 
-	func prepare() async throws { try await model.prepareAssistantModel() }
-	func contextCapacity() async throws -> Int? { try await model.contextCapacity() }
-	func tokenCount(for content: String) async throws -> Int? { try await model.tokenCount(for: content) }
+	func prepare() async throws { try Task.checkCancellation() }
+	func contextCapacity() async throws -> Int? { try await model.measuredContextCapacity() }
+	func tokenCount(for content: String) async throws -> Int? { try await model.measuredTokens(for: content) }
 
 	var supportsStructuralTools: Bool { true }
 
+
 	func makeSession(configuration: SBJAIProviderSessionConfiguration) async throws -> any SBJAIProviderSession {
 		try Task.checkCancellation()
-		let relay = SBJNativeToolRelay()
-		let registered = try SBJNativeTools(definitions: configuration.tools, relay: relay)
-		let guided = configuration.communication == .guided && !registered.isEmpty
-		// Apple inserts native tool definitions into the session context.
-		// Keep tools relevant to the exposed capability set and measure the
-		// actual registration. A small count is not enough if argument schemas
-		// are complex. Guided mode is our own constrained decision strategy,
-		// so do not also register autonomous tools.
-		// https://developer.apple.com/documentation/technotes/tn3193-managing-the-on-device-foundation-model-s-context-window
-		let nativeTools: [any Tool] = guided ? [] : registered
-		let native = LanguageModelSession(model: model, tools: nativeTools, instructions: configuration.instructions)
-		let decision = guided ? try SBJNativeGuidedDecision(definitions: configuration.tools) : nil
+		let tools = try SBJNativeTools(definitions: configuration.tools)
+		// Register the same typed tools measured during preflight. The OS 27
+		// profile supplies native instructions and generation settings; Apple
+		// controls invocation and continuation within the session.
+		let profile = SBJAppleSessionProfile(
+			model: model,
+			instructions: .init(instructions: configuration.instructions, tools: tools),
+			maximumResponseTokens: configuration.maximumResponseTokens
+		)
+		let native = LanguageModelSession(profile: profile)
 		return SBJAppleAIProviderSession(
 			native: native,
 			model: model,
-			relay: relay,
-			decision: decision,
-			streamsResponses: configuration.streamsResponses,
-			maximumResponseTokens: configuration.maximumResponseTokens,
-			maximumGuidedCorrectionAttempts: configuration.maximumGuidedCorrectionAttempts
+			streamsResponses: configuration.streamsResponses
 		)
 	}
 
 	func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration,
 						   observe: @MainActor (SBJAIRegistrationObservation) -> Void) async throws -> Int? {
-		let registered = try SBJNativeTools(definitions: configuration.tools, relay: SBJNativeToolRelay())
-		let guided = configuration.communication == .guided && !registered.isEmpty
-		let nativeTools: [any Tool] = guided ? [] : registered
-		let decision = guided ? try SBJNativeGuidedDecision(definitions: configuration.tools) : nil
+		let nativeTools = try SBJNativeTools(definitions: configuration.tools)
 		let encoder = JSONEncoder()
 		encoder.outputFormatting = [.sortedKeys]
 		observe(.preparedPayload("Prepared Apple native registration (not a created session): " +
@@ -87,7 +79,6 @@ struct SBJAppleAIProvider: SBJAIProvider {
 			observe(.preparedContent(name: "Apple native tool \(tool.name) description", text: tool.description))
 			observe(.preparedContent(name: "Apple native tool \(tool.name) parameters", text: parameters))
 		}
-		if let decision { observe(.preparedContent(name: "Prepared Apple guided generation schema", text: decision.auditDescription)) }
 		observe(.resourceMeasurement(name: "nativeToolCount", value: nativeTools.count))
 
 		func measure(_ name: String, operation: @MainActor () async throws -> Int?) async throws -> Int? {
@@ -109,15 +100,11 @@ struct SBJAppleAIProvider: SBJAIProvider {
 			return first + second
 		}
 		let instructions = try await measure("nativeInstructionTokens") {
-			try await model.tokenCount(for: Instructions { configuration.instructions })
+			try await model.measuredTokens(for: Instructions { configuration.instructions })
 		}
 		let tools = try await measure("nativeToolRegistrationTokens") {
 			if nativeTools.isEmpty { return 0 }
-			return try await model.tokenCount(for: nativeTools)
-		}
-		let guidedSchema = try await measure("nativeGuidedSchemaTokens") {
-			guard let decision else { return 0 }
-			return try await (model as? any SBJLanguageModelMetrics)?.assistantTokenCount(for: decision.schema)
+			return try await model.measuredTokens(for: nativeTools)
 		}
 		// Measure the actual combined instructions/tool definitions as one native
 		// transcript when supported, rather than pretending independent counts add exactly.
@@ -133,22 +120,9 @@ struct SBJAppleAIProvider: SBJAIProvider {
 		let transcript = try await measure("nativeRegistrationTranscriptTokens") {
 			try await registrationTranscriptTokens(for: nativeTools)
 		}
-		for (index, tool) in nativeTools.enumerated() {
-			let prefix = "nativeTool.\(tool.name)"
-			_ = try await measure(prefix + ".standaloneTokens") {
-				try await model.tokenCount(for: [tool])
-			}
-			let remainingTools = nativeTools.enumerated().filter { $0.offset != index }.map { $0.element }
-			let without = try await measure(prefix + ".registrationWithoutTokens") {
-				try await registrationTranscriptTokens(for: remainingTools)
-			}
-			let marginal = transcript.flatMap { full in without.map { full - $0 } }
-			observe(.resourceMeasurement(name: prefix + ".marginalRegistrationTokens", value: marginal.flatMap { $0 >= 0 ? $0 : nil }))
-		}
 		let registration = transcript ?? sum(instructions, tools)
-		observe(.preparedPayload("Registration token budget source: \(transcript != nil ? "native instruction/tool transcript" : "sum of independently measured instructions and tools (estimate)")" +
-			(guided ? "; guided generation schema measured separately and added (estimate)." : ".")))
-		return sum(registration, guidedSchema)
+		observe(.preparedPayload("Registration token budget source: \(transcript != nil ? "native instruction/tool transcript" : "sum of independently measured instructions and tools (estimate)")" + "."))
+		return registration
 	}
 }
 

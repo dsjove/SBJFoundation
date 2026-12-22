@@ -17,7 +17,7 @@ struct SBJDataDefinitionTests {
 		let root = entry("Character", aliases: [], summary: nil, description: nil, children: [first, slot], slot: false)
 		let definition = SBJProjectedDataDefinition(entries: [root], options: .init(aliases: true, summary: false, description: false, structural: false, enumValues: false), isCatalogTruncated: false)
 		#expect(definition.encodingNode == .object(["Character": .null, "Damage": .array([.string("DMG"), .string("Harm"), .string("Injury")])]))
-		let encoder = try SBJStructuralEncoder(encoding: .yaml(anchors: false), context: .init(nomenclature: .essential, maximumUTF8Bytes: 10_000))
+		let encoder = try SBJStructuralEncoder(context: .init(nomenclature: .essential, maximumUTF8Bytes: 10_000))
 		#expect(try encoder.encode(definition).text == "Character:\nDamage: [DMG, Harm, Injury]")
 	}
 
@@ -31,7 +31,7 @@ struct SBJDataDefinitionTests {
 		let definition = SBJProjectedDataDefinition(entries: entries, options: .init(aliases: true, summary: true, description: false, structural: false, enumValues: false), isCatalogTruncated: false)
 		let expected = #"Age: {summary: Years lived}"# + "\n" + #"Hit Points: ["", " a", "42", HP, "No", "a#b", "a,b", "a: b", current HP, "true"]"# + "\nName:\n" + #""null":"#
 		for anchors in [false, true] {
-			let encoder = try SBJStructuralEncoder(encoding: .yaml(anchors: anchors), context: .init(nomenclature: .essential, maximumUTF8Bytes: 10_000))
+			let encoder = try SBJStructuralEncoder(context: .init(nomenclature: .essential, maximumUTF8Bytes: 10_000), anchors: anchors)
 			#expect(try encoder.encode(definition).text == expected)
 		}
 		let yaml = SBJYAMLStructuralEncoding(anchors: false)
@@ -60,7 +60,7 @@ struct SBJDataDefinitionTests {
 		let empty = entry("Name", aliases: [], summary: nil, description: nil, children: [], slot: false)
 		let hierarchy = entry("Character", aliases: [], summary: nil, description: nil, children: [empty, a, b], slot: false)
 		let compact = SBJProjectedDataDefinition(entries: [hierarchy], options: .init(aliases: true, summary: false, description: false, structural: true, enumValues: false), isCatalogTruncated: false)
-		let encoder = try SBJStructuralEncoder(encoding: .yaml(anchors: false), context: .init(nomenclature: .essential, maximumUTF8Bytes: 10_000))
+		let encoder = try SBJStructuralEncoder(context: .init(nomenclature: .essential, maximumUTF8Bytes: 10_000))
 		#expect(try encoder.encode(compact).text == "Character: {children: [{Name: }, {Damage: [DMG]}, {Damage: [Injury]}]}")
 	}
 }
@@ -72,7 +72,7 @@ extension SBJDataDefinitionTests {
 	@Test func enumCaseVocabularyIsOptInWithoutLosingPayloadFields() throws {
 		let source = SBJSchemaActor(type: SBJStructureSampleModel.self, options: .all, maximumDepth: 64)
 		let projection = SBJStaticSchemaProjection(source: source)
-		let encoder = try SBJStructuralEncoder(encoding: .yaml(anchors: false), context: .init(nomenclature: .essential, maximumUTF8Bytes: 1_000_000))
+		let encoder = try SBJStructuralEncoder(context: .init(nomenclature: .essential, maximumUTF8Bytes: 1_000_000))
 		for structural in [false, true] {
 			let omitted = try encoder.encode(projection.dataDefinition(options: .init(aliases: true, summary: false, description: false, structural: structural))).text
 			let explicitlyOmitted = try encoder.encode(projection.dataDefinition(options: .init(aliases: true, summary: false, description: false, structural: structural, enumValues: false))).text
@@ -99,7 +99,7 @@ extension SBJDataDefinitionTests {
 		#expect(dictionary["stock-001"] == nil)
 		#expect(dictionary["reserve"] == nil)
 		#expect(dictionary["Element"] == nil)
-		let encoder = try SBJStructuralEncoder(encoding: .yaml(anchors: false), context: .init(nomenclature: .essential, maximumUTF8Bytes: 1_000_000))
+		let encoder = try SBJStructuralEncoder(context: .init(nomenclature: .essential, maximumUTF8Bytes: 1_000_000))
 		let basic = try encoder.encode(definition)
 		#expect(!basic.text.contains("stock-001"))
 		#expect(!basic.text.contains("Olive oil"))

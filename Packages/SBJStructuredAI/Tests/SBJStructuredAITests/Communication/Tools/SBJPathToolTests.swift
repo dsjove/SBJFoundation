@@ -7,96 +7,114 @@ import Testing
 struct SBJPathToolTests {
 	private let capabilities: SBJAIInstructions.Capabilities = [.staticDiscovery, .runtimeSelection, .runtimeReads, .mutations]
 
-	@Test func strategiesProjectOnlyConnectedCapabilities() {
-		#expect(SBJPathTool.available(strategy: .specialized, capabilities: capabilities).map(\.rawValue) == ["resolve", "describe", "read", "write", "remove", "insert", "move"])
-		#expect(SBJPathTool.available(strategy: .consolidated, capabilities: capabilities).map(\.rawValue) == ["resolve", "describe", "read", "transform"])
-		#expect(SBJPathTool.available(strategy: .hybrid, capabilities: capabilities).map(\.rawValue) == ["resolve", "describe", "read", "write", "ownership"])
-		for strategy in [SBJAIToolingStrategy.specialized, .consolidated, .hybrid] {
-			#expect(SBJPathTool.available(strategy: strategy, capabilities: [.staticDiscovery]) == [.resolve, .describe])
-			#expect(SBJPathTool.available(strategy: strategy, capabilities: [.staticDiscovery, .runtimeReads]) == [.resolve, .describe, .read])
-			#expect(SBJPathTool.available(strategy: strategy, capabilities: []).isEmpty)
-		}
-		#expect(SBJAIConfiguration().toolingStrategy == .consolidated)
-		#expect(SBJAIConfiguration(toolingStrategy: .consolidated).toolingStrategy == .consolidated)
+	@Test func canonicalToolsRespectCapabilities() {
+		#expect(SBJPathTool.available(capabilities: capabilities) == [.resolve, .describe, .read, .write, .transform])
+		#expect(SBJPathTool.available(capabilities: [.staticDiscovery]) == [.resolve, .describe])
+		#expect(SBJPathTool.available(capabilities: [.staticDiscovery, .runtimeReads]) == [.resolve, .describe, .read])
+		#expect(SBJPathTool.available(capabilities: []).isEmpty)
 	}
 
-	@Test func literalAndOrdinalPathsAndOwnership() throws {
+	@Test func typedRequestsPreserveLiteralAndOrdinalPaths() throws {
 		let path = SBJResolvedKeyPath(components: [.key("Ingredients"), .ordinal(3), .key("3")])
-		#expect(try SBJPathTool.read.request(arguments: Data(#"{"path":[{"key":"Ingredients"},{"ordinal":3},{"key":"3"}]}"#.utf8)) == .read(path: path))
-		let collection = SBJResolvedKeyPath(keys: ["Ingredients"])
-		#expect(try SBJPathTool.remove.request(arguments: Data(#"{"path":[{"key":"Ingredients"}],"member":{"ordinal":2}}"#.utf8)) == .transform([.removeMember(collection: collection, member: .ordinal(2))]))
-		#expect(try SBJPathTool.remove.request(arguments: Data(#"{"path":[{"key":"Ingredients"}]}"#.utf8)) == .transform([.remove(path: collection)]))
-		#expect(try SBJPathTool.insert.request(arguments: Data(#"{"path":[{"key":"Ingredients"}],"destination":{"kind":"last"}}"#.utf8)) == .transform([.insert(collection: collection, destination: .last, value: nil)]))
+		try SBJPathTool.read.validate(.read(path: path))
+		#expect(throws: SBJAIError.unsupportedModelInput) {
+			try SBJPathTool.read.validate(.read(path: .init(components: [.ordinal(0)])))
+		}
 	}
 
-	@Test func consolidatedAndSpecializedUseSameSemanticOperations() throws {
+	@Test func directWriteAndAtomicTransformPreserveSemanticOperations() throws {
 		let collection = SBJResolvedKeyPath(keys: ["Ingredients"])
 		let move = SBJSemanticTransformation.move(collection: collection, member: .key("Salt"), destination: .first)
 		let write = SBJSemanticTransformation.write(path: .init(keys: ["Servings"]), value: .signed(6))
-		#expect(try SBJPathTool.move.request(arguments: Data(#"{"path":[{"key":"Ingredients"}],"member":{"key":"Salt"},"destination":{"kind":"first"}}"#.utf8)) == .transform([move]))
-		#expect(try SBJPathTool.transform.request(arguments: Data(#"{"operations":[{"operation":"move","path":[{"key":"Ingredients"}],"member":{"key":"Salt"},"destination":{"kind":"first"}},{"operation":"write","path":[{"key":"Servings"}],"value":{"kind":"signed","value":"6"}}]}"#.utf8)) == .transform([move, write]))
-		#expect(try SBJPathTool.ownership.request(arguments: Data(#"{"operations":[{"operation":"move","path":[{"key":"Ingredients"}],"member":{"key":"Salt"},"destination":{"kind":"first"}}]}"#.utf8)) == .transform([move]))
-	}
-
-	@Test func decoderDoesNotOverrideConfiguredTransportByteLimit() throws {
-		let literal = String(repeating: "a", count: 17_000)
-		let data = try JSONSerialization.data(withJSONObject: ["keys": [literal]])
-		#expect(try SBJPathTool.resolve.request(arguments: data) == .resolve(keys: [literal]))
-	}
-
-	@Test func malformedAndUnadvertisedArgumentsAreRejected() {
-		let cases: [(SBJPathTool, String)] = [
-			(.read, #"{"path":[{"ordinal":0}]}"#),
-			(.read, #"{"path":[{"key":"3","ordinal":3}]}"#),
-			(.read, #"{"path":[],"referenceID":"fabricated"}"#),
-			(.insert, #"{"path":[],"destination":{"kind":"up"}}"#),
-			(.move, #"{"path":[],"member":{"ordinal":1},"destination":{"kind":"first","ordinal":2}}"#),
-			(.transform, #"{"operations":[]}"#),
-			(.ownership, #"{"operations":[{"operation":"write","path":[],"value":{"kind":"signed","value":"1"}}]}"#)
-		]
-		for (tool, json) in cases {
-			#expect(throws: (any Error).self) { try tool.request(arguments: Data(json.utf8)) }
-		}
+		try SBJPathTool.write.validate(.write(path: .init(keys: ["Servings"]), value: .signed(6)))
+		#expect(throws: SBJAIError.unsupportedModelInput) { try SBJPathTool.write.validate(.transform([write])) }
+		try SBJPathTool.transform.validate(.transform([move, write]))
+		#expect(throws: SBJAIError.unsupportedModelInput) { try SBJPathTool.transform.validate(.transform([])) }
+		#expect(throws: SBJAIError.unsupportedModelInput) { try SBJPathTool.read.validate(.transform([write])) }
 	}
 }
 
 #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
 import FoundationModels
 
-@Suite("Native path registration and relay")
+@Suite("Native path registration and session context")
 @MainActor
 struct SBJNativePathToolTests {
 	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-	@Test func nativeToolsAndGuidedSchemasCoverEachStrategy() throws {
-		for strategy in [SBJAIToolingStrategy.specialized, .consolidated, .hybrid] {
-			let definitions = SBJPathTool.available(strategy: strategy, capabilities: [.staticDiscovery, .runtimeReads, .mutations]).map(\.definition)
-			let tools = try SBJNativeTools(definitions: definitions, relay: SBJNativeToolRelay())
+	@Test func nativeToolsCoverCanonicalPolicy() throws {
+		do {
+			let definitions = SBJPathTool.available(capabilities: [.staticDiscovery, .runtimeReads, .mutations]).map(\.definition)
+			let tools = try SBJNativeTools(definitions: definitions)
 			#expect(tools.map { $0.name } == definitions.map(\.name))
-			let decision = try SBJNativeGuidedDecision(definitions: definitions)
-			#expect(!decision.auditDescription.contains("Decision_search"))
 		}
 	}
 
 	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-	@Test func nativeRelayProducesCanonicalRequest() async throws {
-		let relay = SBJNativeToolRelay()
-		var lifecycleMessages: [String] = []
-		let activation = relay.begin({ call in
+	@Test func nativeDispatchProducesCanonicalRequest() async throws {
+		let response = SBJPathResponse.failure(.init(path: nil, reason: .unavailable))
+		var calls = 0
+		let turn = SBJNativeTurnContext(execute: { call in
+			calls += 1
 			#expect(call.name == "resolve")
-			let request = try? SBJPathTool.resolve.request(arguments: call.arguments)
-			#expect(request == .resolve(keys: ["Name"]))
-			return "authoritative evidence"
-		}, observe: { observation in
-			switch observation {
-			case .lifecycle(let message): lifecycleMessages.append(message)
-			default: Issue.record("Unexpected native relay observation: \(observation)")
-			}
-		})
-		defer { relay.end(activation) }
-		let tool = SBJNativePathResolveTool(relay: relay)
-		#expect(try await tool.call(arguments: .init(keys: ["Name"])) == "authoritative evidence")
-		#expect(lifecycleMessages.count == 3)
-		#expect(lifecycleMessages.allSatisfy { $0.contains("resolve") })
+			#expect(call.request == .resolve(keys: ["Name"]))
+			return response
+		}, observe: { _ in })
+		let tool = try SBJNativePathTool(operation: .resolve)
+		let arguments = GeneratedContent(properties: ["keys": ["Name"]])
+		let malformed = GeneratedContent(properties: ["wrong": ["Name"]])
+		let rejected = try await tool.dispatch(arguments: malformed, turn: turn)
+		#expect(rejected.jsonString.contains("invalidArguments"))
+		#expect(calls == 0)
+		let actual = try await tool.dispatch(arguments: arguments, turn: turn)
+		#expect(actual.kind == response.encodingNode.nativeContent.kind)
+		#expect(calls == 1)
+		turn.finish()
+		await #expect(throws: CancellationError.self) {
+			_ = try await tool.dispatch(arguments: arguments, turn: turn)
+		}
+		#expect(calls == 1)
+	}
+
+	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+	@Test func nativeProfileOwnsIndependentSessionProperties() throws {
+		let tools = try SBJNativeTools(definitions: [SBJPathTool.resolve.definition])
+		let profile = SBJAppleSessionProfile(
+			model: SystemLanguageModel.default,
+			instructions: .init(instructions: "Use native tools when appropriate.", tools: tools),
+			maximumResponseTokens: 128
+		)
+		let first = LanguageModelSession(profile: profile)
+		let second = LanguageModelSession(profile: SBJAppleSessionProfile(
+			model: SystemLanguageModel.default,
+			instructions: .init(instructions: "Use native tools when appropriate.", tools: tools),
+			maximumResponseTokens: 128
+		))
+		#expect(first.properties.sbjActiveTurn == nil)
+		#expect(second.properties.sbjActiveTurn == nil)
+		let context = SBJNativeTurnContext(execute: { _ in .failure(.init(path: nil, reason: .unavailable)) }, observe: { _ in })
+		first.properties.sbjActiveTurn = context
+		#expect(first.properties.sbjActiveTurn === context)
+		#expect(second.properties.sbjActiveTurn == nil)
+		context.finish()
+		first.properties.sbjActiveTurn = nil
+		#expect(first.properties.sbjActiveTurn == nil)
+	}
+
+	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+	@Test func nativeResultPathCanBeReusedWithoutConversion() throws {
+		let path = SBJResolvedKeyPath(components: [.key("Items"), .ordinal(3), .key("3")])
+		let result = SBJPathResponse.failure(.init(path: path, reason: .unavailable))
+		guard case .structure(let fields, _) = result.encodingNode.nativeContent.kind else { throw SBJAIError.unexpectedModelOutput }
+		let operand = try #require(fields["path"])
+		let arguments = GeneratedContent(properties: ["path": operand])
+		#expect(try SBJNativePathArguments.request(.read, arguments) == .read(path: path))
+	}
+
+	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+	@Test func malformedNativeComponentsFailClosed() {
+		let ambiguous = GeneratedContent(properties: ["key": "3", "ordinal": 3])
+		let arguments = GeneratedContent(properties: ["path": [ambiguous]])
+		#expect(throws: SBJAIError.unsupportedModelInput) { try SBJNativePathArguments.request(.read, arguments) }
 	}
 }
 #endif

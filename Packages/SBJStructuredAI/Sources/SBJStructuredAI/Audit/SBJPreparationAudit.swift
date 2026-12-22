@@ -145,7 +145,7 @@ final class SBJPreparationAudit {
 		let reserve = policy.initialReserve(automatic: automatic, schema: schema)
 		metric("reservedResponseTokens", policy.responseReserve)
 		metric("reservedInitialTokens", reserve)
-		metric("availableContextTokens", policy.evidenceTokens(overhead: overhead, occupied: nil))
+		metric("availableContextTokens", policy.initialHeadroom(overhead: overhead))
 		let reason: String
 		if let capacity = policy.capacity, let overhead, let prompt = policy.promptTokens {
 			let (input, inputOverflow) = overhead.addingReportingOverflow(prompt)

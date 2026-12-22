@@ -2,7 +2,7 @@
 
 The assistant connects the conversational model to the application's existing semantic structure. Conversation and interpretation belong to the model; the host owns document state and permission. SBJStructuredSemantics supplies structural vocabulary, weighted resolution, exact navigation and typed semantic results. SBJStructure owns transaction isolation, validation and commit. Neither package interprets user prose.
 
-The AI package composes the static vocabulary and capability-specific guidance, selects provider representation, communicates typed operations and projects evidence back into inference. Autonomous native tools and guided generation converge on the same path request boundary. They differ in who directs individual exchanges, not in structural authority. See [Communication language](CommunicationLanguage.md) and [Instruction contract](InstructionContract.md).
+The AI package composes the static vocabulary and capability-specific guidance, selects provider representation, communicates typed operations and projects evidence back into inference. Native tools converge on one typed path request boundary; the actor remains the structural authority. See [Communication language](CommunicationLanguage.md) and [Instruction contract](InstructionContract.md).
 
 The static actor consumes only a metatype. The runtime actor acquires a current instance through the host, and must preserve identity/revision and authorization. The provider adapter has no direct document access. The assistant coordinates preparation, sessions, cancellation, completed history, audit and review; SwiftUI is a consumer of its state rather than an execution boundary.
 
@@ -19,4 +19,4 @@ The bridge intersects the selected scope, implemented tools and actual host capa
 
 ## Evidence and lifecycle
 
-The bridge accounts for arguments, evidence and repeated exchanges under the measured [resource policy](ResourceManagement.md). A successful resolution and a completed model response are different events. Preparation, registration, tool receipt, actor completion, evidence encoding and inference completion each have their own audit stages. Encoded evidence ready for return is not proof of model consumption. Identical audit bodies refer to the original event rather than duplicating it. See [Model lifecycle](ModelLifecycle.md) for cancellation and history restoration.
+The bridge accounts for arguments, evidence and repeated exchanges under the independent execution bounds of the [resource policy](ResourceManagement.md). A successful resolution and a completed model response are different events. Preparation, registration, tool receipt, actor completion, evidence encoding and inference completion each have their own audit stages. Encoded evidence ready for return is not proof of model consumption. Identical audit bodies refer to the original event rather than duplicating it. See [Model lifecycle](ModelLifecycle.md) for cancellation and history restoration.

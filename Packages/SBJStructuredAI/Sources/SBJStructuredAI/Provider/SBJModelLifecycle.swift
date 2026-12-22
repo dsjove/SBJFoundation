@@ -71,11 +71,6 @@ final class SBJModelLifecycle {
 		return try await provider?.tokenCount(for: content)
 	}
 
-	func optionalTokenCount(for content: String) async throws -> Int? {
-		do { return try await tokenCount(for: content).flatMap { $0 >= 0 ? $0 : nil } }
-		catch { try Task.checkCancellation(); if error is CancellationError { throw error }; return nil }
-	}
-
 	func cancelPreparation() {
 		// Retain the task until it actually unwinds: a second load must not race it.
 		preparation?.cancel()

@@ -10,6 +10,7 @@ final class ControlledProvider: SBJAIProvider {
 	var responseScript: (@MainActor (Int, Int, SBJAIModelInput) throws -> SBJAIModelOutput)?
 	var callbackScript: (@MainActor (SBJAIModelInput, SBJAIExecuteTool) async throws -> SBJAIModelOutput)?
 	var suspendAfterCallback = false
+	var supportsHistoryReset = false
 	var measuredRegistrationTokens: Int?
 	var measuredTextTokens: Int?
 	private(set) var registrationMeasurements = 0
@@ -37,12 +38,15 @@ final class ControlledProvider: SBJAIProvider {
 		waiter?.resume()
 	}
 	func contextCapacity() async throws -> Int? { 4096 }
-	func tokenCount(for content: String) async throws -> Int? { measuredTextTokens }
+	func tokenCount(for content: String) async throws -> Int? {
+		return measuredTextTokens
+	}
 	func makeSession(configuration: SBJAIProviderSessionConfiguration) async throws -> any SBJAIProviderSession {
 		let session = ControlledSession(instructions: configuration.instructions, streamsResponses: configuration.streamsResponses)
 		configureScript(session)
 		session.callbackScript = callbackScript
 		session.suspendAfterCallback = suspendAfterCallback
+		session.supportsHistoryReset = supportsHistoryReset
 		configurations.append(configuration)
 		sessions.append(session)
 		return session
@@ -60,6 +64,15 @@ final class ControlledSession: SBJAIProviderSession {
 	let instructions: String
 	private let streamsResponses: Bool
 	private(set) var prewarms = 0
+	private(set) var synthesisRequests = 0
+	private(set) var historyResets = 0
+	var supportsHistoryReset = false
+	func restrictToolsToSynthesis() { synthesisRequests += 1 }
+	func resetHistoryAfterContextLimit() -> Bool {
+		guard supportsHistoryReset else { return false }
+		historyResets += 1
+		return true
+	}
 	private(set) var exchanges = 0
 	private(set) var inputs: [SBJAIModelInput] = []
 	var provisionalSnapshot: String?

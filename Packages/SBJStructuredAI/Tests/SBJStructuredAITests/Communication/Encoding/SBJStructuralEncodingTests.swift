@@ -10,8 +10,7 @@ struct SBJStructuralEncodingTests {
 	private enum Failure: Error { case unexpectedResponse }
 
 	private func encoder(nomenclature: SBJAINomenclatureDisclosure) throws -> SBJStructuralEncoder {
-		try .init(encoding: .yaml(anchors: false),
-				  context: .init(nomenclature: nomenclature, maximumUTF8Bytes: 1_000_000))
+		try .init(context: .init(nomenclature: nomenclature, maximumUTF8Bytes: 1_000_000))
 	}
 
 	@Test func staticProjectionContainsOnlySelectedMetadataAndScopedIDs() async throws {

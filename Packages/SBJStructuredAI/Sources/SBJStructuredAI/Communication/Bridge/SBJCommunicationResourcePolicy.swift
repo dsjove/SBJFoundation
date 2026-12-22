@@ -61,13 +61,10 @@ struct SBJCommunicationResourcePolicy: Sendable {
 		return exchanges >= limits.maximumUnmeasuredExchanges
 	}
 
-	func evidenceTokens(overhead: Int?, occupied: Int?) -> Int? {
-		guard capacity != nil, let base = occupied ?? overhead, let promptTokens else { return nil }
-		return remaining([max(base, overhead ?? 0), promptTokens, responseReserve]) ?? 0
+	/// Admission diagnostic, not a running budget for tool inference.
+	func initialHeadroom(overhead: Int?) -> Int? {
+		guard capacity != nil, let overhead, let promptTokens else { return nil }
+		return remaining([overhead, promptTokens, responseReserve]) ?? 0
 	}
 
-	func historyBudget(overhead: Int?) -> Int? {
-		guard capacity != nil, let overhead, let promptTokens else { return nil }
-		return remaining([overhead, promptTokens, responseReserve, limits.historyEvidenceReserveTokens]) ?? 0
-	}
 }

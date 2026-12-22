@@ -1,31 +1,26 @@
 import Foundation
 
 /// Communication bounds, independent of the provider's measured context capacity.
-public struct SBJAIResourceLimits: Sendable, Equatable {
-	public let maximumStaticEncodingBytes: Int
-	public let maximumUnmeasuredInitialContextBytes: Int
-	public let automaticStructuralReserveTokens: Int
-	public let historyEvidenceReserveTokens: Int
-	public let maximumSupplementaryNomenclatureTokens: Int
-	public let maximumEvidenceBytes: Int
-	public let maximumTurnEvidenceBytes: Int
-	public let maximumToolCalls: Int
-	public let maximumArgumentBytes: Int
-	public let maximumTurnArgumentBytes: Int
-	public let maximumUnmeasuredExchanges: Int
-	public let maximumHistoryBytes: Int
-	public let maximumHistoryTurns: Int
-	public let maximumRepeatedExchanges: Int
-	public let turnTimeoutSeconds: Int
-	public let maximumResponseTokens: Int
-	public let maximumGuidedCorrectionAttempts: Int
+struct SBJAIResourceLimits: Sendable, Equatable {
+	let maximumStaticEncodingBytes: Int
+	let maximumUnmeasuredInitialContextBytes: Int
+	let automaticStructuralReserveTokens: Int
+	let maximumEvidenceBytes: Int
+	let maximumTurnEvidenceBytes: Int
+	let maximumToolCalls: Int
+	let maximumArgumentBytes: Int
+	let maximumTurnArgumentBytes: Int
+	let maximumUnmeasuredExchanges: Int
+	let maximumHistoryBytes: Int
+	let maximumHistoryTurns: Int
+	let maximumRepeatedExchanges: Int
+	let turnTimeoutSeconds: Int
+	let maximumResponseTokens: Int
 
-	public init(
+	init(
 		maximumStaticEncodingBytes: Int = 131_072,
 		maximumUnmeasuredInitialContextBytes: Int = 2_048,
 		automaticStructuralReserveTokens: Int = 2_048,
-		historyEvidenceReserveTokens: Int = 512,
-		maximumSupplementaryNomenclatureTokens: Int = 128,
 		maximumEvidenceBytes: Int = 12_288,
 		maximumTurnEvidenceBytes: Int = 32_768,
 		maximumToolCalls: Int = 16,
@@ -36,14 +31,11 @@ public struct SBJAIResourceLimits: Sendable, Equatable {
 		maximumHistoryTurns: Int = 8,
 		maximumRepeatedExchanges: Int = 2,
 		turnTimeoutSeconds: Int = 120,
-		maximumResponseTokens: Int = 768,
-		maximumGuidedCorrectionAttempts: Int = 2
+		maximumResponseTokens: Int = 768
 	) {
 		self.maximumStaticEncodingBytes = max(1, maximumStaticEncodingBytes)
 		self.maximumUnmeasuredInitialContextBytes = max(0, maximumUnmeasuredInitialContextBytes)
 		self.automaticStructuralReserveTokens = max(0, automaticStructuralReserveTokens)
-		self.historyEvidenceReserveTokens = max(0, historyEvidenceReserveTokens)
-		self.maximumSupplementaryNomenclatureTokens = max(0, maximumSupplementaryNomenclatureTokens)
 		self.maximumEvidenceBytes = max(1, maximumEvidenceBytes)
 		self.maximumTurnEvidenceBytes = max(0, maximumTurnEvidenceBytes)
 		self.maximumToolCalls = max(0, maximumToolCalls)
@@ -55,6 +47,5 @@ public struct SBJAIResourceLimits: Sendable, Equatable {
 		self.maximumRepeatedExchanges = max(1, maximumRepeatedExchanges)
 		self.turnTimeoutSeconds = max(1, turnTimeoutSeconds)
 		self.maximumResponseTokens = max(1, maximumResponseTokens)
-		self.maximumGuidedCorrectionAttempts = max(0, maximumGuidedCorrectionAttempts)
 	}
 }

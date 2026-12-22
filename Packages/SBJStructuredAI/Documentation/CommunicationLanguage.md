@@ -4,7 +4,7 @@ The LLM derives approximate keys from the prompt, earlier conversation and vocab
 
 Resolution returns ranked candidate evidence. A candidate may contain dependent branches: for example, if owners A and B have different named possessions, the possessions under A must not be combined with the possessions under B. Preserve the grouping when selecting a concrete path. Weight is structural correspondence, not confidence in user intent. A fully matched candidate is not automatically the intended one.
 
-Unmatched keys identify supplied occurrences left over for a candidate; unrecognized keys identify keys not found in the explored structure. Incomplete exploration cannot establish absence. Resolved indicates addressability and complete indicates enumeration completeness; neither confers authority. When evidence is insufficient, the model may refine the keys, resolve a single key to discover possible locations, describe an exact candidate, or ask the user a focused question.
+Unmatched keys identify supplied occurrences left over for a candidate; unrecognized keys identify keys not found in the explored structure. Incomplete exploration cannot establish absence. AddressKind reports exactAddress, groupedAddresses or notAddressable; matchKind reports allKeysMatched or partialMatch; complete indicates enumeration completeness; neither confers authority. When evidence is insufficient, the model may refine the keys, resolve a single key to discover possible locations, describe an exact candidate, or ask the user a focused question.
 
 An exact path is ordered and relative to the root. It uses literal keys and one-based ordinals; a numeric-looking name is a key, not an ordinal. An empty path denotes the root. Approximate root normalization is not permission to invent or rewrite exact addresses. Exact navigation validates the current source.
 
@@ -15,6 +15,8 @@ Typed values carry their explicit kind and value. Composite values use the bound
 
 ## Representation
 
-The actor exchanges typed semantic requests and evidence. Provider schemas and encoders adapt evidence without changing its meaning or authority. Preserve scalar distinctions, literal keys, ordering and dependent branches. YAML anchors may represent repeated encoded content, but do not create structural identities. Encoding and traversal have independent limits; an incomplete projection does not establish absence.
+The actor exchanges typed semantic requests and evidence. Provider schemas and encoders adapt evidence without changing its meaning or authority. Preserve scalar distinctions, literal keys, ordering and dependent branches. Native structured results do not use YAML anchors. Encoding and traversal have independent limits; an incomplete projection does not establish absence.
 
-Compact resolution evidence omits empty unmatched and unrecognized key lists and omits candidate completeness when true; other missing information is undisclosed. The encoding strategy supplies this interpretation guidance.
+Resolution evidence explicitly reports completeness and unmatched/unrecognized key lists. Paths use the same native key/ordinal component objects as arguments. YAML is reserved for static instructional data.
+
+Resolution status distinguishes candidatesFound, noMatch and incompleteSearch. Native argument decoding errors return invalidArguments evidence before actor dispatch; cancellation and execution failures are not converted into argument failures. Answer when evidence is sufficient; do not impose a mandatory tool sequence.

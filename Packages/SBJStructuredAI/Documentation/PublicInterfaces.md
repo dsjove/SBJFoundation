@@ -11,9 +11,9 @@ let assistant = SBJAssistant(
 
 A metatype host provides declaration evidence without a live instance. A live host supplies a current document snapshot and revision; document edits additionally require an isolated, atomic commit contract. See [Document transactions](DocumentTransactions.md) for editing.
 
-Configuration separates model selection, communication mode, tooling strategy, tool scope, knowledge integration, representation, and resource policy. The default is designed for Apple on-device inference with a large structured domain, selecting vocabulary on initial registration by default, not imposing it on other configurations. Concrete defaults are declared in the public initializers in Sources/SBJStructuredAI/Configuration. Change them there for package-wide experiments; do not duplicate them in applications or documentation.
+Configuration separates model selection, tool scope and knowledge integration; resource policy is framework-owned. The default is designed for Apple on-device inference with a large structured domain, selecting vocabulary on initial registration by default, not imposing it on other configurations. Concrete defaults are declared in the public initializers in Sources/SBJStructuredAI/Configuration. Change them there for package-wide experiments; do not duplicate them in applications or documentation.
 
-Resolution scope permits resolve and describe, including live member selection if connected. Read-only scope adds current-value retrieval. Full scope permits supported path changes if authorized. The scope is a ceiling, never a grant of host permission. Specialized, consolidated and hybrid tooling are alternative projections of the same path operations. Guided and autonomous modes use the same semantic boundary.
+Resolution scope permits resolve and describe, including live member selection if connected. Read-only scope adds current-value retrieval. Full scope permits supported path changes if authorized. The scope is a ceiling, never a grant of host permission. The canonical tools are resolve, describe, read, write and transform, gated by effective authority. All native tools use the same typed semantic boundary.
 
 For an explicitly opted-in experiment, a host could construct the configuration with `toolScope: .readOnly`; this does not make an unavailable document readable. The application retains control of domain tone and conversational perspective.
 
@@ -27,3 +27,8 @@ Domain guidance can define perspective; for example, a character-sheet applicati
 Retain the assistant or presentation session at the application lifetime boundary, not on each view refresh. Synchronize after independent document changes. Acquisition and preparation are independent of document access. See [Presentation](Presentation.md) for integration examples and recovery behavior.
 
 Provider session registration carries effective settings explicitly from the assistant configuration. It does not have its own communication or response generation defaults.
+
+Phase 6C removes `SBJAIProvider.toolEvidenceDescription`: evidence accounting is framework-owned and provider-independent. Custom providers continue to receive typed `SBJPathResponse` from the execution callback.
+
+
+Knowledge integration supports `.vocabulary(options:)`, `.vocabularyPreferred(options:)` and `.discovery`. Use DataDefinition inclusion options for aliases, summary, description, structural hierarchy and enum values. The former outline, catalog and complete initial policies are removed.

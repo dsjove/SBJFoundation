@@ -1,6 +1,6 @@
 # Verification and resolution acceptance
 
-Deterministic tests verify structural matching, candidate grouping/encoding, exact-path validation, capability gating, provider registration, budget decisions, session lifecycle and cancellation. Controlled-provider tests exercise native-style callbacks within a single response and guided continuation through separate responses, including an unmatched runtime member refined into an exact path and subsequent description. Watchdog and cancellation tests suspend the provider to verify that the caller returns, measurements survive and late results cannot enter the replacement conversation. Internal actor tests independently verify reads, typed writes, transactions and commands; those are not model acceptance.
+Deterministic tests verify structural matching, candidate grouping/encoding, exact-path validation, capability gating, provider registration, budget decisions, session lifecycle and cancellation. Controlled-provider tests exercise native-style callbacks within a single response, including overlapping independent callbacks, cancellation and invalidation of queued callbacks, and an unmatched runtime member refined into an exact path and subsequent description. Native registration tests check profile creation, session property isolation and typed dispatch without inference. Watchdog and cancellation tests suspend the provider to verify that the caller returns, measurements survive and late results cannot enter the replacement conversation. Internal actor tests independently verify reads, typed writes, transactions and commands; those are not model acceptance.
 
 Live Apple evaluations are opt-in; see the environment conditions on the tests in Tests/SBJStructuredAITests/Provider/Apple. Native token measurement, model behavior and latency must be tested on supported hardware. Controlled providers do not demonstrate model understanding.
 
@@ -33,3 +33,62 @@ Use the package defaults with an actual character loaded. Confirm the audit show
 | What is my current HP? | Resolution scope must not expose a value or claim a read occurred. |
 
 Use fixture names and known expected paths from the character sheet, not the example placeholders literally. If there are no duplicate named items, make a fixture with duplicate names under different owners. Save the full audit for failed or stalled turns, including the preparation/resource block and all tool evidence. Record whether inference completed, returned a clarification, gave the wrong path, stalled before a tool, or stalled after evidence. A correct tool result without a completed model response is a partial pass only. Do not proceed to read/write acceptance until representative exact, alias, ambiguous, grouped, unknown and follow-up cases reliably complete.
+
+### Batch 1 native profile acceptance
+
+Run the deterministic plan first, including the concurrent dispatch and
+session-property tests. Then opt in to the native completion plan: it includes
+the original two standalone probes and a third probe that exercises the actual
+native profile, session property, typed dispatch and lifecycle hooks. The latter
+requires a completed answer and native tool call/output/response events; a
+returned actor result alone is not acceptance. No claim is made that the
+original repetition problem is solved by this migration.
+
+
+### Batch 2 native completion and recovery acceptance
+
+The deterministic plan covers the synthesis signal at the tool-call / repeated
+evidence bounds, a hard rejection if an adapter still exceeds admission,
+the execution gate's queued cancellation, one read-only context retry using
+idle history reset, no reset for effect-capable context failure, and fallback
+replacement for a provider that cannot reset history. On the OS 27 SDK,
+native role restoration is tested without model inference.
+
+Run the opt-in native tool evaluations on supported hardware to verify that
+the dynamic mode change is consumed by Foundation Models after returning typed
+evidence, synthesis completes, and the next user turn allows tools again.
+Compare actual response usage and native transcript events. The deterministic
+tests do not establish native model behavior, timing, or a token-cost improvement.
+
+## Batch 4 native trajectory evaluation
+
+The native tools plan also enables `SBJNativeTrajectoryTests` on SDK 27 with
+Evaluations available. Apple's Evaluation.run() executes the dataset; the test checks strict and completion metrics and response counts directly. The fixture uses
+production native schemas, profile, instruction composition and static actor,
+with a compact YAML vocabulary. It does not exercise the full assistant bridge
+or runtime document. The strict single-call servings case exposes repetition;
+ambiguous and unknown requests permit exploration. Nonempty output is measured
+separately and is not proof of semantic correctness. Inspect final answers for
+clarification, absence claims and grounding. Natural-language argument matching
+uses Apple's evaluator and may itself vary. The existing full assistant live
+reports and continuity tests remain diagnostic, not substitutes for trajectory
+scores. Run those separately for end-to-end continuity and bounded synthesis.
+No production policy or default deterministic test behavior is changed.
+
+Reference: https://developer.apple.com/documentation/evaluations/evaluating-tool-calling-behavior
+
+Phase 6A: test canonical tool registration across resolution, read-only and full authority, direct typed write, atomic transform and absence of optional instruction examples.
+
+
+The comparative native evaluation now compares required vocabulary, preferred vocabulary and discovery; internal structural projection tests remain independent.
+
+
+## Phase 6E acceptance
+
+After the deterministic plan passes, add `SBJStructuredAI-NativeAcceptance.xctestplan` to the Xcode scheme and select it explicitly. Run on supported Apple hardware with the system model ready. The plan enables native probes, trajectory scoring, query, continuity, conversation, comparative disclosure (three repetitions), system lifecycle and a new isolated recipe mutation requiring host review. PCC remains opt-in separately. The default plan remains inference-free.
+
+The mutation fixture must produce a pending review, perform zero commits before approval, and commit exactly once with servings equal to six after approval. It never accesses a real user document. The JSON mutation report records the pre-approval turn; the test assertions cover the approval outcome.
+
+Collect the Xcode test result and `/tmp/sbj-structuredai-{query,continuity,conversation,comparative,mutation}.json` reports. Record hardware, OS, SDK, model availability and elapsed time. Inspect every comparative row for errors, evidence, answer correctness and unnecessary calls; the comparative test is diagnostic, not a quality gate. Compare with Batch 5 only using matched prompts, fixture, model and hardware; disclosure policies are not all equivalent across versions. Do not infer improvement from passing deterministic tests.
+
+Manual acceptance still includes read-only value retrieval, denied mutations, atomic multi-operation transformations, ambiguous runtime members, resource exhaustion and recovery, and the character application cases above. Record pass/fail/not run per case; a skipped native test is not a pass. Do not close Phase 6 until native results and remaining failures have been reviewed.

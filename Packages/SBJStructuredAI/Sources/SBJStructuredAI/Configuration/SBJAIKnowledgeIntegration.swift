@@ -11,12 +11,7 @@ public struct SBJAIKnowledgeIntegration: Sendable, Equatable {
 		case vocabulary(options: SBJDataDefinitionOptions = .init())
 		/// Learn declared meaning and relationships on demand.
 		case discovery
-		/// Explicit bounded declaration hierarchy.
-		case outline(depth: Int, nomenclature: SBJAINomenclatureDisclosure = .essential)
-		/// Explicit complete topology with abbreviated metadata.
-		case catalog(nomenclature: SBJAINomenclatureDisclosure = .essential)
-		/// Explicit complete static declaration disclosure.
-		case complete(nomenclature: SBJAINomenclatureDisclosure = .complete)
+
 	}
 
 	public let initialDisclosure: InitialDisclosure
@@ -36,9 +31,6 @@ extension SBJAIKnowledgeIntegration {
 		case .vocabularyPreferred: .automatic
 		case .vocabulary: .dataDefinition
 		case .discovery: .discovery
-		case .outline(let depth, _): .outline(depth: depth)
-		case .catalog: .catalog
-		case .complete: .complete
 		}
 	}
 
@@ -49,10 +41,4 @@ extension SBJAIKnowledgeIntegration {
 		}
 	}
 
-	var nomenclature: SBJAINomenclatureDisclosure {
-		switch initialDisclosure {
-		case .outline(_, let policy), .catalog(let policy), .complete(let policy): policy
-		default: .essential
-		}
-	}
 }

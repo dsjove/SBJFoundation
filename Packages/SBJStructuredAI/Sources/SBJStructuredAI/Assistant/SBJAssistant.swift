@@ -15,6 +15,9 @@ public final class SBJAssistant<Root> {
 	@ObservationIgnored private var responseTask: Task<Void, Never>?
 	@ObservationIgnored private var turnWatchdog: Task<Void, Never>?
 	@ObservationIgnored private var turnCompletion: SBJTurnCompletion?
+	// Only the deterministic execution gate is retained here, so a watchdog
+	// can release queued callbacks even if the native request never unwinds.
+	@ObservationIgnored private var activeBridgeTurn: SBJBridgeTurn<Root>?
 	@ObservationIgnored private var activeAudits: [SBJPreparationAudit] = []
 	@ObservationIgnored private var preparationWaiters = 0
 	@ObservationIgnored private var subscribers: [UUID: AsyncStream<SBJAssistantEvent>.Continuation] = [:]
@@ -200,10 +203,8 @@ public final class SBJAssistant<Root> {
 		audit.flush("Capacity")
 		audit.record(.lifecycle, "Measuring user prompt tokens.")
 		let currentPrompt = context.isEmpty ? expression : input.auditDescription
-		// TODO(Resource accounting): Normalize invalid negative prompt counts to
-		// unknown, consistent with optionalTokenCount, without swallowing provider
-		// failures or cancellation that must propagate during preparation.
-		let promptTokens = try await audit.measure("userPromptTokens") { try await model.tokenCount(for: currentPrompt) }
+		// Provider measurements remain unknown when unsupported or invalid.
+		let promptTokens = try await audit.measure("userPromptTokens") { try await model.tokenCount(for: currentPrompt).flatMap { $0 >= 0 ? $0 : nil } }
 		try checkCurrent(id)
 		audit.flush("Model resources")
 		let policy = SBJCommunicationResourcePolicy(
@@ -217,8 +218,8 @@ public final class SBJAssistant<Root> {
 			let capabilities: SBJAIInstructions.Capabilities = []
 			let instructions = SBJAIInstructions(context: .init(capabilities: capabilities,
 				domainInstructions: configuration.domainInstructions, enablesNaturalConversation: configuration.enablesNaturalConversation, verbosity: configuration.verbosity,
-				knowledgeGuidance: nil, encodingGuidance: nil, strategyGuidance: nil, examples: nil, dataDefinition: nil))
-			let identity = SBJSessionIdentity(configuration: .init(instructions: instructions.text, tools: [], communication: configuration.communication, streamsResponses: configuration.streamsResponses, maximumResponseTokens: configuration.resourceLimits.maximumResponseTokens, maximumGuidedCorrectionAttempts: configuration.resourceLimits.maximumGuidedCorrectionAttempts),
+				knowledgeGuidance: nil, encodingGuidance: nil, strategyGuidance: nil, dataDefinition: nil))
+			let identity = SBJSessionIdentity(configuration: .init(instructions: instructions.text, tools: [], streamsResponses: configuration.streamsResponses, maximumResponseTokens: configuration.resourceLimits.maximumResponseTokens),
 				capabilities: capabilities, catalogNamespace: nil, initialContextIdentity: nil)
 			let registrationAuditID = audit.recordRegistration(identity.configuration, instructions: instructions, initialContext: nil)
 			audit.flush("Registration size")
@@ -232,19 +233,19 @@ public final class SBJAssistant<Root> {
 				throw SBJAIError.contextLimit
 			}
 			let occupied = try await measuredOccupancy(for: identity, turn: id)
-			if policy.shouldReplace(occupied: occupied, exchanges: session.completedExchanges) {
+			if !session.needsHistoryRestoration && policy.shouldReplace(occupied: occupied, exchanges: session.completedExchanges) {
 				session.invalidate()
 				record(.lifecycle, "Replaced text session before context exhaustion.", turn: id)
 			}
 			for attempt in 0..<2 {
 				try checkCurrent(id)
 				progress = .preparingContext
-				let reused = !session.requiresReplacement(for: identity)
-				let restored = reused ? [] : try await projectHistory(history, budget: policy.historyBudget(overhead: overhead), maximumTurns: attempt == 0 ? policy.limits.maximumHistoryTurns : 0, turn: id).messages
+				let reused = !session.requiresHistoryRestoration(for: identity)
+				let restored = reused ? [] : try projectHistory(history, maximumTurns: attempt == 0 ? policy.limits.maximumHistoryTurns : 0, turn: id)
 				let includesHistory = restored.contains { if case .historicalTurn = $0 { return true }; return false }
 				var inferenceStarted = false
 				do {
-					return try await exchangeLoop(input: input, identity: identity, registrationAuditID: registrationAuditID, history: restored, turn: id, bridgeTurn: nil,
+					return try await respondUsingSession(input: input, identity: identity, registrationAuditID: registrationAuditID, history: restored, turn: id, bridgeTurn: nil,
 												  inferenceStarted: { inferenceStarted = true })
 				} catch SBJAIError.contextLimit {
 					try checkCurrent(id)
@@ -252,8 +253,8 @@ public final class SBJAssistant<Root> {
 						record(.lifecycle, "Text-only context limit; no retry with identical fresh context.", turn: id)
 						throw SBJAIError.contextLimit
 					}
-					session.invalidate()
-					record(.lifecycle, "Text-only context limit; replacing session once with minimal history.", turn: id)
+					if !session.needsHistoryRestoration { session.invalidate() }
+					record(.lifecycle, "Text-only context limit; retrying once with minimal history.", turn: id)
 				}
 			}
 			throw SBJAIError.contextLimit
@@ -287,36 +288,33 @@ public final class SBJAssistant<Root> {
 			var includesHistory = false
 			var inferenceStarted = false
 			do {
-				record(.disclosurePolicy, "Requested schema: \(configuration.knowledgeIntegration.schema); effective: \(plan.schema); requested nomenclature: \(configuration.knowledgeIntegration.nomenclature); effective: \(plan.nomenclature)", turn: id)
+				record(.disclosurePolicy, "Requested schema: \(configuration.knowledgeIntegration.schema); effective: \(plan.schema)", turn: id)
 				audit.metric("registrationAndInitialSchemaTokens", plan.overheadTokens)
-				var occupied = try await measuredOccupancy(for: plan.identity, turn: id)
+				let occupied = try await measuredOccupancy(for: plan.identity, turn: id)
 				audit.metric("transcriptTokensBeforeTurn", occupied)
-				if policy.shouldReplace(occupied: occupied, exchanges: session.completedExchanges) {
+				if !session.needsHistoryRestoration && policy.shouldReplace(occupied: occupied, exchanges: session.completedExchanges) {
 					session.invalidate()
-					occupied = nil
 					record(.lifecycle, "Replaced session before context exhaustion (measured or bounded unmeasured exchanges).", turn: id)
 				}
-				let restored: HistoryProjection
-				reused = !session.requiresReplacement(for: plan.identity)
+				let restored: [SBJAIModelInput.Message]
+				reused = !session.requiresHistoryRestoration(for: plan.identity)
 				if !reused {
-					audit.record(.lifecycle, "Projecting completed history for replacement session.")
+					audit.record(.lifecycle, "Selecting completed history for session restoration.")
 					do {
-						restored = try await projectHistory(history, budget: policy.historyBudget(overhead: plan.overheadTokens), maximumTurns: dropRestoredHistory ? 0 : policy.limits.maximumHistoryTurns, turn: id)
+						restored = try projectHistory(history, maximumTurns: dropRestoredHistory ? 0 : policy.limits.maximumHistoryTurns, turn: id)
 					} catch {
 						audit.record(.lifecycle, "History projection failed: \(String(reflecting: error))")
 						throw error
 					}
-				} else { restored = .init(messages: [], tokens: 0) }
-				includesHistory = restored.messages.contains { if case .historicalTurn = $0 { return true }; return false }
+				} else { restored = [] }
+				includesHistory = restored.contains { if case .historicalTurn = $0 { return true }; return false }
 				try checkCurrent(id)
-				audit.metric("restoredHistoryTokens", restored.tokens)
-				let evidenceTokens = policy.evidenceTokens(overhead: plan.overheadTokens, occupied: occupied).flatMap { remaining in
-					restored.tokens.map { max(0, remaining - $0) }
-				}
-				audit.metric("availableStructuralEvidenceTokens", evidenceTokens)
-				audit.flush("Turn context and evidence budget")
-				let exchange = SBJBridgeTurn(bridge: connected, model: model, capabilities: capabilities, policy: policy,
-					evidenceTokens: evidenceTokens, journal: { [weak self] kind, payload, exchange in
+				audit.flush("Turn context")
+				let exchange = SBJBridgeTurn(bridge: connected, capabilities: capabilities, policy: policy,
+					requestSynthesis: { [weak self] in
+						guard let self, self.operation == id else { return }
+						self.session.restrictToolsToSynthesis()
+					}, journal: { [weak self] kind, payload, exchange in
 						guard let self, self.operation == id else { return }
 						self.record(kind, payload, turn: id, exchange: exchange)
 					}, isCurrent: { [weak self] in self?.operation == id }, reportProgress: { [weak self] phase in
@@ -335,9 +333,12 @@ public final class SBJAssistant<Root> {
 						}
 						self.diagnostics.record(code, turnID: id)
 					})
-				defer { exchange.finish() }
-				let staticContext: [SBJAIModelInput.Message] = plan.initialContext.isEmpty ? [] : [.context(plan.initialContext)]
-				return try await exchangeLoop(input: input, identity: plan.identity, registrationAuditID: plan.registrationAuditID, history: staticContext + restored.messages, turn: id, bridgeTurn: exchange,
+				activeBridgeTurn = exchange
+				defer {
+					exchange.finish()
+					if activeBridgeTurn === exchange { activeBridgeTurn = nil }
+				}
+				return try await respondUsingSession(input: input, identity: plan.identity, registrationAuditID: plan.registrationAuditID, history: restored, turn: id, bridgeTurn: exchange,
 											  inferenceStarted: { inferenceStarted = true })
 			} catch SBJAIError.contextLimit {
 				audit.flush("Incomplete turn context preparation")
@@ -351,9 +352,9 @@ public final class SBJAssistant<Root> {
 				// Reused sessions can discard their transcript and restore bounded
 				// completed turns. A fresh session can only progress by reducing
 				// its actual restored history or automatic static disclosure.
-				dropRestoredHistory = inferenceStarted && !reused && includesHistory
-				session.invalidate()
-				record(.lifecycle, "Context limit reached; retrying once with a fresh session and bounded completed history. reusedTranscript=\(reused), reduceRestoredHistory=\(dropRestoredHistory), reduceAutomaticDisclosure=\(smallerDisclosure)", turn: id)
+				dropRestoredHistory = session.needsHistoryRestoration || (inferenceStarted && !reused && includesHistory)
+				if !session.needsHistoryRestoration { session.invalidate() }
+				record(.lifecycle, "Context limit reached; retrying once with reduced context. reusedTranscript=\(reused), reduceRestoredHistory=\(dropRestoredHistory), reduceAutomaticDisclosure=\(smallerDisclosure)", turn: id)
 			}
 		}
 		throw SBJAIError.contextLimit
@@ -371,65 +372,40 @@ public final class SBJAssistant<Root> {
 		}
 	}
 
-	private struct HistoryProjection {
-		let messages: [SBJAIModelInput.Message]
-		let tokens: Int?
-	}
-
+	/// Select a bounded contiguous suffix of completed application turns for
+	/// restoration only. Native transcript entries retain role boundaries.
+	/// Do not estimate native occupancy from a fabricated flat prompt.
 	private func projectHistory(
 		_ history: [SBJAIModelInput.Message],
-		budget: Int?,
 		maximumTurns: Int,
 		turn id: UUID
-	) async throws -> HistoryProjection {
-		var selected: [(message: SBJAIModelInput.Message, bytes: Int, tokens: Int?)] = []
+	) throws -> [SBJAIModelInput.Message] {
+		try checkCurrent(id)
+		var selected: [(message: SBJAIModelInput.Message, bytes: Int)] = []
 		var bytes = 0
-		var measured = 0
-		var knowsTokens = budget != nil
-		// TODO(History restoration): Clarify disabled history (zero byte or turn
-		// budget). The mandatory omission notice below can itself exceed the byte
-		// budget and fail preparation even when no completed turns are selected.
 		let maximumBytes = configuration.resourceLimits.maximumHistoryBytes
 		for message in history.reversed() {
 			guard case .historicalTurn(let user, let answer) = message else { continue }
-			let text = "Prior user: \(user.debugDescription)\nPrior assistant: \(answer.debugDescription)"
-			let length = text.utf8.count
+			let length = user.utf8.count + answer.utf8.count
 			guard selected.count < maximumTurns, length <= maximumBytes - bytes else { break }
-			let count = knowsTokens ? try await model.optionalTokenCount(for: text) : nil
-			if let budget, knowsTokens, let count {
-				guard count <= budget - measured else { break }
-				measured += count
-			} else { knowsTokens = false }
-			try checkCurrent(id)
-			selected.append((message, length, count))
+			selected.append((message, length))
 			bytes += length
 		}
-		if selected.count == history.count {
-			return .init(messages: selected.reversed().map { $0.message }, tokens: knowsTokens ? measured : nil)
-		}
-		// The disclosure notice is part of the budget, not free overhead. Keep
-		// the newest complete turns and remove the oldest until the notice fits.
+		if selected.count == history.count { return selected.reversed().map { $0.message } }
+		// Preserve the omission notice and whole-turn transport bounds.
 		while true {
 			let notice = "Earlier conversation omitted (\(history.count - selected.count) completed turns). Ask the User if missing context matters; obtain current structural evidence when available."
-			let length = notice.utf8.count
-			let count = knowsTokens ? try await model.optionalTokenCount(for: notice) : nil
-			try checkCurrent(id)
-			let tokenFits: Bool
-			if knowsTokens, let count, let budget { tokenFits = count <= budget - measured }
-			else { tokenFits = true }
-			if length <= maximumBytes - bytes && tokenFits {
+			if notice.utf8.count <= maximumBytes - bytes {
 				record(.lifecycle, notice, turn: id)
-				return .init(messages: [.context(notice)] + selected.reversed().map { $0.message },
-							 tokens: knowsTokens ? count.map { measured + $0 } : nil)
+				return [.context(notice)] + selected.reversed().map { $0.message }
 			}
 			guard let removed = selected.popLast() else { throw SBJAIError.contextLimit }
 			bytes -= removed.bytes
-			measured -= removed.tokens ?? 0
 		}
 	}
 
-	private func exchangeLoop(
-		input first: SBJAIModelInput,
+	private func respondUsingSession(
+		input: SBJAIModelInput,
 		identity: SBJSessionIdentity,
 		registrationAuditID: UUID?,
 		history: [SBJAIModelInput.Message],
@@ -437,85 +413,67 @@ public final class SBJAssistant<Root> {
 		bridgeTurn: SBJBridgeTurn<Root>?,
 		inferenceStarted: @MainActor () -> Void
 	) async throws -> SBJAIModelOutput {
-		var input = first
-		var restored = history
-		while true {
-			try checkCurrent(id)
-			try bridgeTurn?.checkActive()
-			let exchange = UUID()
-			provisionalText = nil
-			let exchangeAudit = SBJPreparationAudit(sink: { [weak self] kind, payload, contents in
-				guard let self, self.operation == id else { return nil }
-				return self.recordContent(kind, payload, contents: contents, turn: id, exchange: exchange)
-			})
-			activeAudits.append(exchangeAudit)
-			defer { exchangeAudit.flush("Inference resources"); activeAudits.removeAll { $0 === exchangeAudit } }
-			let output = try await session.respond(to: input, identity: identity, history: restored, observe: { [weak self] delivered, replacement in
-				guard let self, self.operation == id else { return }
-				inferenceStarted()
-				if replacement {
-					if let registrationAuditID {
-						self.record(.sessionConfiguration, "Provider session uses prepared registration: audit event \(registrationAuditID.uuidString)", turn: id, exchange: exchange)
-					} else {
-						// A cancelled preparation must not claim that an absent audit record exists.
-						self.recordContent(.sessionConfiguration, identity.configuration.auditRegistrationDescription,
-							contents: [.init(name: "Instructions", text: identity.configuration.instructions)] + identity.configuration.tools.flatMap(\.auditContents), turn: id, exchange: exchange)
-					}
+		try checkCurrent(id)
+		try bridgeTurn?.checkActive()
+		let exchange = UUID()
+		provisionalText = nil
+		let exchangeAudit = SBJPreparationAudit(sink: { [weak self] kind, payload, contents in
+			guard let self, self.operation == id else { return nil }
+			return self.recordContent(kind, payload, contents: contents, turn: id, exchange: exchange)
+		})
+		activeAudits.append(exchangeAudit)
+		defer { exchangeAudit.flush("Inference resources"); activeAudits.removeAll { $0 === exchangeAudit } }
+		let output = try await session.respond(to: input, identity: identity, history: history, observe: { [weak self] delivered, restoresHistory in
+			guard let self, self.operation == id else { return }
+			inferenceStarted()
+			if restoresHistory {
+				if let registrationAuditID {
+					self.record(.sessionConfiguration, "Provider session uses prepared registration: audit event \(registrationAuditID.uuidString)", turn: id, exchange: exchange)
+				} else {
+					// A cancelled preparation must not claim that an absent audit record exists.
+					self.recordContent(.sessionConfiguration, identity.configuration.auditRegistrationDescription,
+						contents: [.init(name: "Instructions", text: identity.configuration.instructions)] + identity.configuration.tools.flatMap(\.auditContents), turn: id, exchange: exchange)
 				}
-				self.recordContent(.modelInput, "", contents: delivered.auditContents, turn: id, exchange: exchange)
-			}, observeProvider: { [weak self] observation in
-				guard let self, self.operation == id else { return }
-				switch observation {
-				case .progress(let phase): self.progress = phase
-				case .lifecycle(let payload):
-					exchangeAudit.flush("Inference resources")
-					self.record(.lifecycle, payload, turn: id, exchange: exchange)
-				case .submittedPayload(let payload):
-					self.recordContent(.providerInput, "", contents: [.init(name: "", text: payload)], turn: id, exchange: exchange)
-				case .submittedPrompt(let parts, let guidedSchemaIncluded):
-					let summary = guidedSchemaIncluded.map { included in
-						included ? "Native guided schema included in prompt." : "Native guided schema reused for decoding."
-					} ?? "Native text prompt."
-					let contents = parts.enumerated().map { offset, text in
-						SBJAuditContent(name: parts.count == 1 ? "Prompt" : "Prompt fragment \(offset + 1)", text: text)
-					}
-					self.recordContent(.providerInput, summary, contents: contents, turn: id, exchange: exchange)
-				case .receivedPayload(let payload):
-					self.recordContent(.providerOutput, "", contents: [.init(name: "", text: payload)], turn: id, exchange: exchange)
-				case .provisionalText(let text):
-					let next = text.isEmpty ? nil : text
-					if next != nil { self.progress = .responding }
-					guard self.provisionalText != next else { return }
-					self.provisionalText = next
-					self.recordContent(.providerProvisionalOutput, "", contents: [.init(name: "", text: text)], turn: id, exchange: exchange)
-				case .resourceMeasurement(let name, let value): exchangeAudit.metric(name, value)
-				}
-			}, observeLifecycle: { [weak self] payload in
-				guard let self, self.operation == id else { return }
-				self.record(.lifecycle, payload, turn: id, exchange: exchange)
-			}, executeTool: { call in
-				guard let bridgeTurn else { throw SBJAIError.unsupportedModelInput }
-				return try await bridgeTurn.execute(call)
-			})
-			try checkCurrent(id)
-			try bridgeTurn?.checkActive()
-			provisionalText = nil
-			exchangeAudit.flush("Inference resources")
-			recordContent(.modelOutput, "", contents: [.init(name: "", text: output.auditDescription)], turn: id, exchange: exchange)
-			switch output {
-			case .text: return output
-			case .toolCalls(let calls):
-				guard let bridgeTurn, !calls.isEmpty,
-					  identity.configuration.communication != .guided || calls.count == 1 else { throw SBJAIError.unexpectedModelOutput }
-				var results: [SBJAIModelInput.Message] = []
-				for call in calls {
-					let content = try await bridgeTurn.execute(call)
-					results.append(.toolResult(id: call.id, content: content))
-				}
-				input = .init(messages: results)
-				restored = []
 			}
-		}
+			self.recordContent(.modelInput, "", contents: delivered.auditContents, turn: id, exchange: exchange)
+		}, observeProvider: { [weak self] observation in
+			guard let self, self.operation == id else { return }
+			switch observation {
+			case .progress(let phase): self.progress = phase
+			case .lifecycle(let payload):
+				exchangeAudit.flush("Inference resources")
+				self.record(.lifecycle, payload, turn: id, exchange: exchange)
+			case .submittedPayload(let payload):
+				self.recordContent(.providerInput, "", contents: [.init(name: "", text: payload)], turn: id, exchange: exchange)
+			case .submittedPrompt(let parts):
+			let summary = "Native text prompt."
+			let contents = parts.enumerated().map { offset, text in
+					SBJAuditContent(name: parts.count == 1 ? "Prompt" : "Prompt fragment \(offset + 1)", text: text)
+				}
+				self.recordContent(.providerInput, summary, contents: contents, turn: id, exchange: exchange)
+			case .receivedPayload(let payload):
+				self.recordContent(.providerOutput, "", contents: [.init(name: "", text: payload)], turn: id, exchange: exchange)
+			case .provisionalText(let text):
+				let next = text.isEmpty ? nil : text
+				if next != nil { self.progress = .responding }
+				guard self.provisionalText != next else { return }
+				self.provisionalText = next
+				self.recordContent(.providerProvisionalOutput, "", contents: [.init(name: "", text: text)], turn: id, exchange: exchange)
+			case .resourceMeasurement(let name, let value): exchangeAudit.metric(name, value)
+			}
+		}, observeLifecycle: { [weak self] payload in
+			guard let self, self.operation == id else { return }
+			self.record(.lifecycle, payload, turn: id, exchange: exchange)
+		}, executeTool: { call in
+			guard let bridgeTurn else { throw SBJAIError.unsupportedModelInput }
+			return try await bridgeTurn.execute(call)
+		})
+		try checkCurrent(id)
+		try bridgeTurn?.checkActive()
+		provisionalText = nil
+		exchangeAudit.flush("Inference resources")
+		recordContent(.modelOutput, "", contents: [.init(name: "", text: output.auditDescription)], turn: id, exchange: exchange)
+		return output
 	}
 
 	public func review(_ id: UUID, decision: SBJAIReviewDecision) async throws {
@@ -574,6 +532,8 @@ public final class SBJAssistant<Root> {
 		turnWatchdog = nil
 		responseTask?.cancel()
 		responseTask = nil
+		activeBridgeTurn?.finish()
+		activeBridgeTurn = nil
 		operation = nil
 		session.invalidate()
 		model.cancelPreparation()

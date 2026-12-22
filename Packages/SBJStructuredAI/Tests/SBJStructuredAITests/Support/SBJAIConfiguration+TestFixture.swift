@@ -8,20 +8,16 @@ extension SBJAIResourceLimits {
 	static func testFixture(
 		maximumUnmeasuredInitialContextBytes: Int = 2_048,
 		automaticStructuralReserveTokens: Int = 2_048,
-		historyEvidenceReserveTokens: Int = 512,
 		maximumToolCalls: Int = 16,
 		maximumArgumentBytes: Int = 16_384,
 		maximumUnmeasuredExchanges: Int = 12,
 		maximumResponseTokens: Int = 768,
-		turnTimeoutSeconds: Int = 120,
-		maximumGuidedCorrectionAttempts: Int = 2
+		turnTimeoutSeconds: Int = 120
 	) -> Self {
 		.init(
 			maximumStaticEncodingBytes: 131_072,
 			maximumUnmeasuredInitialContextBytes: maximumUnmeasuredInitialContextBytes,
 			automaticStructuralReserveTokens: automaticStructuralReserveTokens,
-			historyEvidenceReserveTokens: historyEvidenceReserveTokens,
-			maximumSupplementaryNomenclatureTokens: 128,
 			maximumEvidenceBytes: 12_288,
 			maximumTurnEvidenceBytes: 32_768,
 			maximumToolCalls: maximumToolCalls,
@@ -32,8 +28,7 @@ extension SBJAIResourceLimits {
 			maximumHistoryTurns: 8,
 			maximumRepeatedExchanges: 2,
 			turnTimeoutSeconds: turnTimeoutSeconds,
-			maximumResponseTokens: maximumResponseTokens,
-			maximumGuidedCorrectionAttempts: maximumGuidedCorrectionAttempts
+			maximumResponseTokens: maximumResponseTokens
 		)
 	}
 }
@@ -54,14 +49,11 @@ extension SBJAIConfiguration {
 	static func testFixture(
 		model: SBJLanguageModel = .none,
 		isEnabled: Bool = true,
-		communication: SBJAICommunication = .autonomous,
 		streamsResponses: Bool = false,
 		knowledgeIntegration: SBJAIKnowledgeIntegration = .init(initialDisclosure: .vocabulary(options: .testVocabulary(aliases: true))),
 		domainInstructions: String = "",
 		enablesNaturalConversation: Bool = true,
 		verbosity: SBJAIVerbosity = .concise,
-		includesInstructionExamples: Bool = false,
-		toolingStrategy: SBJAIToolingStrategy = .consolidated,
 		toolScope: SBJAIToolScope = .resolution,
 		automaticVocabularyReserveTokens: Int = 384,
 		responseReserveTokens: Int = 128,
@@ -70,15 +62,11 @@ extension SBJAIConfiguration {
 		.init(
 			model: model,
 			isEnabled: isEnabled,
-			communication: communication,
 			streamsResponses: streamsResponses,
 			knowledgeIntegration: knowledgeIntegration,
-			encoding: .yaml(anchors: false),
 			domainInstructions: domainInstructions,
 			enablesNaturalConversation: enablesNaturalConversation,
 			verbosity: verbosity,
-			includesInstructionExamples: includesInstructionExamples,
-			toolingStrategy: toolingStrategy,
 			toolScope: toolScope,
 			automaticVocabularyReserveTokens: automaticVocabularyReserveTokens,
 			responseReserveTokens: responseReserveTokens,

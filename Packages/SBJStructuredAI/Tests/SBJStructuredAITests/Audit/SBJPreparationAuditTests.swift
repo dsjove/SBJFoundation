@@ -80,8 +80,8 @@ struct SBJPreparationAuditTests {
 			return id
 		})
 		let instructions = SBJAIInstructions(context: .init(capabilities: [], domainInstructions: "", enablesNaturalConversation: true, verbosity: .concise,
-			knowledgeGuidance: nil, encodingGuidance: nil, strategyGuidance: nil, examples: nil, dataDefinition: nil))
-		let registration = SBJAIProviderSessionConfiguration(instructions: instructions.text, tools: [], communication: .autonomous, streamsResponses: true, maximumResponseTokens: 768, maximumGuidedCorrectionAttempts: 2)
+			knowledgeGuidance: nil, encodingGuidance: nil, strategyGuidance: nil, dataDefinition: nil))
+		let registration = SBJAIProviderSessionConfiguration(instructions: instructions.text, tools: [], streamsResponses: true, maximumResponseTokens: 768)
 		_ = audit.recordRegistration(registration, instructions: instructions, initialContext: nil)
 		let count = try await audit.measureRegistration(registration, model: model)
 		audit.flush("Native registration")

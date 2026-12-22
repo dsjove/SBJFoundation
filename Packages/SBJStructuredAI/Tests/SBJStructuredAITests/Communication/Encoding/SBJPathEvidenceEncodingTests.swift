@@ -4,24 +4,22 @@ import Testing
 
 @Suite("Ordered-path evidence transport")
 struct SBJPathEvidenceEncodingTests {
-	@Test func groupedResponseUsesExistingYAMLTransportAndBounds() throws {
+	@Test func groupedResponsePreservesTypedAlternatives() throws {
 		let candidate = try SBJResolutionCandidate(path: [.key("Items"), .alternatives(["0", "*", "null", "a/b~c"]), .key("Name")], weight: 1, unmatchedKeys: [], resolved: true, complete: true)
 		let response = SBJPathResponse.resolve(.init(candidates: [candidate], unrecognizedKeys: [], searchComplete: true))
-		let encoder = try SBJStructuralEncoder(encoding: .yaml(anchors: false), context: .init(nomenclature: .essential, maximumUTF8Bytes: 10_000))
-		let evidence = try encoder.encode(response)
-		#expect(evidence.text.contains(#"["Items", ["0", "*", "null", "a/b~c"], "Name"]"#))
-		#expect(!evidence.text.contains("declarationID"))
-		#expect(!evidence.text.contains("referenceID"))
-		let exact = try SBJStructuralEncoder(encoding: .yaml(anchors: false), context: .init(nomenclature: .essential, maximumUTF8Bytes: evidence.utf8Bytes))
-		#expect(try exact.encode(response).text == evidence.text)
-		let small = try SBJStructuralEncoder(encoding: .yaml(anchors: false), context: .init(nomenclature: .essential, maximumUTF8Bytes: evidence.utf8Bytes - 1))
-		#expect(throws: SBJEncodingError.resourceLimit) { try small.encode(response) }
+		guard case .object(let fields) = response.encodingNode, case .array(let candidates)? = fields["candidates"],
+			  case .object(let first)? = candidates.first else { throw SBJAIError.unexpectedModelOutput }
+		#expect(first["path"] == .array([.object(["key": .string("Items")]), .object(["alternatives": .array(["0", "*", "null", "a/b~c"].map { .string($0) })]), .object(["key": .string("Name")])]))
+		#expect(first["addressKind"] == .string("groupedAddresses"))
+		#expect(first["matchKind"] == .string("allKeysMatched"))
+		#expect(first["complete"] == .boolean(true))
+		#expect(first["unmatchedKeys"] == .array([]))
+
 	}
 	@Test func unavailableRuntimeBranchHasTypedFailureEvidence() throws {
 		let path = SBJResolvedKeyPath(keys: ["Optional", "Name"])
 		let response = SBJPathResponse.failure(.init(path: path, reason: .runtimeState(.unset)))
-		let encoder = try SBJStructuralEncoder(encoding: .yaml(anchors: false), context: .init(nomenclature: .essential, maximumUTF8Bytes: 10_000))
-		let evidence = try encoder.encode(response).text
+		let evidence = response.encodingNode.flow
 		#expect(evidence.contains("runtimeState"))
 		#expect(evidence.contains("unset"))
 		#expect(!evidence.contains("declarationID"))

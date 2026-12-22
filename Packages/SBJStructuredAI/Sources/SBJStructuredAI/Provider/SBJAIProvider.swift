@@ -1,12 +1,11 @@
 import Foundation
 
-/// Provider-neutral inference boundary. Native adapters translate the wire contract;
+/// Provider-neutral inference boundary. Native adapters convert typed arguments and evidence;
 /// they do not resolve structural addresses or execute domain operations.
 @MainActor
 public protocol SBJAIProvider {
 	var availability: SBJAIAvailability { get }
-	/// Explicit opt-in: providers must support session registration and either
-	/// native callbacks or correlated tool-call/result continuation.
+	/// Explicit opt-in: providers must support session registration and typed tool callbacks.
 	var supportsStructuralTools: Bool { get }
 	/// Observe actual preparation payloads and component counts before a session is created.
 	func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration,
@@ -41,34 +40,33 @@ public enum SBJAIRegistrationObservation: Sendable {
 public struct SBJAIProviderSessionConfiguration: Sendable, Equatable {
 	public let instructions: String
 	public let tools: [SBJAIToolDefinition]
-	public let communication: SBJAICommunication
 	public let streamsResponses: Bool
 	public let maximumResponseTokens: Int
-	public let maximumGuidedCorrectionAttempts: Int
 
 	public init(
 		instructions: String,
 		tools: [SBJAIToolDefinition],
-		communication: SBJAICommunication,
 		streamsResponses: Bool,
-		maximumResponseTokens: Int,
-		maximumGuidedCorrectionAttempts: Int
+		maximumResponseTokens: Int
 	) {
 		self.instructions = instructions
 		self.tools = tools
-		self.communication = communication
 		self.streamsResponses = streamsResponses
 		self.maximumResponseTokens = max(1, maximumResponseTokens)
-		self.maximumGuidedCorrectionAttempts = max(0, maximumGuidedCorrectionAttempts)
 	}
 }
 
 /// A session-owned callback is activated only for the current inference.
-public typealias SBJAIExecuteTool = @MainActor @Sendable (SBJAIToolCall) async throws -> String
+public typealias SBJAIExecuteTool = @MainActor @Sendable (SBJAIToolCall) async throws -> SBJPathResponse
 
 @MainActor
 public protocol SBJAIProviderSession {
 	func prewarm() async throws
+	/// Request text synthesis from the current evidence, without another model request.
+	func restrictToolsToSynthesis()
+	/// Reset idle, rolled-back native history for a bounded read-only retry.
+	/// False means a fresh session is required.
+	func resetHistoryAfterContextLimit() -> Bool
 	/// Provider-measured current transcript occupancy, if available.
 	func contextTokens() async throws -> Int?
 	func respond(
@@ -81,9 +79,8 @@ public protocol SBJAIProviderSession {
 public enum SBJAIProviderObservation: Sendable {
 	case lifecycle(String)
 	case submittedPayload(String)
-	/// Native prompt fragments, concatenated verbatim in order. The optional
-	/// schema flag describes native generation configuration, not prompt text.
-	case submittedPrompt(parts: [String], guidedSchemaIncluded: Bool?)
+	/// Native prompt fragments, concatenated verbatim in order. These are prompt text, not registration schema.
+	case submittedPrompt(parts: [String])
 	case receivedPayload(String)
 	/// Complete provisional text snapshot, not a delta or completed response.
 	case provisionalText(String)
@@ -92,25 +89,20 @@ public enum SBJAIProviderObservation: Sendable {
 }
 
 public extension SBJAIProviderSession {
+	func restrictToolsToSynthesis() {}
+	func resetHistoryAfterContextLimit() -> Bool { false }
 	func contextTokens() async throws -> Int? { nil }
 	func prewarm() async throws {}
 }
 
-/// Tool schema is serialized JSON Schema, independent of the structural evidence encoding.
+/// Connected tool identity and purpose. The native adapter owns its GenerationSchema.
 public struct SBJAIToolDefinition: Sendable, Equatable {
-	public let name: String
-	public let description: String
-	public let schema: Data
-
-	public init(
-		name: String,
-		description: String,
-		schema: Data
-	) {
-		self.name = name
-		self.description = description
-		self.schema = schema
-	}
+ public let name: String
+ public let description: String
+ public init(name: String, description: String) {
+  self.name = name
+  self.description = description
+ }
 }
 
 public struct SBJAIModelInput: Sendable {
@@ -119,15 +111,8 @@ public struct SBJAIModelInput: Sendable {
 		case context(String)
 		/// A completed prior turn, explicitly restored into a replacement session.
 		case historicalTurn(user: String, assistant: String)
-		case toolResult(id: String, content: String)
 	}
 	public let messages: [Message]
-	var isToolContinuation: Bool {
-		!messages.isEmpty && messages.allSatisfy {
-			if case .toolResult = $0 { return true }
-			return false
-		}
-	}
 	public init(messages: [Message]) {
 		self.messages = messages
 	}
@@ -135,21 +120,19 @@ public struct SBJAIModelInput: Sendable {
 
 public enum SBJAIModelOutput: Sendable {
 	case text(String)
-	case toolCalls([SBJAIToolCall])
 }
 
+/// Native arguments have already been decoded. The diagnostic payload is not an
+/// executable protocol; it is used only for reporting and resource bounds.
 public struct SBJAIToolCall: Sendable {
-	public let id: String
-	public let name: String
-	public let arguments: Data
-
-	public init(
-		id: String,
-		name: String,
-		arguments: Data
-	) {
-		self.id = id
-		self.name = name
-		self.arguments = arguments
-	}
+ public let id: String
+ public let name: String
+ public let request: SBJPathRequest
+ public let argumentDescription: String
+ public init(id: String, name: String, request: SBJPathRequest, argumentDescription: String? = nil) {
+  self.id = id
+  self.name = name
+  self.request = request
+  self.argumentDescription = argumentDescription ?? String(reflecting: request)
+ }
 }

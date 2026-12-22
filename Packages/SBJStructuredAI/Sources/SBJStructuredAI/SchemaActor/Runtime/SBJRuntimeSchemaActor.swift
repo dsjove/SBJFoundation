@@ -7,6 +7,13 @@ import SBJLocalization
 /// observes a host revision. Neither the metatype-only source nor projection
 /// receives the document. No inference is performed here; mutations are
 /// staged on detached candidates and committed only through host authority.
+/// A native tool may gather data or propose side effects, but its invocation
+/// is not an authorization token and native transcript rollback is not document
+/// rollback. The authoritative actor remains provider-independent even if the
+/// Apple adapter introduces dynamic profiles, native session properties or
+/// typed outputs. Independent evidence requests must each retain their snapshot
+/// and revision semantics; sequential changes require explicit transaction
+/// ordering rather than assumed native callback ordering.
 @MainActor
 final class SBJRuntimeSchemaActor<Root> {
 	/// Only consumer-facing correlation is retained here. The structural

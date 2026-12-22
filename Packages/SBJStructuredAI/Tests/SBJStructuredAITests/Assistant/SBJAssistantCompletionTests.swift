@@ -34,6 +34,26 @@ struct SBJAssistantCompletionTests {
 		#expect(replacement.messages.contains { if case .context(let text) = $0 { return text.contains("omitted") }; return false })
 	}
 
+	@Test func nativeHistoryRecoveryReusesIdleSessionForOneReducedRetry() async throws {
+		let provider = ControlledProvider()
+		provider.supportsHistoryReset = true
+		provider.responseScript = { _, exchange, _ in
+			if exchange == 2 { throw SBJAIError.contextLimit }
+			return .text("Completed")
+		}
+		let assistant = SBJAssistant<Void>(host: .init(), configuration: .testFixture(model: .provider(provider)))
+		try await assistant.send("First")
+		try await assistant.send("Follow up")
+		let session = try #require(provider.sessions.first)
+		#expect(provider.sessions.count == 1)
+		#expect(session.historyResets == 1)
+		#expect(session.prewarms == 1)
+		#expect(session.exchanges == 3)
+		let retry = try #require(session.inputs.last)
+		#expect(!retry.messages.contains { if case .historicalTurn = $0 { return true }; return false })
+		#expect(retry.messages.contains { if case .context(let text) = $0 { return text.contains("omitted") }; return false })
+	}
+
 	@Test func diagnosticsAreOptInAndRatingsSurviveManagerReplacement() async throws {
 		let provider = ControlledProvider()
 		let assistant = SBJAssistant<Void>(host: .init(), configuration: .testFixture(model: .provider(provider)))
@@ -77,7 +97,7 @@ struct SBJAssistantCompletionTests {
 
 	@Test func exportedRatingsCorrelateWithCompletedTurnsAcrossReset() async throws {
 		let provider = ControlledProvider()
-		let assistant = SBJAssistant<Void>(host: .init(), configuration: .testFixture(model: .provider(provider), communication: .autonomous))
+		let assistant = SBJAssistant<Void>(host: .init(), configuration: .testFixture(model: .provider(provider)))
 		let manager = SBJAssistantViewModel(assistant: assistant, options: .testFixture(hasFeedbackDialog: true))
 		try await assistant.send("First private question")
 		let first = try #require(manager.feedbackTarget)
@@ -113,7 +133,7 @@ struct SBJAssistantCompletionTests {
 				$0.payload.hasPrefix("Prepared registration candidate") && registration.payload.contains($0.id.uuidString)
 			})
 			#expect(preparation.turnID != nil)
-			#expect(events[..<index].contains { $0.payload.contains("Requested communication: autonomous") && $0.payload.contains("Instruction examples: false") })
+			#expect(events[..<index].contains { $0.payload.contains("Requested communication: native typed tools") && $0.payload.contains("Tooling: canonical") })
 		}
 		#expect(conversations.count == 2)
 	}

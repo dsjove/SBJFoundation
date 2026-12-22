@@ -29,11 +29,14 @@
       shouldUseLaunchSchemeArgsEnv = "YES">
       <TestPlans>
          <TestPlanReference
-            reference = "container:SBJStructuredAI.xctestplan"
-            default = "YES">
+            reference = "container:SBJStructuredAI-NativeTools.xctestplan">
          </TestPlanReference>
          <TestPlanReference
-            reference = "container:SBJStructuredAI-NativeTools.xctestplan">
+            reference = "container:SBJStructuredAI.xctestplan">
+         </TestPlanReference>
+         <TestPlanReference
+            reference = "container:SBJStructuredAI-NativeAcceptance.xctestplan"
+            default = "YES">
          </TestPlanReference>
       </TestPlans>
    </TestAction>

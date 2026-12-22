@@ -3,11 +3,13 @@ import Foundation
 
 private typealias N = SBJEncodingNode
 
+// Concrete path components use the native argument shapes exactly.
+// Grouped alternatives remain discovery evidence, not executable addresses.
 private extension SBJResolvedKeyPath {
 	var encodingNode: N {
 		.array(components.map { component in
 			switch component {
-			case .key(let key): .string(key)
+			case .key(let key): .object(["key": .string(key)])
 			case .ordinal(let index): .object(["ordinal": .number(String(index))])
 			}
 		})
@@ -17,25 +19,35 @@ private extension SBJResolvedKeyPath {
 private extension SBJResolutionComponent {
 	var encodingNode: N {
 		switch self {
-		case .key(let key): .string(key)
-		case .alternatives(let keys): .list(keys, N.string)
-		case .branches(let branches): .object(branches.mapValues { .array($0.map(\.encodingNode)) })
+		case .key(let key): .object(["key": .string(key)])
+		case .alternatives(let keys): .object(["alternatives": .list(keys, N.string)])
+		case .branches(let branches): .object(["branches": .object(branches.mapValues { .array($0.map(\.encodingNode)) })])
 		}
 	}
 }
 
 private extension SBJResolutionCandidate {
 	var encodingNode: N {
-		var fields: [String: N] = ["path": .array(path.map(\.encodingNode)), "weight": .number(String(weight)), "resolved": .boolean(resolved)]
-		if !unmatchedKeys.isEmpty { fields["unmatchedKeys"] = .list(unmatchedKeys, N.string) }
-		if !complete { fields["complete"] = .boolean(false) }
+		// Address shape, key coverage and exploration are independent facts.
+		// A grouped candidate is never itself an executable address.
+		let grouped = path.contains { component in
+			switch component {
+			case .key: false
+			case .alternatives, .branches: true
+			}
+		}
+		let addressKind = !resolved ? "notAddressable" : grouped ? "groupedAddresses" : "exactAddress"
+		var fields: [String: N] = ["path": .array(path.map(\.encodingNode)), "weight": .number(String(weight)), "addressKind": .string(addressKind)]
+		fields["matchKind"] = .string(unmatchedKeys.isEmpty ? "allKeysMatched" : "partialMatch")
+		fields["unmatchedKeys"] = .list(unmatchedKeys, N.string)
+		fields["complete"] = .boolean(complete)
 		return .object(fields)
 	}
 }
 
 extension SBJPathResponse {
-	/// Provider-independent evidence tree; the structural encoder owns YAML
-	/// representation and transport bounds. No IDs, implicit wildcards or
+	/// Provider-independent typed evidence projection; Apple constructs native
+	/// GeneratedContent directly from this tree. No IDs, implicit wildcards or
 	/// stringified structural types enter the model-facing response.
 	/// Keep completion, grouping and unmatched evidence intact if evaluating a
 	/// different Apple PromptRepresentable output. Representation changes should
@@ -44,15 +56,16 @@ extension SBJPathResponse {
 		switch self {
 		case .resolve(let result):
 			var fields: [String: N] = ["candidates": .array(result.candidates.map(\.encodingNode)), "complete": .boolean(result.complete)]
-			if !result.unrecognizedKeys.isEmpty { fields["unrecognizedKeys"] = .list(result.unrecognizedKeys, N.string) }
+			fields["status"] = .string(result.candidates.isEmpty ? (result.complete ? "noMatch" : "incompleteSearch") : "candidatesFound")
+			fields["unrecognizedKeys"] = .list(result.unrecognizedKeys, N.string)
 			return .object(fields)
 		case .describe(let result):
 			return .object(["path": result.path.encodingNode, "nomenclature": encodeNomenclature(result.nomenclature),
-							"children": .list(result.children, N.string), "complete": .boolean(result.complete)])
+							"children": .list(result.children) { .object(["key": .string($0)]) }, "complete": .boolean(result.complete)])
 		case .read(let result):
 			var fields = ["path": result.path.encodingNode]
 			switch result.content {
-			case .value(let value): fields["value"] = value.encodingNode
+			case .value(let value): fields["value"] = value.toolValueNode
 			case .state(let state): fields["state"] = .string(state.rawValue)
 			}
 			return .object(fields)
@@ -62,7 +75,7 @@ extension SBJPathResponse {
 			case .awaitingReview: fields["status"] = .string("awaitingReview")
 			case .committed(let value):
 				fields["status"] = .string("committed")
-				if let value { fields["value"] = value.encodingNode }
+				if let value { fields["value"] = value.toolValueNode }
 			case .rejected: fields["status"] = .string("rejected")
 			case .invalidated: fields["status"] = .string("invalidated")
 			case .indeterminate: fields["status"] = .string("indeterminate")

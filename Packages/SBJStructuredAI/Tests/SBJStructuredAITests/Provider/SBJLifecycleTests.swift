@@ -201,18 +201,16 @@ struct SBJLifecycleTests {
 	}
 
 	@Test func textOnlyRegistrationUsesAssistantConfiguration() async throws {
-		for mode in [SBJAICommunication.autonomous, .guided] {
+		do {
 			for streams in [false, true] {
 				let provider = ControlledProvider()
 				let assistant = SBJAssistant<Void>(host: .init(), configuration: .testFixture(
-					model: .provider(provider), communication: mode, streamsResponses: streams,
-					resourceLimits: .testFixture(maximumResponseTokens: 321, maximumGuidedCorrectionAttempts: 4)))
+					model: .provider(provider), streamsResponses: streams,
+					resourceLimits: .testFixture(maximumResponseTokens: 321)))
 				try await assistant.send("Hello")
 				let registration = try #require(provider.configurations.first)
-				#expect(registration.communication == mode)
 				#expect(registration.streamsResponses == streams)
 				#expect(registration.maximumResponseTokens == 321)
-				#expect(registration.maximumGuidedCorrectionAttempts == 4)
 				#expect(registration.tools.isEmpty)
 				#expect(assistant.audit().events.contains { $0.payload.contains("Streams responses: \(streams)") })
 			}
@@ -224,13 +222,12 @@ struct SBJLifecycleTests {
 		let model = SBJModelLifecycle(configuration: .testFixture(model: .provider(provider)))
 		let session = SBJSessionLifecycle(model: model)
 		let input = SBJAIModelInput(messages: [.user("question")])
-		let tool = SBJAIToolDefinition(name: "discover", description: "Discovery", schema: Data([1, 2]))
-		let registration = SBJAIProviderSessionConfiguration(instructions: "role", tools: [tool], communication: .autonomous, streamsResponses: true, maximumResponseTokens: 768, maximumGuidedCorrectionAttempts: 2)
+		let tool = SBJAIToolDefinition(name: "discover", description: "Discovery")
+		let registration = SBJAIProviderSessionConfiguration(instructions: "role", tools: [tool], streamsResponses: true, maximumResponseTokens: 768)
 		let first = SBJSessionIdentity(configuration: registration, capabilities: [.staticDiscovery], catalogNamespace: "catalog", initialContextIdentity: "first")
 		let second = SBJSessionIdentity(configuration: registration, capabilities: [.staticDiscovery], catalogNamespace: "catalog", initialContextIdentity: "second")
-		let third = SBJSessionIdentity(configuration: .init(instructions: "role", tools: [], communication: .autonomous, streamsResponses: true, maximumResponseTokens: 768, maximumGuidedCorrectionAttempts: 2), capabilities: [], catalogNamespace: nil, initialContextIdentity: nil)
-		let fourth = SBJSessionIdentity(configuration: .init(instructions: "role", tools: [], communication: .autonomous,
-			streamsResponses: false, maximumResponseTokens: 768, maximumGuidedCorrectionAttempts: 2), capabilities: [], catalogNamespace: nil, initialContextIdentity: nil)
+		let third = SBJSessionIdentity(configuration: .init(instructions: "role", tools: [], streamsResponses: true, maximumResponseTokens: 768), capabilities: [], catalogNamespace: nil, initialContextIdentity: nil)
+		let fourth = SBJSessionIdentity(configuration: .init(instructions: "role", tools: [], streamsResponses: false, maximumResponseTokens: 768), capabilities: [], catalogNamespace: nil, initialContextIdentity: nil)
 		for identity in [first, first, second, third, fourth] {
 			_ = try await session.respond(to: input, identity: identity, history: [], observe: { _, _ in }, observeProvider: { _ in })
 		}
@@ -240,6 +237,23 @@ struct SBJLifecycleTests {
 		#expect(provider.configurations.last?.tools.isEmpty == true)
 	}
 
+	@Test func effectCapableContextFailureDoesNotResetNativeHistory() async throws {
+		let provider = ControlledProvider()
+		provider.supportsHistoryReset = true
+		provider.responseScript = { _, _, _ in throw SBJAIError.contextLimit }
+		let model = SBJModelLifecycle(configuration: .testFixture(model: .provider(provider)))
+		let lifecycle = SBJSessionLifecycle(model: model)
+		let identity = SBJSessionIdentity(
+			configuration: .init(instructions: "role", tools: [], streamsResponses: false, maximumResponseTokens: 768),
+			capabilities: [.mutations], catalogNamespace: "catalog", initialContextIdentity: nil)
+		await #expect(throws: SBJAIError.contextLimit) {
+			_ = try await lifecycle.respond(to: .init(messages: [.user("Change")]),
+				identity: identity, history: [], observe: { _, _ in }, observeProvider: { _ in })
+		}
+		#expect(provider.sessions.first?.historyResets == 0)
+		#expect(provider.sessions.first?.exchanges == 1)
+		#expect(lifecycle.requiresHistoryRestoration(for: identity))
+	}
 	@Test func providerObservationsAndExplicitMeasurementsAreJournaled() async throws {
 		let provider = ControlledProvider()
 		let assistant = makeAssistant(provider)

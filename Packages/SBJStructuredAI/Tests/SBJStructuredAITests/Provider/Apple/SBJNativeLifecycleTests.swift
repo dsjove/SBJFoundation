@@ -1,10 +1,36 @@
 #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
 import Foundation
 import Testing
-import SBJStructuredAI
+import FoundationModels
+@testable import SBJStructuredAI
 
 @Suite @MainActor
 struct SBJNativeLifecycleTests {
+	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+	@Test func restoredConversationUsesNativeRoles() throws {
+		let (parts, history) = try SBJAppleAIProviderSession.render([
+			.context("Restoration notice"),
+			.historicalTurn(user: "First question", assistant: "First answer"),
+			.user("Follow-up")
+		])
+		#expect(history.count == 2)
+		guard case .prompt(let prompt) = history.first,
+			  case .response(let response) = history.last else {
+			Issue.record("Expected native prompt and response entries")
+			return
+		}
+		guard case .text(let question) = prompt.segments.first,
+			  case .text(let answer) = response.segments.first else {
+			Issue.record("Expected text segments")
+			return
+		}
+		#expect(question.content == "First question")
+		#expect(answer.content == "First answer")
+		#expect(parts.joined().contains("Restoration notice"))
+		#expect(parts.last == "Follow-up")
+		#expect(!parts.joined().contains("First question"))
+		#expect(!parts.joined().contains("First answer"))
+	}
 	@Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_LIVE_LIFECYCLE")))
 	func systemModel() async throws {
 		let assistant = SBJAssistant(host: SBJAIHost<Void>())

@@ -6,9 +6,6 @@ struct SBJKnowledgeIntegrationStrategy {
 	let configuration: SBJAIKnowledgeIntegration
 
 	var automatic: Bool { configuration.schema == .automatic }
-	var nomenclature: SBJAINomenclatureDisclosure {
-		configuration.nomenclature == .automatic ? .essential : configuration.nomenclature
-	}
 
 	func candidates(recovering: Bool) -> [SBJAIInitialSchema] {
 		guard automatic else { return [configuration.schema] }

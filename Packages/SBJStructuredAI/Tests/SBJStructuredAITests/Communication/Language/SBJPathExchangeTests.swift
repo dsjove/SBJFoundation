@@ -12,7 +12,7 @@ struct SBJPathExchangeTests {
 		let left = SBJPathResponse.read(.init(path: literal, content: .value(.null)))
 		let right = SBJPathResponse.read(.init(path: ordinal, content: .value(.null)))
 		#expect(left.encodingNode != right.encodingNode)
-		#expect(right.encodingNode == .object(["path": .array([.string("Items"), .object(["ordinal": .number("1")])]), "value": .object(["kind": .string("null")])]))
+		#expect(right.encodingNode == .object(["path": .array([.object(["key": .string("Items")]), .object(["ordinal": .number("1")])]), "value": .object(["kind": .string("null"), "value": .null])]))
 		let request = SBJPathRequest.transform([.write(path: ordinal, value: .null), .remove(path: literal)])
 		#expect(request.exactPaths == [ordinal, literal])
 		#expect(request.exactPath == nil)
@@ -51,17 +51,33 @@ struct SBJPathExchangeTests {
 			  case .object(let encoded) = try #require(candidates.first) else {
 			Issue.record("Expected grouped response"); return
 		}
-		#expect(encoded["path"] == .array([
-			.string("Owners"), .object([
-				"A": .array([.string("Items"), .array([.string("Red"), .string("Blue")])]),
-				"B": .array([.string("Items"), .object(["Green": .array([.string("Parts"), .array([.string("X"), .string("Y")])])])])
-			]), .string("Weight")
-		]))
+		// The explicit discriminators keep branch evidence distinct from concrete
+		// address components, while preserving ownership-dependent alternatives.
+		let expectedPath: SBJEncodingNode = .array([
+			.object(["key": .string("Owners")]),
+			.object(["branches": .object([
+				"A": .array([
+					.object(["key": .string("Items")]),
+					.object(["alternatives": .array([.string("Red"), .string("Blue")])])
+				]),
+				"B": .array([
+					.object(["key": .string("Items")]),
+					.object(["branches": .object([
+						"Green": .array([
+							.object(["key": .string("Parts")]),
+							.object(["alternatives": .array([.string("X"), .string("Y")])])
+						])
+					])])
+				])
+			])]),
+			.object(["key": .string("Weight")])
+		])
+		#expect(encoded["path"] == expectedPath)
 		#expect(encoded["weight"] == .number("0.8"))
-		#expect(encoded["unmatchedKeys"] == nil)
-		#expect(encoded["complete"] == nil)
+		#expect(encoded["unmatchedKeys"] == .array([]))
+		#expect(encoded["complete"] == .boolean(true))
 		#expect(fields["complete"] == .boolean(true))
-		#expect(fields["unrecognizedKeys"] == nil)
+		#expect(fields["unrecognizedKeys"] == .array([]))
 		#expect(node.flow.components(separatedBy: "\"Weight\"").count == 2)
 	}
 
@@ -91,11 +107,15 @@ struct SBJPathExchangeTests {
 			  case .object(let first) = try #require(candidates.first) else { Issue.record("Expected candidates"); return }
 		#expect(fields["complete"] == .boolean(false))
 		#expect(fields["unrecognizedKeys"] == .array([.string("Unknown"), .string("Unknown")]))
-		#expect(first["resolved"] == .boolean(true))
+		#expect(first["addressKind"] == .string("groupedAddresses"))
+		#expect(first["matchKind"] == .string("partialMatch"))
+		if case .object(let second) = candidates[1] {
+			#expect(second["addressKind"] == .string("notAddressable"))
+		} else { Issue.record("Expected second candidate") }
 		#expect(first["complete"] == .boolean(false))
 		#expect(first["unmatchedKeys"] == fields["unrecognizedKeys"])
 		let noMatch = SBJPathResponse.resolve(.init(candidates: [], unrecognizedKeys: ["Unknown"], searchComplete: true))
-		#expect(noMatch.encodingNode == .object(["candidates": .array([]), "complete": .boolean(true), "unrecognizedKeys": .array([.string("Unknown")])]))
+		#expect(noMatch.encodingNode == .object(["candidates": .array([]), "status": .string("noMatch"), "complete": .boolean(true), "unrecognizedKeys": .array([.string("Unknown")])]))
 		#expect(!SBJResolutionResult(candidates: [], unrecognizedKeys: [], searchComplete: false).complete)
 		let root = try SBJResolutionCandidate(path: [], weight: 1, unmatchedKeys: [], resolved: true, complete: true)
 		#expect(root.containsResolvedPath(.init(keys: [])))
@@ -106,9 +126,9 @@ struct SBJPathExchangeTests {
 		let result = SBJPathDescription(path: .init(keys: ["Details"]), nomenclature: .init(title: "Details", summary: "Meaning", details: "More meaning", aliases: ["Info"], children: ["name": .init(title: "Name", details: "Not disclosed")]), children: ["Name", "0", "*"], complete: false)
 		#expect(result.nomenclature.children.isEmpty)
 		#expect(SBJPathResponse.describe(result).encodingNode == .object([
-			"path": .array([.string("Details")]),
+			"path": .array([.object(["key": .string("Details")])]),
 			"nomenclature": .object(["title": .string("Details"), "summary": .string("Meaning"), "details": .string("More meaning"), "aliases": .array([.string("Info")])]),
-			"children": .array([.string("Name"), .string("0"), .string("*")]), "complete": .boolean(false)
+			"children": .array([.object(["key": .string("Name")]), .object(["key": .string("0")]), .object(["key": .string("*")])]), "complete": .boolean(false)
 		]))
 	}
 
@@ -116,11 +136,14 @@ struct SBJPathExchangeTests {
 		let path = SBJResolvedKeyPath(keys: ["Optional"])
 		let null = SBJPathResponse.read(.init(path: path, content: .value(.null)))
 		let unset = SBJPathResponse.read(.init(path: path, content: .state(.unset)))
-		#expect(null.encodingNode == .object(["path": .array([.string("Optional")]), "value": .object(["kind": .string("null")])]))
-		#expect(unset.encodingNode == .object(["path": .array([.string("Optional")]), "state": .string("unset")]))
+		#expect(null.encodingNode == .object(["path": .array([.object(["key": .string("Optional")])]), "value": .object(["kind": .string("null"), "value": .null])]))
+		#expect(unset.encodingNode == .object(["path": .array([.object(["key": .string("Optional")])]), "state": .string("unset")]))
 		#expect(null != unset)
 		let literal = SBJPathResponse.read(.init(path: path, content: .value(.unsigned(UInt64.max))))
-		#expect(literal.encodingNode.flow.contains(String(UInt64.max)))
+		#expect(literal.encodingNode == .object([
+			"path": .array([.object(["key": .string("Optional")])]),
+			"value": .object(["kind": .string("unsigned"), "value": .string(String(UInt64.max))])
+		]))
 	}
 
 	@Test func writeDistinguishesReviewCommitReadbackAndFailure() {
@@ -131,9 +154,9 @@ struct SBJPathExchangeTests {
 		let nullReadback = SBJPathResponse.write(.init(path: path, outcome: .committed(value: .null)))
 		let denied = SBJPathResponse.failure(.init(path: path, reason: .unauthorized))
 		let uncertain = SBJPathResponse.write(.init(path: path, outcome: .indeterminate))
-		let address: SBJEncodingNode = .array([.string("Quantity")])
+		let address: SBJEncodingNode = .array([.object(["key": .string("Quantity")])])
 		#expect(pending.encodingNode == .object(["path": address, "status": .string("awaitingReview")]))
-		#expect(committed.encodingNode == .object(["path": address, "status": .string("committed"), "value": .object(["kind": .string("signed"), "value": .number("5")])]))
+		#expect(committed.encodingNode == .object(["path": address, "status": .string("committed"), "value": .object(["kind": .string("signed"), "value": .string("5")])]))
 		#expect(noReadback.encodingNode == .object(["path": address, "status": .string("committed")]))
 		#expect(nullReadback.encodingNode != noReadback.encodingNode)
 		#expect(denied.encodingNode == .object(["path": address, "status": .string("failure"), "reason": .string("unauthorized")]))

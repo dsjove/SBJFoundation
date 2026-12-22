@@ -14,30 +14,15 @@ private struct StructuredAssistantPlayground: View {
         case typeOnly, resolution, readOnly, reviewMutations, automaticMutations
         var id: Self { self }
     }
-    private enum Communication: String, CaseIterable, Identifiable {
-        case autonomous, guided
-        var id: Self { self }
-        var policy: SBJAICommunication { self == .autonomous ? .autonomous : .guided }
-    }
     private enum Breadth: String, CaseIterable, Identifiable {
-        case automatic, dataDefinition, discovery, outline, catalog, complete
+        case automatic, dataDefinition, discovery
         var id: Self { self }
-        func policy(depth: Int, vocabulary: SBJDataDefinitionOptions, nomenclature: SBJAINomenclatureDisclosure) -> SBJAIKnowledgeIntegration.InitialDisclosure {
+        func policy(vocabulary: SBJDataDefinitionOptions) -> SBJAIKnowledgeIntegration.InitialDisclosure {
             switch self {
             case .automatic: .vocabularyPreferred(options: vocabulary)
             case .dataDefinition: .vocabulary(options: vocabulary)
             case .discovery: .discovery
-            case .outline: .outline(depth: depth, nomenclature: nomenclature)
-            case .catalog: .catalog(nomenclature: nomenclature)
-            case .complete: .complete(nomenclature: nomenclature)
             }
-        }
-    }
-    private enum Meaning: String, CaseIterable, Identifiable {
-        case automatic, onDemand, essential, complete
-        var id: Self { self }
-        var policy: SBJAINomenclatureDisclosure {
-            switch self { case .automatic: .automatic; case .onDemand: .onDemand; case .essential: .essential; case .complete: .complete }
         }
     }
     @Observable fileprivate final class LiveDocument {
@@ -46,11 +31,7 @@ private struct StructuredAssistantPlayground: View {
     }
     @State private var document = LiveDocument()
     @State private var access: Access = .resolution
-    @State private var communication: Communication = .autonomous
     @State private var breadth: Breadth = .dataDefinition
-    @State private var meaning: Meaning = .essential
-    @State private var depth = 1
-    @State private var anchors = false
     @State private var definitionAliases = true
     @State private var definitionSummary = false
     @State private var definitionDescription = false
@@ -63,16 +44,10 @@ private struct StructuredAssistantPlayground: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Picker("Access", selection: $access) { ForEach(Access.allCases) { Text($0.rawValue).tag($0) } }
-                Picker("Communication", selection: $communication) { ForEach(Communication.allCases) { Text($0.rawValue).tag($0) } }
                 Button("Start new session", action: start)
             }
             HStack {
                 Picker("Initial knowledge", selection: $breadth) { ForEach(Breadth.allCases) { Text($0.rawValue).tag($0) } }
-                if breadth == .outline { Stepper("Depth: \(depth)", value: $depth, in: 1...8) }
-                if breadth == .outline || breadth == .catalog || breadth == .complete {
-                    Picker("Nomenclature", selection: $meaning) { ForEach(Meaning.allCases) { Text($0.rawValue).tag($0) } }
-                }
-                Toggle("YAML anchors", isOn: $anchors)
             }
             if breadth == .automatic || breadth == .dataDefinition {
                 HStack {
@@ -162,10 +137,10 @@ private struct StructuredAssistantPlayground: View {
             }
         }
         let vocabulary = SBJDataDefinitionOptions(aliases: definitionAliases, summary: definitionSummary, description: definitionDescription, structural: definitionStructural)
-        let disclosure = breadth.policy(depth: depth, vocabulary: vocabulary, nomenclature: meaning.policy)
+        let disclosure = breadth.policy(vocabulary: vocabulary)
         let scope: SBJAIToolScope = access == .typeOnly || access == .resolution ? .resolution : access == .readOnly ? .readOnly : .full
-        let configuration = SBJAIConfiguration(communication: communication.policy,
-                                               knowledgeIntegration: .init(initialDisclosure: disclosure), encoding: .yaml(anchors: anchors), toolScope: scope)
+        let configuration = SBJAIConfiguration(
+                                               knowledgeIntegration: .init(initialDisclosure: disclosure), toolScope: scope)
         viewModel = .init(assistant: .init(host: host, configuration: configuration),
                           options: .init(hasSpeechToggle: true, hasMicrophoneToggle: true, hasDiagnostics: true, hasShareDialog: true, hasFeedbackDialog: true, hasResetButton: true))
         showingAudit = false
