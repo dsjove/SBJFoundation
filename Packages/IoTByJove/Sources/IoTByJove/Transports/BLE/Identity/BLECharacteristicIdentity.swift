@@ -62,13 +62,12 @@ public struct BLECharacteristicIdentity: Hashable, Sendable {
 		BLEUUID.assignedNumber(characteristicBytes).flatMap(BLEStandardCharacteristic.init(rawValue:))
 	}
 
-	public static let standardCharacteristicNomenclature = #SBJAutoNomenclature(summary: "Recognized Bluetooth SIG characteristic; absent for unknown UUIDs.")
+	private static let standardCharacteristicNomenclature = #SBJAutoNomenclature(summary: "Recognized Bluetooth SIG characteristic; absent for unknown UUIDs.")
 	public static let nomenclature = SBJNomenclature(title: "Bluetooth characteristic identity", summary: "A characteristic qualified by its service.")
-	public static let serviceUUIDNomenclature = #SBJAutoNomenclature(summary: "The service containing this characteristic.")
-	public static let characteristicUUIDNomenclature = #SBJAutoNomenclature(summary: "The characteristic identifier within that service.")
+	private static let serviceUUIDNomenclature = #SBJAutoNomenclature(summary: "The service containing this characteristic.")
+	private static let characteristicUUIDNomenclature = #SBJAutoNomenclature(summary: "The characteristic identifier within that service.")
 
-	@SBJExclude
-	public var serviceIdentifier: CBUUID { CBUUID(data: serviceBytes) }
+	private var serviceIdentifier: CBUUID { CBUUID(data: serviceBytes) }
 	@SBJExclude
 	public var identifier: CBUUID { CBUUID(data: characteristicBytes) }
 

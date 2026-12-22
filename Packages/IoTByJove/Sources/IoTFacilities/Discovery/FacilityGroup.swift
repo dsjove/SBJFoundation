@@ -6,7 +6,7 @@ import SBJLocalization
 /// Registration rules and live models are kept together without copying state.
 /// Several groups can use one repository and one physical scanner.
 @MainActor
-@SBJStructure(structuralEquivalence: false, hasContent: false)
+@SBJStructure(structuralEquivalence: false)
 public struct FacilityGroup<Model: Facility, Service: Hashable, Device> {
 	private let repository: FacilityRepository
 	@SBJExclude public let registrations: [FacilityRegistration<Service, Device>]

@@ -140,7 +140,7 @@ Both facilities share the physical session. The last active owner releases the c
 | `FacilityDefinition` | A facility with its chosen presentation; access the model as `definition.facility` |
 | `FacilityRepository` / `FacilityEntry` | Observable discovery collection and selectable runtime entries with independent leases; access the model as `entry.facility` |
 | `FacilityConnection` | Shared physical ownership; combine links for multi-device installations |
-| `FacilityPresentation` / `FacilityViewContext` | Concrete SwiftUI view selection and host-supplied operations |
+| `FacilityDefinition` / `FacilityViewContext` | Typed presentation builders and host-supplied operations |
 | `FacilitySystem` | Cached system reports and coordinated stop requests, independent of AI |
 
 The [facility guide](Documentation/IoTFacilities/Facilities.md) covers several peripherals in one facility, matching rules, identity, and lifetime. [Presentation](Documentation/IoTFacilities/Presentation.md) shows reusable views, [power capabilities](Documentation/IoTFacilities/PowerCapabilities.md) covers calibrated output control, and [Power Functions](Documentation/IoTFacilities/PowerFunctions.md) covers indirect transport.

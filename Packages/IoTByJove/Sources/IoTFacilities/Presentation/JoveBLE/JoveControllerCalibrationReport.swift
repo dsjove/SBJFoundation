@@ -10,7 +10,7 @@ public struct JoveControllerCalibrationReport: View {
 	public init(facility: JoveControllerFacility) { self.facility = facility }
 
 	public var body: some View {
-		if let motor = facility.motor {
+		if let motor = facility.components?.motor {
 			Text("Idle requested: \(facility.requestedIdlePercent?.powerPercentage ?? "Unknown")")
 			Text("Idle register: \(motor.calibration.reported.map { String($0) } ?? "Unknown")")
 			if let result = facility.calibrationDelivery {

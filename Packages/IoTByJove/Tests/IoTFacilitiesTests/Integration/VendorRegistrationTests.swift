@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 import IoTByJove
 import IoTVendors
-import IoTFacilities
+@testable import IoTFacilities
 
 @MainActor
 final class VendorRegistrationTests: XCTestCase {
@@ -20,16 +20,16 @@ final class VendorRegistrationTests: XCTestCase {
 		let entry = try XCTUnwrap(repository.facilities.first)
 		entry.connect()
 		device.updatePreviewConnection(.connected)
-		XCTAssertNil(controller.motor)
-		XCTAssertNotNil(controller.lighting)
+		XCTAssertNil(controller.components?.motor)
+		XCTAssertNotNil(controller.components?.lighting)
 		let originalComponents = try XCTUnwrap(controller.components)
-		let output = try XCTUnwrap(controller.outputs.first)
+		let output = try XCTUnwrap(originalComponents.outputs.first)
 		XCTAssertFalse(output.request(50))
 		let session = controller.sessionID
 		entry.disconnect()
 		XCTAssertNotEqual(session, controller.sessionID)
 		XCTAssertFalse(output.isAvailable)
-		XCTAssertTrue(controller.outputs.isEmpty)
+		XCTAssertTrue((controller.components?.outputs ?? []).isEmpty)
 		XCTAssertNil(controller.components)
 		device.updatePreviewConnection(.disconnected())
 		entry.connect()

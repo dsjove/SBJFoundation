@@ -23,19 +23,19 @@ public final class JoveRegister<Payload: IoTSerializable> {
 	public var hasControlAddress: Bool { controlAddress != nil }
 	public var feedbackOrigin: FeedbackOrigin { reported == nil ? .unavailable : .received }
 
-	public static var feedbackAddressNomenclature: SBJNomenclature {
+	private static var feedbackAddressNomenclature: SBJNomenclature {
 		.init(title: "Feedback address", summary: "Address supplying decoded register observations.")
 	}
-	public static var controlAddressNomenclature: SBJNomenclature {
+	private static var controlAddressNomenclature: SBJNomenclature {
 		.init(title: "Control address", summary: "Optional address for explicit writes, not authorization to write.")
 	}
-	public static var reportedNomenclature: SBJNomenclature {
+	private static var reportedNomenclature: SBJNomenclature {
 		.init(title: "Reported value", summary: "Last completely decoded feedback payload; absent until received.", aliases: ["feedback"])
 	}
-	public static var feedbackOriginNomenclature: SBJNomenclature {
+	private static var feedbackOriginNomenclature: SBJNomenclature {
 		.init(title: "Feedback origin", summary: "Unavailable until a complete payload is decoded.")
 	}
-	public static var hasControlAddressNomenclature: SBJNomenclature {
+	private static var hasControlAddressNomenclature: SBJNomenclature {
 		.init(title: "Has control address", summary: "A configured write address, not a connected or authorized command route.")
 	}
 

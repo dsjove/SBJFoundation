@@ -7,13 +7,12 @@ import SBJStructure
 /// One discovery identity, with fresh command and observation state for each connection.
 @MainActor
 @Observable
-@SBJStructure(structuralEquivalence: false, hasContent: false)
+@SBJStructure(structuralEquivalence: false)
 public final class CircuitCubeFacility: StoppableFacility, BLEFacility, FacilityOperationalReporting {
 	public let device: BLEDevice
 	public let wiring: CircuitCubeWiring
-	@SBJExclude public let locations: RFIDLocations?
+	private let locations: RFIDLocations?
 	public var lastSeen: RFIDLocations.Sighting? { locations?.lastSeen(id) }
-	@SBJExclude public var tag: Data? { locations?.assignments[id] }
 	public var id: UUID { device.id }
 	public var name: String { names.displayName }
 	@SBJExclude public var icon: FacilityIcon { .circuitCube }

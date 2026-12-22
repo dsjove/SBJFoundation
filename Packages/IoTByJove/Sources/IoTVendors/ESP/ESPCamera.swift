@@ -4,7 +4,7 @@ import SBJLocalization
 import SBJStructure
 
 /// Supply a resolved HTTP origin. A Bonjour instance name need not be a host name.
-@SBJStructure(structuralEquivalence: false, hasContent: false)
+@SBJStructure(structuralEquivalence: false)
 public final class ESPCamera: Sendable {
 	public static let service = "espcam"
 	@SBJURL(allowed: [.network])
@@ -14,8 +14,8 @@ public final class ESPCamera: Sendable {
 	private let loader: HTTPRequestThrottler.Loader
 	private let lights: HTTPRequestThrottler
 
-	public static let captureURLNomenclature = SBJNomenclature(title: "Capture endpoint", summary: "Configured HTTP image endpoint; inspection does not request an image.")
-	public static let controlURLNomenclature = SBJNomenclature(title: "Control endpoint", summary: "Configured HTTP command endpoint; not a credential or proof of device identity.")
+	private static let captureURLNomenclature = SBJNomenclature(title: "Capture endpoint", summary: "Configured HTTP image endpoint; inspection does not request an image.")
+	private static let controlURLNomenclature = SBJNomenclature(title: "Control endpoint", summary: "Configured HTTP command endpoint; not a credential or proof of device identity.")
 
 	public init?(baseURL: URL, loader: HTTPRequestThrottler.Loader? = nil) {
 		guard let origin = URLComponents(url: baseURL, resolvingAgainstBaseURL: true),

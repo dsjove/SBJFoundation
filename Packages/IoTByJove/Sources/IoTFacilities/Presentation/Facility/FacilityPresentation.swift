@@ -3,9 +3,9 @@ import SwiftUI
 /// Type erasure occurs at the discovery boundary, after the developer selects
 /// the views with the concrete facility model in scope.
 @MainActor
-public struct FacilityPresentation {
-	public let controls: (FacilityViewContext) -> AnyView
-	public let report: (FacilityViewContext) -> AnyView
+struct FacilityPresentation {
+	let controls: (FacilityViewContext) -> AnyView
+	let report: (FacilityViewContext) -> AnyView
 }
 
 public extension Facility {

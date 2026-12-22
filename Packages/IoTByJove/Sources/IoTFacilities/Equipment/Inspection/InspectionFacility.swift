@@ -4,7 +4,7 @@ import SBJStructure
 
 /// Manual connection to a registered service without any vendor command policy.
 @MainActor
-@SBJStructure(structuralEquivalence: false, hasContent: false)
+@SBJStructure(structuralEquivalence: false)
 public final class InspectionFacility: BLEFacility {
 	public let device: BLEDevice
 	@SBJExclude public let connection: FacilityConnection

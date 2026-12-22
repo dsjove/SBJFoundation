@@ -5,7 +5,7 @@ import SBJLocalization
 
 @SBJStructure
 public struct LocationStatus: Codable, Equatable {
-	public static let sightingNomenclature = SBJNomenclature(title: "Last RFID sighting", summary: "Historical evidence from a reader. Power and current location are unknown.")
+	static let sightingNomenclature = SBJNomenclature(title: "Last RFID sighting", summary: "Historical evidence from a reader. Power and current location are unknown.")
 	public var equipment: String = ""
 	public var location: String = ""
 	public var reader: String = ""
@@ -38,9 +38,9 @@ public struct SystemStatus: Codable, Equatable {
 
 	public init() {}
 
-	public static let sightingsNomenclature = LocationStatus.sightingNomenclature
-	public static let devicesNomenclature = SBJNomenclature(title: "Discovered facilities", summary: "Includes disconnected and unselected devices.")
-	public static let stopTargetsNomenclature = SBJNomenclature(title: "Authorized All Off targets")
+	private static let sightingsNomenclature = LocationStatus.sightingNomenclature
+	private static let devicesNomenclature = SBJNomenclature(title: "Discovered facilities", summary: "Includes disconnected and unselected devices.")
+	private static let stopTargetsNomenclature = SBJNomenclature(title: "Authorized All Off targets")
 
 }
 
@@ -55,8 +55,8 @@ public struct SystemReport: Equatable {
 /// Builds detached system reports and coordinates explicit stop requests.
 @MainActor
 public final class FacilitySystem {
-	public let repository: FacilityRepository
-	public let locations: RFIDLocations
+	private let repository: FacilityRepository
+	private let locations: RFIDLocations
 	private let id = UUID()
 	private let radio: @MainActor () -> String
 	private let disclose: @MainActor (BLECharacteristicReading) -> Bool

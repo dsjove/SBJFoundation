@@ -82,7 +82,7 @@ final class PowerChannelTests: XCTestCase {
 		XCTAssertFalse(properties.contains { $0.sourceName == "control" })
 		XCTAssertEqual(
 			PowerChannel<Bool>.propertyNomenclature(for: \.requested)?.title,
-			OutputStatus.requestedPercentNomenclature.title
+			"Requested power"
 		)
 		let operation = try XCTUnwrap(PowerChannel<Bool>.sbjMethods.first { $0.definition.sourceName == "request" })
 		XCTAssertEqual(operation.definition.effect, .externalCommand)

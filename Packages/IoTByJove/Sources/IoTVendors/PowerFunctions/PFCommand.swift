@@ -8,8 +8,8 @@ public enum PFPort: UInt8, CaseIterable, Hashable, Equatable, Codable, IoTSerial
 	case A = 0
 	case B = 1
 
-	public static let ANomenclature = SBJNomenclature(title: "Port A")
-	public static let BNomenclature = SBJNomenclature(title: "Port B")
+	private static let ANomenclature = SBJNomenclature(title: "Port A")
+	private static let BNomenclature = SBJNomenclature(title: "Port B")
 
 	public init() { self = .A }
 
@@ -48,8 +48,8 @@ public struct PFCommand: Hashable, Equatable, Codable, IoTSerializable, CustomSt
 	public let power: Int8
 	public let mode: PFMode
 
-	public static let channelNomenclature = SBJNomenclature(title: "Receiver channel", summary: "Logical Power Functions channel.")
-	public static let powerNomenclature = SBJNomenclature(title: "Encoded power", summary: "Signed transmitter command; the minimum Int8 value is the coast sentinel.")
+	static let channelNomenclature = SBJNomenclature(title: "Receiver channel", summary: "Logical Power Functions channel.")
+	private static let powerNomenclature = SBJNomenclature(title: "Encoded power", summary: "Signed transmitter command; the minimum Int8 value is the coast sentinel.")
 
 	@SBJExclude
 	public var packedSize: Int { 4 }

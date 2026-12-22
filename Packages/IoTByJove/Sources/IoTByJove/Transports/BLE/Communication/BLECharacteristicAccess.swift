@@ -78,10 +78,10 @@ public enum BLEWriteResult: Sendable {
 	case responseReceived
 	case error(Error)
 
-	public static let notSentNomenclature = IoTNomenclature.iotBleNotSent
-	public static let sentOnlyNomenclature = IoTNomenclature.iotBleSentOnly
-	public static let responseReceivedNomenclature = IoTNomenclature.iotBleResponseReceived
-	public static let errorNomenclature = IoTNomenclature.iotBleWriteError
+	private static let notSentNomenclature = IoTNomenclature.iotBleNotSent
+	private static let sentOnlyNomenclature = IoTNomenclature.iotBleSentOnly
+	private static let responseReceivedNomenclature = IoTNomenclature.iotBleResponseReceived
+	private static let errorNomenclature = IoTNomenclature.iotBleWriteError
 }
 
 /// UI-facing Bluetooth device access is main-actor isolated.

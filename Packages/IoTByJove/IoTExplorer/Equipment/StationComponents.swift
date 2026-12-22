@@ -8,28 +8,28 @@ import SBJStructure
 /// The station's physical capabilities, recreated for each connection.
 @MainActor
 @SBJStructure(structuralEquivalence: false)
-public struct StationComponents {
-	public let matrix: ArduinoDisplay
-	public let rfid: BLERFIDProducer
-	public let powerFunctions: PFBLETransmitter?
-	public let docking: DockingFeedback
-	@SBJExclude public var displayAndReader: DisplayAndReader { .init(matrix: matrix, rfid: rfid) }
-	@SBJExclude public var powerAndDocking: PowerAndDocking { .init(powerFunctions: powerFunctions, docking: docking) }
+struct StationComponents {
+	let matrix: ArduinoDisplay
+	let rfid: BLERFIDProducer
+	let powerFunctions: PFBLETransmitter?
+	let docking: DockingFeedback
+	@SBJExclude var displayAndReader: DisplayAndReader { .init(matrix: matrix, rfid: rfid) }
+	@SBJExclude var powerAndDocking: PowerAndDocking { .init(powerFunctions: powerFunctions, docking: docking) }
 }
 
 /// Logical groupings are ordinary Swift types, not runtime role switches.
 @MainActor
 @SBJStructure(structuralEquivalence: false)
-public struct DisplayAndReader {
-	public let matrix: ArduinoDisplay
-	public let rfid: BLERFIDProducer
+struct DisplayAndReader {
+	let matrix: ArduinoDisplay
+	let rfid: BLERFIDProducer
 }
 
 @MainActor
 @SBJStructure(structuralEquivalence: false)
-public struct PowerAndDocking {
-	public let powerFunctions: PFBLETransmitter?
-	public let docking: DockingFeedback
+struct PowerAndDocking {
+	let powerFunctions: PFBLETransmitter?
+	let docking: DockingFeedback
 }
 
 @MainActor

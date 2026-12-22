@@ -19,14 +19,13 @@ public struct RFIDStationComponents {
 public final class RFIDStation: BLEFacility, RFIDConsumer, FacilityOperationalReporting {
 	public let device: BLEDevice
 	public let location: String
-	@SBJExclude public let locations: RFIDLocations
+	private let locations: RFIDLocations
 	public var id: UUID { device.id }
 	@SBJExclude public let icon: FacilityIcon
 	public var autoConnects: Bool { false }
 	public var components: RFIDStationComponents? { session.components }
-	@SBJExclude public var reader: BLERFIDProducer? { components?.reader }
+	private var reader: BLERFIDProducer? { components?.reader }
 	@ObservationIgnored private weak var downstream: (any RFIDConsumer)?
-	@SBJExclude public var display: ArduinoDisplay? { components?.display }
 	private let hasDisplay: Bool
 	private let address: DeviceAddress
 	@ObservationIgnored private var storedSession: BLEComponentSession<RFIDStationComponents>?

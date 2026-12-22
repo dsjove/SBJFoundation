@@ -11,7 +11,7 @@ import SBJLocalization
 /// same isolation model as the Bluetooth scanners.
 @MainActor
 @Observable
-@SBJStructure(structuralEquivalence: false, hasContent: false)
+@SBJStructure(structuralEquivalence: false)
 public final class MDNSClient: DeviceScanner {
 	private let services: [String]
 	private let hardwareNames: [String: String]
@@ -20,8 +20,8 @@ public final class MDNSClient: DeviceScanner {
 	private var known: [NWEndpoint: MDNSDevice] = [:]
 	private var resolutionConnections: [NWEndpoint: NWConnection] = [:]
 
-	public static let scanningNomenclature = IoTNomenclature.iotScanningRequested
-	public static let devicesNomenclature = IoTNomenclature.iotDiscoveredDevices
+	private static let scanningNomenclature = IoTNomenclature.iotScanningRequested
+	private static let devicesNomenclature = IoTNomenclature.iotDiscoveredDevices
 
 	public private(set) var devices: [MDNSDevice] = []
 

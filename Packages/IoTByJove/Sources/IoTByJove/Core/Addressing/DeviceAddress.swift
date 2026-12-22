@@ -12,8 +12,7 @@ public struct DeviceAddress: IoTPackable, Hashable, CustomStringConvertible {
 	public let subCategory: DeviceSubcategory
 	@SBJExclude
 	public let channel: DeviceChannel
-	@SBJExclude
-	public let bitValue: UInt32
+	private let bitValue: UInt32
 
 	public var componentCode: UInt8 { component.rawValue }
 	public var categoryCode: UInt8 { category.rawValue }
@@ -21,10 +20,10 @@ public struct DeviceAddress: IoTPackable, Hashable, CustomStringConvertible {
 	public var channelCode: UInt8 { channel.rawValue }
 
 	public static let nomenclature = SBJNomenclature(title: "Device address", summary: "Four ordered wire address bytes.")
-	public static let componentCodeNomenclature = #SBJAutoNomenclature(summary: "Component selector.")
-	public static let categoryCodeNomenclature = #SBJAutoNomenclature(summary: "Category within the component.")
-	public static let subcategoryCodeNomenclature = #SBJAutoNomenclature(summary: "Subcategory within the category.")
-	public static let channelCodeNomenclature = #SBJAutoNomenclature(summary: "Channel within the subcategory.")
+	private static let componentCodeNomenclature = #SBJAutoNomenclature(summary: "Component selector.")
+	private static let categoryCodeNomenclature = #SBJAutoNomenclature(summary: "Category within the component.")
+	private static let subcategoryCodeNomenclature = #SBJAutoNomenclature(summary: "Subcategory within the category.")
+	private static let channelCodeNomenclature = #SBJAutoNomenclature(summary: "Channel within the subcategory.")
 
 	@SBJExclude
 	public var packedSize: Int { UInt32.packedSize }

@@ -12,9 +12,9 @@ public struct RFIDDetection: Equatable, Hashable, Codable, IoTSerializable, Cust
 
 	public var hasContent: Bool { !id.isZero }
 
-	public static let readerNomenclature = IoTNomenclature.iotRfidReader
-	public static let timestampMSNomenclature = IoTNomenclature.iotRfidTimestamp
-	public static let idNomenclature = IoTNomenclature.iotRfidTag
+	private static let readerNomenclature = IoTNomenclature.iotRfidReader
+	private static let timestampMSNomenclature = IoTNomenclature.iotRfidTimestamp
+	private static let idNomenclature = IoTNomenclature.iotRfidTag
 	public static let nomenclature = IoTNomenclature.iotRfidDetection
 
 	@SBJExclude

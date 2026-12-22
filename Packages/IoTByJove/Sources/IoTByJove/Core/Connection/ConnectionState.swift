@@ -9,9 +9,9 @@ public enum ConnectionState: Hashable, Sendable {
 	case connecting(ConnectionProgress = .initiating)
 	case connected
 
-	public static let disconnectedNomenclature = IoTNomenclature.iotDisconnected
-	public static let connectingNomenclature = IoTNomenclature.iotConnecting
-	public static let connectedNomenclature = IoTNomenclature.iotConnected
+	private static let disconnectedNomenclature = IoTNomenclature.iotDisconnected
+	private static let connectingNomenclature = IoTNomenclature.iotConnecting
+	private static let connectedNomenclature = IoTNomenclature.iotConnected
 
 	public var isDisconnected: Bool {
 		if case .disconnected = self { return true }
@@ -27,10 +27,10 @@ public enum ConnectionProgress: String, Hashable, Sendable {
 	case discovering
 	case configuring
 
-	public static let initiatingNomenclature = IoTNomenclature.iotConnecting
-	public static let establishingNomenclature = IoTNomenclature.iotLinkEstablishing
-	public static let discoveringNomenclature = IoTNomenclature.iotLinkDiscovering
-	public static let configuringNomenclature = IoTNomenclature.iotLinkConfiguring
+	private static let initiatingNomenclature = IoTNomenclature.iotConnecting
+	private static let establishingNomenclature = IoTNomenclature.iotLinkEstablishing
+	private static let discoveringNomenclature = IoTNomenclature.iotLinkDiscovering
+	private static let configuringNomenclature = IoTNomenclature.iotLinkConfiguring
 }
 
 /// A transport-independent reason and a value snapshot of the underlying error.
@@ -47,14 +47,14 @@ public struct ConnectionError: LocalizedError, Hashable, Sendable {
 		case discoveryFailed
 		case connectionLost
 
-		public static let unavailableNomenclature = IoTNomenclature.iotLinkUnavailable
-		public static let permissionDeniedNomenclature = IoTNomenclature.iotLinkPermissionDenied
-		public static let deviceUnavailableNomenclature = IoTNomenclature.iotLinkDeviceUnavailable
-		public static let timedOutNomenclature = IoTNomenclature.iotLinkTimedOut
-		public static let connectionFailedNomenclature = IoTNomenclature.iotLinkConnectionFailed
-		public static let incompatibleDeviceNomenclature = IoTNomenclature.iotLinkIncompatibleDevice
-		public static let discoveryFailedNomenclature = IoTNomenclature.iotLinkDiscoveryFailed
-		public static let connectionLostNomenclature = IoTNomenclature.iotLinkConnectionLost
+		private static let unavailableNomenclature = IoTNomenclature.iotLinkUnavailable
+		private static let permissionDeniedNomenclature = IoTNomenclature.iotLinkPermissionDenied
+		private static let deviceUnavailableNomenclature = IoTNomenclature.iotLinkDeviceUnavailable
+		private static let timedOutNomenclature = IoTNomenclature.iotLinkTimedOut
+		private static let connectionFailedNomenclature = IoTNomenclature.iotLinkConnectionFailed
+		private static let incompatibleDeviceNomenclature = IoTNomenclature.iotLinkIncompatibleDevice
+		private static let discoveryFailedNomenclature = IoTNomenclature.iotLinkDiscoveryFailed
+		private static let connectionLostNomenclature = IoTNomenclature.iotLinkConnectionLost
 	}
 
 	public let reason: Reason
@@ -64,11 +64,11 @@ public struct ConnectionError: LocalizedError, Hashable, Sendable {
 	@SBJFieldPresentation(exclude: true)
 	public let diagnostic: String?
 
-	public static let reasonNomenclature = IoTNomenclature.iotLinkReason
-	public static let progressNomenclature = IoTNomenclature.iotLinkProgress
-	public static let domainNomenclature = #SBJAutoNomenclature(summary: "Underlying error domain, when supplied.")
-	public static let codeNomenclature = #SBJAutoNomenclature(summary: "Underlying error code, when supplied.")
-	public static let diagnosticNomenclature = #SBJAutoNomenclature(summary: "Underlying diagnostic text; not the user-facing connection status.")
+	private static let reasonNomenclature = IoTNomenclature.iotLinkReason
+	private static let progressNomenclature = IoTNomenclature.iotLinkProgress
+	private static let domainNomenclature = #SBJAutoNomenclature(summary: "Underlying error domain, when supplied.")
+	private static let codeNomenclature = #SBJAutoNomenclature(summary: "Underlying error code, when supplied.")
+	private static let diagnosticNomenclature = #SBJAutoNomenclature(summary: "Underlying diagnostic text; not the user-facing connection status.")
 
 	public init(
 		_ reason: Reason,

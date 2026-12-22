@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A resource value supplied by a facility, not a closed list of facility types.
 public struct FacilityIcon: Sendable {
-	public let resourceName: String
+	let resourceName: String
 	private let bundle: Bundle?
 
 	public init(_ resourceName: String, bundle: Bundle? = nil) {

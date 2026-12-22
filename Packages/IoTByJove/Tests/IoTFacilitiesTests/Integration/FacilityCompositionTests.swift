@@ -4,7 +4,7 @@ import XCTest
 import SwiftUI
 import IoTByJove
 import IoTVendors
-import IoTFacilities
+@testable import IoTFacilities
 
 @MainActor
 @Observable
@@ -277,7 +277,7 @@ final class FacilityCompositionTests: XCTestCase {
 		repository.refresh()
 		XCTAssertTrue(entry.isRemoved)
 		XCTAssertFalse(entry.isActive)
-		XCTAssertNil(oldReader.reader)
+		XCTAssertNil(oldReader.components?.reader)
 		XCTAssertTrue(repository.facilities.isEmpty)
 		readers.devices = [reader]
 		repository.refresh()
@@ -370,15 +370,15 @@ final class FacilityCompositionTests: XCTestCase {
 		let station = try XCTUnwrap((first.facility as? ComponentFacility<RFIDStation>)?.components)
 		first.connect()
 		device.updatePreviewConnection(.connected)
-		let reader = try XCTUnwrap(station.reader)
+		let reader = try XCTUnwrap(station.components?.reader)
 		second.connect()
 		repository.removeComposition(ids[0])
 		XCTAssertTrue(first.isRemoved)
 		XCTAssertTrue(second.isActive)
-		XCTAssertTrue(station.reader === reader)
+		XCTAssertTrue(station.components?.reader === reader)
 		XCTAssertEqual(second.connectionState, .connected)
 		second.disconnect()
-		XCTAssertNil(station.reader)
+		XCTAssertNil(station.components?.reader)
 		repository.shutdown()
 	}
 

@@ -32,6 +32,6 @@ Requested settings, delivery receipts and measured feedback remain distinct. An 
 
 ## Presentation
 
-Use the reusable [IoTAssistantView](../../Sources/IoTAI/IoTAssistantView.swift) with the BLE host, retained SBJAssistantSession, configuration and transcript-height binding. It composes the shared assistant views with the host's event log fallback when inference is unavailable. The application owns the session lifetime, conversational domain guidance and layout preferences. See [Explorer](../IoTExplorer/Explorer.md) for a sample.
+Use the reusable [IoTAssistantView](../../Sources/IoTAI/IoTAssistantView.swift) with the BLE host, retained SBJAssistantSession, configuration. It embeds the standard SBJAssistantView, forwards host status messages and shows the event log when inference is unavailable. The application owns the retained session, conversational domain guidance and surrounding pane layout. Do not reproduce the shared transcript, review, availability or composer composition. See [Explorer](../IoTExplorer/Explorer.md) for a sample.
 
 AI is optional. None of the transport, vendor or facility products imports SBJStructuredAI. Actual inference and the resolved-path completion milestone require separate native acceptance.

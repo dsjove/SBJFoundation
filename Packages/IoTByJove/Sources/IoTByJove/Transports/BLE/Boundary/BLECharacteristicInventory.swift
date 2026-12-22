@@ -28,12 +28,12 @@ public struct BLECharacteristicCapabilities: OptionSet, Sendable, Hashable {
 	public var supportsIndicate: Bool { contains(.indicate) }
 
 	public static let nomenclature = SBJNomenclature(title: "Characteristic capabilities", summary: "Advertised communication capabilities, not permission or readiness.")
-	public static let supportsReadNomenclature = #SBJAutoNomenclature(summary: "Advertises read support, not permission to read.")
-	public static let supportsNotifyNomenclature = #SBJAutoNomenclature(summary: "Advertises notification support.")
-	public static let supportsIndicateNomenclature = #SBJAutoNomenclature(summary: "Advertises indication support.")
-	public static let supportsWriteNomenclature = #SBJAutoNomenclature(summary: "Supports a write with response.")
-	public static let supportsWriteWithoutResponseNomenclature = #SBJAutoNomenclature(summary: "Supports a write without response.")
-	public static let supportsUpdatesNomenclature = #SBJAutoNomenclature(summary: "Supports notification or indication updates.")
+	private static let supportsReadNomenclature = #SBJAutoNomenclature(summary: "Advertises read support, not permission to read.")
+	private static let supportsNotifyNomenclature = #SBJAutoNomenclature(summary: "Advertises notification support.")
+	private static let supportsIndicateNomenclature = #SBJAutoNomenclature(summary: "Advertises indication support.")
+	private static let supportsWriteNomenclature = #SBJAutoNomenclature(summary: "Supports a write with response.")
+	private static let supportsWriteWithoutResponseNomenclature = #SBJAutoNomenclature(summary: "Supports a write without response.")
+	private static let supportsUpdatesNomenclature = #SBJAutoNomenclature(summary: "Supports notification or indication updates.")
 
 	public var supportsUpdates: Bool {
 		contains(.notify) || contains(.indicate)

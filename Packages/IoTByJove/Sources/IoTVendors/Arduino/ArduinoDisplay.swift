@@ -7,7 +7,7 @@ import SBJStructure
 public final class ArduinoDisplay {
 	public let frame: JoveRegister<ArduinoR4Matrix>
 	public var hasContent: Bool { frame.hasContent }
-	public static let frameNomenclature = SBJNomenclature(title: "LED matrix frame", summary: "Reported display frame; applying an edited draft is a separate command.")
+	private static let frameNomenclature = SBJNomenclature(title: "LED matrix frame", summary: "Reported display frame; applying an edited draft is a separate command.")
 
 	public init(device: any BLECharacteristicAccess) {
 		let address = DeviceAddress(component: JoveComponent.display, category: JoveCategory.power)

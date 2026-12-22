@@ -16,18 +16,18 @@ public struct JoveControllerControls: View {
 	public var body: some View {
 		Group {
 			PowerPanel(
-				outputs: facility.outputs,
+				outputs: facility.components?.outputs ?? [],
 				context: context,
-				idleOverride: facility.motor == nil ? nil : Binding(
+				idleOverride: facility.components?.motor == nil ? nil : Binding(
 					get: { facility.idleControl },
 					set: {
-						guard context.canWrite(facility.motor?.calibration.controlAddress, on: facility.device) else { return }
+						guard context.canWrite(facility.components?.motor?.calibration.controlAddress, on: facility.device) else { return }
 						_ = facility.requestIdlePercent($0)
 					}
 				),
-				idleOverrideEnabled: context.canWrite(facility.motor?.calibration.controlAddress, on: facility.device)
+				idleOverrideEnabled: context.canWrite(facility.components?.motor?.calibration.controlAddress, on: facility.device)
 			)
-			if let lights = facility.lighting {
+			if let lights = facility.components?.lighting {
 				CalibrationEditor(
 					title: "Light calibration",
 					register: lights.calibration,
@@ -43,12 +43,26 @@ public struct JoveControllerControls: View {
 
 @MainActor
 private struct CalibrationEditor: View {
-	let title: String
-	let register: JoveRegister<UInt8>
-	let scale: Double
-	let enabled: () -> Bool
-	@State var draft: Double
+	private let title: String
+	private let register: JoveRegister<UInt8>
+	private let scale: Double
+	private let enabled: () -> Bool
+	@State private var draft: Double
 	@State private var status = ""
+
+	init(
+		title: String,
+		register: JoveRegister<UInt8>,
+		scale: Double,
+		enabled: @escaping () -> Bool,
+		draft: Double
+	) {
+		self.title = title
+		self.register = register
+		self.scale = scale
+		self.enabled = enabled
+		_draft = State(initialValue: draft)
+	}
 
 	var body: some View {
 		VStack {

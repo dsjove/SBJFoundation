@@ -22,12 +22,12 @@ public struct BLECharacteristicReading: Identifiable, Equatable, Sendable {
 	public let nomenclature: SBJNomenclature?
 
 	private static let batteryPercentRange = 0...100
-	public static let idNomenclature = SBJNomenclature(title: "Inventory ordinal", summary: "Local to the current inventory, not a persistent identity.")
-	public static let labelNomenclature = #SBJAutoNomenclature(summary: "Registered vendor or Bluetooth label; falls back to canonical UUID text.")
-	public static let isSerialNumberNomenclature = #SBJAutoNomenclature(summary: "Identifies the standard serial-number characteristic without exposing its cached value.")
-	public static let ambiguousNomenclature = #SBJAutoNomenclature(summary: "Repeated characteristic identity; individual values cannot be resolved.")
-	public static let canReadNomenclature = #SBJAutoNomenclature(summary: "A readable and unambiguous characteristic; not authorization to issue a read.")
-	public static let batteryPercentNomenclature = SBJNomenclature(title: BLEStandardCharacteristic.batteryLevelNomenclature.title, summary: "Last valid standard Bluetooth battery reading, in percent.")
+	private static let idNomenclature = SBJNomenclature(title: "Inventory ordinal", summary: "Local to the current inventory, not a persistent identity.")
+	private static let labelNomenclature = #SBJAutoNomenclature(summary: "Registered vendor or Bluetooth label; falls back to canonical UUID text.")
+	private static let isSerialNumberNomenclature = #SBJAutoNomenclature(summary: "Identifies the standard serial-number characteristic without exposing its cached value.")
+	private static let ambiguousNomenclature = #SBJAutoNomenclature(summary: "Repeated characteristic identity; individual values cannot be resolved.")
+	private static let canReadNomenclature = #SBJAutoNomenclature(summary: "A readable and unambiguous characteristic; not authorization to issue a read.")
+	private static let batteryPercentNomenclature = SBJNomenclature(title: BLEStandardCharacteristic.batteryLevelNomenclature.title, summary: "Last valid standard Bluetooth battery reading, in percent.")
 
 	public var canRead: Bool { !ambiguous && capabilities.supportsRead }
 	@SBJExclude
@@ -65,7 +65,7 @@ public struct BLECharacteristicReading: Identifiable, Equatable, Sendable {
 
 @SBJStructureExtension
 extension BLEDevice {
-	public static let discoveredCharacteristicsNomenclature = SBJNomenclature(title: "Discovered characteristics", summary: "Current inventory and cached observations; inspection does not issue reads.")
+	private static let discoveredCharacteristicsNomenclature = SBJNomenclature(title: "Discovered characteristics", summary: "Current inventory and cached observations; inspection does not issue reads.")
 	/// Side-effect-free. Duplicate UUIDs cannot be matched to the address-keyed cache.
 	public var discoveredCharacteristics: [BLECharacteristicReading] {
 		let entries = inventory.entries

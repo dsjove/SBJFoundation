@@ -22,6 +22,7 @@ final class FacilityGroupTests: XCTestCase {
 		XCTAssertTrue(declaration.valueType == [InspectionFacility].self)
 		XCTAssertEqual(declaration.access, .readOnly)
 		XCTAssertTrue(group.facilities.isEmpty)
+		XCTAssertFalse(group.hasContent)
 
 		repository.addScanner(scanner, presentFacilities: true) {
 			InspectionFacility(device: $0, icon: .generic)
@@ -32,8 +33,10 @@ final class FacilityGroupTests: XCTestCase {
 		let entry = try XCTUnwrap(repository.facilities.first)
 		let model = try XCTUnwrap(group.facilities.first)
 		XCTAssertTrue(entry.facility === model)
+		XCTAssertTrue(group.hasContent)
 		XCTAssertEqual(SBJCollectionItemIdentification.declaredName(for: model), entry.name)
 		XCTAssertTrue(other.facilities.isEmpty)
+		XCTAssertFalse(other.hasContent)
 		let live = try XCTUnwrap(declaration.value(in: group) as? [InspectionFacility])
 		XCTAssertTrue(live.first === model)
 		XCTAssertEqual(device.connectionState, .disconnected())
@@ -41,6 +44,7 @@ final class FacilityGroupTests: XCTestCase {
 		scanner.devices = []
 		repository.refresh()
 		XCTAssertTrue(group.facilities.isEmpty)
+		XCTAssertFalse(group.hasContent)
 		XCTAssertTrue(entry.isRemoved)
 		repository.shutdown()
 	}

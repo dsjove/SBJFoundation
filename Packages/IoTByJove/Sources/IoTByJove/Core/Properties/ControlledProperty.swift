@@ -25,10 +25,10 @@ public enum FeedbackOrigin: Sendable, Equatable {
 	case returned
 	case received
 
-	public static let unavailableNomenclature = #SBJAutoNomenclature(summary: "No decoded feedback is available.")
-	public static let localNomenclature = #SBJAutoNomenclature(summary: "Feedback originates in local state, not hardware.")
-	public static let returnedNomenclature = #SBJAutoNomenclature(summary: "Feedback returned by the control operation.")
-	public static let receivedNomenclature = #SBJAutoNomenclature(summary: "Feedback received from the device.")
+	private static let unavailableNomenclature = #SBJAutoNomenclature(summary: "No decoded feedback is available.")
+	private static let localNomenclature = #SBJAutoNomenclature(summary: "Feedback originates in local state, not hardware.")
+	private static let returnedNomenclature = #SBJAutoNomenclature(summary: "Feedback returned by the control operation.")
+	private static let receivedNomenclature = #SBJAutoNomenclature(summary: "Feedback received from the device.")
 }
 
 @MainActor
@@ -52,12 +52,12 @@ public final class LocalControlledProperty<Published>: ControlledProperty {
 	public nonisolated let id = UUID()
 	public var feedbackOrigin: FeedbackOrigin { .local }
 
-	public static var controlNomenclature: SBJNomenclature { IoTNomenclature.iotControl }
-	public static var feedbackNomenclature: SBJNomenclature { IoTNomenclature.iotFeedback }
-	public static var feedbackOriginNomenclature: SBJNomenclature {
+	private static var controlNomenclature: SBJNomenclature { IoTNomenclature.iotControl }
+	private static var feedbackNomenclature: SBJNomenclature { IoTNomenclature.iotFeedback }
+	private static var feedbackOriginNomenclature: SBJNomenclature {
 		.init(title: "Feedback origin", summary: "Local feedback is not hardware feedback.")
 	}
-	public static var defaultValueNomenclature: SBJNomenclature { IoTNomenclature.iotDefaultValue }
+	private static var defaultValueNomenclature: SBJNomenclature { IoTNomenclature.iotDefaultValue }
 
 	public let defaultValue: Published
 
@@ -86,24 +86,22 @@ public final class TransformedProperty<T: ValueTransforming>: ControlledProperty
 	public typealias Encoded = T.Encoded
 
 	public nonisolated let id = UUID()
-	@SBJExclude
-
-	public let sendControl: ((Encoded) -> Encoded?)?
+	private let sendControl: ((Encoded) -> Encoded?)?
 	public let transformer: T
 	public let defaultValue: Published
 	@ObservationIgnored private var feedbackSubscription: DeviceSubscription?
 	@ObservationIgnored private var decodedLastFeedback = false
 
-	public static var controlNomenclature: SBJNomenclature { IoTNomenclature.iotControl }
-	public static var feedbackNomenclature: SBJNomenclature { IoTNomenclature.iotFeedback }
-	public static var feedbackOriginNomenclature: SBJNomenclature {
+	private static var controlNomenclature: SBJNomenclature { IoTNomenclature.iotControl }
+	private static var feedbackNomenclature: SBJNomenclature { IoTNomenclature.iotFeedback }
+	private static var feedbackOriginNomenclature: SBJNomenclature {
 		.init(title: "Feedback origin", summary: "Distinguishes returned, received and unavailable feedback.")
 	}
-	public static var defaultValueNomenclature: SBJNomenclature { IoTNomenclature.iotDefaultValue }
-	public static var encodedControlNomenclature: SBJNomenclature {
+	private static var defaultValueNomenclature: SBJNomenclature { IoTNomenclature.iotDefaultValue }
+	private static var encodedControlNomenclature: SBJNomenclature {
 		.init(title: "Encoded request", summary: "Last encoded control request used for deduplication.")
 	}
-	public static var encodedFeedbackNomenclature: SBJNomenclature {
+	private static var encodedFeedbackNomenclature: SBJNomenclature {
 		.init(title: "Encoded feedback", summary: "Last incoming or returned encoded value, even if decoding fails.")
 	}
 
@@ -142,7 +140,7 @@ public final class TransformedProperty<T: ValueTransforming>: ControlledProperty
 		feedbackOrigin = .unavailable
 	}
 
-	public func issueControl(_ oldValue: Published) {
+	private func issueControl(_ oldValue: Published) {
 		guard let sendControl, oldValue != control else { return }
 		let newEncodedControl = transformer.encode(control)
 		guard encodedControl != newEncodedControl else { return }

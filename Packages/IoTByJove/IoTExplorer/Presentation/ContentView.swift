@@ -28,7 +28,7 @@ struct ContentView: View {
 			discoveryVisible: $discoveryVisible,
 			discoveryWidth: $discoveryWidth,
 			reportVisible: $reportVisible,
-			saveReportedName: { host.configuration.storage.saveReportedName($0, device: $1) }
+			saveReportedName: { host.configuration.saveReportedName($0, device: $1) }
 		)
 	}
 	@Environment(\.scenePhase) private var phase

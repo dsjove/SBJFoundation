@@ -25,7 +25,6 @@ public final class BatteryMonitor {
 		read = readVolts
 	}
 
-	@SBJExclude
 	public func refresh() async {
 		guard state != .reading, !Task.isCancelled else { return }
 		let current = generation

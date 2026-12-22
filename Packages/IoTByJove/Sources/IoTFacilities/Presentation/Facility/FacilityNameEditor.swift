@@ -44,7 +44,7 @@ public struct FacilityNameEditor: View {
 
 @MainActor
 struct APINameEditor: View {
-	let api: DeviceNames
+	private let api: DeviceNames
 	@State private var draft: String
 	@State private var working = false
 	@State private var status = ""

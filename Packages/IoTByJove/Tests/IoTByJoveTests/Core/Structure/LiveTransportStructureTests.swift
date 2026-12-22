@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 import SBJStructure
+import SBJLocalization
 import IoTByJove
 
 @MainActor
@@ -63,6 +64,8 @@ final class LiveTransportStructureTests: XCTestCase {
 		var property = TransformedProperty(sendControl: { sent.append($0); return nil },
 			transformer: ScaledTransformer<Int8>(10), defaultValue: 0)
 		let field = try XCTUnwrap(TransformedProperty<ScaledTransformer<Int8>>.propertyMetadata(for: \.control))
+		XCTAssertEqual(field.info?.title, IoTNomenclature.iotControl.title)
+		XCTAssertFalse(TransformedProperty<ScaledTransformer<Int8>>.sbjProperties.contains { $0.sourceName == "sendControl" })
 		let writable = try XCTUnwrap(field.mutableProperty())
 		XCTAssertTrue(writable.setValue(0.71, in: &property))
 		XCTAssertTrue(writable.setValue(0.79, in: &property))
@@ -79,7 +82,11 @@ final class LiveTransportStructureTests: XCTestCase {
 			requests.append($0)
 		}
 		XCTAssertFalse((device as Any) is any SBJStructuralComparable)
-		XCTAssertFalse((device as Any) is any HasContentCheckable)
+		XCTAssertTrue(device.hasContent)
+		device.reportedName = "Local label"
+		XCTAssertEqual(device.name, "Local label")
+		XCTAssertEqual(device.names.reported, "Local label")
+		XCTAssertFalse(BLEDevice.sbjProperties.contains { ["name", "reportedName", "hardwareName", "advertisedName"].contains($0.sourceName) })
 		XCTAssertEqual(BLEDevice.propertyMetadata(for: \.names)?.info?.title, DeviceNames.nomenclature.title)
 		let names = try XCTUnwrap(BLEDevice.propertyMetadata(for: \.names))
 		XCTAssertTrue((names.value(in: device) as? DeviceNames) === device.names)
@@ -102,7 +109,10 @@ final class LiveTransportStructureTests: XCTestCase {
 		XCTAssertEqual(BLEClient.propertyMetadata(for: \.radioState)?.access, .readOnly)
 		XCTAssertEqual(MDNSClient.propertyMetadata(for: \.devices)?.access, .readOnly)
 		let device = MDNSDevice(preview: "Fixture")
-		XCTAssertFalse((device as Any) is any HasContentCheckable)
+		XCTAssertTrue(device.hasContent)
+		device.name = "Local label"
+		XCTAssertEqual(device.names.reported, "Local label")
+		XCTAssertFalse(MDNSDevice.sbjProperties.contains { ["name", "reportedName", "hardwareName", "advertisedName"].contains($0.sourceName) })
 		XCTAssertFalse((device as Any) is any SBJStructuralComparable)
 		let names = try XCTUnwrap(MDNSDevice.propertyMetadata(for: \.names))
 		XCTAssertTrue((names.value(in: device) as? DeviceNames) === device.names)

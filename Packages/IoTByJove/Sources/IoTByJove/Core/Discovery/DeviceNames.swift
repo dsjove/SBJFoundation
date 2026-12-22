@@ -69,21 +69,21 @@ public final class DeviceNames {
 	}
 
 	public nonisolated static let nomenclature = SBJNomenclature(title: "Device names", summary: "Shared hardware, advertised, vendor and application names.")
-	public static let hardwareNomenclature = #SBJAutoNomenclature(summary: "Immutable hardware identification supplied at discovery.")
-	public static let fallbackNomenclature = #SBJAutoNomenclature(summary: "Construction-time name used when no other name is available.")
-	public static let advertisedNomenclature = #SBJAutoNomenclature(summary: "Last usable transport advertising name.")
-	public static let apiNomenclature = SBJNomenclature(title: "API name", summary: "Last verified or decoded vendor name.")
-	public static let reportedNomenclature = SBJNomenclature(title: "Reported name", summary: "Application label; changing it does not write to hardware.")
-	public static let displayNameNomenclature = #SBJAutoNomenclature(summary: "Effective name in application, vendor, advertised and hardware precedence.")
-	public static let canReadAPINameNomenclature = #SBJAutoNomenclature(summary: "The vendor supplies a name reader.")
-	public static let canWriteAPINameNomenclature = #SBJAutoNomenclature(summary: "The vendor supplies a name writer; not permission to invoke it.")
+	private static let hardwareNomenclature = IoTNomenclature.iotNameHardware
+	private static let fallbackNomenclature = #SBJAutoNomenclature(summary: "Construction-time name used when no other name is available.")
+	private static let advertisedNomenclature = IoTNomenclature.iotNameAdvertised
+	private static let apiNomenclature = IoTNomenclature.iotNameApi
+	private static let reportedNomenclature = IoTNomenclature.iotNameReported
+	private static let displayNameNomenclature = #SBJAutoNomenclature(summary: "Effective name in application, vendor, advertised and hardware precedence.")
+	private static let canReadAPINameNomenclature = #SBJAutoNomenclature(summary: "The vendor supplies a name reader.")
+	private static let canWriteAPINameNomenclature = #SBJAutoNomenclature(summary: "The vendor supplies a name writer; not permission to invoke it.")
 
 	public var displayName: String { reported ?? api ?? advertised ?? hardware ?? fallback }
 	public var canReadAPIName: Bool { reader != nil }
 	public var canWriteAPIName: Bool { writer != nil }
 
 	/// Only discovery changes the advertised name. Missing observations do not erase it.
-	public func updateAdvertised(_ value: String?) {
+	func updateAdvertised(_ value: String?) {
 		guard let value = Self.usable(value), value != advertised else { return }
 		advertised = value
 		didChange?()

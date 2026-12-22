@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import XCTest
 import IoTByJove
-import IoTFacilities
+@testable import IoTFacilities
 
 @MainActor
 @Observable

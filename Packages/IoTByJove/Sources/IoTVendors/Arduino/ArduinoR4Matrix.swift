@@ -44,21 +44,21 @@ public struct ArduinoR4Matrix: Equatable, Sendable, IoTSerializable {
 	@SBJArray(minCount: ArduinoR4Matrix.rowCount, maxCount: ArduinoR4Matrix.rowCount)
 	public private(set) var grid: [[Bool]]
 
-	public static let columnsNomenclature = #SBJAutoNomenclature(summary: "Fixed horizontal pixel count.")
-	public static let rowsNomenclature = #SBJAutoNomenclature(summary: "Fixed vertical pixel count.")
-	public static let gridNomenclature = SBJNomenclature(title: "Pixels", summary: "Rows of binary LED values; a matrix value is a local draft until explicitly transmitted.")
-	public static let fillNomenclature = #SBJAutoNomenclature(
+	private static let columnsNomenclature = #SBJAutoNomenclature(summary: "Fixed horizontal pixel count.")
+	private static let rowsNomenclature = #SBJAutoNomenclature(summary: "Fixed vertical pixel count.")
+	private static let gridNomenclature = SBJNomenclature(title: "Pixels", summary: "Rows of binary LED values; a matrix value is a local draft until explicitly transmitted.")
+	private static let fillNomenclature = #SBJAutoNomenclature(
 		summary: "Change all pixels in this matrix draft.",
 		children: ["style": .init(title: "Fill style", summary: "Turn off, turn on, toggle or randomize each pixel.")]
 	)
-	public static let flipNomenclature = #SBJAutoNomenclature(
+	private static let flipNomenclature = #SBJAutoNomenclature(
 		summary: "Mirror the matrix draft.",
 		children: [
 			"columns": .init(title: "Flip columns", summary: "Reverse each row horizontally."),
 			"rows": .init(title: "Flip rows", summary: "Reverse the row order.")
 		]
 	)
-	public static let scrollNomenclature = #SBJAutoNomenclature(
+	private static let scrollNomenclature = #SBJAutoNomenclature(
 		summary: "Move pixels within the matrix draft.",
 		children: [
 			"columns": .init(title: "Horizontal", summary: "Select horizontal rather than vertical motion."),
@@ -171,8 +171,7 @@ public struct ArduinoR4Matrix: Equatable, Sendable, IoTSerializable {
 		self.init { words[$0] }
 	}
 
-	@SBJExclude
-	public var packedWords: [UInt32] {
+	private var packedWords: [UInt32] {
 		var words: [UInt32] = []
 		words.reserveCapacity(Self.packedCount)
 		var bitCounter = 0

@@ -8,8 +8,8 @@ public enum BLEStandardService: UInt16, CaseIterable, Sendable {
 	case deviceInformation = 0x180A
 	case battery = 0x180F
 
-	public static let deviceInformationNomenclature = SBJNomenclature(title: "Device Information")
-	public static let batteryNomenclature = SBJNomenclature(title: "Battery Service")
+	private static let deviceInformationNomenclature = SBJNomenclature(title: "Device Information")
+	private static let batteryNomenclature = SBJNomenclature(title: "Battery Service")
 }
 
 /// Bluetooth SIG assigned GATT characteristics interpreted by the transport.
@@ -25,12 +25,12 @@ public enum BLEStandardCharacteristic: UInt16, CaseIterable, Sendable {
 	case softwareRevision = 0x2A28
 	case manufacturerName = 0x2A29
 
-	public static let deviceNameNomenclature = SBJNomenclature(title: "Device name")
-	public static let batteryLevelNomenclature = SBJNomenclature(title: "Battery level")
-	public static let modelNumberNomenclature = SBJNomenclature(title: "Model")
-	public static let serialNumberNomenclature = SBJNomenclature(title: "Serial number")
-	public static let firmwareRevisionNomenclature = SBJNomenclature(title: "Firmware")
-	public static let hardwareRevisionNomenclature = SBJNomenclature(title: "Hardware")
-	public static let softwareRevisionNomenclature = SBJNomenclature(title: "Software")
-	public static let manufacturerNameNomenclature = SBJNomenclature(title: "Manufacturer")
+	private static let deviceNameNomenclature = SBJNomenclature(title: "Device name")
+	static let batteryLevelNomenclature = SBJNomenclature(title: "Battery level")
+	private static let modelNumberNomenclature = SBJNomenclature(title: "Model")
+	private static let serialNumberNomenclature = SBJNomenclature(title: "Serial number")
+	private static let firmwareRevisionNomenclature = SBJNomenclature(title: "Firmware")
+	private static let hardwareRevisionNomenclature = SBJNomenclature(title: "Hardware")
+	private static let softwareRevisionNomenclature = SBJNomenclature(title: "Software")
+	private static let manufacturerNameNomenclature = SBJNomenclature(title: "Manufacturer")
 }

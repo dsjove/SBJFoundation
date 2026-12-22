@@ -22,8 +22,8 @@ public struct DockingFeedback {
 	}
 	public var reportedCode: UInt8? { register.reported }
 
-	public static let stateNomenclature = SBJNomenclature(title: "Docking state", summary: "Reported docking state; an absent or unrecognized code is unknown.")
-	public static let reportedCodeNomenclature = #SBJAutoNomenclature(summary: "Raw reported docking code.")
+	static let stateNomenclature = SBJNomenclature(title: "Docking state", summary: "Reported docking state; an absent or unrecognized code is unknown.")
+	private static let reportedCodeNomenclature = #SBJAutoNomenclature(summary: "Raw reported docking code.")
 
 	init(register: JoveRegister<UInt8>, decode: @escaping @MainActor (UInt8) -> DockingState?) {
 		self.register = register

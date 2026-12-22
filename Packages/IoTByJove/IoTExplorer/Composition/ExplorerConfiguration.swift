@@ -1,3 +1,4 @@
+import Foundation
 import IoTByJove
 import IoTFacilities
 import SBJLocalization
@@ -5,10 +6,10 @@ import SBJStructure
 
 /// Application-specific wiring, logical grouping and views.
 @MainActor
-@SBJStructure(structuralEquivalence: false, hasContent: false)
+@SBJStructure(structuralEquivalence: false)
 final class ExplorerConfiguration: BLEFacilityConfiguration {
 	@SBJExclude let repository = FacilityRepository()
-	@SBJExclude let storage = ExplorerStorage()
+	private let storage = ExplorerStorage()
 	@SBJExclude let client: BLEClient
 	@SBJExclude let system: FacilitySystem
 	@SBJExclude var locations: RFIDLocations { storage.locations }
@@ -20,8 +21,8 @@ final class ExplorerConfiguration: BLEFacilityConfiguration {
 
 	var scanning: Bool { repository.scanning }
 	var radioState: BLERadioState { client.radioState }
-	static let scanningNomenclature = IoTNomenclature.iotScanningRequested
-	static let radioStateNomenclature = IoTNomenclature.iotBleRadio
+	private static let scanningNomenclature = IoTNomenclature.iotScanningRequested
+	private static let radioStateNomenclature = IoTNomenclature.iotBleRadio
 
 	init() {
 		let storage = self.storage
@@ -57,6 +58,8 @@ final class ExplorerConfiguration: BLEFacilityConfiguration {
 			disclose: { !$0.isSerialNumber }
 		)
 	}
+
+	func saveReportedName(_ name: String?, device: UUID) { storage.saveReportedName(name, device: device) }
 
 	func save() { storage.saveTags() }
 }

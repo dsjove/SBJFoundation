@@ -45,7 +45,7 @@ public struct BLEServiceIdentity: CustomStringConvertible, Hashable {
 		BLEUUID.assignedNumber(identifier.data).flatMap(BLEStandardService.init(rawValue:))
 	}
 
-	public static let standardServiceNomenclature = #SBJAutoNomenclature(summary: "Recognized Bluetooth SIG service; absent for unknown UUIDs.")
+	private static let standardServiceNomenclature = #SBJAutoNomenclature(summary: "Recognized Bluetooth SIG service; absent for unknown UUIDs.")
 
 	public init(identifier: CBUUID, name: String) {
 		self.baseAddress = DeviceAddress()
@@ -61,9 +61,9 @@ public struct BLEServiceIdentity: CustomStringConvertible, Hashable {
 
 	/// Canonical UUID text, independent of CoreBluetooth's short UUID spelling.
 	public var serviceUUID: String { CBUUID(data: BLEUUID.canonical(identifier.data)).uuidString }
-	public static let serviceUUIDNomenclature = #SBJAutoNomenclature(summary: "Canonical Bluetooth service identifier.")
-	public static let baseAddressNomenclature = #SBJAutoNomenclature(summary: "Base address used by composed characteristic identities.")
-	public static let nameNomenclature = #SBJAutoNomenclature(summary: "Human-readable service label, not its wire identity.")
+	private static let serviceUUIDNomenclature = #SBJAutoNomenclature(summary: "Canonical Bluetooth service identifier.")
+	private static let baseAddressNomenclature = #SBJAutoNomenclature(summary: "Base address used by composed characteristic identities.")
+	private static let nameNomenclature = #SBJAutoNomenclature(summary: "Human-readable service label, not its wire identity.")
 
 	public func sbjStructuralEquals(_ other: Self) -> Bool {
 		_sbjStructuralEquals(other) &&

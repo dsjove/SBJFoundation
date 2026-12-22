@@ -11,7 +11,7 @@ import SBJLocalization
 import SBJStructure
 
 @MainActor
-@SBJStructure(structuralEquivalence: false, hasContent: false)
+@SBJStructure(structuralEquivalence: false)
 public final class CircuitCube {
 	private struct Component: DeviceComponent {
 		let rawValue: UInt8 = 0x6e
@@ -46,12 +46,12 @@ public final class CircuitCube {
 	public var connectionState: ConnectionState { device.connectionState }
 
 	public nonisolated static var nomenclature: SBJNomenclature { CircuitCubeNomenclature.cubeDevice }
-	public static let namesNomenclature = DeviceNames.nomenclature
-	public static let connectionStateNomenclature = IoTNomenclature.iotConnection
-	public static let powerDeliveryNomenclature = #SBJAutoNomenclature(summary: "Configured UART exchange strategy, not measured output.")
+	private static let namesNomenclature = DeviceNames.nomenclature
+	private static let connectionStateNomenclature = IoTNomenclature.iotConnection
+	private static let powerDeliveryNomenclature = #SBJAutoNomenclature(summary: "Configured UART exchange strategy, not measured output.")
 
-	public static let connectNomenclature = IoTNomenclature.iotConnect
-	public static let disconnectNomenclature = IoTNomenclature.iotDisconnect
+	private static let connectNomenclature = IoTNomenclature.iotConnect
+	private static let disconnectNomenclature = IoTNomenclature.iotDisconnect
 
 	public static func methodEffect(for method: SBJMethodIdentifier) -> SBJStructuralMethodEffect {
 		switch method.sourceName {
@@ -109,8 +109,8 @@ public final class CircuitCube {
 		case paced
 		case writeOnly
 
-		public static let pacedNomenclature = #SBJAutoNomenclature(summary: "Wait for feedback through the UART exchange.")
-		public static let writeOnlyNomenclature = #SBJAutoNomenclature(summary: "Use the transport write completion without waiting for feedback.")
+		private static let pacedNomenclature = #SBJAutoNomenclature(summary: "Wait for feedback through the UART exchange.")
+		private static let writeOnlyNomenclature = #SBJAutoNomenclature(summary: "Use the transport write completion without waiting for feedback.")
 	}
 
 	public let powerDelivery: PowerDelivery
@@ -310,9 +310,9 @@ public final class CircuitCube {
 		case b
 		case c
 
-		public static let aNomenclature = CircuitCubeNomenclature.cubePortA
-		public static let bNomenclature = CircuitCubeNomenclature.cubePortB
-		public static let cNomenclature = CircuitCubeNomenclature.cubePortC
+		private static let aNomenclature = CircuitCubeNomenclature.cubePortA
+		private static let bNomenclature = CircuitCubeNomenclature.cubePortB
+		private static let cNomenclature = CircuitCubeNomenclature.cubePortC
 	}
 
 	public func power(

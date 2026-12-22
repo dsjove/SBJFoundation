@@ -24,7 +24,7 @@ public final class BLEFacilityHost<Configuration: BLEFacilityConfiguration> {
 	public var closing: Bool { session?.closing ?? false }
 
 	/// When true, leaving the navigation destination releases its connection.
-	public let navigationOwnsConnection: Bool
+	private let navigationOwnsConnection: Bool
 	private let rebuild: @MainActor () -> Configuration
 	public let log: FacilityEventLog
 

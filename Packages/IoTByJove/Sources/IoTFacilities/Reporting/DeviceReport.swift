@@ -41,8 +41,8 @@ public struct CharacteristicStatus: Codable, Equatable {
 
 @SBJStructure
 public struct OutputStatus: Codable, Equatable {
-	public static let idlePercentNomenclature = SBJNomenclature(title: "Idle threshold", summary: "Motor requests below this magnitude become zero.")
-	public static let measuredPercentNomenclature = SBJNomenclature(title: "Measured output", summary: "Hardware feedback only. Missing means unknown.")
+	static let idlePercentNomenclature = SBJNomenclature(title: "Idle threshold", summary: "Motor requests below this magnitude become zero.")
+	static let measuredPercentNomenclature = SBJNomenclature(title: "Measured output", summary: "Hardware feedback only. Missing means unknown.")
 	public var name: String = ""
 	public var idlePercent: Double? = nil
 	public var requestedPercent: Double = 0
@@ -64,10 +64,10 @@ public struct OutputStatus: Codable, Equatable {
 		delivery = channel.deliveryDescription
 	}
 
-	public static let sensedLightPercentNomenclature = SBJNomenclature(title: "Light sensor", summary: "Independent sensor reading in percent.")
-	public static let lightCalibrationPercentNomenclature = SBJNomenclature(title: "Reported light calibration")
-	public static let requestedPercentNomenclature = SBJNomenclature(title: "Requested power", summary: "User setting in percent.")
-	public static let calibratedPercentNomenclature = SBJNomenclature(title: "Calibrated command", summary: "Command after host calibration. Device-side calibration may change the physical output.")
+	private static let sensedLightPercentNomenclature = SBJNomenclature(title: "Light sensor", summary: "Independent sensor reading in percent.")
+	private static let lightCalibrationPercentNomenclature = SBJNomenclature(title: "Reported light calibration")
+	static let requestedPercentNomenclature = SBJNomenclature(title: "Requested power", summary: "User setting in percent.")
+	private static let calibratedPercentNomenclature = SBJNomenclature(title: "Calibrated command", summary: "Command after host calibration. Device-side calibration may change the physical output.")
 }
 
 @SBJStructure
@@ -87,13 +87,13 @@ public struct DeviceStatus: Codable, Equatable {
 
 	public init() {}
 
-	public static let hardwareNameNomenclature = #SBJAutoNomenclature(summary: "Read-only hardware identity or configured hardware description.")
-	public static let advertisedNameNomenclature = #SBJAutoNomenclature(summary: "Name published by the transport.")
-	public static let apiNameNomenclature = SBJNomenclature(title: "API name", summary: "Last known name read from the vendor API.")
-	public static let reportedNameNomenclature = #SBJAutoNomenclature(summary: "Application-assigned display label, not a hardware write.")
-	public static let connectionNomenclature = SBJNomenclature(title: "Connection state", aliases: ["link", "connected"])
-	public static let requestedOutputsNomenclature = SBJNomenclature(title: "Power channels", aliases: ["motors", "lights"])
-	public static let batteryNomenclature = SBJNomenclature(title: "Battery reading", summary: "Last reported voltage or its availability.")
+	private static let hardwareNameNomenclature = IoTNomenclature.iotNameHardware
+	private static let advertisedNameNomenclature = IoTNomenclature.iotNameAdvertised
+	private static let apiNameNomenclature = IoTNomenclature.iotNameApi
+	private static let reportedNameNomenclature = IoTNomenclature.iotNameReported
+	private static let connectionNomenclature = IoTNomenclature.iotConnection
+	private static let requestedOutputsNomenclature = SBJNomenclature(title: "Power channels", aliases: ["motors", "lights"])
+	private static let batteryNomenclature = SBJNomenclature(title: "Battery reading", summary: "Last reported voltage or its availability.")
 }
 
 extension DeviceStatus {

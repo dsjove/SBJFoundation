@@ -13,7 +13,7 @@ repository.addBLE([
 ])
 ```
 
-Use a trailing report view builder when a separate report is useful, or replace the standard view with an ordinary SwiftUI builder. Both builders receive the concrete facility and an explicit FacilityViewContext. They are evaluated only when rendered, not during discovery. A bare facility needs no presentation. View erasure occurs at the heterogeneous repository boundary.
+Use a trailing report view builder when a separate report is useful, or replace the standard view with an ordinary SwiftUI builder. Both builders receive the concrete facility and an explicit FacilityViewContext. They are evaluated only when rendered, not during discovery. A bare facility needs no presentation. View erasure is internal to the heterogeneous repository boundary; applications select views through the typed builders.
 
 ## Compose component views
 

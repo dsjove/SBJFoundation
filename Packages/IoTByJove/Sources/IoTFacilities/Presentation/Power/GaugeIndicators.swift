@@ -4,10 +4,10 @@ import SBJLocalization
 
 /// Presentation values; light power is requested, not a measured lamp output.
 public struct GaugeIndicators {
-	let icon: FacilityIcon
-	let connectionState: ConnectionState
-	let battery: BatteryMonitor?
-	let lightPercent: Double?
+	fileprivate let icon: FacilityIcon
+	fileprivate let connectionState: ConnectionState
+	fileprivate let battery: BatteryMonitor?
+	fileprivate let lightPercent: Double?
 
 	public init(
 		icon: FacilityIcon,
@@ -24,8 +24,13 @@ public struct GaugeIndicators {
 
 @MainActor
 struct GaugeIndicatorsView: View {
-	let indicators: GaugeIndicators
-	let size: CGFloat
+	private let indicators: GaugeIndicators
+	private let size: CGFloat
+
+	init(indicators: GaugeIndicators, size: CGFloat) {
+		self.indicators = indicators
+		self.size = size
+	}
 	@State private var heartbeat = false
 	@Environment(\.accessibilityReduceMotion) private var reduceMotion
 

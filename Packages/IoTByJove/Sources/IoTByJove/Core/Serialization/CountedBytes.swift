@@ -17,7 +17,7 @@ public struct CountedBytes: Equatable, Hashable, Codable, IoTSerializable, Custo
 	public let id: Data
 
 	public static let nomenclature = SBJNomenclature(title: "Counted bytes", summary: "Binary payload with a one-byte wire length.")
-	public static let idNomenclature = SBJNomenclature(title: "Payload", summary: "The bytes following the length prefix.")
+	private static let idNomenclature = SBJNomenclature(title: "Payload", summary: "The bytes following the length prefix.")
 
 	private enum CodingKeys: String, CodingKey {
 		case id

@@ -20,10 +20,10 @@ public struct SampledRFIDDetection: Equatable, Hashable, Codable, CustomStringCo
 	public var hasContent: Bool { rfid.hasContent }
 
 	public static let nomenclature = IoTNomenclature.iotRfidSample
-	public static let dateNomenclature = IoTNomenclature.iotRfidReceived
-	public static let countNomenclature = IoTNomenclature.iotRfidCount
-	public static let anotherRoundNomenclature = IoTNomenclature.iotRfidAnotherRound
-	public static let rfidNomenclature = IoTNomenclature.iotRfidDetection
+	private static let dateNomenclature = IoTNomenclature.iotRfidReceived
+	private static let countNomenclature = IoTNomenclature.iotRfidCount
+	private static let anotherRoundNomenclature = IoTNomenclature.iotRfidAnotherRound
+	private static let rfidNomenclature = IoTNomenclature.iotRfidDetection
 
 	public init(
 		date: Date = Date(),

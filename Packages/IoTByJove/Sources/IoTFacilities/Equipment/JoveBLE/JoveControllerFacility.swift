@@ -31,9 +31,9 @@ public final class JoveControllerFacility: BLEFacility, StoppableFacility, Facil
 	private let hasMotor: Bool
 	private let hasLights: Bool
 	public var components: JoveControllerComponents? { session.components }
-	@SBJExclude public var motor: JoveMotor? { components?.motor }
-	@SBJExclude public var lighting: JoveLighting? { components?.lighting }
-	@SBJExclude public var outputs: [PowerChannel<BLEWriteResult>] { components?.outputs ?? [] }
+	private var motor: JoveMotor? { components?.motor }
+	private var lighting: JoveLighting? { components?.lighting }
+	private var outputs: [PowerChannel<BLEWriteResult>] { components?.outputs ?? [] }
 	public private(set) var sessionID = UUID()
 	public private(set) var requestedIdlePercent: Double?
 	public private(set) var calibrationRevision: UInt64 = 0
@@ -99,8 +99,7 @@ public final class JoveControllerFacility: BLEFacility, StoppableFacility, Facil
 			category: JoveCategory.power) : nil
 	}
 
-	@SBJExclude
-	public func canWrite(_ address: DeviceAddress?) -> Bool {
+	private func canWrite(_ address: DeviceAddress?) -> Bool {
 		device.canWrite(address)
 	}
 

@@ -1,7 +1,9 @@
 import Foundation
 import XCTest
 import IoTByJove
-import IoTFacilities
+import SBJStructure
+import SBJLocalization
+@testable import IoTFacilities
 
 @MainActor
 final class DeviceReportTests: XCTestCase {
@@ -62,6 +64,10 @@ extension DeviceReportTests {
 		XCTAssertEqual(report.status.advertisedName, "Advertising")
 		XCTAssertNil(report.status.apiName)
 		XCTAssertEqual(report.status.reportedName, "Local label")
+		XCTAssertEqual(DeviceStatus.propertyMetadata(for: \.hardwareName)?.info, DeviceNames.propertyMetadata(for: \.hardware)?.info)
+		XCTAssertEqual(DeviceStatus.propertyMetadata(for: \.advertisedName)?.info, DeviceNames.propertyMetadata(for: \.advertised)?.info)
+		XCTAssertEqual(DeviceStatus.propertyMetadata(for: \.apiName)?.info, DeviceNames.propertyMetadata(for: \.api)?.info)
+		XCTAssertEqual(DeviceStatus.propertyMetadata(for: \.reportedName)?.info, DeviceNames.propertyMetadata(for: \.reported)?.info)
 		let old = try JSONEncoder().encode(report.status)
 		let decoded = try JSONDecoder().decode(DeviceStatus.self, from: old)
 		XCTAssertEqual(decoded, report.status)

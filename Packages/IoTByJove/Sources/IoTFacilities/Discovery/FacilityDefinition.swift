@@ -3,9 +3,13 @@
 @MainActor
 public struct FacilityDefinition {
 	public let facility: any Facility
-	public let presentation: FacilityPresentation?
+	let presentation: FacilityPresentation?
 
-	public init(_ facility: any Facility, presentation: FacilityPresentation? = nil) {
+	public init(_ facility: any Facility) {
+		self.init(facility, presentation: nil)
+	}
+
+	init(_ facility: any Facility, presentation: FacilityPresentation?) {
 		self.facility = facility
 		self.presentation = presentation
 	}

@@ -82,15 +82,15 @@ public final class PowerChannel<Outcome>: ControlRequesting {
 	public var isAvailable: Bool { available() }
 	public var feedback: Double? { read() }
 
-	public static var requestedNomenclature: SBJNomenclature {
+	private static var requestedNomenclature: SBJNomenclature {
 		OutputStatus.requestedPercentNomenclature
 	}
 
-	public static var feedbackNomenclature: SBJNomenclature {
+	private static var feedbackNomenclature: SBJNomenclature {
 		OutputStatus.measuredPercentNomenclature
 	}
 
-	public static var deliveryNomenclature: SBJNomenclature {
+	private static var deliveryNomenclature: SBJNomenclature {
 		.init(title: "Command delivery", summary: "Transport result, not confirmation of a physical effect.")
 	}
 	@SBJExclude public var control: Double {
@@ -98,7 +98,7 @@ public final class PowerChannel<Outcome>: ControlRequesting {
 		set { request(newValue) }
 	}
 
-	public static var requestNomenclature: SBJNomenclature {
+	private static var requestNomenclature: SBJNomenclature {
 		.init(title: "Request power", summary: "Request a setting in percent using the configured power role and calibration. Acceptance is not physical feedback.")
 	}
 

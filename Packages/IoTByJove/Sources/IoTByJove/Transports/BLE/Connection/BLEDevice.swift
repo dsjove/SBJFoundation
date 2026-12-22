@@ -13,7 +13,7 @@ import SBJStructure
 
 @MainActor
 @Observable
-@SBJStructure(structuralEquivalence: false, hasContent: false)
+@SBJStructure(structuralEquivalence: false)
 public final class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAccess {
 	private let makeConnection: @MainActor (Bool) -> Void
 	@ObservationIgnored private var radio: BLECentralPort?
@@ -38,26 +38,7 @@ public final class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAcc
 
 	public private(set) var connectionState: ConnectionState = .disconnected()
 	public nonisolated let names: DeviceNames
-	@SBJExclude
-	public var advertisedName: String? { names.advertised }
-	@SBJExclude
-	public var hardwareName: String? { names.hardware }
 	public private(set) var peripheralName: String?
-	@SBJExclude
-	var nameDidChange: (@MainActor () -> Void)? {
-		get { names.didChange }
-		set { names.didChange = newValue }
-	}
-	@SBJExclude
-	public var reportedName: String? {
-		get { names.reported }
-		set { names.reported = newValue }
-	}
-	@SBJExclude
-	public var name: String {
-		get { names.displayName }
-		set { names.reported = newValue }
-	}
 	func updateNames(advertised: String?, peripheral: String?) {
 		if let value = DeviceNames.usable(peripheral) { peripheralName = value }
 		names.updateAdvertised(advertised)
@@ -66,12 +47,12 @@ public final class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAcc
 	public let service: BLEServiceIdentity
 	public nonisolated let id: UUID
 
-	public static let connectionStateNomenclature = IoTNomenclature.iotConnection
-	public static let namesNomenclature = DeviceNames.nomenclature
-	public static let peripheralNameNomenclature = #SBJAutoNomenclature(summary: "Latest peripheral name reported by Bluetooth.")
-	public static let serviceNomenclature = IoTNomenclature.iotBleService
-	public static let connectNomenclature = IoTNomenclature.iotConnect
-	public static let disconnectNomenclature = IoTNomenclature.iotDisconnect
+	private static let connectionStateNomenclature = IoTNomenclature.iotConnection
+	private static let namesNomenclature = DeviceNames.nomenclature
+	private static let peripheralNameNomenclature = #SBJAutoNomenclature(summary: "Latest peripheral name reported by Bluetooth.")
+	private static let serviceNomenclature = IoTNomenclature.iotBleService
+	private static let connectNomenclature = IoTNomenclature.iotConnect
+	private static let disconnectNomenclature = IoTNomenclature.iotDisconnect
 
 	public static func methodEffect(for method: SBJMethodIdentifier) -> SBJStructuralMethodEffect {
 		switch method.sourceName {

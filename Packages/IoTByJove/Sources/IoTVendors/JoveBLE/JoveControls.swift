@@ -21,8 +21,8 @@ public final class JoveMotor {
 	public let calibration: JoveRegister<UInt8>
 	public var hasContent: Bool { power.hasContent || calibration.hasContent }
 
-	public static let powerNomenclature = SBJNomenclature(title: "Motor power", summary: "Signed encoded motor power.")
-	public static let calibrationNomenclature = SBJNomenclature(title: "Motor idle calibration", summary: "Firmware-side idle threshold; independent of measured power.")
+	private static let powerNomenclature = SBJNomenclature(title: "Motor power", summary: "Signed encoded motor power.")
+	private static let calibrationNomenclature = SBJNomenclature(title: "Motor idle calibration", summary: "Firmware-side idle threshold; independent of measured power.")
 
 	public init(device: any BLECharacteristicAccess) {
 		let drive = DeviceAddress(component: JoveComponent.motor, category: JoveCategory.power)
@@ -51,9 +51,9 @@ public final class JoveLighting {
 	public let sensed: JoveRegister<UInt8>
 	public var hasContent: Bool { power.hasContent || calibration.hasContent || sensed.hasContent }
 
-	public static let powerNomenclature = SBJNomenclature(title: "Light power", summary: "Encoded light output.")
-	public static let calibrationNomenclature = SBJNomenclature(title: "Light calibration")
-	public static let sensedNomenclature = SBJNomenclature(title: "Light sensor", summary: "Independent received light measurement.")
+	private static let powerNomenclature = SBJNomenclature(title: "Light power", summary: "Encoded light output.")
+	private static let calibrationNomenclature = SBJNomenclature(title: "Light calibration")
+	private static let sensedNomenclature = SBJNomenclature(title: "Light sensor", summary: "Independent received light measurement.")
 
 	public init(device: any BLECharacteristicAccess) {
 		let lights = DeviceAddress(component: JoveComponent.lights, category: JoveCategory.power)

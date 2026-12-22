@@ -2,7 +2,7 @@ import SwiftUI
 import SBJLocalization
 
 extension Double {
-	public var powerPercentage: String {
+	var powerPercentage: String {
 		(self / 100).formatted(.percent.precision(.fractionLength(0)))
 	}
 }
@@ -33,8 +33,8 @@ public struct PowerControl: View {
 			self.action = action
 		}
 
-		let info: SBJNomenclature
-		let action: () -> Void
+		fileprivate let info: SBJNomenclature
+		fileprivate let action: () -> Void
 	}
 
 	private let info: SBJNomenclature
@@ -112,11 +112,25 @@ public struct PowerControl: View {
 #if os(watchOS)
 @MainActor
 private struct CrownEditor: View {
-	let title: String
-	@Binding var value: Double
-	let range: ClosedRange<Double>
-	let idle: Double
-	let stop: PowerControl.Stop
+	private let title: String
+	@Binding private var value: Double
+	private let range: ClosedRange<Double>
+	private let idle: Double
+	private let stop: PowerControl.Stop
+
+	init(
+		title: String,
+		value: Binding<Double>,
+		range: ClosedRange<Double>,
+		idle: Double,
+		stop: PowerControl.Stop
+	) {
+		self.title = title
+		_value = value
+		self.range = range
+		self.idle = idle
+		self.stop = stop
+	}
 	@Environment(\.dismiss) private var dismiss
 	@FocusState private var focused: Bool
 

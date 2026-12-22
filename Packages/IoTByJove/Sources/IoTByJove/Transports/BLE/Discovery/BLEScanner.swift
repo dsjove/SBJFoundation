@@ -24,13 +24,13 @@ public enum BLERadioState: Equatable, Sendable, SBJTextPresentable {
 		}
 	}
 
-	public static let initializingNomenclature = IoTNomenclature.iotBleInitializing
-	public static let resettingNomenclature = IoTNomenclature.iotBleResetting
-	public static let unsupportedNomenclature = IoTNomenclature.iotBleUnsupported
-	public static let permissionDeniedNomenclature = IoTNomenclature.iotLinkPermissionDenied
-	public static let poweredOffNomenclature = IoTNomenclature.iotBlePoweredOff
-	public static let readyNomenclature = IoTNomenclature.iotBleReady
-	public static let scanningNomenclature = IoTNomenclature.iotBleScanning
+	private static let initializingNomenclature = IoTNomenclature.iotBleInitializing
+	private static let resettingNomenclature = IoTNomenclature.iotBleResetting
+	private static let unsupportedNomenclature = IoTNomenclature.iotBleUnsupported
+	private static let permissionDeniedNomenclature = IoTNomenclature.iotLinkPermissionDenied
+	private static let poweredOffNomenclature = IoTNomenclature.iotBlePoweredOff
+	private static let readyNomenclature = IoTNomenclature.iotBleReady
+	private static let scanningNomenclature = IoTNomenclature.iotBleScanning
 
 	public static var nomenclature: SBJNomenclature { IoTNomenclature.iotBleRadio }
 	public var valueNomenclature: SBJNomenclature {

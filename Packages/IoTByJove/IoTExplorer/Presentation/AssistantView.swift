@@ -33,8 +33,12 @@ struct AssistantView: View {
 @MainActor
 private struct AssistantAIView: View {
 	private let host: ExplorerController
-	@AppStorage("Explorer.Layout.assistantTranscriptHeight") private var transcriptHeight = 140.0
-	private let session = SBJAssistantSession<ExplorerConfiguration>(
+	@AppStorage("Explorer.Layout.assistantPanelHeight") private var panelHeight = 240.0
+	#if !os(macOS)
+	@GestureState private var resizeTranslation: CGFloat = 0
+	@Environment(\.verticalSizeClass) private var verticalSizeClass
+	#endif
+	@State private var session = SBJAssistantSession<ExplorerConfiguration>(
 		options: .init(
 			hasSpeechToggle: true,
 			hasMicrophoneToggle: true,
@@ -51,9 +55,25 @@ private struct AssistantAIView: View {
 	init(host: ExplorerController) { self.host = host }
 
 	var body: some View {
+		#if os(macOS)
+		assistant
+			.frame(minHeight: 100, idealHeight: max(100, CGFloat(panelHeight)), maxHeight: .infinity)
+			.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+				guard height.isFinite, height >= 100, abs(Double(height) - panelHeight) >= 1 else { return }
+				panelHeight = Double(height)
+			}
+		#else
+		VStack(spacing: 0) {
+			resizeHandle
+			assistant
+		}
+		.frame(height: clampedHeight(CGFloat(panelHeight) - resizeTranslation))
+		#endif
+	}
+
+	private var assistant: some View {
 		IoTAssistantView(
 			host: host,
-			transcriptHeight: $transcriptHeight,
 			session: session,
 			configuration: .init(
 				domainInstructions: "You assist the user with the installed IoT equipment. Requested power is not measured feedback. RFID sightings do not establish connectivity.",
@@ -61,6 +81,39 @@ private struct AssistantAIView: View {
 			)
 		)
 	}
+
+	#if !os(macOS)
+	private func clampedHeight(_ height: CGFloat) -> CGFloat {
+		min(max(height, 120), verticalSizeClass == .compact ? 240 : 420)
+	}
+
+	private var resizeHandle: some View {
+		Image(systemName: "line.3.horizontal")
+			.font(.caption)
+			.foregroundStyle(.secondary)
+			.frame(maxWidth: .infinity, minHeight: 28)
+			.contentShape(Rectangle())
+			.gesture(
+				DragGesture(minimumDistance: 0, coordinateSpace: .global)
+					.updating($resizeTranslation) { value, translation, _ in
+						translation = value.translation.height
+					}
+					.onEnded { value in
+						panelHeight = Double(clampedHeight(CGFloat(panelHeight) - value.translation.height))
+					}
+			)
+			.accessibilityLabel("Assistant height")
+			.accessibilityAdjustableAction { direction in
+				switch direction {
+				case .increment:
+					panelHeight = Double(clampedHeight(CGFloat(panelHeight) + 24))
+				case .decrement:
+					panelHeight = Double(clampedHeight(CGFloat(panelHeight) - 24))
+				@unknown default: break
+				}
+			}
+	}
+	#endif
 }
 
 #endif

@@ -3,8 +3,8 @@ import IoTByJove
 /// One typed discovery rule. Put specific rules before general ones.
 @MainActor
 public struct FacilityRegistration<Service: Hashable, Device> {
-	public let service: Service
-	public let hardwareName: String?
+	let service: Service
+	let hardwareName: String?
 	let matches: @MainActor (Device) -> Bool
 	let make: @MainActor (Device) -> [FacilityDefinition]
 

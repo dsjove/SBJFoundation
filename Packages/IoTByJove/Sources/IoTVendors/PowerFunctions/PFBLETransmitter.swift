@@ -11,7 +11,7 @@ public struct PFBLETransmitter: PFTransmitter {
 	private let available: @MainActor () -> Bool
 
 	public static let nomenclature = SBJNomenclature(title: "Power Functions relay command")
-	public static let pfConnectionStateNomenclature = IoTNomenclature.iotConnection
+	private static let pfConnectionStateNomenclature = IoTNomenclature.iotConnection
 
 	// The BLE device needs to transform power if using Int8 min/max:
 	// 0 = float, 1...7 = fwd1...fwd7, 8 = brake, 9...15 = rev7...rev1.

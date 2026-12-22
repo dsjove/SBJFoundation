@@ -17,7 +17,7 @@ final class ESPCameraTests: XCTestCase {
 			return Data()
 		})
 		XCTAssertFalse((camera as Any) is any SBJStructuralComparable)
-		XCTAssertFalse((camera as Any) is any HasContentCheckable)
+		XCTAssertTrue(camera.hasContent)
 		let endpoint = try XCTUnwrap(ESPCamera.propertyMetadata(for: \.captureURL))
 		XCTAssertEqual(endpoint.access, .readOnly)
 		XCTAssertEqual(endpoint.value(in: camera) as? URL, origin.appendingPathComponent("capture"))

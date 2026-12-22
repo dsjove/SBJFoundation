@@ -16,7 +16,7 @@ public final class FacilityEntry: Identifiable, Hashable {
 
 	public nonisolated let id: ID
 	public let facility: any Facility
-	public let presentation: FacilityPresentation?
+	let presentation: FacilityPresentation?
 	private let link: FacilityConnection
 	package let incarnation = UUID()
 	private var leaseGeneration: UInt64 = 0

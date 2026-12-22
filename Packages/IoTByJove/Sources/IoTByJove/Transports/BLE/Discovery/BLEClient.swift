@@ -12,7 +12,7 @@ import SBJLocalization
 
 @MainActor
 @Observable
-@SBJStructure(structuralEquivalence: false, hasContent: false)
+@SBJStructure(structuralEquivalence: false)
 public final class BLEClient: DeviceScanner {
 	private let discovery: BLEDiscovery
 	private let services: [BLEServiceIdentity]
@@ -21,10 +21,10 @@ public final class BLEClient: DeviceScanner {
 	private var scanRequested = false
 	private var closed = false
 
-	public static let radioStateNomenclature = IoTNomenclature.iotBleRadio
+	private static let radioStateNomenclature = IoTNomenclature.iotBleRadio
 	public private(set) var radioState: BLERadioState = .initializing
-	public static let scanningNomenclature = IoTNomenclature.iotScanningRequested
-	public static let devicesNomenclature = IoTNomenclature.iotDiscoveredDevices
+	private static let scanningNomenclature = IoTNomenclature.iotScanningRequested
+	private static let devicesNomenclature = IoTNomenclature.iotDiscoveredDevices
 
 	public private(set) var devices: [BLEDevice] = []
 
@@ -103,7 +103,7 @@ public final class BLEClient: DeviceScanner {
 			known.removeAll()
 			devices = []
 			for device in previous {
-				device.nameDidChange = nil
+				device.names.didChange = nil
 				device.disconnect()
 				device.detachRadio()
 			}
@@ -113,7 +113,7 @@ public final class BLEClient: DeviceScanner {
 
 	public func removeDevice(_ device: BLEDevice) {
 		guard known[device.id] === device else { return }
-		device.nameDidChange = nil
+		device.names.didChange = nil
 		known.removeValue(forKey: device.id)
 		device.disconnect()
 		device.detachRadio()
@@ -128,7 +128,7 @@ public final class BLEClient: DeviceScanner {
 	}
 
 	private func upsertKnown(_ device: BLEDevice, for id: UUID) {
-		device.nameDidChange = { [weak self] in self?.publishDevices() }
+		device.names.didChange = { [weak self] in self?.publishDevices() }
 		known[id] = device
 		publishDevices()
 	}

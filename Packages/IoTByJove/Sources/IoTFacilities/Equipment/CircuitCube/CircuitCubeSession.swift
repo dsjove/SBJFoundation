@@ -83,7 +83,7 @@ public final class CircuitCubeSession {
 
 	/// Keep the link alive through the original two-stage stop exchange.
 	@SBJExclude
-	public func beginShutdown() -> Task<Bool, Never>? {
+	func beginShutdown() -> Task<Bool, Never>? {
 		guard available else { return nil }
 		// Enqueue the ordinary zeros synchronously, before the first suspension.
 		fullStop()

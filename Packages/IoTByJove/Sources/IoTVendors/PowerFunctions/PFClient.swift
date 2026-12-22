@@ -6,7 +6,7 @@ import SBJStructure
 
 @MainActor
 @Observable
-@SBJStructure(structuralEquivalence: false, hasContent: false)
+@SBJStructure(structuralEquivalence: false)
 public final class PFClient<M: PFMeta>: DeviceScanner, RFIDConsumer {
 	private let meta: (SampledRFIDDetection) -> M?
 	private let transmitter: any PFTransmitter
@@ -15,10 +15,10 @@ public final class PFClient<M: PFMeta>: DeviceScanner, RFIDConsumer {
 	public private(set) var devices: [PFDevice<M>] = []
 	public var scanning = false
 
-	public static var devicesNomenclature: SBJNomenclature {
+	private static var devicesNomenclature: SBJNomenclature {
 		.init(title: "Discovered receivers", summary: "Receivers identified by configured RFID presence.")
 	}
-	public static var scanningNomenclature: SBJNomenclature {
+	private static var scanningNomenclature: SBJNomenclature {
 		.init(title: "Scanning requested", summary: "Controls whether new RFID sightings are admitted.")
 	}
 

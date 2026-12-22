@@ -27,8 +27,13 @@ public struct ArduinoMatrixView: View {
 /// Shared rendering; only the editor supplies pixel actions.
 @MainActor
 struct ArduinoMatrixGrid: View {
-	let frame: ArduinoR4Matrix
-	let toggle: (@MainActor (Int, Int) -> Void)?
+	private let frame: ArduinoR4Matrix
+	private let toggle: (@MainActor (Int, Int) -> Void)?
+
+	init(frame: ArduinoR4Matrix, toggle: (@MainActor (Int, Int) -> Void)?) {
+		self.frame = frame
+		self.toggle = toggle
+	}
 
 	var body: some View {
 		GeometryReader { geometry in
@@ -79,8 +84,13 @@ struct ArduinoMatrixGrid: View {
 
 @MainActor
 private struct ArduinoMatrixPixel: View {
-	let lit: Bool
-	let side: CGFloat
+	private let lit: Bool
+	private let side: CGFloat
+
+	init(lit: Bool, side: CGFloat) {
+		self.lit = lit
+		self.side = side
+	}
 
 	var body: some View {
 		ZStack {

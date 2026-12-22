@@ -58,7 +58,9 @@ public struct DeviceIdentityView: View {
 
 @MainActor
 private struct CharacteristicRow: View {
-	let item: BLECharacteristicReading
+	private let item: BLECharacteristicReading
+
+	init(item: BLECharacteristicReading) { self.item = item }
 
 	private var properties: String {
 		let flags: [(BLECharacteristicCapabilities, String)] = [
