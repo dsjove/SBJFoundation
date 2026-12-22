@@ -12,21 +12,19 @@ import SBJLocalization
 
 @MainActor
 @Observable
-@SBJStructure
+@SBJStructure(structuralEquivalence: false, hasContent: false)
 public final class BLEClient: DeviceScanner {
-	@SBJExcludeFromStructuralEquivalence
 	private let discovery: BLEDiscovery
 	private let services: [BLEServiceIdentity]
 	private let hardwareNames: [BLEServiceIdentity: String]
-	@SBJExcludeFromStructuralEquivalence
 	private var known: [UUID: BLEDevice] = [:]
 	private var scanRequested = false
 	private var closed = false
 
 	public static let radioStateNomenclature = IoTNomenclature.iotBleRadio
 	public private(set) var radioState: BLERadioState = .initializing
-	public static let scanningNomenclature = SBJNomenclature(title: "Scanning requested", summary: "Changing this value requests or pauses discovery.")
-	public static let devicesNomenclature = SBJNomenclature(title: "Discovered devices", summary: "Current observable discovery inventory.")
+	public static let scanningNomenclature = IoTNomenclature.iotScanningRequested
+	public static let devicesNomenclature = IoTNomenclature.iotDiscoveredDevices
 
 	public private(set) var devices: [BLEDevice] = []
 

@@ -42,8 +42,11 @@ public enum SBJContentCheck {
         _ value: Any,
         treatingAsLeaf: (Any.Type) -> Bool
     ) -> Bool {
-        if let checkable = value as? any HasContentCheckable, !checkable.hasContent {
-            return true
+        if let checkable = value as? any HasContentCheckable {
+            if !checkable.hasContent { return true }
+        } else if value is any SBJStructured || value is any SBJStructuredEnum {
+            // Structural discovery alone does not authorize content traversal.
+            return false
         }
 
         if SBJStructuralType.isAtomic(Swift.type(of: value)) || treatingAsLeaf(Swift.type(of: value)) {

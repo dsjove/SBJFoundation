@@ -14,22 +14,24 @@ import SBJLocalization
 /// Preserve the existing reader timing semantics unless a hardware-backed change is intentional.
 @MainActor
 @Observable
-@SBJStructure
+@SBJStructure(structuralEquivalence: false)
 public final class BLERFIDProducer: RFIDProducing {
 	public let noiseThresholdMS: Int
 	public let silenceThresholdSecs: TimeInterval
-	@SBJExcludeFromStructuralEquivalence
+	private var active = true
 	@ObservationIgnored private var staleTask: Task<Void, Never>?
-	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var observation: DeviceSubscription?
-
-	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var consumers: [UUID: @MainActor (SampledRFIDDetection) -> Void] = [:]
 
 	/// Deliver each sample synchronously, including repeated sightings.
 	public func subscribe(_ consumer: any RFIDConsumer) -> UUID {
+		subscribe { [weak consumer] in consumer?.consumeRFID($0) }
+	}
+
+	/// Register a closure for the lifetime of this reader or until unsubscribed.
+	public func subscribe(_ receive: @escaping @MainActor (SampledRFIDDetection) -> Void) -> UUID {
 		let key = UUID()
-		consumers[key] = { [weak consumer] in consumer?.consumeRFID($0) }
+		if active { consumers[key] = receive }
 		return key
 	}
 
@@ -39,10 +41,12 @@ public final class BLERFIDProducer: RFIDProducing {
 
 	public private(set) var currentRFID: SampledRFIDDetection?
 
+	/// An active reader with no valid tag has no observed tag content.
+	public var hasContent: Bool { currentRFID?.hasContent ?? false }
+
 	public static let currentRFIDNomenclature = SBJNomenclature(title: "Current RFID sample", summary: "Latest sample, cleared after reader silence or reset.")
 	public static let noiseThresholdMSNomenclature = SBJNomenclature(title: "Repeat threshold", summary: "Reader milliseconds between distinct sightings; negative values behave as zero.")
 	public static let silenceThresholdSecsNomenclature = SBJNomenclature(title: "Silence threshold", summary: "Seconds before clearing the sample; nonpositive or nonfinite values disable expiration.")
-
 
 	public init(
 		device: any BLECharacteristicAccess,
@@ -63,7 +67,7 @@ public final class BLERFIDProducer: RFIDProducing {
 			channel: channel
 		)
 		if let peripheral = device as? BLEDevice {
-			peripheral.registerCharacteristicNomenclature(.init(title: "RFID detection"), for: address)
+			peripheral.registerCharacteristicNomenclature(RFIDDetection.nomenclature, for: address)
 		}
 		if let data = device.cachedValue(for: address), let cached = try? RFIDDetection(unpack: data) {
 			updateCurrent(for: cached)
@@ -85,7 +89,8 @@ public final class BLERFIDProducer: RFIDProducing {
 	}
 
 	private func updateCurrent(for detection: RFIDDetection) {
-		if detection.id.isZero {
+		guard active else { return }
+		if !detection.hasContent {
 			currentRFID = nil
 		} else if let current = currentRFID, current.rfid.id == detection.id, current.rfid.reader == detection.reader {
 			// Reader timestamps are UInt32 milliseconds. Wrapping subtraction preserves elapsed
@@ -103,7 +108,10 @@ public final class BLERFIDProducer: RFIDProducing {
 
 		startStaleCheck(currentRFID)
 		if let sample = currentRFID {
-			for callback in Array(consumers.values) { callback(sample) }
+			for callback in Array(consumers.values) {
+				guard active else { break }
+				callback(sample)
+			}
 		}
 	}
 
@@ -122,6 +130,18 @@ public final class BLERFIDProducer: RFIDProducing {
 			self.staleTask = nil
 			self.currentRFID = nil
 		}
+	}
+
+	/// Permanently retire this reader generation and cancel its transport route.
+	/// Unlike resetRFID, this also rejects future samples.
+	@SBJExclude
+	public func invalidate() {
+		guard active else { return }
+		active = false
+		consumers.removeAll()
+		observation?.cancel()
+		observation = nil
+		resetRFID()
 	}
 
 	public func resetRFID() {

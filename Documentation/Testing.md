@@ -8,13 +8,14 @@ The shared plan includes SBJGaugeTests for gauge models and control behavior. Se
 
 ## Device communication
 
-Select all four targets for [IoTByJove](../Packages/IoTByJove/README.md). The umbrella selects only its base product, so a successful umbrella build alone gives no coverage of the facility or vendor adapters.
+Select all five targets for [IoTByJove](../Packages/IoTByJove/README.md). The umbrella selects only its base product, so a successful umbrella build alone gives no coverage of the facility or vendor adapters.
 
 | Target | What the tests exercise |
 | --- | --- |
 | `IoTByJoveTests` | Device addresses, packing, control and feedback, BLE subscriptions, UART ordering, RFID sampling and HTTP throttling |
 | `IoTFacilitiesTests` | Discovery, ownership, structural reports, Cube and Power Functions integration |
 | `IoTVendorsTests` | Circuit Cube identifiers, Power Functions command bytes and identity conversion |
+| `IoTAITests` | Read-only installation documents, topology revisions and shared semantic navigation against actual facilities |
 | `IoTByJoveMacrosTests` | Compile the annotation through the public module and verify generated factories using a recording transport |
 
 Use the [package verification guide](../Packages/IoTByJove/Documentation/Testing.md) to distinguish automated checks from peripheral and network checks.

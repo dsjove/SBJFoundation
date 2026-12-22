@@ -46,9 +46,9 @@ public extension ControlledProperty {
 
 @MainActor
 @Observable
-@SBJStructure
+@SBJStructure(structuralEquivalence: false)
 public final class LocalControlledProperty<Published>: ControlledProperty {
-	@SBJExcludeFromStructuralEquivalence
+
 	public nonisolated let id = UUID()
 	public var feedbackOrigin: FeedbackOrigin { .local }
 
@@ -57,9 +57,7 @@ public final class LocalControlledProperty<Published>: ControlledProperty {
 	public static var feedbackOriginNomenclature: SBJNomenclature {
 		.init(title: "Feedback origin", summary: "Local feedback is not hardware feedback.")
 	}
-	public static var defaultValueNomenclature: SBJNomenclature {
-		.init(title: "Default value", summary: "Value restored by reset.")
-	}
+	public static var defaultValueNomenclature: SBJNomenclature { IoTNomenclature.iotDefaultValue }
 
 	public let defaultValue: Published
 
@@ -82,20 +80,17 @@ public final class LocalControlledProperty<Published>: ControlledProperty {
 
 @MainActor
 @Observable
-@SBJStructure
+@SBJStructure(structuralEquivalence: false)
 public final class TransformedProperty<T: ValueTransforming>: ControlledProperty {
 	public typealias Published = T.Published
 	public typealias Encoded = T.Encoded
 
-	@SBJExcludeFromStructuralEquivalence
 	public nonisolated let id = UUID()
 	@SBJExclude
-	@SBJExcludeFromStructuralEquivalence
+
 	public let sendControl: ((Encoded) -> Encoded?)?
 	public let transformer: T
 	public let defaultValue: Published
-
-	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var feedbackSubscription: DeviceSubscription?
 	@ObservationIgnored private var decodedLastFeedback = false
 
@@ -104,18 +99,12 @@ public final class TransformedProperty<T: ValueTransforming>: ControlledProperty
 	public static var feedbackOriginNomenclature: SBJNomenclature {
 		.init(title: "Feedback origin", summary: "Distinguishes returned, received and unavailable feedback.")
 	}
-	public static var defaultValueNomenclature: SBJNomenclature {
-		.init(title: "Default value", summary: "Value restored by reset.")
-	}
+	public static var defaultValueNomenclature: SBJNomenclature { IoTNomenclature.iotDefaultValue }
 	public static var encodedControlNomenclature: SBJNomenclature {
 		.init(title: "Encoded request", summary: "Last encoded control request used for deduplication.")
 	}
 	public static var encodedFeedbackNomenclature: SBJNomenclature {
 		.init(title: "Encoded feedback", summary: "Last incoming or returned encoded value, even if decoding fails.")
-	}
-
-	public func sbjStructuralEquals(_ other: TransformedProperty<T>) -> Bool {
-		_sbjStructuralEquals(other) && (sendControl != nil) == (other.sendControl != nil)
 	}
 
 	func retainFeedbackSubscription(_ subscription: DeviceSubscription) {

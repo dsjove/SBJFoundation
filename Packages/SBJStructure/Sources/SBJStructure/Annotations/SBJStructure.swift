@@ -1,6 +1,8 @@
 /// Generates structural metadata for structs, enums and final classes, including
 /// accessible stored and computed properties and supported instance methods.
 /// Codable is independent. Stored-state comparison includes private and excluded state.
+/// Content evaluation and structural comparison can be independently omitted.
+/// Invariant validation remains available.
 /// No storage, property wrappers or accessors are generated.
 /// Atomic types retain their full structural definition but are presented as one business value.
 @attached(member,
@@ -26,9 +28,13 @@
             SBJMutableStructure,
             SBJDefaultValueCreatable,
         // Swift Code Encoder Enum / payload-enum marker
-            SBJEnumCaseIdentifiable, SBJStructuredEnum, SBJStructuralComparable, SBJAtomicStructuralValue)
+            SBJEnumCaseIdentifiable, SBJStructuredEnum, SBJStructuralComparable, HasContentCheckable, SBJAtomicStructuralValue)
 
-public macro SBJStructure(atomic: Bool = false) = #externalMacro(
+public macro SBJStructure(
+	atomic: Bool = false,
+	structuralEquivalence: Bool = true,
+	hasContent: Bool = true
+) = #externalMacro(
     module: "SBJStructureMacros",
     type: "SBJStructureMacro"
 )

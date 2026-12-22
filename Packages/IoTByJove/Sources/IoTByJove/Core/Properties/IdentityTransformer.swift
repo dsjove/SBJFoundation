@@ -1,6 +1,6 @@
 import SBJStructure
 
-@SBJStructure
+@SBJStructure(hasContent: false)
 public struct IdentityTransformer<Element: Equatable>: ValueTransforming {
 	public init() {}
 

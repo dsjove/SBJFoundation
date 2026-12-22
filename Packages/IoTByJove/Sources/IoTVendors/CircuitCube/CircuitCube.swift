@@ -8,8 +8,10 @@
 import Foundation
 import IoTByJove
 import SBJLocalization
+import SBJStructure
 
 @MainActor
+@SBJStructure(structuralEquivalence: false, hasContent: false)
 public final class CircuitCube {
 	private struct Component: DeviceComponent {
 		let rawValue: UInt8 = 0x6e
@@ -29,7 +31,6 @@ public final class CircuitCube {
 		identifier: "b5a3f393e0a9e50e24dcca9e".sbjHexToData()!,
 		name: "Circuit Cube"
 	)
-
 	private let device: BLEDevice
 	private let uart: BLEUART
 	private var sessionGeneration = UUID()
@@ -42,6 +43,22 @@ public final class CircuitCube {
 	public var names: DeviceNames { device.names }
 
 	public var id: UUID { device.id }
+	public var connectionState: ConnectionState { device.connectionState }
+
+	public nonisolated static var nomenclature: SBJNomenclature { CircuitCubeNomenclature.cubeDevice }
+	public static let namesNomenclature = DeviceNames.nomenclature
+	public static let connectionStateNomenclature = IoTNomenclature.iotConnection
+	public static let powerDeliveryNomenclature = #SBJAutoNomenclature(summary: "Configured UART exchange strategy, not measured output.")
+
+	public static let connectNomenclature = IoTNomenclature.iotConnect
+	public static let disconnectNomenclature = IoTNomenclature.iotDisconnect
+
+	public static func methodEffect(for method: SBJMethodIdentifier) -> SBJStructuralMethodEffect {
+		switch method.sourceName {
+		case "connect", "disconnect": .externalCommand
+		default: .unspecified
+		}
+	}
 
 	public convenience init(device: BLEDevice, powerDelivery: PowerDelivery = .paced) {
 		self.init(device: device, broadcaster: device, powerDelivery: powerDelivery)
@@ -87,9 +104,13 @@ public final class CircuitCube {
 	}
 
 	/// Keep the field-tested response window unless the caller opts into R3 §1.
+	@SBJStructure
 	public enum PowerDelivery: Sendable {
 		case paced
 		case writeOnly
+
+		public static let pacedNomenclature = #SBJAutoNomenclature(summary: "Wait for feedback through the UART exchange.")
+		public static let writeOnlyNomenclature = #SBJAutoNomenclature(summary: "Use the transport write completion without waiting for feedback.")
 	}
 
 	public let powerDelivery: PowerDelivery
@@ -283,10 +304,15 @@ public final class CircuitCube {
 		return .unverified(observed: lastObserved, writeError: writeError)
 	}
 
-	public enum Port: String, Sendable {
+	@SBJStructure
+	public enum Port: String, CaseIterable, Sendable {
 		case a
 		case b
 		case c
+
+		public static let aNomenclature = CircuitCubeNomenclature.cubePortA
+		public static let bNomenclature = CircuitCubeNomenclature.cubePortB
+		public static let cNomenclature = CircuitCubeNomenclature.cubePortC
 	}
 
 	public func power(
@@ -328,9 +354,12 @@ public final class CircuitCube {
 		uart.submit(Self.powerCommand(values), dropKey: dropKey, expectation: expectation, completion: completion)
 	}
 
+	/// Accepted encoded motor command range before the UART format is applied.
+	public nonisolated static let powerRange: ClosedRange<Int16> = -255...255
+
 	static func powerCommand(_ values: [Port: Int16]) -> Data? {
 		let cmd = values.reduce("") {
-			let node = String(format: "%+04d\($1.key.rawValue)", $1.value.clamped(to: -255...255))
+			let node = String(format: "%+04d\($1.key.rawValue)", $1.value.clamped(to: powerRange))
 			return $0 + node
 		}
 		return cmd.data(using: .ascii)

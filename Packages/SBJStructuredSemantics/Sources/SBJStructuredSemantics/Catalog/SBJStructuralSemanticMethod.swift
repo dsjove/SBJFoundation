@@ -136,7 +136,9 @@ public extension SBJStructuralSemanticCatalog {
             return .init(receiver: root, value: invocation.value)
         }
         let updated = try SBJStructuralMutation.replacing(root, at: location[...], with: invocation.receiver)
-        if let checkable = updated as? any HasContentCheckable { try checkable.invariant(at: .root) }
+        if let checkable = updated as? any SBJInvariantCheckable {
+            try checkable.invariant(at: .root)
+        }
         return .init(receiver: updated, value: invocation.value)
     }
 }

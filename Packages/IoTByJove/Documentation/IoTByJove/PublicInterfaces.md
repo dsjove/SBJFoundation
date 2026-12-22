@@ -1,6 +1,6 @@
 # Public interfaces
 
-Use `IoTByJove` for device communication. Add `IoTVendors` when the device follows a supported vendor protocol. The [IoT Explorer](../../IoTExplorer/ContentView.swift) shows a complete SwiftUI browser.
+Use `IoTByJove` for device communication. Add `IoTVendors` when the device follows a supported vendor protocol. The [IoT Explorer](../../IoTExplorer/Presentation/ContentView.swift) shows a complete SwiftUI browser.
 
 ## Discover and select a device
 
@@ -155,7 +155,7 @@ Use `client.scanning` to request or pause discovery. Observe `client.radioState`
 
 ## Shared wording and accessibility
 
-[IoTNomenclature](../../Sources/IoTByJove/Core/Nomenclature/IoTNomenclature.swift) supplies stable keys for discovery actions, connection state, control, feedback and RFID measurements. `ConnectionState.nomenclature` names the field. Use an instance’s `stateNomenclature` for its symbol and label, `presentedValue` for display and `accessibilityValue` for the current spoken value. Both RFID observation types supply default type nomenclature. Keep reader identifiers and current readings in the runtime value.
+[IoTNomenclature](../../Sources/IoTByJove/Core/Nomenclature/IoTNomenclature.swift) supplies stable keys for discovery actions, connection state, control, feedback and RFID measurements. `ConnectionState.nomenclature` names the field. Use an instance’s `stateNomenclature` for its symbol and label, `presentedValue` for display and `accessibilityValue` for the current spoken value. Both RFID observation types supply default type nomenclature. Keep reader identifiers and current readings in the runtime value. Static property and case descriptors use the macro-discovered `propertyNameNomenclature` and `caseNameNomenclature` conventions; where the Swift name conveys the meaning, derive the title with `#SBJAutoNomenclature` or rely on the generated fallback. Type-level nomenclature is inherited automatically unless a field has distinct contextual meaning. Runtime enum presentations reuse the generated case lookup except where an associated payload supplies the actual presentation.
 
 For a connection in progress, use `progress.presentedValue`. For a failure, `failure.presentedValue`, its reason and the disconnected state share the same wording. Read `failure.progress` separately when the phase matters. Underlying diagnostics remain available for troubleshooting.
 

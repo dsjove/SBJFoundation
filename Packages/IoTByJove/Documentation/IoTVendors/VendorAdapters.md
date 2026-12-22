@@ -2,6 +2,12 @@
 
 IoTVendors translates known device protocols into operations over the base transport. Facilities can combine the adapters into equipment without requiring a vendor protocol in application navigation or controls.
 
+Vendor values and live adapters use SBJStructure and SBJLocalization. Structural metadata describes the wire values, nested components, command effects and observations; inspection never grants command authority. The vendor constructor and codec remain the authority for protocol behavior. In particular, structural validation of a Power Functions command's receiver channel is explicit and does not rewrite the binary codec. A live register's reported value is read-only, with feedback provenance unavailable until a complete payload is decoded. Register writes continue through the explicit send/completion path, rather than an assignment to reported feedback.
+
+The Arduino matrix is a local structured draft; its fill, flip and scroll operations mutate only the value. The display's register transmits a draft only upon an explicit request. See [presentation](../IoTFacilities/Presentation.md) for the difference between an editable draft and a live device command.
+
+Live resource owners opt out of structural equivalence and document-content classification where appropriate; registers, display frames and Jove component feedback can have content independently of ownership. Wire commands, matrix drafts and typed enumerations retain structural comparison and normal content semantics. A zero-power command or fully dark frame is meaningful. See [structural modeling](../StructuralModeling.md). Static nomenclature follows the automatic declaration and case conventions; shared descriptions are reused rather than duplicated across control and presentation. Arbitrary application implementations of PFMeta remain caller-owned; the receiver exposes its channel, mode, presence timeout and latest sighting, not the tag or entire metadata record.
+
 ## Circuit Cubes
 
 The vendor [Circuit Cubes protocol reference](Circuit%20Cubes.pdf) describes the UART commands, names, battery and output operations. The command and response characteristics carry multiple operations, not independent BLE registers. See [CircuitCube](../../Sources/IoTVendors/CircuitCube/CircuitCube.swift) for framing, timing, encoding and validation.
@@ -19,3 +25,6 @@ The [transmitter and client](../../Sources/IoTVendors/PowerFunctions) resolve a 
 ## ESP camera
 
 [ESPCamera](../../Sources/IoTVendors/ESP/ESPCamera.swift) owns capture and light requests against a trusted origin. Discovery names cannot authenticate a device. Host applications choose trusted origins and configure local network permissions. A successful HTTP request is not a physical measurement; pending brightness requests can coalesce.
+
+
+A BLE Power Functions transmitter can receive a route-availability predicate from its owner. An unavailable route reports disconnected and does not submit a command; the scope of a facility session uses this to retire retained transmitters across connection generations. Standalone transmitters without a predicate continue to use the peripheral connection state.

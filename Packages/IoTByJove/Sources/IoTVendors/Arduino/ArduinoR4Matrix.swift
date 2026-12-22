@@ -1,5 +1,7 @@
 import Foundation
 import IoTByJove
+import SBJLocalization
+import SBJStructure
 
 private extension Array {
 	mutating func shift(increment: Int, fill: Element?) {
@@ -33,10 +35,44 @@ private extension Array {
 	}
 }
 
+@SBJStructure
 public struct ArduinoR4Matrix: Equatable, Sendable, IoTSerializable {
-	public let columns = 12
-	public let rows = 8
-	private(set) var grid: [[Bool]]
+	private static let columnCount = 12
+	private static let rowCount = 8
+	public let columns = ArduinoR4Matrix.columnCount
+	public let rows = ArduinoR4Matrix.rowCount
+	@SBJArray(minCount: ArduinoR4Matrix.rowCount, maxCount: ArduinoR4Matrix.rowCount)
+	public private(set) var grid: [[Bool]]
+
+	public static let columnsNomenclature = #SBJAutoNomenclature(summary: "Fixed horizontal pixel count.")
+	public static let rowsNomenclature = #SBJAutoNomenclature(summary: "Fixed vertical pixel count.")
+	public static let gridNomenclature = SBJNomenclature(title: "Pixels", summary: "Rows of binary LED values; a matrix value is a local draft until explicitly transmitted.")
+	public static let fillNomenclature = #SBJAutoNomenclature(
+		summary: "Change all pixels in this matrix draft.",
+		children: ["style": .init(title: "Fill style", summary: "Turn off, turn on, toggle or randomize each pixel.")]
+	)
+	public static let flipNomenclature = #SBJAutoNomenclature(
+		summary: "Mirror the matrix draft.",
+		children: [
+			"columns": .init(title: "Flip columns", summary: "Reverse each row horizontally."),
+			"rows": .init(title: "Flip rows", summary: "Reverse the row order.")
+		]
+	)
+	public static let scrollNomenclature = #SBJAutoNomenclature(
+		summary: "Move pixels within the matrix draft.",
+		children: [
+			"columns": .init(title: "Horizontal", summary: "Select horizontal rather than vertical motion."),
+			"increment": .init(title: "Offset", summary: "Signed pixel displacement."),
+			"fill": .init(title: "Fill", summary: "Pixel state to fill newly exposed positions; absent preserves wrapping.")
+		]
+	)
+
+	public static func methodEffect(for method: SBJMethodIdentifier) -> SBJStructuralMethodEffect {
+		switch method.sourceName {
+		case "fill", "flip", "scroll": .documentMutation
+		default: .unspecified
+		}
+	}
 
 	public init() {
 		grid = Array(repeating: Array(repeating: false, count: columns), count: rows)
@@ -47,7 +83,8 @@ public struct ArduinoR4Matrix: Equatable, Sendable, IoTSerializable {
 		set { grid[r][c] = newValue }
 	}
 
-	public enum FillStyle {
+	@SBJStructure
+	public enum FillStyle: Sendable {
 		case off
 		case on
 		case toggle
@@ -87,6 +124,7 @@ public struct ArduinoR4Matrix: Equatable, Sendable, IoTSerializable {
 		}
 	}
 
+	@SBJExclude
 	public var packedSize: Int { Self.packedSize }
 	public static var packedSize: Int { 12 }
 	public static var packedCount: Int { 3 }
@@ -133,6 +171,7 @@ public struct ArduinoR4Matrix: Equatable, Sendable, IoTSerializable {
 		self.init { words[$0] }
 	}
 
+	@SBJExclude
 	public var packedWords: [UInt32] {
 		var words: [UInt32] = []
 		words.reserveCapacity(Self.packedCount)

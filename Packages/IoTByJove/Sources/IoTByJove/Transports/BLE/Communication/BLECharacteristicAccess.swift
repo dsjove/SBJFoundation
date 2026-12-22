@@ -56,10 +56,12 @@ public enum BLEReadRequestResult: Equatable, Sendable {
 	case rejected
 }
 
+@SBJStructure
 public enum BLEWriteError: Error, Equatable, Sendable {
 	case acknowledgementTimedOut
 }
 
+@SBJStructure(structuralEquivalence: false)
 public enum BLEWriteResult: Sendable {
 	@SBJStructure
 	public enum NotSentReason: Equatable, Sendable {
@@ -75,6 +77,11 @@ public enum BLEWriteResult: Sendable {
 	case sentOnly
 	case responseReceived
 	case error(Error)
+
+	public static let notSentNomenclature = IoTNomenclature.iotBleNotSent
+	public static let sentOnlyNomenclature = IoTNomenclature.iotBleSentOnly
+	public static let responseReceivedNomenclature = IoTNomenclature.iotBleResponseReceived
+	public static let errorNomenclature = IoTNomenclature.iotBleWriteError
 }
 
 /// UI-facing Bluetooth device access is main-actor isolated.

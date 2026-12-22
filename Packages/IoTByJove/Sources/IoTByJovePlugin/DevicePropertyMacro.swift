@@ -15,12 +15,12 @@ struct DevicePropertyMacro: PeerMacro {
 		in context: some MacroExpansionContext
 	) throws -> [DeclSyntax] {
 		guard let variable = declaration.as(VariableDeclSyntax.self),
-			  variable.bindingSpecifier.text == "let",
-			  variable.modifiers.contains(where: { $0.name.text == "static" }),
-			  variable.bindings.count == 1,
-			  let binding = variable.bindings.first,
-			  binding.initializer != nil,
-			  let identifier = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else {
+			variable.bindingSpecifier.text == "let",
+			variable.modifiers.contains(where: { $0.name.text == "static" }),
+			variable.bindings.count == 1,
+			let binding = variable.bindings.first,
+			binding.initializer != nil,
+			let identifier = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else {
 			throw MacroExpansionErrorMessage("@DeviceProperty requires one initialized static let device address.")
 		}
 

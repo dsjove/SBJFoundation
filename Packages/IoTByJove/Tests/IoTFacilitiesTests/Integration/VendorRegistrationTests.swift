@@ -8,10 +8,10 @@ import IoTFacilities
 final class VendorRegistrationTests: XCTestCase {
 	func testControllerSessionAndRelaySelection() throws {
 		let device = BLEDevice(preview: "Bridge")
-		let rule = BLEFacilityRegistration.joveController(device.service, motor: false, relay: true)
-		let catalog = FacilityCatalog([rule])
+		let rule = BLEFacilityRegistration.joveController(device.service, motor: false, lighting: true, relay: true)
+		let catalog = FacilityRegistrationIndex([rule], fallback: { _ in return [] })
 		let values = catalog.makeFacilities(for: device, service: device.service)
-		let controller = try XCTUnwrap(values.first as? JoveBLEFacility)
+		let controller = try XCTUnwrap(values.first?.facility as? JoveControllerFacility)
 		XCTAssertNotNil(controller.transmitter)
 		let scanner = ControllerScanner()
 		scanner.devices = [device]
@@ -22,6 +22,7 @@ final class VendorRegistrationTests: XCTestCase {
 		device.updatePreviewConnection(.connected)
 		XCTAssertNil(controller.motor)
 		XCTAssertNotNil(controller.lighting)
+		let originalComponents = try XCTUnwrap(controller.components)
 		let output = try XCTUnwrap(controller.outputs.first)
 		XCTAssertFalse(output.request(50))
 		let session = controller.sessionID
@@ -29,16 +30,24 @@ final class VendorRegistrationTests: XCTestCase {
 		XCTAssertNotEqual(session, controller.sessionID)
 		XCTAssertFalse(output.isAvailable)
 		XCTAssertTrue(controller.outputs.isEmpty)
+		XCTAssertNil(controller.components)
+		device.updatePreviewConnection(.disconnected())
+		entry.connect()
+		device.updatePreviewConnection(.connected)
+		let replacement = try XCTUnwrap(controller.components)
+		XCTAssertFalse(replacement.lighting === originalComponents.lighting)
+		XCTAssertFalse(output.request(50))
+		XCTAssertEqual(controller.operationalStatus.outputs.count, 1)
 		repository.shutdown()
 	}
 
 	func testCameraNeedsResolvedOrigin() throws {
 		let device = MDNSDevice(preview: "Camera")
 		let unresolved = BonjourFacilityRegistration.espCamera { _ in nil }
-		XCTAssertTrue(FacilityCatalog([unresolved]).makeFacilities(for: device, service: "espcam").isEmpty)
+		XCTAssertTrue(FacilityRegistrationIndex([unresolved], fallback: { _ in return [] }).makeFacilities(for: device, service: "espcam").isEmpty)
 		let rule = BonjourFacilityRegistration.espCamera { _ in URL(string: "http://camera.local") }
-		let values = FacilityCatalog([rule]).makeFacilities(for: device, service: "espcam")
-		let facility = try XCTUnwrap(values.first as? ESPCameraFacility)
+		let values = FacilityRegistrationIndex([rule], fallback: { _ in return [] }).makeFacilities(for: device, service: "espcam")
+		let facility = try XCTUnwrap(values.first?.facility as? ESPCameraFacility)
 		XCTAssertTrue(facility.light.isAvailable)
 		facility.didRemove()
 		XCTAssertFalse(facility.light.request(100))

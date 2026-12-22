@@ -1,6 +1,7 @@
 import XCTest
 import IoTByJove
 import IoTVendors
+import SBJStructure
 
 final class ArduinoR4MatrixTests: XCTestCase {
 	func testPackAndUnpackRoundTrip() throws {
@@ -12,6 +13,34 @@ final class ArduinoR4MatrixTests: XCTestCase {
 		let packed = matrix.pack()
 		XCTAssertEqual(packed.count, ArduinoR4Matrix.packedSize)
 		XCTAssertEqual(try ArduinoR4Matrix(unpack: packed), matrix)
+	}
+
+	func testStructuralFrameMatchesPackedPixels() throws {
+		var matrix = ArduinoR4Matrix()
+		let before = matrix
+		matrix[0, 0] = true
+		matrix[7, 11] = true
+		XCTAssertTrue(matrix.hasContent)
+		XCTAssertTrue(before.hasContent)
+		let field = try XCTUnwrap(ArduinoR4Matrix.propertyMetadata(for: \.grid))
+		XCTAssertEqual(field.access, .readOnly)
+		let pixels = try XCTUnwrap(field.value(in: matrix) as? [[Bool]])
+		XCTAssertEqual(pixels.count, 8)
+		XCTAssertTrue(pixels.allSatisfy { $0.count == 12 })
+		XCTAssertTrue(pixels[0][0])
+		XCTAssertTrue(pixels[7][11])
+		XCTAssertFalse(matrix.sbjStructuralEquals(before))
+		XCTAssertTrue(matrix.sbjStructuralEquals(try ArduinoR4Matrix(unpack: matrix.pack())))
+		XCTAssertNoThrow(try matrix.invariant(at: .root))
+	}
+
+	func testStructuralFillEditsOnlyTheDetachedMatrix() throws {
+		let original = ArduinoR4Matrix()
+		let fill = try XCTUnwrap(ArduinoR4Matrix.sbjMethods.first { $0.definition.sourceName == "fill" })
+		XCTAssertEqual(fill.definition.effect, .documentMutation)
+		let updated = try fill.invoking(on: original, arguments: [ArduinoR4Matrix.FillStyle.on]).receiver
+		XCTAssertEqual(updated.pack(), Data(repeating: 0xFF, count: 12))
+		XCTAssertEqual(original.pack(), Data(repeating: 0, count: 12))
 	}
 
 	func testUnpackHonorsCursor() throws {

@@ -2,9 +2,11 @@ import Foundation
 import IoTByJove
 import Observation
 import SBJLocalization
+import SBJStructure
 
 @MainActor
 @Observable
+@SBJStructure(structuralEquivalence: false, hasContent: false)
 public final class PFClient<M: PFMeta>: DeviceScanner, RFIDConsumer {
 	private let meta: (SampledRFIDDetection) -> M?
 	private let transmitter: any PFTransmitter
@@ -12,6 +14,13 @@ public final class PFClient<M: PFMeta>: DeviceScanner, RFIDConsumer {
 
 	public private(set) var devices: [PFDevice<M>] = []
 	public var scanning = false
+
+	public static var devicesNomenclature: SBJNomenclature {
+		.init(title: "Discovered receivers", summary: "Receivers identified by configured RFID presence.")
+	}
+	public static var scanningNomenclature: SBJNomenclature {
+		.init(title: "Scanning requested", summary: "Controls whether new RFID sightings are admitted.")
+	}
 
 	public init(transmitter: any PFTransmitter, meta: @escaping (SampledRFIDDetection) -> M?) {
 		self.meta = meta
@@ -30,7 +39,7 @@ public final class PFClient<M: PFMeta>: DeviceScanner, RFIDConsumer {
 	}
 
 	public func consumeRFID(_ detection: SampledRFIDDetection) {
-		guard scanning, !detection.rfid.id.isZero else { return }
+		guard scanning, detection.hasContent else { return }
 
 		if let index = devices.firstIndex(where: { $0.info.id == detection.rfid.id }) {
 			devices[index].ping()

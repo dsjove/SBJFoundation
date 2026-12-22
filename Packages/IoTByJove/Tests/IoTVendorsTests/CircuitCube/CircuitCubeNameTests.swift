@@ -293,7 +293,9 @@ extension CircuitCubeNameTests {
 		XCTAssertEqual(result, .verified("ddd"))
 		XCTAssertEqual(cube.names.api, "ddd")
 		XCTAssertEqual(device.commands, [
-			Data("nddd\r\n".utf8), Data("n?".utf8), Data("n?".utf8)
+			Data("nddd\r\n".utf8),
+			Data("n?".utf8),
+			Data("n?".utf8)
 		])
 	}
 

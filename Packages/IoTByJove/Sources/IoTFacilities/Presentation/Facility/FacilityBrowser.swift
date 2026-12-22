@@ -1,0 +1,159 @@
+import Foundation
+import SwiftUI
+import IoTByJove
+import SBJLocalization
+
+/// Browser for logical facilities with BLE radio and scan status.
+@MainActor
+public struct FacilityBrowser: View {
+	private let client: BLEClient
+	private let repository: FacilityRepository
+	@Binding private var selection: FacilityEntry.ID?
+	private let busy: Bool
+	private let locations: RFIDLocations?
+	private let setScanning: @MainActor (Bool) -> Void
+	private let reset: (@MainActor () -> Void)?
+	private let resetting: Bool
+
+	public init(
+		client: BLEClient,
+		repository: FacilityRepository,
+		selection: Binding<FacilityEntry.ID?>,
+		busy: Bool = false,
+		locations: RFIDLocations? = nil,
+		setScanning: (@MainActor (Bool) -> Void)? = nil,
+		reset: (@MainActor () -> Void)? = nil,
+		resetting: Bool = false
+	) {
+		self.client = client
+		self.repository = repository
+		_selection = selection
+		self.busy = busy
+		self.locations = locations
+		self.setScanning = setScanning ?? { repository.setScanning($0) }
+		self.reset = reset
+		self.resetting = resetting
+	}
+
+	public var body: some View {
+		VStack(spacing: 0) {
+			scanner
+				.padding(.horizontal, 12)
+				.padding(.vertical, 6)
+			Divider()
+			facilityList
+		}
+	}
+
+	@ViewBuilder
+	private var facilityList: some View {
+		#if os(watchOS)
+		// The NavigationStack path, not a second List selection, drives Watch navigation.
+		List { facilityRows }
+		#else
+		List(selection: $selection) { facilityRows }
+		#endif
+	}
+
+	@ViewBuilder
+	private var facilityRows: some View {
+		status
+		ForEach(repository.facilities) { entry in
+			NavigationLink(value: entry.id) {
+				row(entry)
+			}
+			.disabled(resetting || (busy && selection != entry.id))
+		}
+	}
+
+	private var scanStatus: String {
+		if client.radioState == .ready && !client.scanning {
+			return IoTNomenclature.iotScanPaused.title
+		}
+		return client.radioState.presentedValue
+	}
+
+	private var scanner: some View {
+		let action = repository.scanning ? IoTNomenclature.iotPauseScan : IoTNomenclature.iotScan
+		return HStack(spacing: 8) {
+			Button {
+				setScanning(!repository.scanning)
+			} label: {
+				Label<Text, Image>(action)
+					.labelStyle(.iconOnly)
+					.frame(minWidth: 32, minHeight: 32)
+			}
+			.accessibility(action)
+			#if os(macOS)
+			.help(action.title)
+			#endif
+			#if os(watchOS)
+			.disabled(busy || resetting)
+			#else
+			.disabled(resetting)
+			#endif
+			if let reset {
+				let resetAction = IoTNomenclature.iotResetScan
+				Button(action: reset) {
+					Label<Text, Image>(resetAction)
+						.labelStyle(.iconOnly)
+						.frame(minWidth: 32, minHeight: 32)
+				}
+				.accessibility(resetAction)
+				#if os(macOS)
+				.help(resetAction.summary ?? resetAction.title)
+				#endif
+				.disabled(resetting)
+			}
+			Text(resetting ? "Resetting scanner…" : scanStatus)
+				.font(.caption)
+				.foregroundStyle(.secondary)
+				.lineLimit(nil)
+				.fixedSize(horizontal: false, vertical: true)
+				.frame(maxWidth: .infinity, alignment: .leading)
+		}
+	}
+
+	@ViewBuilder
+	private var status: some View {
+		if let locations, !locations.assignments.isEmpty {
+			Section("Last RFID sightings") {
+				ForEach(locations.assignments.keys.sorted(by: { $0.uuidString < $1.uuidString }), id: \.self) { id in
+					if let sighting = locations.lastSeen(id) {
+						VStack(alignment: .leading) {
+							Text("\(locations.names[id] ?? "Device") · \(id.uuidString.prefix(6))")
+							Text("\(sighting.location) · Reader \(sighting.sample.rfid.reader)")
+							Text(sighting.sample.date, style: .relative)
+								.foregroundStyle(.secondary)
+						}
+						.font(.caption)
+					}
+				}
+			}
+		}
+		if repository.facilities.isEmpty && client.radioState == .scanning {
+			Text("Looking for supported devices…")
+				.font(.callout)
+				.foregroundStyle(.secondary)
+		}
+	}
+
+	private func row(_ entry: FacilityEntry) -> some View {
+		VStack(alignment: .leading, spacing: 4) {
+			HStack {
+				entry.facility.icon.image
+					.resizable().scaledToFit().frame(width: 32, height: 32)
+					.accessibilityHidden(true)
+				Text(entry.name)
+			}
+			if let peripheral = entry.facility.bleDevice {
+				Text(peripheral.service.name).font(.caption).foregroundStyle(.secondary)
+			}
+			let state = selection == entry.id || entry.isActive && !entry.connectionState.isDisconnected
+				? entry.connectionState.presentedValue : IoTNomenclature.iotConnect.title
+			Text("\(state) · \(entry.id.device.uuidString.prefix(6))")
+				.font(.caption)
+				.foregroundStyle(.secondary)
+		}
+	}
+}

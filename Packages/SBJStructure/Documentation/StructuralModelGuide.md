@@ -64,6 +64,38 @@ A writable property does not imply that effects are safe to stage or that an ext
 
 Structure-aware search uses the published structural definition and traversal selection; it does not require a SwiftUI editor. See the source-linked API reference for the Search types.
 
+## Independent structural capabilities
+
+The macro normally synthesizes both meaningful-content evaluation and stored-state
+equivalence for records and associated-value enums. For a live service or controller
+where those questions have no domain meaning, omit either or both capabilities:
+
+```swift
+@SBJStructure(structuralEquivalence: false, hasContent: false)
+final class OvenController {
+	@SBJInteger(range: 0...250)
+	var temperature = 180
+}
+```
+
+The arguments are compile-time Boolean literals. An omitted capability generates
+neither its conformance nor its witnesses. An explicitly authored independent
+conformance remains possible. Plain case-only enums continue to have case identity
+and optional structural comparison, without synthesized content evaluation.
+
+Discovery, nomenclature, invariant validation and default construction are independent
+of these options. Validation continues through `SBJInvariantCheckable`, including
+the annotated members and supported collections. A content-disabled structured value
+is a present, opaque leaf for aggregate content inspection; its children are not
+read merely to determine content. Explicit structural traversal remains available.
+
+Generic consumers must constrain or dynamically check the capability they actually
+use. A generic `SBJStructured` or `SBJStructuredEnum` constraint does not imply
+`HasContentCheckable` or `SBJStructuralComparable`. Verified transactions require
+a comparison-capable root; isolated calculations likewise require a comparison
+witness to establish that the receiver did not change. Ordinary direct inspection
+and local operations do not require equivalence.
+
 ## Default construction
 
 `SBJStructured.sbjDefaultValue()` returns an optional context-free default. `SBJDefaultValue.value(for:)` provides defaults for supported ordinary values and structural types. A missing default is represented by `nil`, not by an arbitrary instance. Collection-aware creation is handled independently through `SBJCollectionElementCreatable`.

@@ -43,6 +43,7 @@ public enum SBJStructuralMethodEffect: Sendable, Equatable {
 
 public enum SBJStructuralExecutionError: Error, Equatable {
     case methodNotStageable
+    case comparisonUnavailable
     case calculationChangedReceiver
 }
 
@@ -56,11 +57,14 @@ public extension SBJMethodMetadata {
         guard effect.isStageable else {
             throw SBJStructuralExecutionError.methodNotStageable
         }
+        guard effect != .calculation || receiver is any SBJStructuralComparable else {
+            throw SBJStructuralExecutionError.comparisonUnavailable
+        }
         let before = try isolation.snapshot(of: receiver)
         let candidate = try isolation.snapshot(of: receiver)
         let result = try invoking(on: candidate, arguments: arguments)
         let updated = try isolation.snapshot(of: result.receiver)
-        if let checkable = updated as? any HasContentCheckable { try checkable.invariant(at: .root) }
+        if let checkable = updated as? any SBJInvariantCheckable { try checkable.invariant(at: .root) }
         if effect == .calculation && !SBJStructuralCompare.equals(before, updated) {
             throw SBJStructuralExecutionError.calculationChangedReceiver
         }

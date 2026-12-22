@@ -12,12 +12,19 @@ onto those defaults. Property metadata takes precedence independently per attrib
 
 Child nomenclature is merged recursively by stable key, so a specific definition can override one argument description while retaining other defaults. See [Hierarchical nomenclature](NomenclatureIntegration.md#hierarchical-nomenclature).
 
-## Meaningful content and invariants
+## Independent content and invariant contracts
 
 Adopt `HasContentCheckable` when `isEmpty` or equality with zero does not describe
-whether an instance contains meaningful information. Implement `invariant(at:)` when
-that value has validation requirements. `SBJValidationKeyPath` supplies validation
-locations, and `SBJValidationError` reports a failure.
+whether an instance contains meaningful information. Adopt `SBJInvariantCheckable`
+independently when a value has validation requirements. Implement `invariant(at:)`
+to describe those requirements. `SBJValidationKeyPath` supplies validation locations,
+and `SBJValidationError` reports a failure.
+
+Neither protocol implies the other. `SBJInvariantCheck.validate` dispatches only
+through the invariant protocol; Optional, Array, Set and Dictionary forward validation
+to their participating values regardless of content. A type with a handwritten
+invariant must explicitly adopt the invariant protocol. A type with content
+semantics but no invariant requirement need not adopt it.
 
 ## Independent structural comparison
 

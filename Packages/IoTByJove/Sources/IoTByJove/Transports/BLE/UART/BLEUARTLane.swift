@@ -1,4 +1,5 @@
 import Foundation
+import SBJStructure
 
 /// An untagged feedback characteristic can serve only one request at a time,
 /// even when two callers have separate BLEUART objects.
@@ -14,6 +15,7 @@ public enum BLEUARTExpectation: Sendable {
 	case writeOnly
 }
 
+@SBJStructure
 public enum BLEUARTFailure: Equatable, Sendable {
 	case notSent(BLEWriteResult.NotSentReason)
 	case transport(domain: String, code: Int)
@@ -22,6 +24,7 @@ public enum BLEUARTFailure: Equatable, Sendable {
 	case value(BLEValueFailure)
 }
 
+@SBJStructure(hasContent: false)
 public enum BLEUARTOutcome: Equatable, Sendable {
 	case response(Data)
 	case sent

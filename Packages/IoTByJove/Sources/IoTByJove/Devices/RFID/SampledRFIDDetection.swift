@@ -17,6 +17,8 @@ public struct SampledRFIDDetection: Equatable, Hashable, Codable, CustomStringCo
 	public let anotherRound: Bool
 	public let rfid: RFIDDetection
 
+	public var hasContent: Bool { rfid.hasContent }
+
 	public static let nomenclature = IoTNomenclature.iotRfidSample
 	public static let dateNomenclature = IoTNomenclature.iotRfidReceived
 	public static let countNomenclature = IoTNomenclature.iotRfidCount

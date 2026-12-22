@@ -2,15 +2,30 @@ import IoTVendors
 import Foundation
 import Observation
 import IoTByJove
+import SBJStructure
+import SBJLocalization
 
 /// One registry per tag namespace. A sighting establishes last location only.
 @MainActor
 @Observable
 public final class RFIDLocations {
+	@SBJStructure
 	public struct Sighting: Codable, Equatable, Sendable {
 		public let station: UUID
 		public let location: String
 		public let sample: SampledRFIDDetection
+
+		public static var nomenclature: SBJNomenclature { LocationStatus.sightingNomenclature }
+
+		public init(
+			station: UUID,
+			location: String,
+			sample: SampledRFIDDetection
+		) {
+			self.station = station
+			self.location = location
+			self.sample = sample
+		}
 	}
 
 	public enum Conflict: Error { case emptyTag, duplicateTag, duplicateDevice }
@@ -60,80 +75,5 @@ public final class RFIDLocations {
 		if sample.date >= (latest?.sample.date ?? .distantPast) { latest = sighting }
 		guard assignments.values.contains(tag), sample.date >= (history[tag]?.sample.date ?? .distantPast) else { return }
 		history[tag] = sighting
-	}
-}
-
-/// Own the live subscription for exactly one reader connection.
-@MainActor
-@Observable
-public final class RFIDStation: BLEFacility, RFIDConsumer {
-	public let device: BLEDevice
-	public let location: String
-	public let locations: RFIDLocations
-	public var id: UUID { device.id }
-	public let icon: FacilityIcon
-	public var autoConnects: Bool { false }
-	public private(set) var reader: BLERFIDProducer?
-	@ObservationIgnored private weak var downstream: (any RFIDConsumer)?
-	public private(set) var display: ArduinoDisplay?
-	private let hasDisplay: Bool
-	private let address: DeviceAddress
-	private var subscription: UUID?
-
-	@ObservationIgnored
-	public private(set) lazy var connection = FacilityConnection(
-		state: { [device] in device.connectionState },
-		connect: { [weak self] in self?.open() },
-		disconnect: { [weak self] in self?.close() }
-	)
-
-	public init(
-		device: BLEDevice,
-		location: String,
-		locations: RFIDLocations,
-		address: DeviceAddress,
-		hasDisplay: Bool = false,
-		icon: FacilityIcon = .generic,
-		forwardTo consumer: (any RFIDConsumer)? = nil
-	) {
-		downstream = consumer
-		self.device = device
-		self.location = location
-		self.locations = locations
-		self.address = address
-		self.hasDisplay = hasDisplay
-		self.icon = icon
-	}
-
-	private func open() {
-		guard device.connectionState.isDisconnected else { return }
-		clearReader()
-		let producer = BLERFIDProducer(
-			device: device, component: address.component, category: address.category,
-			subCategory: address.subCategory, channel: address.channel
-		)
-		if hasDisplay { display = ArduinoDisplay(device: device) }
-		reader = producer
-		subscription = producer.subscribe(self)
-		device.connect()
-	}
-
-	private func clearReader() {
-		if let subscription { reader?.unsubscribe(subscription) }
-		subscription = nil
-		display?.frame.invalidate()
-		display = nil
-		reader = nil
-	}
-
-	private func close() {
-		clearReader()
-		device.disconnect()
-	}
-
-	public func consumeRFID(_ detection: SampledRFIDDetection) {
-		guard reader != nil, device.connectionState == .connected else { return }
-		locations.record(detection, station: id, location: location)
-		downstream?.consumeRFID(detection)
 	}
 }

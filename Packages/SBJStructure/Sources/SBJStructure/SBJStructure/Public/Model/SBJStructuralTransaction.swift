@@ -162,7 +162,8 @@ public final class SBJStructuralTransaction<Root> {
             throw SBJStructuralTransactionError.prohibited
         }
         let current = try currentDocument(expected: expected, original: nil)
-        guard current.content is any SBJStructured || current.content is any SBJStructuredEnum else {
+        guard current.content is any SBJStructuralComparable,
+              current.content is any SBJStructured || current.content is any SBJStructuredEnum else {
             throw SBJStructuralTransactionError.unsupportedRoot
         }
         let (original, candidate) = try SBJStructuralMutation.detachedCandidate(

@@ -29,7 +29,7 @@ The annotation generates one definition for accessible stored and computed prope
 
 ### The semantic boundary
 
-Import `SBJLocalization` directly if all you need is to give a value a domain name (`SBJNomenclatureProviding`), decide whether it has meaningful content (`HasContentCheckable`), distinguish structural equivalence from application equality (`SBJStructuralComparable`), or validate a domain invariant (`SBJInvariantCheck`). These declarations are not redefined in `SBJStructure`; they are re-exported by SBJStructure.
+Import `SBJLocalization` directly if all you need is to give a value a domain name (`SBJNomenclatureProviding`), decide whether it has meaningful content (`HasContentCheckable`), distinguish structural equivalence from application equality (`SBJStructuralComparable`), or validate a domain invariant (`SBJInvariantCheckable` and `SBJInvariantCheck`). These declarations are not redefined in `SBJStructure`; they are re-exported by SBJStructure.
 
 Structural adapters, such as introspection through generated property metadata and rules attached through macros, remain in `SBJStructure`. `SBJDefaultValueCreatable` also remains here: default construction is a programming convenience, not a domain-meaning protocol.
 

@@ -26,7 +26,7 @@ public extension SBJEnumCaseIdentifiable {
 /// Marker for an annotated enum with one or more associated-value payloads.
 /// Payload-aware consumers should use this rather than treating all enums with
 /// case-name metadata as recursive structures.
-public protocol SBJStructuredEnum: SBJEnumCaseIdentifiable, SBJDefaultValueCreatable, SBJStructuralComparable, SBJStructuralMutationNode, HasContentCheckable {
+public protocol SBJStructuredEnum: SBJEnumCaseIdentifiable, SBJDefaultValueCreatable, SBJStructuralMutationNode, SBJInvariantCheckable {
     static var sbjAssociatedCases: [SBJAssociatedCase<Self>] { get }
 }
 
@@ -96,11 +96,6 @@ public struct SBJAssociatedCase<Root> {
 
 
 public extension SBJStructuredEnum {
-    var hasContent: Bool {
-        let children = sbjActiveAssociatedChildren()
-        return children.isEmpty || children.contains { SBJContentCheck.hasContent($0.value) }
-    }
-
     func invariant(at keyPath: SBJValidationKeyPath) throws {
         for (ordinal, child) in sbjActiveAssociatedChildren().enumerated() {
             try SBJInvariantCheck.validate(child.value, at: keyPath.appending(associatedCase: sbjCaseName, ordinal: ordinal, title: child.title))

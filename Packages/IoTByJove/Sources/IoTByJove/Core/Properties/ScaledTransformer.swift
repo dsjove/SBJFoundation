@@ -5,6 +5,7 @@ import SBJStructure
 @SBJStructure
 public struct ScaledTransformer<Encoded: FixedWidthInteger>: ValueTransforming {
 	public typealias Published = Double
+	@SBJInteger(min: 1)
 	public let magnitude: Encoded
 	public static var magnitudeNomenclature: SBJNomenclature {
 		.init(title: "Scale magnitude", summary: "Positive integer representing the normalized upper endpoint.")

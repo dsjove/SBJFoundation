@@ -7,8 +7,8 @@ Run `swift test` from the package directory using the Swift tools and sibling pa
 | IoTByJoveTests, IoTByJoveMacrosTests | [Transport and generated property factories](IoTByJove/Testing.md) |
 | IoTVendorsTests | [Vendor adapters](IoTVendors/Testing.md) |
 | IoTFacilitiesTests | [Equipment composition](IoTFacilities/Testing.md) |
-| IoTAITests | [Assistant routing](IoTAI/Testing.md) |
+| IoTAITests | [Assistant information source](IoTAI/Testing.md) |
 
-The [Explorer acceptance sequence](IoTExplorer/Testing.md) exercises application integration on each supported device. Automated transport and adapter fixtures verify deterministic behavior, not physical response, radio conditions or model inference. Record toolchain, firmware and observable results for hardware checks. Use unloaded motors and confirm physical stop before disconnecting. Never treat a successful write or assistant dispatch as physical proof.
+IoT Explorer is the application-level acceptance test for framework API usability and real operations, not a package unit-test target. Follow the [Explorer acceptance sequence](IoTExplorer/Testing.md) on each supported device. Automated transport and adapter fixtures verify deterministic behavior, not physical response, radio conditions or model inference. Record toolchain, firmware and observable results for hardware checks. Use unloaded motors and confirm physical stop before disconnecting. Never treat a successful write or assistant dispatch as physical proof.
 
 See the [shared testing strategy](../../../Documentation/Testing.md) and [coding standards](../../../Documentation/CodingStandards.md#testing-philosophy).

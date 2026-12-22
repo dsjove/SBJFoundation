@@ -1,12 +1,13 @@
 # Assistant verification
 
-The model-independent tests use actual facility snapshots to exercise exact target references, explicit permissions, malformed arguments, rediscovery, stale revisions, replay rejection and detached commands that cannot dispatch. These tests are deterministic, not model evaluations.
+The model-independent tests verify the actual configuration document's identity, replacement, unavailable source and topology revisions. The shared semantic catalog and navigator are exercised against a real typed group, including concrete static declarations, live member resolution and duplicate-name rejection. Facility tests exercise typed groups with no devices, live discovered instances, removal and declared collection metadata. Power tests check that the normal request method is structurally classified as an external command, cannot be staged as an isolated document change, and retains its existing request and feedback behavior. The shared SBJStructure, SBJStructuredSemantics and SBJStructuredAI suites own structural traversal, semantic path resolution, authorization, candidate review and replay handling.
 
 On a supported Apple Intelligence destination:
 
-- Request discovery status and facility descriptions, including unselected and disconnected entries. Compare the report to current application state; RFID history is not connectivity.
-- Request pause/resume, connect and disconnect separately. Reject once, verify no action, then approve with the correct target. Present similarly named facilities and require an unambiguous reference. Verify host ownership and normal stop-before-disconnect.
-- Request All Off explicitly for the entire system. Reject a review, change a setting during review and verify the stale operation is rejected. Approve a fresh request and confirm the same targets as manual All Off; a single-device request must not expand to all equipment.
-- Repeat with removal, rediscovery, reset, backgrounding, permission changes and unavailable inference. Check status delivery and no duplicate dispatch. Never infer physical results from a completed command.
+- Resolve and describe installed equipment types before discovering or connecting devices. Static vocabulary must not require a sample device or data read.
+- Discover similarly named equipment, including disconnected and non-selected facilities; clarify ambiguous targets rather than selecting by name alone. Read an exact, resolved property and compare with manual control or reported feedback.
+- Observe an RFID reader, display, docking sensor and configured power channels. Check missing observations and unavailable optional components, and distinguish requested power from physical feedback.
+- Repeat after removal, reconnection, scanner reset and backgrounding. Verify stale disclosed paths require fresh resolution and conversation status messages arrive independently of inference.
+- Ask for a hardware operation. The read-only information source must not register an execution tool or issue a request; manual operations remain usable.
 
-See [review and routing](AI.md) for the contract. Actual inference requires the supported model and is not a substitute for regression tests.
+The [assistant integration](AI.md) uses the shared resolved-path contract. Deterministic tests do not establish model understanding. External command invocation and native model completion are separate acceptance milestones.

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SBJLocalization
 
-private struct DomainValue: HasContentCheckable {
+private struct DomainValue: HasContentCheckable, SBJInvariantCheckable {
     let text: String
     var hasContent: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     func invariant(at keyPath: SBJValidationKeyPath) throws {
@@ -40,4 +40,38 @@ struct DomainMeaningTests {
         #expect(left == right)
         #expect(!SBJStructuralCompare.equals(left, right))
     }
+}
+
+private struct ValidationOnlyValue: SBJInvariantCheckable, Hashable {
+	let quantity: Int
+
+	func invariant(at keyPath: SBJValidationKeyPath) throws {
+		try SBJInvariantCheck.require(quantity >= 0, at: keyPath, "quantity must not be negative")
+	}
+}
+
+extension DomainMeaningTests {
+	@Test
+	func contentAndInvariantProtocolsAreIndependent() throws {
+		let invalid = ValidationOnlyValue(quantity: -1)
+		let content: Any = "present"
+		#expect(content is any HasContentCheckable)
+		#expect(!(content is any SBJInvariantCheckable))
+		#expect(!((invalid as Any) is any HasContentCheckable))
+		try SBJInvariantCheck.validate(ValidationOnlyValue(quantity: 1), at: .root)
+		let containers: [Any] = [
+			invalid,
+			Optional.some(invalid) as Any,
+			[invalid],
+			Set([invalid]),
+			["bad": invalid],
+			[Optional.some(invalid)],
+		]
+		for container in containers {
+			#expect(throws: SBJValidationError.self) {
+				try SBJInvariantCheck.validate(container, at: .root)
+			}
+		}
+		try SBJInvariantCheck.validate(Optional<ValidationOnlyValue>.none, at: .root)
+	}
 }

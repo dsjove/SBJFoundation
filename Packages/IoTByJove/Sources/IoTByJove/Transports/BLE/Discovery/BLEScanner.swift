@@ -34,15 +34,7 @@ public enum BLERadioState: Equatable, Sendable, SBJTextPresentable {
 
 	public static var nomenclature: SBJNomenclature { IoTNomenclature.iotBleRadio }
 	public var valueNomenclature: SBJNomenclature {
-		switch self {
-		case .initializing: Self.initializingNomenclature
-		case .resetting: Self.resettingNomenclature
-		case .unsupported: Self.unsupportedNomenclature
-		case .permissionDenied: Self.permissionDeniedNomenclature
-		case .poweredOff: Self.poweredOffNomenclature
-		case .ready: Self.readyNomenclature
-		case .scanning: Self.scanningNomenclature
-		}
+		Self.sbjCaseNomenclature(for: sbjCaseName) ?? .init(title: sbjCasePrimaryName)
 	}
 
 	public var presentedValue: String { valueNomenclature.title }

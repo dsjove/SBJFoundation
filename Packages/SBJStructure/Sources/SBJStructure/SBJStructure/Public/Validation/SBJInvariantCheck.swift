@@ -9,7 +9,7 @@ public extension SBJInvariantCheck {
         _ value: [Element], at keyPath: SBJValidationKeyPath, itemTitleKey: AnyKeyPath
     ) throws {
         for (index, element) in value.enumerated() {
-            guard let checkable = element as? any HasContentCheckable else { continue }
+            guard let checkable = element as? any SBJInvariantCheckable else { continue }
             let title = SBJCollectionItemIdentification.configuredTitle(for: element, itemTitleKey: itemTitleKey)
             try checkable.invariant(at: keyPath.appending(index: index, title: title))
         }
@@ -20,7 +20,7 @@ public extension SBJInvariantCheck {
         _ value: Set<Element>, at keyPath: SBJValidationKeyPath, itemTitleKey: AnyKeyPath
     ) throws {
         for element in value {
-            guard let checkable = element as? any HasContentCheckable else { continue }
+            guard let checkable = element as? any SBJInvariantCheckable else { continue }
             let title = SBJCollectionItemIdentification.configuredTitle(for: element, itemTitleKey: itemTitleKey)
             try checkable.invariant(at: keyPath.appending(element: element, title: title))
         }
@@ -42,7 +42,7 @@ public extension SBJInvariantCheck {
         _ value: [Key: Value], at keyPath: SBJValidationKeyPath, itemTitleKey: AnyKeyPath
     ) throws {
         for (key, element) in value {
-            guard let checkable = element as? any HasContentCheckable else { continue }
+            guard let checkable = element as? any SBJInvariantCheckable else { continue }
             try checkable.invariant(at: keyPath.appending(key: key))
         }
     }

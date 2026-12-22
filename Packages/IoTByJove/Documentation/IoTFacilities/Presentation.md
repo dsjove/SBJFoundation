@@ -1,9 +1,45 @@
 # Equipment presentation
 
-The facility target supplies reusable SwiftUI controls. A consumer passes its repository and selection binding to the device browser and owns connection and navigation lifetime. Scan intent, scanner reset and lifecycle restrictions can be supplied explicitly by the application.
+The facility target supplies reusable SwiftUI controls and reports. The consumer owns connection and navigation lifetime; the facility browser observes its repository and selection. Select views while the concrete model remains in scope. There is no application-wide type switch or mandatory view registry.
 
-Power panels bind to logical power channels. Requested settings, delivery and measured feedback are distinct. The application supplies shutdown operations; see [power capabilities](PowerCapabilities.md). Characteristic inspection reads the existing inventory and cache, without automatically reading or writing a characteristic. Reported labels and vendor API names are independent editing operations on the shared identity.
+## Select standard views
 
-The Arduino matrix view renders a value. Its editor changes a local draft through a binding and can export that draft without transmitting it. A live display panel follows reported feedback until editing begins; loading feedback discards the draft and resumes following it. Apply is the explicit hardware action. On touch and pointer platforms drawing and movement use gestures; Watch and TV provide individual pixel and transformation controls.
+```swift
+repository.addBLE([
+	.init(CircuitCube.Service) { device in
+		CircuitCubeFacility(device: device, wiring: wiring)
+			.presented(controls: CircuitCubeControls.init)
+	}
+])
+```
 
-Use the presentation components directly from [Sources/IoTFacilities/Presentation](../../Sources/IoTFacilities/Presentation). The [sample](../IoTExplorer/Explorer.md) demonstrates integration, not an application layout requirement.
+Use a trailing report view builder when a separate report is useful, or replace the standard view with an ordinary SwiftUI builder. Both builders receive the concrete facility and an explicit FacilityViewContext. They are evaluated only when rendered, not during discovery. A bare facility needs no presentation. View erasure occurs at the heterogeneous repository boundary.
+
+## Compose component views
+
+With a live BLE component group, use `presentedComponents` to handle the availability of the current component generation automatically:
+
+```swift
+session.facility(icon: .arduino)
+	.presentedComponents { components, context in
+		Button("Disconnect", action: context.disconnect)
+		ArduinoMatrixControls(display: components.matrix, context: context)
+	} report: { components, _ in
+		RFIDReaderView(reader: components.reader)
+		ArduinoDisplayView(display: components.matrix)
+	}
+```
+
+The helpers do not require a layout convention. Each facility may choose a different subset, order or custom view; the session owns the original components. Live view state is keyed to the physical generation so a replacement connection does not inherit the previous editor draft. For a stable multi-device group, `presented` exposes the concrete component facility directly.
+
+The context binds power through the normal request method and checks current host admission. Facility-aware PowerPanel, ArduinoMatrixControls and JoveControllerControls use the context for controls, calibration and explicit writes. When editing a component of a multi-peripheral facility, pass that component's physical device explicitly to ArduinoMatrixControls for characteristic capability checks. These checks are observations and cannot prove delivery. Direct low-level controls remain available to consumers who own their own admission policy.
+
+## Reusable controls
+
+Power panels distinguish requested settings, delivery and measured feedback. See [power capabilities](PowerCapabilities.md). RFIDReaderView displays the current sample without assigning tags or inferring what a tag means. The Arduino editor operates on a local draft; drawing, loading reported feedback and exporting do not transmit. Only Apply requests a hardware write. Characteristic inspection uses the existing inventory and cache with no automatic read or write. Reported labels and vendor API names remain independent operations.
+
+Use the [presentation sources](../../Sources/IoTFacilities/Presentation) directly or refer to [Explorer](../IoTExplorer/Explorer.md) for application integration.
+
+## Build the application shell
+
+Compose the individual `FacilityBrowser`, `FacilityControlView` and `FacilityReportView`, or use the optional `BLEFacilityNavigationView` with an application-configured host. Layout preference bindings and name persistence are supplied explicitly. The host can present `FacilityEventLogView` as a scrollable chronological event history or pass events to an optional assistant. Use `RFIDTagAssignmentView` with a registry, candidate predicate and persistence callback, and `RFIDLocationView` for one physical identity's historical location. `DockingStatusView` presents interpreted feedback without a write control.

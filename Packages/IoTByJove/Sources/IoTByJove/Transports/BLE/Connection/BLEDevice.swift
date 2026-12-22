@@ -13,27 +13,19 @@ import SBJStructure
 
 @MainActor
 @Observable
-@SBJStructure
+@SBJStructure(structuralEquivalence: false, hasContent: false)
 public final class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAccess {
-	@SBJExcludeFromStructuralEquivalence
 	private let makeConnection: @MainActor (Bool) -> Void
-
-	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var radio: BLECentralPort?
-	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var session: BLESessionID?
 	@ObservationIgnored private var detached = false
 	@ObservationIgnored private var closing = false
-	@SBJExcludeFromStructuralEquivalence
+
 	@SBJExclude
 	private(set) var inventory: BLECharacteristicInventory = .empty
-	@SBJExcludeFromStructuralEquivalence
 	private var valueFailures: [BLEAddress: BLEValueFailure] = [:]
-	@SBJExcludeFromStructuralEquivalence
 	private var readings: [BLEAddress: Data] = [:]
-	@SBJExcludeFromStructuralEquivalence
 	private var characteristicDescriptions: [BLECharacteristicIdentity: SBJNomenclature] = [:]
-	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var completions: OrderedDictionary<UUID, @MainActor (BLEWriteResult) -> Void> = [:]
 
 	private struct Route {
@@ -41,10 +33,7 @@ public final class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAcc
 		let policy: BLEInitialRead
 		let receive: @MainActor (Data) -> Void
 	}
-
-	@SBJExcludeFromStructuralEquivalence
 	@ObservationIgnored private var routes: [BLEAddress: [UUID: Route]] = [:]
-	@SBJExcludeFromStructuralEquivalence
 	private var notificationStates: [BLEAddress: BLENotificationState] = [:]
 
 	public private(set) var connectionState: ConnectionState = .disconnected()
@@ -78,7 +67,7 @@ public final class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAcc
 	public nonisolated let id: UUID
 
 	public static let connectionStateNomenclature = IoTNomenclature.iotConnection
-	public static let namesNomenclature = SBJNomenclature(title: "Device names", summary: "Shared hardware, advertised, vendor and application names.")
+	public static let namesNomenclature = DeviceNames.nomenclature
 	public static let peripheralNameNomenclature = #SBJAutoNomenclature(summary: "Latest peripheral name reported by Bluetooth.")
 	public static let serviceNomenclature = IoTNomenclature.iotBleService
 	public static let connectNomenclature = IoTNomenclature.iotConnect
@@ -89,15 +78,6 @@ public final class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAcc
 		case "connect", "disconnect": .externalCommand
 		default: .unspecified
 		}
-	}
-
-	/// Compare observable transport state, not callback identity or session tokens.
-	public func sbjStructuralEquals(_ other: BLEDevice) -> Bool {
-		_sbjStructuralEquals(other) &&
-			inventory == other.inventory &&
-			readings == other.readings &&
-			valueFailures == other.valueFailures &&
-			notificationStates == other.notificationStates
 	}
 
 	/// Hardware-independent initializer used by previews and unit tests.
@@ -148,6 +128,18 @@ public final class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAcc
 
 	public func characteristicNomenclature(for identity: BLECharacteristicIdentity) -> SBJNomenclature? {
 		characteristicDescriptions[identity]
+	}
+
+	/// True if the current inventory contains an unambiguous writable endpoint.
+	/// This is a capability observation, not permission or a delivery guarantee.
+	@SBJExclude
+	public func canWrite(_ address: DeviceAddress?) -> Bool {
+		guard connectionState == .connected, let address else { return false }
+		let identity = service.characteristic(for: address)
+		return discoveredCharacteristics.contains {
+			$0.identity == identity && !$0.ambiguous &&
+				($0.capabilities.contains(.write) || $0.capabilities.contains(.writeWithoutResponse))
+		}
 	}
 
 	public func connect() {

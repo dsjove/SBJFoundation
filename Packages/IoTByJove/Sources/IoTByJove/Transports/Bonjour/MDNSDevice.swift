@@ -6,23 +6,18 @@ import SBJLocalization
 
 @MainActor
 @Observable
-@SBJStructure
+@SBJStructure(structuralEquivalence: false, hasContent: false)
 public final class MDNSDevice: DeviceIdentifiable {
 	public let service: String
 	public nonisolated let id: UUID
 	@SBJExclude
-	@SBJExcludeFromStructuralEquivalence
+
 	public let endpoint: NWEndpoint
 
 	public nonisolated let names: DeviceNames
 
 	public static let serviceNomenclature = #SBJAutoNomenclature(summary: "Bonjour service type used for discovery.")
-	public static let namesNomenclature = SBJNomenclature(title: "Device names", summary: "Shared discovery, vendor and application identity.")
-
-	/// Endpoint equality uses Network's typed identity rather than its presentation.
-	public func sbjStructuralEquals(_ other: MDNSDevice) -> Bool {
-		_sbjStructuralEquals(other) && endpoint == other.endpoint
-	}
+	public static let namesNomenclature = DeviceNames.nomenclature
 
 	@SBJExclude
 	public var advertisedName: String? { names.advertised }

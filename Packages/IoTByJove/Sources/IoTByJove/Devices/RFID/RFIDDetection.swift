@@ -7,7 +7,10 @@ public struct RFIDDetection: Equatable, Hashable, Codable, IoTSerializable, Cust
 	public let reader: UInt32
 	public let timestampMS: UInt32
 	@SBJData(max: CountedBytes.maximumByteCount)
+	@SBJFieldPresentation(exclude: true)
 	public let id: Data
+
+	public var hasContent: Bool { !id.isZero }
 
 	public static let readerNomenclature = IoTNomenclature.iotRfidReader
 	public static let timestampMSNomenclature = IoTNomenclature.iotRfidTimestamp

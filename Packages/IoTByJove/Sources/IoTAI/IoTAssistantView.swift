@@ -2,17 +2,19 @@
 import Foundation
 import SwiftUI
 import SBJLocalization
+import SBJStructure
+import IoTFacilities
 import SBJStructuredAI
 
 /// Reusable assistant presentation. The application supplies its lifecycle,
 /// status fallback, preferences and session configuration.
 @available(iOS 26.0, macOS 26.0, macCatalyst 26.0, visionOS 26.0, *)
 @MainActor
-public struct IoTAssistantView<Fallback: View>: View {
+public struct IoTAssistantView<Root, Fallback: View>: View {
 	private let isActive: Bool
 	@Binding private var transcriptHeight: Double
 	private let attachStatusReceiver: @MainActor ((@MainActor (String) -> Void)?) -> Void
-	private let acquire: @MainActor () async throws -> SBJAssistant<IoTAssistantStatus>?
+	private let acquire: @MainActor () async throws -> SBJAssistant<Root>?
 	private let fallback: @MainActor () -> Fallback
 	private let minimumTranscriptHeight: CGFloat = 24
 	#if !os(macOS)
@@ -20,14 +22,14 @@ public struct IoTAssistantView<Fallback: View>: View {
 	@Environment(\.verticalSizeClass) private var verticalSizeClass
 	#endif
 
-	@State private var session: SBJAssistantSession<IoTAssistantStatus>
+	@State private var session: SBJAssistantSession<Root>
 
 	public init(
 		isActive: Bool,
 		transcriptHeight: Binding<Double>,
-		session: SBJAssistantSession<IoTAssistantStatus>,
+		session: SBJAssistantSession<Root>,
 		attachStatusReceiver: @escaping @MainActor ((@MainActor (String) -> Void)?) -> Void,
-		acquire: @escaping @MainActor () async throws -> SBJAssistant<IoTAssistantStatus>?,
+		acquire: @escaping @MainActor () async throws -> SBJAssistant<Root>?,
 		@ViewBuilder fallback: @escaping @MainActor () -> Fallback
 	) {
 		self.isActive = isActive
@@ -71,7 +73,7 @@ public struct IoTAssistantView<Fallback: View>: View {
 		}
 	}
 
-	private func conversation(_ manager: SBJAssistantViewModel<IoTAssistantStatus>) -> some View {
+	private func conversation(_ manager: SBJAssistantViewModel<Root>) -> some View {
 		VStack(alignment: .leading, spacing: 0) {
 			#if !os(macOS)
 			resizeHandle
@@ -104,13 +106,13 @@ public struct IoTAssistantView<Fallback: View>: View {
 		#endif
 	}
 
-	private func review(_ manager: SBJAssistantViewModel<IoTAssistantStatus>) -> some View {
+	private func review(_ manager: SBJAssistantViewModel<Root>) -> some View {
 		SBJAssistantMutationReviewView(viewModel: manager)
 	}
 
 	/// Only the AI transcript is resizable; the composer remains at the bottom.
 	@ViewBuilder
-	private func transcript(_ manager: SBJAssistantViewModel<IoTAssistantStatus>) -> some View {
+	private func transcript(_ manager: SBJAssistantViewModel<Root>) -> some View {
 		#if os(macOS)
 		SBJAssistantTranscriptView(viewModel: manager)
 			.frame(
@@ -169,5 +171,23 @@ public struct IoTAssistantView<Fallback: View>: View {
 	}
 	#endif
 
+}
+@available(iOS 26.0, macOS 26.0, macCatalyst 26.0, visionOS 26.0, *)
+public extension IoTAssistantView where Root: BLEFacilityConfiguration & SBJStructured, Fallback == FacilityEventLogView {
+	init(
+		host: BLEFacilityHost<Root>,
+		transcriptHeight: Binding<Double>,
+		session: SBJAssistantSession<Root>,
+		configuration: SBJAIConfiguration
+	) {
+		self.init(
+			isActive: host.isActive,
+			transcriptHeight: transcriptHeight,
+			session: session,
+			attachStatusReceiver: { host.attachStatusReceiver($0) },
+			acquire: { SBJAssistant(host: host.informationSource(), configuration: configuration) },
+			fallback: { FacilityEventLogView(log: host.log) }
+		)
+	}
 }
 #endif

@@ -1,5 +1,6 @@
 import XCTest
 import IoTVendors
+import SBJStructure
 
 final class ESPCameraTests: XCTestCase {
 	func testRejectsUnusableOrigins() throws {
@@ -7,6 +8,20 @@ final class ESPCameraTests: XCTestCase {
 			let url = try XCTUnwrap(URL(string: text))
 			XCTAssertNil(ESPCamera(baseURL: url))
 		}
+	}
+
+	func testEndpointMetadataIsReadOnlyAndDoesNotCapture() throws {
+		let origin = try XCTUnwrap(URL(string: "http://camera.local:8080"))
+		let camera = try XCTUnwrap(ESPCamera(baseURL: origin) { _ in
+			XCTFail("Structural inspection must not issue a network request")
+			return Data()
+		})
+		XCTAssertFalse((camera as Any) is any SBJStructuralComparable)
+		XCTAssertFalse((camera as Any) is any HasContentCheckable)
+		let endpoint = try XCTUnwrap(ESPCamera.propertyMetadata(for: \.captureURL))
+		XCTAssertEqual(endpoint.access, .readOnly)
+		XCTAssertEqual(endpoint.value(in: camera) as? URL, origin.appendingPathComponent("capture"))
+		XCTAssertNoThrow(try camera.invariant(at: .root))
 	}
 
 	func testEndpointsAndManualCapture() async throws {

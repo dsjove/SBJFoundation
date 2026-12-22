@@ -1,6 +1,7 @@
 import XCTest
 import IoTByJove
 import IoTVendors
+import SBJStructure
 
 final class PFCommandTests: XCTestCase {
 	func testExactWireFormat() throws {
@@ -8,6 +9,16 @@ final class PFCommandTests: XCTestCase {
 		XCTAssertEqual(command.pack(), Data([0x02, 0x01, 0xCE, 0x01]))
 		XCTAssertEqual(command.packedSize, 4)
 		XCTAssertEqual(try PFCommand(unpack: command.pack()), command)
+	}
+
+	func testDeclaredChannelRangeMatchesVendorContractWithoutChangingWireCodec() throws {
+		let valid = PFCommand(channel: 4, port: .B, power: Int8.min, mode: .single)
+		let invalid = PFCommand(channel: 5, port: .B, power: 0, mode: .single)
+		XCTAssertNoThrow(try valid.invariant(at: .root))
+		XCTAssertEqual(PFCommand.propertyMetadata(for: \.channel)?.constraints, [.integerRules(.init(range: 1...4))])
+		XCTAssertThrowsError(try invalid.invariant(at: .root))
+		XCTAssertEqual(try PFCommand(unpack: invalid.pack()), invalid)
+		XCTAssertEqual(valid.pack(), Data([4, 1, 128, 1]))
 	}
 
 	func testBoundaryPowerValues() throws {

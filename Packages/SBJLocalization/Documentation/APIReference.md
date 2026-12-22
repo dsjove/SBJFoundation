@@ -109,26 +109,11 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 - `let scale = min(` ([source](../Sources/SBJLocalization/Application/UIImage+resize.swift#L16))
 - `let targetSize = CGSize(` ([source](../Sources/SBJLocalization/Application/UIImage+resize.swift#L26))
 
-## [SBJLocalization/Invariant/HasContentCheckable.swift](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift)
+## Content and invariant contracts
 
-- `public protocol HasContentCheckable` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L7))
-- `public extension HasContentCheckable` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L12))
-- `func invariant(at keyPath: SBJValidationKeyPath) throws` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L13))
-- `func invariant<Root>(at keyPath: KeyPath<Root, Self>) throws` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L15))
-- `func debugInvariant(at keyPath: SBJValidationKeyPath = .root) throws` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L22))
-- `func debugInvariant<Root>(at keyPath: KeyPath<Root, Self>) throws` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L30))
-- `public var hasContent: Bool` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L38))
-- `public var hasContent: Bool` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L42))
-- `public var hasContent: Bool` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L46))
-- `public func invariant(at keyPath: SBJValidationKeyPath) throws` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L54))
-- `public var hasContent: Bool` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L62))
-- `public func invariant(at keyPath: SBJValidationKeyPath) throws` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L67))
-- `public var hasContent: Bool` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L77))
-- `public func invariant(at keyPath: SBJValidationKeyPath) throws` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L82))
-- `public var hasContent: Bool` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L92))
-- `public func invariant(at keyPath: SBJValidationKeyPath) throws` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L96))
-- `public extension Sequence` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L105))
-- `var hasContent: Bool` ([source](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift#L106))
+- [HasContentCheckable and standard content semantics](../Sources/SBJLocalization/Invariant/HasContentCheckable.swift)
+- [SBJInvariantCheckable and container validation](../Sources/SBJLocalization/Invariant/SBJInvariantCheckable.swift)
+
 
 ## [SBJLocalization/Invariant/SBJInvariantCheck.swift](../Sources/SBJLocalization/Invariant/SBJInvariantCheck.swift)
 

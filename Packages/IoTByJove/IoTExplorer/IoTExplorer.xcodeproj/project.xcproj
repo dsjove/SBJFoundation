@@ -26,44 +26,10 @@
     },
   ],
   "files": [
-    {
-      "path": "ExplorerController.swift",
-      "target-membership": [
-        "IoTExplorer/compile-sources",
-        "IoTExplorerWatch Watch App/compile-sources",
-      ],
-    }, {
-      "path": "ContentView.swift",
-      "target-membership": [
-        "IoTExplorer/compile-sources",
-        "IoTExplorerWatch Watch App/compile-sources",
-      ],
-    }, {
-      "path": "DeviceSelection.swift",
-      "target-membership": [
-        "IoTExplorer/compile-sources",
-        "IoTExplorerWatch Watch App/compile-sources",
-      ],
-    }, {
-      "path": "DeviceControlView.swift",
-      "target-membership": [
-        "IoTExplorer/compile-sources",
-        "IoTExplorerWatch Watch App/compile-sources",
-      ],
-    }, {
-      "path": "DeviceReportView.swift",
-      "target-membership": [
-        "IoTExplorer/compile-sources",
-        "IoTExplorerWatch Watch App/compile-sources",
-      ],
-    }, {
-      "path": "AssistantView.swift",
-      "target-membership": [
-        "IoTExplorer/compile-sources",
-        "IoTExplorerWatch Watch App/compile-sources",
-      ],
-    },
-    { "kind": "folder", "path": "Shared", "target-membership": [ "IoTExplorer", "IoTExplorerWatch Watch App" ] },
+    { "kind": "folder", "path": "Composition", "target-membership": [ "IoTExplorer", "IoTExplorerWatch Watch App" ] },
+    { "kind": "folder", "path": "Equipment", "target-membership": [ "IoTExplorer", "IoTExplorerWatch Watch App" ] },
+    { "kind": "folder", "path": "Persistence", "target-membership": [ "IoTExplorer", "IoTExplorerWatch Watch App" ] },
+    { "kind": "folder", "path": "Presentation", "target-membership": [ "IoTExplorer", "IoTExplorerWatch Watch App" ] },
     { "path": "IoTExplorer.entitlements" },
     { "kind": "folder", "path": "IoTExplorer", "target-membership": [ "IoTExplorer" ] },
     { "kind": "folder", "path": "IoTExplorerWatch Watch App", "target-membership": [ "IoTExplorerWatch Watch App" ] },
@@ -213,6 +179,10 @@
         }, {
           "package": "SBJLocalization",
           "product-name": "SBJLocalization",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "SBJStructure",
+          "product-name": "SBJStructure",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],

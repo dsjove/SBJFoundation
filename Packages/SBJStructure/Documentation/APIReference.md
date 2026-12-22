@@ -235,7 +235,7 @@ Source-linked declaration index derived from the checked-in Swift source, not a 
 
 ## [SBJStructure/Annotations/SBJStructure.swift](../Sources/SBJStructure/Annotations/SBJStructure.swift)
 
-- `public macro SBJStructure(atomic: Bool = false)` ([source](../Sources/SBJStructure/Annotations/SBJStructure.swift#L30))
+- `public macro SBJStructure(` ([source](../Sources/SBJStructure/Annotations/SBJStructure.swift#L33))
 
 ## [SBJStructure/Annotations/SBJURL.swift](../Sources/SBJStructure/Annotations/SBJURL.swift)
 

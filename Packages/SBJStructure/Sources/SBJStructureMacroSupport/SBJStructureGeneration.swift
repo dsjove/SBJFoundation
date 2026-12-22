@@ -45,16 +45,18 @@ public enum SBJStructureGeneration {
     public static func members(
         of declaration: some DeclGroupSyntax,
         in context: some MacroExpansionContext,
-        layers: [any SBJMacroGenerationLayer] = []
+        layers: [any SBJMacroGenerationLayer] = [],
+        structuralEquivalence: Bool = true,
+        hasContent: Bool = true
     ) throws -> [DeclSyntax] {
         if hasBothAnnotations(declaration) {
             throw SBJStructureMacroError.conflictingAnnotations
         }
         if let structDecl = declaration.as(StructDeclSyntax.self) {
-            return recordMembers(for: structDecl, rootType: "Self", in: context, layers: layers)
+            return recordMembers(for: structDecl, rootType: "Self", in: context, layers: layers, structuralEquivalence: structuralEquivalence, hasContent: hasContent)
         }
         if let enumDecl = declaration.as(EnumDeclSyntax.self) {
-            return enumMembers(for: enumDecl, in: context, layers: layers)
+            return enumMembers(for: enumDecl, in: context, layers: layers, structuralEquivalence: structuralEquivalence, hasContent: hasContent)
         }
         if let classDecl = declaration.as(ClassDeclSyntax.self), layers.isEmpty {
             try validateClass(classDecl)
@@ -62,7 +64,9 @@ public enum SBJStructureGeneration {
                 for: classDecl,
                 rootType: classDecl.name.trimmedDescription,
                 in: context,
-                layers: layers
+                layers: layers,
+                structuralEquivalence: structuralEquivalence,
+                hasContent: hasContent
             )
         }
         throw SBJStructureMacroError.onlyStructsOrEnums
@@ -71,7 +75,9 @@ public enum SBJStructureGeneration {
     public static func extensions(
         of declaration: some DeclGroupSyntax,
         type: some TypeSyntaxProtocol,
-        layers: [any SBJMacroGenerationLayer] = []
+        layers: [any SBJMacroGenerationLayer] = [],
+        structuralEquivalence: Bool = true,
+        hasContent: Bool = true
     ) throws -> [ExtensionDeclSyntax] {
         if hasBothAnnotations(declaration) {
             return [] // The member expansion reports the conflict.
@@ -85,8 +91,10 @@ public enum SBJStructureGeneration {
             throw SBJStructureMacroError.onlyStructsOrEnums
         }
         let hasPayload = declaration.as(EnumDeclSyntax.self).map { enumCases(in: $0).contains { !$0.parameters.isEmpty } } ?? false
-        var conformances = (isStruct || isClass) ? ["SBJMutableStructure", "SBJStructuralComparable"] :
-            (hasPayload ? ["SBJEnumCaseIdentifiable", "SBJStructuredEnum", "SBJDefaultValueCreatable", "SBJStructuralComparable"] : ["SBJEnumCaseIdentifiable", "SBJStructuralComparable"])
+        var conformances = (isStruct || isClass) ? ["SBJMutableStructure"] :
+            (hasPayload ? ["SBJEnumCaseIdentifiable", "SBJStructuredEnum", "SBJDefaultValueCreatable"] : ["SBJEnumCaseIdentifiable"])
+        if structuralEquivalence { conformances.append("SBJStructuralComparable") }
+        if hasContent && (isStruct || isClass || hasPayload) { conformances.append("HasContentCheckable") }
         for layer in layers {
             conformances.append(contentsOf: layer.additionalConformances(isStruct: isStruct, hasEnumPayload: hasPayload))
         }
@@ -123,7 +131,9 @@ public enum SBJStructureGeneration {
         for structDecl: some DeclGroupSyntax,
         rootType: String,
         in context: some MacroExpansionContext,
-        layers: [any SBJMacroGenerationLayer]
+        layers: [any SBJMacroGenerationLayer],
+        structuralEquivalence: Bool,
+        hasContent: Bool
     ) -> [DeclSyntax] {
         
         // Named static declarations (`nameNomenclature`, etc.) provide zero-boilerplate
@@ -294,23 +304,26 @@ public enum SBJStructureGeneration {
             result.append(contentsOf: layer.structMembers(access: access, fields: entries))
         }
 
-        let contentExpression = "\(rootType).sbjProperties.contains { !$0.isPresentationExcluded && SBJContentCheck.hasContent($0.value(in: self)) }"
-        result.append(
-            DeclSyntax(stringLiteral: """
-            \(access)var _hasContent: Bool {
-                \(isClass ? "SBJReferenceTraversal.visit(self, operation: .content, onCycle: false) { \(contentExpression) }" : contentExpression)
-            }
-            """)
-        )
-
-        if !hasExplicitHasContent {
+        if hasContent {
+            let contentExpression = "\(rootType).sbjProperties.contains { !$0.isPresentationExcluded && SBJContentCheck.hasContent($0.value(in: self)) }"
             result.append(
                 DeclSyntax(stringLiteral: """
-                \(access)var hasContent: Bool {
-                    _hasContent
+                \(access)var _hasContent: Bool {
+                    \(isClass ? "SBJReferenceTraversal.visit(self, operation: .content, onCycle: false) { \(contentExpression) }" : contentExpression)
                 }
                 """)
             )
+
+            if !hasExplicitHasContent {
+                result.append(
+                    DeclSyntax(stringLiteral: """
+                    \(access)var hasContent: Bool {
+                        _hasContent
+                    }
+                    """)
+                )
+            }
+
         }
 
         let invariantBody = (invariantStatements + ["for property in \(rootType).sbjProperties { try property.validate(in: self, at: keyPath) }"]).joined(separator: "\n")
@@ -331,24 +344,27 @@ public enum SBJStructureGeneration {
             )
         }
 
-        let structuralExpression = hasUninspectableComparisonState ? "false" : comparisonMembers.isEmpty
-            ? "true"
-            : comparisonMembers.map { "SBJStructuralCompare.equals(self.\($0), other.\($0))" }.joined(separator: " &&\n")
-        result.append(
-            DeclSyntax(stringLiteral: """
-            \(access)func _sbjStructuralEquals(_ other: \(rootType)) -> Bool {
-                \(isClass ? "SBJReferenceTraversal.compare(self, other) { \(structuralExpression) }" : structuralExpression)
-            }
-            """)
-        )
-        if !hasExplicitStructuralEquals {
+        if structuralEquivalence {
+            let structuralExpression = hasUninspectableComparisonState ? "false" : comparisonMembers.isEmpty
+                ? "true"
+                : comparisonMembers.map { "SBJStructuralCompare.equals(self.\($0), other.\($0))" }.joined(separator: " &&\n")
             result.append(
                 DeclSyntax(stringLiteral: """
-                \(access)func sbjStructuralEquals(_ other: \(rootType)) -> Bool {
-                    _sbjStructuralEquals(other)
+                \(access)func _sbjStructuralEquals(_ other: \(rootType)) -> Bool {
+                    \(isClass ? "SBJReferenceTraversal.compare(self, other) { \(structuralExpression) }" : structuralExpression)
                 }
                 """)
             )
+            if !hasExplicitStructuralEquals {
+                result.append(
+                    DeclSyntax(stringLiteral: """
+                    \(access)func sbjStructuralEquals(_ other: \(rootType)) -> Bool {
+                        _sbjStructuralEquals(other)
+                    }
+                    """)
+                )
+            }
+
         }
 
         if !structDecl.memberBlock.members.contains(where: { $0.decl.as(FunctionDeclSyntax.self)?.name.text == "sbjReferencedContentOccurrences" }) {
@@ -581,7 +597,9 @@ public enum SBJStructureGeneration {
     private static func enumMembers(
         for enumDecl: EnumDeclSyntax,
         in context: some MacroExpansionContext,
-        layers: [any SBJMacroGenerationLayer]
+        layers: [any SBJMacroGenerationLayer],
+        structuralEquivalence: Bool,
+        hasContent: Bool
     ) -> [DeclSyntax] {
         let access = effectiveAccessPrefix(modifiers: enumDecl.modifiers, in: context)
         let cases = enumCases(in: enumDecl)
@@ -645,7 +663,7 @@ public enum SBJStructureGeneration {
         // Plain enums supply exact case names for source export but use the
         // generic CaseIterable & Hashable editor, without associated-value APIs.
         guard hasPayload else {
-            if !hasExplicitStructuralEquals {
+            if structuralEquivalence && !hasExplicitStructuralEquals {
                 result.append(DeclSyntax(stringLiteral: """
                     \(access)func sbjStructuralEquals(_ other: Self) -> Bool { sbjCaseName == other.sbjCaseName }
                     """))
@@ -714,26 +732,42 @@ public enum SBJStructureGeneration {
             }
             """))
 
-        let structuralCases = cases.map(enumStructuralComparisonCase).joined(separator: "\n        ")
-        result.append(
-            DeclSyntax(stringLiteral: """
-            \(access)func _sbjStructuralEquals(_ other: Self) -> Bool {
-                switch (self, other) {
-                \(structuralCases)
-                default: return false
-                }
+        if hasContent && !enumDecl.memberBlock.members.contains(where: { member in
+            member.decl.as(VariableDeclSyntax.self)?.bindings.contains {
+                $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "hasContent"
+            } == true
+        }) {
+            result.append(DeclSyntax(stringLiteral: """
+            \(access)var hasContent: Bool {
+                let children = sbjActiveAssociatedChildren()
+                return children.isEmpty || children.contains { SBJContentCheck.hasContent($0.value) }
             }
-            """)
-        )
-        if !hasExplicitStructuralEquals {
+            """))
+        }
+
+        if structuralEquivalence {
+            let structuralCases = cases.map(enumStructuralComparisonCase).joined(separator: "\n        ")
             result.append(
                 DeclSyntax(stringLiteral: """
-                \(access)func sbjStructuralEquals(_ other: Self) -> Bool {
-                    _sbjStructuralEquals(other)
+                \(access)func _sbjStructuralEquals(_ other: Self) -> Bool {
+                    switch (self, other) {
+                    \(structuralCases)
+                    default: return false
+                    }
                 }
                 """)
             )
+            if !hasExplicitStructuralEquals {
+                result.append(
+                    DeclSyntax(stringLiteral: """
+                    \(access)func sbjStructuralEquals(_ other: Self) -> Bool {
+                        _sbjStructuralEquals(other)
+                    }
+                    """)
+                )
+            }
         }
+
         return result
     }
 

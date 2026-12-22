@@ -22,21 +22,28 @@ final class LiveTransportStructureTests: XCTestCase {
 		XCTAssertFalse(DeviceNames.sbjProperties.contains { ["reader", "writer", "didChange"].contains($0.sourceName) })
 	}
 
-	func testNameDefaultsAndEquivalenceAreIndependentOfCallbacks() throws {
+	func testNameDefaultsAndLiveIdentityAreIndependentOfCallbacks() throws {
 		let first = try XCTUnwrap(DeviceNames.sbjDefaultValue())
 		let second = try XCTUnwrap(DeviceNames.sbjDefaultValue())
 		XCTAssertFalse(first === second)
 		XCTAssertEqual(first.displayName, "Device")
-		XCTAssertTrue(first.sbjStructuralEquals(second))
+		XCTAssertFalse((first as Any) is any SBJStructuralComparable)
+		XCTAssertTrue(first.hasContent)
+		XCTAssertTrue((first as Any) is any SBJInvariantCheckable)
 		first.setAPI(read: { "First" })
 		second.setAPI(read: { "Second" })
-		XCTAssertTrue(first.sbjStructuralEquals(second))
+		XCTAssertTrue(first.canReadAPIName)
+		XCTAssertTrue(second.canReadAPIName)
 		second.reported = "Panel"
-		XCTAssertFalse(first.sbjStructuralEquals(second))
+		XCTAssertEqual(first.displayName, "Device")
+		XCTAssertEqual(second.displayName, "Panel")
+		XCTAssertFalse(SBJStructuralCompare.equals(first, first))
 	}
 
 	func testLocalControlledPropertyUsesExistingSetterAndFeedback() throws {
 		var property = LocalControlledProperty(defaultValue: 1)
+		XCTAssertFalse((property as Any) is any SBJStructuralComparable)
+		XCTAssertTrue(property.hasContent)
 		let original = property
 		let field = try XCTUnwrap(LocalControlledProperty<Int>.propertyMetadata(for: \.control))
 		let writable = try XCTUnwrap(field.mutableProperty())
@@ -71,6 +78,9 @@ final class LiveTransportStructureTests: XCTestCase {
 		let device = BLEDevice(name: "Panel", deviceID: UUID(), service: BLEServiceIdentity(name: "Fixture")) {
 			requests.append($0)
 		}
+		XCTAssertFalse((device as Any) is any SBJStructuralComparable)
+		XCTAssertFalse((device as Any) is any HasContentCheckable)
+		XCTAssertEqual(BLEDevice.propertyMetadata(for: \.names)?.info?.title, DeviceNames.nomenclature.title)
 		let names = try XCTUnwrap(BLEDevice.propertyMetadata(for: \.names))
 		XCTAssertTrue((names.value(in: device) as? DeviceNames) === device.names)
 		XCTAssertEqual(BLEDevice.propertyMetadata(for: \.connectionState)?.access, .readOnly)
@@ -92,6 +102,8 @@ final class LiveTransportStructureTests: XCTestCase {
 		XCTAssertEqual(BLEClient.propertyMetadata(for: \.radioState)?.access, .readOnly)
 		XCTAssertEqual(MDNSClient.propertyMetadata(for: \.devices)?.access, .readOnly)
 		let device = MDNSDevice(preview: "Fixture")
+		XCTAssertFalse((device as Any) is any HasContentCheckable)
+		XCTAssertFalse((device as Any) is any SBJStructuralComparable)
 		let names = try XCTUnwrap(MDNSDevice.propertyMetadata(for: \.names))
 		XCTAssertTrue((names.value(in: device) as? DeviceNames) === device.names)
 		XCTAssertNil(MDNSDevice.propertyMetadata(for: \.endpoint))

@@ -30,6 +30,7 @@ let package = Package(
 		.package(path: "../SBJStructure"),
 		.package(path: "../SBJGauge"),
 		.package(path: "../SBJStructuredAI"),
+		.package(path: "../SBJStructuredSemantics"),
 		.package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0-prerelease-2026-06-05"),
 		.package(
 			url: "https://github.com/apple/swift-collections.git",
@@ -65,7 +66,7 @@ let package = Package(
 		),
 		.target(
 			name: "IoTVendors",
-			dependencies: ["IoTByJove", "SBJLocalization"],
+			dependencies: ["IoTByJove", "SBJLocalization", "SBJStructure"],
 			swiftSettings: foundationSwiftSettings
 		),
 		.target(
@@ -82,7 +83,10 @@ let package = Package(
 		),
 		.testTarget(
 			name: "IoTAITests",
-			dependencies: ["IoTAI", "IoTFacilities", "IoTByJove"],
+			dependencies: [
+				"IoTAI", "IoTFacilities", "IoTByJove", "IoTVendors", "SBJStructure", "SBJLocalization",
+				.product(name: "SBJStructuredSemantics", package: "SBJStructuredSemantics")
+			],
 			swiftSettings: foundationSwiftSettings
 		),
 		.testTarget(
@@ -92,12 +96,12 @@ let package = Package(
 		),
 		.testTarget(
 			name: "IoTFacilitiesTests",
-			dependencies: ["IoTByJove", "IoTVendors", "IoTFacilities", "SBJLocalization"],
+			dependencies: ["IoTByJove", "IoTVendors", "IoTFacilities", "SBJLocalization", "SBJStructure"],
 			swiftSettings: foundationSwiftSettings
 		),
 		.testTarget(
 			name: "IoTVendorsTests",
-			dependencies: ["IoTByJove", "IoTVendors", "SBJLocalization"],
+			dependencies: ["IoTByJove", "IoTVendors", "SBJLocalization", "SBJStructure"],
 			swiftSettings: foundationSwiftSettings
 		),
 		.testTarget(

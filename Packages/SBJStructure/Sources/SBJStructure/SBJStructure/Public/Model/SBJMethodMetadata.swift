@@ -200,7 +200,7 @@ public struct SBJMethodMetadata<Root: SBJMethodProviding> {
         }
         var candidate = receiver
         let result = try invokeMethod(&candidate, .init(arguments))
-        if definition.isMutating, let checkable = candidate as? any HasContentCheckable {
+        if definition.isMutating, let checkable = candidate as? any SBJInvariantCheckable {
             try checkable.invariant(at: .root)
         }
         return .init(receiver: candidate, value: result)

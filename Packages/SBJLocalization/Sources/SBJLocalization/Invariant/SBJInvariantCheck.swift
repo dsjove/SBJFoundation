@@ -3,7 +3,7 @@ import Foundation
 /// General domain-invariant helpers that do not depend on SBJStructure.
 public enum SBJInvariantCheck {
     public static func validate<T>(_ value: T, at keyPath: SBJValidationKeyPath) throws {
-        if let checkable = value as? any HasContentCheckable {
+        if let checkable = value as? any SBJInvariantCheckable {
             try checkable.invariant(at: keyPath)
         }
     }

@@ -16,13 +16,15 @@ public struct BLECharacteristicReading: Identifiable, Equatable, Sendable {
 	public let cached: Data?
 	public let failure: BLEValueFailure?
 	public let notifications: BLENotificationState
+	// Contextual display metadata is not part of the characteristic observation.
 	@SBJExclude
+	@SBJExcludeFromStructuralEquivalence
 	public let nomenclature: SBJNomenclature?
 
 	private static let batteryPercentRange = 0...100
 	public static let idNomenclature = SBJNomenclature(title: "Inventory ordinal", summary: "Local to the current inventory, not a persistent identity.")
-	public static let identityNomenclature = BLECharacteristicIdentity.nomenclature
-	public static let capabilitiesNomenclature = BLECharacteristicCapabilities.nomenclature
+	public static let labelNomenclature = #SBJAutoNomenclature(summary: "Registered vendor or Bluetooth label; falls back to canonical UUID text.")
+	public static let isSerialNumberNomenclature = #SBJAutoNomenclature(summary: "Identifies the standard serial-number characteristic without exposing its cached value.")
 	public static let ambiguousNomenclature = #SBJAutoNomenclature(summary: "Repeated characteristic identity; individual values cannot be resolved.")
 	public static let canReadNomenclature = #SBJAutoNomenclature(summary: "A readable and unambiguous characteristic; not authorization to issue a read.")
 	public static let batteryPercentNomenclature = SBJNomenclature(title: BLEStandardCharacteristic.batteryLevelNomenclature.title, summary: "Last valid standard Bluetooth battery reading, in percent.")

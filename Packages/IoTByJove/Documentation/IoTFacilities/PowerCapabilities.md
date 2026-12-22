@@ -4,8 +4,8 @@ A requested level, a completed write and a measured level answer three different
 
 ## Follow a request
 
-1. The app selects a [wiring declaration](../../IoTExplorer/Shared/SampleCatalog.swift) in Swift. Its repository registers the Cube service once. Discovery builds a [CubeFacility](../../Sources/IoTFacilities/CircuitCube/CubeFacility.swift) with manual activation.
-2. Selecting an entry opens a fresh CubeSession. The session owns a vendor adapter, one [PowerChannel](../../Sources/IoTFacilities/PowerChannel.swift) per logical control and a [BatteryMonitor](../../Sources/IoTFacilities/BatteryMonitor.swift).
+1. The app selects a [wiring declaration](../../IoTExplorer/Equipment/CircuitCubeRegistration.swift) in Swift. Its repository registers the Cube service once. Discovery builds a [CircuitCubeFacility](../../Sources/IoTFacilities/Equipment/CircuitCube/CircuitCubeFacility.swift) with manual activation.
+2. Selecting an entry opens a fresh CircuitCubeSession. The session owns a vendor adapter, one [PowerChannel](../../Sources/IoTFacilities/Power/PowerChannel.swift) per logical control and a [BatteryMonitor](../../Sources/IoTFacilities/Power/BatteryMonitor.swift).
 3. The scrub control, Crown and step buttons write percentages to the same channel. A motor accepts signed percentages. Lighting accepts zero through 100. Finite requests clip to the appropriate range. Unavailable channels and nonfinite requests are rejected before changing state.
 4. The selected threshold maps small motor requests to zero. The gauge retains the requested percentage and shows Idle. At the threshold the output is active. The vendor adapter owns wire encoding.
 5. Each logical output sends one dictionary of physical ports with one stable replacement key. Different outputs have independent keys. A late reply for an older request cannot overwrite the current delivery result.
@@ -27,9 +27,9 @@ The first valid incoming sample still seeds control when no encoded command exis
 
 ## Select the hardware before building
 
-Edit only CubeSetup.selected and rebuild. There is no runtime configuration editor. The [wiring initializer](../../Sources/IoTFacilities/CircuitCube/CubeWiring.swift) checks key uniqueness, calibration, port ownership and inversion when the app constructs the browser, before it starts discovery. Invalid static application configuration fails at startup. Other consumers can catch the thrown validation error.
+Edit the wiring declaration in ExplorerConfiguration and rebuild. There is no runtime configuration editor. The [wiring initializer](../../Sources/IoTFacilities/Equipment/CircuitCube/CircuitCubeWiring.swift) checks key uniqueness, calibration, port ownership and inversion when the app constructs the browser, before it starts discovery. Invalid static application configuration fails at startup. Other consumers can catch the thrown validation error.
 
-The sample catalog demonstrates independent, coordinated, and lighting configurations. Its declarations are the source of truth for the physical mappings.
+The sample configuration declares its installed motor and lighting outputs. Different physical mappings can use independent or coordinated output definitions.
 
 Omit a port to leave it out of ordinary commands. An empty output list permits a monitoring-only profile. The legacy device-wide stop remains device-wide. The names, keys and roles are application choices. IoTFacilities composes the vendor adapters with the shared control and session APIs.
 
@@ -37,7 +37,7 @@ Omit a port to leave it out of ordinary commands. An empty output list permits a
 
 All Off submits an ordinary zero for every configured output, including an output already at zero. Each uses the same key as manual adjustment. Another adjustment can replace a waiting zero while controls remain enabled.
 
-Before releasing a connected entry, call beginShutdown(), retain the session and await the returned task's value. The method submits the ordinary zeros synchronously, locks out further power changes and starts the vendor-wide stop exchange. Only then should the host call entry.disconnect(). A failed exchange or a lost link cannot confirm the physical result. The repository's generic disconnect and removal hooks cannot perform an awaited safety stop on their own.
+Before releasing a connected Cube entry, call prepareDisconnect() on the facility and await the returned task when present. CircuitCubeSession.beginShutdown() implements this exchange. The method submits the ordinary zeros synchronously, locks out further power changes and starts the vendor-wide stop exchange. Only then should the host call entry.disconnect(). A failed exchange or a lost link cannot confirm the physical result. The repository's generic disconnect and removal hooks cannot perform an awaited safety stop on their own.
 
 The app follows this sequence for explicit Disconnect and background handling of every retained connected Cube. On Watch, Back also stops and releases its device. On other platforms, Back and switching selection leave existing devices operating. A disconnected session discards pending readings and control state. The next connection starts fresh. 
 
@@ -47,6 +47,6 @@ The app follows this sequence for explicit Disconnect and background handling of
 
 Cube motors expose an adjustable threshold for this connection. Adjust it independently of the current speed. A changed threshold reapplies a nonzero request through the same replacement key, without changing requested speed; when the request is zero, it leaves any pending stop untouched. Lowering the threshold can energize the motor immediately. PF motors retain fixed calibration. A new session restores the wiring default. Delivery reflects the last transport result. Measured output stays absent unless a feedback provider supplies it.
 
-## Reviewing All Off
+## Coordinated All Off
 
-The [system assistant](../IoTAI/AI.md) uses the repository-wide report. The All Off command is declared on the detached IoTAssistantStatus. Direct invocation throws. Only the reviewed host can authorize dispatch. FacilitySystem checks that the entire report still matches before issuing ordinary zeros. Each device may respond independently. The separate disconnect path retains the Cube shutdown exchange.
+FacilitySystem checks the entire reviewed report still matches before issuing ordinary zeros. Each device may respond independently. The separate disconnect path retains the Cube shutdown exchange. The [assistant](../IoTAI/AI.md) currently has read-only access and cannot issue All Off.

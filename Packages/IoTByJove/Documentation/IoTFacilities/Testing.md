@@ -11,3 +11,17 @@ Tests use in-memory scanner sources and the production repository to exercise ma
 - Verify display feedback populates an unedited draft; drawing, movement, exporting and loading feedback never write. Only Apply requests transmission. Subsequent feedback remains independently visible.
 
 The [power guide](PowerCapabilities.md) and [facility ownership](Facilities.md) explain these contracts. Test vendor framing separately with [vendor checks](../IoTVendors/Testing.md).
+
+## Composed equipment
+
+The composition regressions use actual facility adapters with in-memory scanner snapshots. Verify missing and ambiguous roles, independent presentation identity, shared leases, partial connection failure, rediscovery, removal of stale entries, and one component construction per physical session. A hidden physical power component remains eligible for the existing reviewed system stop while its composition leases the route; check stale review rejection against that component's request revision. On real hardware, verify multiple logical panels can share a connection, one panel's release leaves the other operating, and a required peripheral's disappearance removes the corresponding composite without issuing new commands through stale controls.
+
+The structural inspection regression checks the production power channel rather than a parallel fixture: requested output is read-only metadata, the generic control setter is excluded, the ordinary request is declared as an external command rather than a stageable mutation, and reading definitions does not submit commands. Controller session tests also retain an old component across reconnection to verify it cannot submit into the replacement session.
+
+
+The composition integration tests also verify that a presentation is associated with the actual discovered model, that rendering is deferred, and typed facility groups follow the actual model instances and their removal. Projected component groups share a single reconnectable physical session; verify application-defined groupings during Explorer acceptance.
+
+
+Scoped lifetime tests verify reverse cleanup order, one generation across shared logical roles, deferred live view construction, replacement view identity, and rejection of operations through retired components. Scoped relay and RFID regressions verify that a retained relay stays unavailable after another generation connects, and that a retired reader cannot update the observation registry. Facility context bindings reject requests when host admission changes or an entry releases ownership. Test component views on supported Apple destinations, including draft reset on reconnection and direct controller calibration.
+
+Verify docking feedback distinguishes absent, unrecognized, undocked and charging observations without writing; verify registration and shared session teardown. Test the event log with explicit timestamps, repeated messages and capacity. On each supported UI destination verify the optional host, browser, control and report surfaces, including reset, saved labels and navigation-owned connection release.

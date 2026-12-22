@@ -6,8 +6,10 @@
 //
 
 import Foundation
+import SBJStructure
 import Network
 
+@SBJStructure
 public enum IoTSerializeError: Error, Equatable {
 	case invalidDataLength
 	case invalidRawValue

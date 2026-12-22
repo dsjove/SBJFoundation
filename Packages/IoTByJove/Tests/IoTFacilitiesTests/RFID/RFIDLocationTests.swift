@@ -8,7 +8,7 @@ final class RFIDLocationTests: XCTestCase {
 	func testPoweredDownCubeCanBeLocatedWithoutConnecting() throws {
 		let locations = RFIDLocations()
 		let cube = BLEDevice(preview: "Panel")
-		let facility = CubeFacility(device: cube, wiring: try CubeWiring([]), locations: locations, delivery: .paced)
+		let facility = CircuitCubeFacility(device: cube, wiring: try CircuitCubeWiring([]), locations: locations, delivery: .paced)
 		try locations.assign(tag: Data([1]), to: cube.id, name: "Panel")
 		let station = UUID()
 		let event = SampledRFIDDetection(

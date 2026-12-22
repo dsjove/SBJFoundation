@@ -6,7 +6,7 @@ import SBJLocalization
 /// SBJStructure declarations describe the model; they do not intercept property
 /// access or automatically enforce invariants. Consumers explicitly choose when
 /// to inspect metadata, content state, or validation rules.
-public protocol SBJStructured: SBJNomenclatureProviding, SBJMethodProviding, HasContentCheckable, SBJStructuralComparable, SBJSwiftExpressionRepresentable {
+public protocol SBJStructured: SBJNomenclatureProviding, SBJMethodProviding, SBJInvariantCheckable, SBJSwiftExpressionRepresentable {
     /// Canonical discoverable stored and computed properties, in declaration order.
     static var sbjProperties: [SBJPropertyMetadata<Self>] { get }
     /// Primary declaration's contribution; structural extensions append to it.
@@ -90,7 +90,8 @@ public extension SBJStructured {
 
     func sbjContainsEmptyContent(treatingAsLeaf: (Any.Type) -> Bool = { _ in false }) -> Bool {
 		SBJReferenceTraversal.visit(self, operation: .emptyContent, onCycle: false) {
-			if !hasContent { return true }
+			guard let checkable = self as? any HasContentCheckable else { return false }
+			if !checkable.hasContent { return true }
 			if SBJStructuralType.isAtomic(Self.self) || treatingAsLeaf(Self.self) { return false }
 			return Self.sbjProperties.filter { !$0.isPresentationExcluded }.contains { property in
 				property.containsEmptyContent(in: self, treatingAsLeaf: treatingAsLeaf)

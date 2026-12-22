@@ -1,6 +1,7 @@
 import XCTest
 import IoTByJove
 import IoTVendors
+import SBJStructure
 
 @MainActor
 final class JoveRegisterTests: XCTestCase {
@@ -27,6 +28,33 @@ final class JoveRegisterTests: XCTestCase {
 		motor.power.send(1) { if case .notSent(.disconnected) = $0 { rejected = true } }
 		XCTAssertTrue(rejected)
 		XCTAssertEqual(device.sent.count, 2)
+	}
+
+	func testStructuralInspectionUsesLiveFeedbackWithoutWriting() throws {
+		let device = RegisterDevice()
+		let motor = JoveMotor(device: device)
+		XCTAssertFalse((motor as Any) is any SBJStructuralComparable)
+		XCTAssertFalse((motor.power as Any) is any SBJStructuralComparable)
+		XCTAssertFalse(motor.power.hasContent)
+		XCTAssertFalse(motor.hasContent)
+		XCTAssertTrue((motor.power as Any) is any SBJInvariantCheckable)
+		let field = try XCTUnwrap(JoveRegister<Int8>.propertyMetadata(for: \.reported))
+		XCTAssertEqual(field.info?.summary, JoveRegister<Int8>.reportedNomenclature.summary)
+		XCTAssertEqual(JoveMotor.propertyMetadata(for: \.power)?.info?.title, JoveMotor.powerNomenclature.title)
+		XCTAssertEqual(field.access, .readOnly)
+		XCTAssertNil(field.value(in: motor.power) as? Int8)
+		XCTAssertEqual(motor.power.feedbackOrigin, .unavailable)
+
+		device.emit(Data([129]), on: motor.power.feedbackAddress)
+		XCTAssertEqual(field.value(in: motor.power) as? Int8, -127)
+		XCTAssertTrue(motor.power.hasContent)
+		XCTAssertTrue(motor.hasContent)
+		XCTAssertEqual(motor.power.feedbackOrigin, .received)
+		XCTAssertTrue(device.sent.isEmpty)
+		motor.invalidate()
+		XCTAssertFalse(motor.power.hasContent)
+		XCTAssertEqual(motor.power.feedbackOrigin, .unavailable)
+		XCTAssertTrue(device.sent.isEmpty)
 	}
 
 	func testLightingAndReadOnlySensor() {

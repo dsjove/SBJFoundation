@@ -18,6 +18,8 @@ struct Note {
 }
 ```
 
+Content and structural equivalence can be omitted independently for live models; see [independent structural capabilities](Documentation/StructuralModelGuide.md#independent-structural-capabilities).
+
 Final classes use the same structural interfaces as structs, including actor-isolated observation models. See [reference models](Documentation/StructuralModelGuide.md#reference-models) for the identity and isolation contracts.
 
 ## When to use it

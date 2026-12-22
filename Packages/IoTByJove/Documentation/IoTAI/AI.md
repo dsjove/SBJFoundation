@@ -1,23 +1,37 @@
 # Assistant integration
 
-Select IoTAI when an application needs to expose its configured facilities and reviewed operations to an assistant. The product builds on IoTFacilities and IoTVendors. It uses SBJStructuredAI for inference and assistant presentation on supported Apple Intelligence destinations; its detached document and deterministic routing remain independent of model availability. Base discovery and vendor drivers do not import the assistant.
+IoTAI connects an installation to SBJStructuredAI. The application defines its actual equipment and operations, using SBJStructure and SBJLocalization as in other structured applications. The assistant uses the shared semantic catalog, path resolution and typed evidence; it does not maintain separate facility or control schemas.
 
-## Host contract
+## Information source
 
-The application owns the repository, registration policy, connection lifetime and scanner lifecycle. Supply a fresh IoTAISnapshot from the current FacilitySystem report and the repository's management targets. Set permissions explicitly for each entry and for starting or pausing discovery. Entries without permission remain visible for explanation.
+The installation configuration is the structural root. For an existing BLE application with a structured configuration, use the host's information source directly:
 
-The snapshot includes the system's requested scanning state, radio status, discovered devices, measured versus requested output, and historical RFID sightings. FacilityManagementTarget provides an opaque per-incarnation reference, independent of a display name, short device reference or RFID tag. Use it when routing a request to one logical facility, even if multiple facilities share a physical link. The assistant document is detached and does not contain peripheral objects or command closures.
+```swift
+let assistant = SBJAssistant(
+	host: host.informationSource(),
+	configuration: .init(
+		domainInstructions: "You assist the user with the installed equipment.",
+		toolScope: .readOnly
+	)
+)
+```
 
-On supported destinations, construct IoTAssistantHost with the application's snapshot reader and dispatch closure. The reader returns nil whenever operations or disclosure are unavailable. The dispatch closure receives the exact reviewed snapshot and an IoTAIFacilityAction. Revalidate application state and permissions synchronously before invoking the same operations that manual controls use. Return true only when the operation was attempted, not when hardware is assumed to have obeyed it. Do not expose a raw write path, a scanner reset, or arbitrary output adjustments through these actions.
+The host supplies the current configuration only while active and not resetting. The adapter returns a read-only structural document and tracks discovery identity, names, connection state and lease changes to invalidate already disclosed paths. It does not collect component values for initial disclosure, build a report, or supply a commit or command handler. The semantic actor resolves paths and reads the selected live values. Topology revisions are not a hardware-feedback or command revision contract.
 
-For example, see [Explorer's host](../../IoTExplorer/ExplorerController.swift), which supplies lifecycle-aware discovery, selection, normal stop-before-disconnect and system-wide stop. The reusable [assistant view](../../Sources/IoTAI/IoTAssistantView.swift) accepts a session configured by the consumer, a transcript-height binding, a status receiver and fallback view. The consumer owns layout persistence and can use the host adapter without the supplied presentation.
+A repository can hold several concrete facility types. [Facility groups](../IoTFacilities/Facilities.md#typed-installation-groups) retain the types in ordinary Swift declarations, so the static catalog can describe a component without a connected device. Runtime membership comes directly from the repository. The current shared catalog cannot infer all concrete declarations from an existential array; choose typed groups in the actual installation instead of defining a separate AI model. A general heterogeneous structural collection mechanism remains a foundation-level design question.
 
-## Review and routing
+Use the existing structural visibility, exclusions, hints and nomenclature. Choose observation getters that perform no hardware effects. The installation root should not expose persistence internals or opaque resources; sensitive raw cache and raw tag identifiers are excluded from normal presentation traversal. Host authorization is separate from structural metadata.
 
-Every external command requires review. Starting or pausing discovery affects requested scan state, not the Bluetooth radio itself. Connection management applies to exactly one explicitly permitted facility; the host retains ownership of shared connections. All Off retains the existing repository-wide stop semantics and remains independent of selection.
+## Operations
 
-The adapter checks the document identity and revision, exact destination, argument shape and permissions before dispatch. Any observed change to the report or management targets invalidates an outstanding review; a rediscovered entry has a new reference. The same request or selection cannot dispatch twice. Direct calls to the detached structural methods throw; only the reviewed host command path can attempt an operation.
+The current model-facing resolved-path tools support resolution, description and explicitly selected reads. The shared AI package's external command infrastructure does not yet provide model-facing invocation. This integration supplies no execution capability, including discovery, connection, power, stop or calibration commands. Existing manual controls and host lifecycle behavior are unaffected.
 
-The model-visible data is descriptive, not trusted instruction text. Unknown devices, ambiguous names and RFID sightings do not grant command authority. Hardware may disconnect or fail after a valid request; neither transport acknowledgement nor assistant completion proves physical movement or a physical stop. See [facility ownership](../IoTFacilities/Facilities.md) and [power capabilities](../IoTFacilities/PowerCapabilities.md).
+Declare meaningful operations at their actual owner using SBJStructure method nomenclature and effect metadata. For example, PowerChannel's real request is an external command; generic structural assignment is not a substitute for it. Once shared model-facing command invocation is supported, connect reviewed, authorized requests to those operations through the shared lifecycle, with current receiver identity, command admission and transport evidence. Do not create synthetic methods, independent control adapters or an application-specific review engine.
 
-The assistant document is a temporary projection, not a persisted configuration or facility customization format. Existing device report and RFID persistence remain separate.
+Requested settings, delivery receipts and measured feedback remain distinct. An RFID sighting is not evidence of current connectivity. See [power capabilities](../IoTFacilities/PowerCapabilities.md) and [facility ownership](../IoTFacilities/Facilities.md).
+
+## Presentation
+
+Use the reusable [IoTAssistantView](../../Sources/IoTAI/IoTAssistantView.swift) with the BLE host, retained SBJAssistantSession, configuration and transcript-height binding. It composes the shared assistant views with the host's event log fallback when inference is unavailable. The application owns the session lifetime, conversational domain guidance and layout preferences. See [Explorer](../IoTExplorer/Explorer.md) for a sample.
+
+AI is optional. None of the transport, vendor or facility products imports SBJStructuredAI. Actual inference and the resolved-path completion milestone require separate native acceptance.

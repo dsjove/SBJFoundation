@@ -41,7 +41,7 @@ collections and associated enum payloads. No option exposes private or
 fileprivate declarations. Explicit developer-provided names and presentations
 remain separate from property traversal.
 
-Structural equivalence is synthesized from stored instance declarations, both
+When enabled (see [independent structural capabilities](StructuralModelGuide.md#independent-structural-capabilities)), structural equivalence is synthesized from stored instance declarations, both
 `let` and `var`, including private/fileprivate state. Static and computed
 properties are not compared. `@SBJExcludeFromStructuralEquivalence` omits a
 stored property from its containing instance's synthesized comparison only;

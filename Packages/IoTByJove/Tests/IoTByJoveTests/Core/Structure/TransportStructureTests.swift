@@ -10,6 +10,7 @@ final class TransportStructureTests: XCTestCase {
 		let reading = RFIDDetection(reader: 7, timeStampMS: 42, id: tag)
 		let metadata = try XCTUnwrap(RFIDDetection.propertyMetadata(for: \.id))
 		XCTAssertEqual(metadata.access, .readOnly)
+		XCTAssertTrue(metadata.isPresentationExcluded)
 		XCTAssertEqual(metadata.info?.title, IoTNomenclature.iotRfidTag.title)
 		XCTAssertEqual(metadata.constraints, [.dataRules(.init(max: 255))])
 		XCTAssertEqual(CountedBytes.propertyMetadata(for: \.id)?.constraints, metadata.constraints)
@@ -41,6 +42,9 @@ final class TransportStructureTests: XCTestCase {
 			channel: PropertyChannel.control
 		)
 		XCTAssertEqual(address.pack(), Data([2, 3, 4, 1]))
+		XCTAssertTrue(address.hasContent)
+		XCTAssertTrue(DeviceAddress().hasContent)
+		XCTAssertTrue((address as Any) is any SBJStructuralComparable)
 		let fields = DeviceAddress.sbjProperties
 		XCTAssertEqual(fields.map(\.sourceName), ["componentCode", "categoryCode", "subcategoryCode", "channelCode"])
 		XCTAssertTrue(fields.allSatisfy { $0.access == .readOnly })
@@ -62,4 +66,31 @@ final class TransportStructureTests: XCTestCase {
 		XCTAssertTrue(ConnectionState.connecting(.discovering).sbjStructuralEquals(.connecting(.discovering)))
 		XCTAssertFalse(ConnectionState.connecting(.discovering).sbjStructuralEquals(.connecting(.configuring)))
 	}
+
+	func testRFIDContentFollowsActualTagRatherThanTimingOrCount() throws {
+		let missing = RFIDDetection(reader: 7, timeStampMS: 42, id: Data())
+		let zero = RFIDDetection(reader: 7, timeStampMS: 42, id: Data([0, 0]))
+		let present = RFIDDetection(reader: 0, timeStampMS: 0, id: Data([0, 1]))
+		let date = Date(timeIntervalSince1970: 1000)
+		XCTAssertFalse(missing.hasContent)
+		XCTAssertFalse(zero.hasContent)
+		XCTAssertTrue(present.hasContent)
+		XCTAssertFalse(SampledRFIDDetection(date: date, count: 3, anotherRound: true, rfid: zero).hasContent)
+		XCTAssertTrue(SampledRFIDDetection(date: date, count: 1, anotherRound: true, rfid: present).hasContent)
+		// No-tag reports are still valid wire values.
+		XCTAssertNoThrow(try zero.invariant(at: .root))
+	}
+
+	func testOutcomeMetadataDoesNotInventEquivalenceForOpaqueErrors() throws {
+		let result = BLEWriteResult.error(NSError(domain: "test", code: 1))
+		XCTAssertTrue(result.hasContent)
+		XCTAssertFalse((result as Any) is any SBJStructuralComparable)
+		XCTAssertEqual(result.sbjCaseName, "error")
+		XCTAssertEqual(BLEWriteResult.sbjCaseNomenclature(for: result.sbjCaseName), result.valueNomenclature)
+		let outcome = BLEUARTOutcome.response(Data([1, 2]))
+		XCTAssertTrue(outcome.sbjStructuralEquals(.response(Data([1, 2]))))
+		XCTAssertFalse(outcome.sbjStructuralEquals(.response(Data([2, 1]))))
+		XCTAssertFalse((outcome as Any) is any HasContentCheckable)
+	}
+
 }

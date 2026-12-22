@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 @testable import IoTByJove
 
@@ -26,6 +27,31 @@ final class BLERFIDProducerTests: XCTestCase {
 		producer.receive(.init(reader: 1, timeStampMS: 5_500, id: id))
 		XCTAssertEqual(producer.currentRFID?.count, 2)
 		XCTAssertEqual(producer.currentRFID?.anotherRound, true)
+	}
+
+	func testRetiredReaderRejectsTransportAndDirectSamples() {
+		let link = TestBroadcaster()
+		let address = DeviceAddress(
+			component: EmptyComponent(0), category: EmptyCategory(0),
+			subCategory: EmptySubCategory(0), channel: PropertyChannel.feedback
+		)
+		let reader = BLERFIDProducer(
+			device: link, component: address.component, category: address.category,
+			subCategory: address.subCategory, channel: address.channel,
+			noiseThresholdMS: 3_000, silenceThresholdSecs: 0
+		)
+		var samples: [SampledRFIDDetection] = []
+		_ = reader.subscribe { samples.append($0) }
+		let event = RFIDDetection(reader: 1, timeStampMS: 42, id: Data([7]))
+		link.emit(event.pack(), on: address)
+		XCTAssertEqual(samples.count, 1)
+		reader.invalidate()
+		reader.invalidate()
+		XCTAssertNil(reader.currentRFID)
+		link.emit(event.pack(), on: address)
+		reader.receive(event)
+		XCTAssertEqual(samples.count, 1)
+		XCTAssertNil(reader.currentRFID)
 	}
 
 	func testZeroRFIDAndResetClearCurrentDetection() {

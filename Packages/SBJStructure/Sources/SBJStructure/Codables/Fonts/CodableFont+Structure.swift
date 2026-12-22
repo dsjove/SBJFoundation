@@ -1,7 +1,7 @@
 import Foundation
 
 // The font representation has a manually authored structural definition.
-extension CodableFont: SBJMutableStructure {
+extension CodableFont: SBJMutableStructure, HasContentCheckable, SBJStructuralComparable {
     public static var sbjProperties: [SBJPropertyMetadata<Self>] {
         [
             .init(sourceName: "family", displayName: "Family", keyPath: \.family, visibility: .publicAccess, access: .readWrite),

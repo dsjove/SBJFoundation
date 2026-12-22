@@ -1,17 +1,43 @@
 import Foundation
 import IoTByJove
 import Observation
+import SBJStructure
+import SBJLocalization
 
 /// A feedback register never writes during subscription, decoding or teardown.
 @MainActor
 @Observable
-public final class JoveRegister<Value: IoTSerializable> {
+@SBJStructure(structuralEquivalence: false)
+public final class JoveRegister<Payload: IoTSerializable> {
 	public let feedbackAddress: DeviceAddress
 	public let controlAddress: DeviceAddress?
-	public private(set) var reported: Value?
+	public private(set) var reported: Payload?
+
 	@ObservationIgnored private weak var device: (any BLECharacteristicAccess)?
 	@ObservationIgnored private var token: DeviceSubscription?
 	private var active = true
+
+	/// Content means a decoded observation, not a configured address or readiness.
+	public var hasContent: Bool { SBJContentCheck.hasContent(reported) }
+
+	public var hasControlAddress: Bool { controlAddress != nil }
+	public var feedbackOrigin: FeedbackOrigin { reported == nil ? .unavailable : .received }
+
+	public static var feedbackAddressNomenclature: SBJNomenclature {
+		.init(title: "Feedback address", summary: "Address supplying decoded register observations.")
+	}
+	public static var controlAddressNomenclature: SBJNomenclature {
+		.init(title: "Control address", summary: "Optional address for explicit writes, not authorization to write.")
+	}
+	public static var reportedNomenclature: SBJNomenclature {
+		.init(title: "Reported value", summary: "Last completely decoded feedback payload; absent until received.", aliases: ["feedback"])
+	}
+	public static var feedbackOriginNomenclature: SBJNomenclature {
+		.init(title: "Feedback origin", summary: "Unavailable until a complete payload is decoded.")
+	}
+	public static var hasControlAddressNomenclature: SBJNomenclature {
+		.init(title: "Has control address", summary: "A configured write address, not a connected or authorized command route.")
+	}
 
 	public init(
 		device: any BLECharacteristicAccess,
@@ -27,11 +53,11 @@ public final class JoveRegister<Value: IoTSerializable> {
 
 	private func receive(_ data: Data) {
 		var cursor = 0
-		guard active, let value = try? Value(unpack: data, &cursor), cursor == data.count else { return }
+		guard active, let value = try? Payload(unpack: data, &cursor), cursor == data.count else { return }
 		reported = value
 	}
 
-	public func send(_ value: Value, completion: @escaping @MainActor (BLEWriteResult) -> Void) {
+	public func send(_ value: Payload, completion: @escaping @MainActor (BLEWriteResult) -> Void) {
 		guard active, let device else { completion(.notSent(.disconnected)); return }
 		guard let controlAddress else { completion(.notSent(.unsupported)); return }
 		device.send(data: value.pack(), to: controlAddress, confirmed: completion)

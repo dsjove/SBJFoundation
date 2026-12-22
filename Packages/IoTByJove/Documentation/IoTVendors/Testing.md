@@ -1,6 +1,6 @@
 # Vendor verification
 
-The vendor tests cover Circuit Cube wire bytes, name validation/readback, power encoding and parser failure; Jove register feedback; Arduino frame encoding and transformations; ESP URL and response behavior; and Power Functions command packing and identity. Test localizable labels by their semantic mapping, not literal text. Protocol bytes and exported data are stable contracts and should be asserted exactly.
+The vendor tests cover Circuit Cube wire bytes, name validation/readback, power encoding and parser failure; Jove register feedback; Arduino frame encoding and transformations; ESP URL and response behavior; and Power Functions command packing and identity. Test localizable labels by their semantic mapping, not literal text. Protocol bytes and exported data are stable contracts and should be asserted exactly. Structural vendor tests exercise explicit channel validation without changing the codec, matrix draft mutations and byte fidelity, live register feedback without echoing writes, and passive camera endpoint inspection. Live register and camera regressions verify absence of content/comparison conformances; matrix regressions preserve stored-value comparison without content evaluation.
 
 ## Circuit Cubes
 

@@ -1,9 +1,15 @@
 import Foundation
 import IoTByJove
+import SBJLocalization
+import SBJStructure
 
+@SBJStructure
 public enum PFPort: UInt8, CaseIterable, Hashable, Equatable, Codable, IoTSerializable, CustomStringConvertible, Sendable {
 	case A = 0
 	case B = 1
+
+	public static let ANomenclature = SBJNomenclature(title: "Port A")
+	public static let BNomenclature = SBJNomenclature(title: "Port B")
 
 	public init() { self = .A }
 
@@ -15,10 +21,12 @@ public enum PFPort: UInt8, CaseIterable, Hashable, Equatable, Codable, IoTSerial
 	}
 }
 
+@SBJStructure
 public enum PFMode: UInt8, CaseIterable, Hashable, Equatable, Codable, IoTSerializable, CustomStringConvertible, Sendable {
 	case combo = 0
 	case single = 1
 	// TODO: lineOfSight (combo on repeat)
+
 
 	public init() { self = .combo }
 
@@ -30,12 +38,20 @@ public enum PFMode: UInt8, CaseIterable, Hashable, Equatable, Codable, IoTSerial
 	}
 }
 
+@SBJStructure
 public struct PFCommand: Hashable, Equatable, Codable, IoTSerializable, CustomStringConvertible, Sendable {
-	public let channel: UInt8 // 1...4
+	public static let channelRange = 1...4
+
+	@SBJInteger(range: PFCommand.channelRange)
+	public let channel: UInt8
 	public let port: PFPort
 	public let power: Int8
 	public let mode: PFMode
 
+	public static let channelNomenclature = SBJNomenclature(title: "Receiver channel", summary: "Logical Power Functions channel.")
+	public static let powerNomenclature = SBJNomenclature(title: "Encoded power", summary: "Signed transmitter command; the minimum Int8 value is the coast sentinel.")
+
+	@SBJExclude
 	public var packedSize: Int { 4 }
 
 	public init() {
@@ -45,6 +61,7 @@ public struct PFCommand: Hashable, Equatable, Codable, IoTSerializable, CustomSt
 		mode = .combo
 	}
 
+	@SBJExclude
 	public var description: String {
 		"PFCommand(channel: \(channel), port: \(port), power: \(power), mode: \(mode))"
 	}

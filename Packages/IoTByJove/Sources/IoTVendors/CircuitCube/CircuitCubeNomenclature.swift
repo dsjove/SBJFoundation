@@ -1,4 +1,5 @@
 import SBJLocalization
+import SBJStructure
 
 public enum CircuitCubeNomenclature: SBJNomenclatureSet {
 	public static let all: [String: SBJNomenclature] = [
@@ -20,19 +21,11 @@ public enum CircuitCubeNomenclature: SBJNomenclatureSet {
 	]
 }
 
-extension CircuitCube: SBJNomenclatureProviding {
-	public nonisolated static var nomenclature: SBJNomenclature { CircuitCubeNomenclature.cubeDevice }
-}
-
-extension CircuitCube.Port: SBJNomenclatureProviding, SBJTextPresentable {
+extension CircuitCube.Port: SBJTextPresentable {
 	public static var nomenclature: SBJNomenclature { CircuitCubeNomenclature.cubePort }
 
 	public var valueNomenclature: SBJNomenclature {
-		switch self {
-		case .a: CircuitCubeNomenclature.cubePortA
-		case .b: CircuitCubeNomenclature.cubePortB
-		case .c: CircuitCubeNomenclature.cubePortC
-		}
+		Self.sbjCaseNomenclature(for: sbjCaseName) ?? .init(title: sbjCasePrimaryName)
 	}
 
 	public var presentedValue: String { valueNomenclature.title }
