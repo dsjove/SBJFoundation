@@ -31,7 +31,7 @@ The Rules Publisher has asked to change the defense rating range. Peter now has 
 
 The package [SBJStructure](../Packages/SBJStructure/README.md) provides macros to annotate properties, such as defense rating with their business constraints, an allowed integer range. The macros generate discoverable metadata at compile time, with zero runtime overhead on ordinary property access. Automatically generated invariant methods bring declared constraints and model-defined business checks together with meaningful validation messages in one place, executable from anywhere in the application.
 
-QA reports another defect: an empty inventory section is appearing on the printed character sheet. The developer explains that the collection contains several blank entries and therefore isn't empty. Meanwhile, a migration test reports that two versions of a character are equal, even though values have changed.
+QA reports another defect: an empty inventory section is appearing on the printed character sheet. The developer explains that the collection contains several blank entries and therefore isn't empty.
 
 Peter recognizes a common engineering mistake: conflating business meaning with the mechanics of processing data. SBJStructure provides patterns to separate structural from semantic concepts. `isEmpty` describes whether a collection contains elements. `hasContent` describes whether it contains meaningful information. `==` can express business equality, while `SBJStructuralComparable` compares the logical stored values. Semantic versus structural conditions are formalized.
 
@@ -59,7 +59,7 @@ Peter wants a working editor derived from the same nomenclature and structural a
 
 QA can exercise the model while UX designs the production interface. Developers can easily perform kitchen-sink testing. Individual components such as `SBJEditField` can also be used independently in production, `SBJEditField` is just a standard edit field that ingests the annotations. Remembering every instance of an edit field for HP is no longer a maintenance issue.
 
-[sentence fragment] When a declared authoritative annotation or nomenclature changes the UI in production and test screens just do the right thing. Peter gets independent departmental progress without independent implementations of business knowledge.
+When a declared authoritative annotation or nomenclature changes, the UI in production and test screens just do the right thing. Peter gets independent departmental progress without independent implementations of business knowledge.
 
 ## Accessibility is now a release requirement
 
