@@ -59,10 +59,19 @@
       {
         "key": "SBJ_RUN_NATIVE_TRAJECTORIES",
         "value": "1"
+      },
+      {
+        "key": "SBJ_RUN_LIVE_READ_TESTS",
+        "value": "0"
+      },
+      {
+        "key": "SBJ_RUN_LIVE_MUTATION_TESTS",
+        "value": "0"
       }
     ],
     "performanceAntipatternCheckerEnabled": true,
-    "testInteropMode": "complete"
+    "testInteropMode": "complete",
+    "parallelizable": false
   },
   "testTargets": [
     {
@@ -70,11 +79,7 @@
         "containerPath": "container:",
         "identifier": "SBJStructuredAITests",
         "name": "SBJStructuredAITests"
-      },
-      "selectedTests": [
-        "SBJNativeToolProbeTests",
-        "SBJNativeTrajectoryTests"
-      ]
+      }
     }
   ],
   "version": 1

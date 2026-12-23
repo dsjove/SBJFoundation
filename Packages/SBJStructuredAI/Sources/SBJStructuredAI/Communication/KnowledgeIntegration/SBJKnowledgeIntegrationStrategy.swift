@@ -40,12 +40,12 @@ struct SBJKnowledgeIntegrationStrategy {
 		}
 		if hasDataDefinition {
 			if configuration.vocabularyOptions?.aliases == true {
-				lines.append("DataDefinition provides primary names and aliases. Use aliases to interpret concepts and primary names as keys.")
+				lines.append("DataDefinition provides primary names and aliases. Use aliases to interpret concepts. Runtime member names are also keys.")
 			} else {
-				lines.append("DataDefinition provides primary names. Use them as keys.")
+				lines.append("DataDefinition provides declared primary names, not instance membership. Runtime member names are also keys.")
 			}
 		} else {
-			lines.append("Use declared primary names as keys.")
+			lines.append("Use semantic names discovered by tools as keys.")
 		}
 		return lines.joined(separator: "\n")
 	}

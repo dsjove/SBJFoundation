@@ -11,7 +11,7 @@ let assistant = SBJAssistant(
 
 A metatype host provides declaration evidence without a live instance. A live host supplies a current document snapshot and revision; document edits additionally require an isolated, atomic commit contract. See [Document transactions](DocumentTransactions.md) for editing.
 
-Configuration separates model selection, tool scope and knowledge integration; resource policy is framework-owned. The default is designed for Apple on-device inference with a large structured domain, selecting vocabulary on initial registration by default, not imposing it on other configurations. Concrete defaults are declared in the public initializers in Sources/SBJStructuredAI/Configuration. Change them there for package-wide experiments; do not duplicate them in applications or documentation.
+Configuration separates model selection, tool scope and knowledge integration; resource policy is framework-owned. The default is designed for Apple on-device inference with a large structured domain, selecting vocabulary on initial registration by default, not imposing it on other configurations. Concrete defaults are declared in the public initializers in Sources/SBJStructuredAI/Assistant/Configuration. Change them there for package-wide experiments; do not duplicate them in applications or documentation.
 
 Resolution scope permits resolve and describe, including live member selection if connected. Read-only scope adds current-value retrieval. Full scope permits supported path changes if authorized. The scope is a ceiling, never a grant of host permission. The canonical tools are resolve, describe, read, write and transform, gated by effective authority. All native tools use the same typed semantic boundary.
 

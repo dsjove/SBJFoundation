@@ -27,7 +27,7 @@ private extension SBJResolutionComponent {
 }
 
 private extension SBJResolutionCandidate {
-	var encodingNode: N {
+	func encodingNode(declaration: SBJResolvedDeclaration?) -> N {
 		// Address shape, key coverage and exploration are independent facts.
 		// A grouped candidate is never itself an executable address.
 		let grouped = path.contains { component in
@@ -37,10 +37,15 @@ private extension SBJResolutionCandidate {
 			}
 		}
 		let addressKind = !resolved ? "notAddressable" : grouped ? "groupedAddresses" : "exactAddress"
-		var fields: [String: N] = ["path": .array(path.map(\.encodingNode)), "weight": .number(String(weight)), "addressKind": .string(addressKind)]
+		var fields: [String: N] = ["path": .array(path.map(\.encodingNode)), "addressKind": .string(addressKind)]
 		fields["matchKind"] = .string(unmatchedKeys.isEmpty ? "allKeysMatched" : "partialMatch")
 		fields["unmatchedKeys"] = .list(unmatchedKeys, N.string)
 		fields["complete"] = .boolean(complete)
+		if let declaration {
+			fields["declaredType"] = .string(declaration.typeName)
+			fields["optionalDepth"] = .integer(declaration.optionalDepth)
+			fields["declaredWritable"] = .boolean(declaration.isWritable)
+		}
 		return .object(fields)
 	}
 }
@@ -48,20 +53,36 @@ private extension SBJResolutionCandidate {
 extension SBJPathResponse {
 	/// Provider-independent typed evidence projection; Apple constructs native
 	/// GeneratedContent directly from this tree. No IDs, implicit wildcards or
-	/// stringified structural types enter the model-facing response.
+	/// invented structural types enter the model-facing response.
 	/// Keep completion, grouping and unmatched evidence intact if evaluating a
 	/// different Apple PromptRepresentable output. Representation changes should
 	/// not silently alter semantic evidence or invent a final model answer.
 	var encodingNode: SBJEncodingNode {
 		switch self {
 		case .resolve(let result):
-			var fields: [String: N] = ["candidates": .array(result.candidates.map(\.encodingNode)), "complete": .boolean(result.complete)]
+			var fields: [String: N] = ["candidates": .array(result.candidates.enumerated().map { $0.element.encodingNode(declaration: result.declarations[$0.offset]) }), "complete": .boolean(result.complete)]
 			fields["status"] = .string(result.candidates.isEmpty ? (result.complete ? "noMatch" : "incompleteSearch") : "candidatesFound")
+			if !result.candidates.isEmpty {
+				let usable = result.candidates.filter(\.resolved)
+				let grouped = usable.contains { $0.path.contains { component in
+					switch component { case .key: false; case .alternatives, .branches: true }
+				} }
+				fields["multipleAddressChoices"] = .boolean(grouped || usable.count > 1)
+			}
 			fields["unrecognizedKeys"] = .list(result.unrecognizedKeys, N.string)
 			return .object(fields)
 		case .describe(let result):
+			let counts = Dictionary(grouping: result.children, by: { $0 }).mapValues(\.count)
 			return .object(["path": result.path.encodingNode, "nomenclature": encodeNomenclature(result.nomenclature),
-							"children": .list(result.children) { .object(["key": .string($0)]) }, "complete": .boolean(result.complete)])
+				"members": .list(result.children) { key in
+					var member: [String: N] = ["name": .string(key)]
+					if result.complete && counts[key] == 1 {
+						member["path"] = SBJResolvedKeyPath(components: result.path.components + [.key(key)]).encodingNode
+					} else {
+						member["addressKind"] = .string("notAddressable")
+					}
+					return .object(member)
+				}, "complete": .boolean(result.complete)])
 		case .read(let result):
 			var fields = ["path": result.path.encodingNode]
 			switch result.content {

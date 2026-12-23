@@ -7,11 +7,9 @@ SBJStructuredAI is a drop-in integration layer for applications built with SBJSt
 
 The goal is not to build a separate AI version of an application. It is to give a new interface to the application that already exists, using the same authoritative data definition, semantic relationships, validation and business rules as its conventional interfaces.
 
-## Development status — help with native tool calling welcome
+## Development status — temporary read-only freeze
 
-**Active development; not production-ready for AI-mediated structural operations.** Application integration, the SwiftUI assistant, natural conversation, semantic path resolution, native tool invocation and returned evidence have each worked in testing. Reliable end-to-end tool selection, argument generation, evidence interpretation and completion in the same conversation remain the unresolved integration milestone.
-
-The current target is Apple's on-device Foundation Models framework with a large SBJStructure vocabulary. Read and mutation tooling exists but is not the current live acceptance target. We welcome developers experienced with Foundation Models tool design and invocation who can review and improve the contracts and source. Start with [Apple tool integration](Documentation/AppleToolIntegration.md), [instruction contract](Documentation/InstructionContract.md) and [testing](Documentation/Testing.md); they distinguish documented API behavior, our implementation and outstanding evaluation questions.
+Native resolve, describe and read have demonstrated end-to-end functionality on Apple hardware, including nested member reads and dictionary discovery. Mutation work is deferred; this is not a production reliability claim. See [Development status and TODOs](Documentation/DevelopmentStatus.md) for the checkpoint, outstanding validation and mutation direction.
 
 ## One definition, multiple interfaces
 

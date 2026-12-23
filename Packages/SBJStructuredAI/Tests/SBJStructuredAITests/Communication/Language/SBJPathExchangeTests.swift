@@ -73,7 +73,8 @@ struct SBJPathExchangeTests {
 			.object(["key": .string("Weight")])
 		])
 		#expect(encoded["path"] == expectedPath)
-		#expect(encoded["weight"] == .number("0.8"))
+		#expect(encoded["weight"] == nil)
+		#expect(fields["multipleAddressChoices"] == .boolean(true))
 		#expect(encoded["unmatchedKeys"] == .array([]))
 		#expect(encoded["complete"] == .boolean(true))
 		#expect(fields["complete"] == .boolean(true))
@@ -102,7 +103,7 @@ struct SBJPathExchangeTests {
 		#expect(!result.complete)
 		#expect(concrete.containsResolvedPath(.init(keys: ["Items", "A", "Name"])))
 		#expect(!partial.containsResolvedPath(.init(keys: ["Items"])))
-		let encoded = SBJPathResponse.resolve(result).encodingNode
+		let encoded = SBJPathResponse.resolve(.init(result)).encodingNode
 		guard case .object(let fields) = encoded, case .array(let candidates) = fields["candidates"],
 			  case .object(let first) = try #require(candidates.first) else { Issue.record("Expected candidates"); return }
 		#expect(fields["complete"] == .boolean(false))
@@ -128,8 +129,15 @@ struct SBJPathExchangeTests {
 		#expect(SBJPathResponse.describe(result).encodingNode == .object([
 			"path": .array([.object(["key": .string("Details")])]),
 			"nomenclature": .object(["title": .string("Details"), "summary": .string("Meaning"), "details": .string("More meaning"), "aliases": .array([.string("Info")])]),
-			"children": .array([.object(["key": .string("Name")]), .object(["key": .string("0")]), .object(["key": .string("*")])]), "complete": .boolean(false)
+			"members": .array(["Name", "0", "*"].map { .object(["name": .string($0), "addressKind": .string("notAddressable")]) }), "complete": .boolean(false)
 		]))
+	}
+
+	@Test func descriptionAddressesOnlyUniqueCompleteMembers() {
+		let result = SBJPathDescription(path: .init(keys: ["Items"]), nomenclature: .init(title: "Items"), children: ["A", "A", "0"], complete: true)
+		guard case .object(let fields) = SBJPathResponse.describe(result).encodingNode else { Issue.record("Expected description"); return }
+		let ambiguous: SBJEncodingNode = .object(["name": .string("A"), "addressKind": .string("notAddressable")])
+		#expect(fields["members"] == .array([ambiguous, ambiguous, .object(["name": .string("0"), "path": .array([.object(["key": .string("Items")]), .object(["key": .string("0")])])])]))
 	}
 
 	@Test func readDistinguishesTypedNullFromAbsentState() {

@@ -57,10 +57,49 @@ public struct SBJPathWriteResult: Sendable, Equatable {
 	public let outcome: Outcome
 }
 
+/// Compact declaration facts for a concrete resolved address, not runtime authority.
+public struct SBJResolvedDeclaration: Sendable, Equatable {
+	public let typeName: String
+	public let optionalDepth: Int
+	public let isWritable: Bool
+}
+
+/// Preserve the semantic resolver result and attach actor-derived declaration facts.
+public struct SBJPathResolutionEvidence: Sendable, Equatable {
+	public let result: SBJResolutionResult
+	public let declarations: [Int: SBJResolvedDeclaration]
+	public var candidates: [SBJResolutionCandidate] { result.candidates }
+	public var complete: Bool { result.complete }
+	public var unrecognizedKeys: [String] { result.unrecognizedKeys }
+
+	public init(_ result: SBJResolutionResult, declarations: [Int: SBJResolvedDeclaration] = [:]) {
+		self.result = result; self.declarations = declarations
+	}
+	public init(candidates: [SBJResolutionCandidate], unrecognizedKeys: [String], searchComplete: Bool) {
+		self.init(.init(candidates: candidates, unrecognizedKeys: unrecognizedKeys, searchComplete: searchComplete))
+	}
+}
+
+extension SBJPathResolutionEvidence {
+	init(_ result: SBJResolutionResult, navigation: SBJPathNavigation) {
+		var declarations: [Int: SBJResolvedDeclaration] = [:]
+		for (index, candidate) in result.candidates.enumerated() where candidate.resolved {
+			let keys = candidate.path.compactMap { component -> String? in
+				if case .key(let key) = component { return key }; return nil
+			}
+			guard keys.count == candidate.path.count,
+				  let node = try? navigation.locate(.init(keys: keys)), node.enumCase == nil else { continue }
+			let declaration = node.declaration
+			declarations[index] = .init(typeName: declaration.typeName, optionalDepth: declaration.optionalDepth, isWritable: declaration.isWritable)
+		}
+		self.init(result, declarations: declarations)
+	}
+}
+
 /// Only the Schema Actor supplies these results. Representation and provider
 /// adapters must not synthesize successful execution evidence.
 public enum SBJPathResponse: Sendable, Equatable {
-	case resolve(SBJResolutionResult)
+	case resolve(SBJPathResolutionEvidence)
 	case describe(SBJPathDescription)
 	case read(SBJPathReadResult)
 	case write(SBJPathWriteResult)

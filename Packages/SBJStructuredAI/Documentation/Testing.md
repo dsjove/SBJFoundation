@@ -6,7 +6,7 @@ Live Apple evaluations are opt-in; see the environment conditions on the tests i
 
 ## Native tool completion probe
 
-The shared Xcode scheme defaults to the deterministic package test plan. Select [SBJStructuredAI-NativeTools.xctestplan](../SBJStructuredAI-NativeTools.xctestplan) and run the [native Apple tool completion suite](../Tests/SBJStructuredAITests/Provider/Apple/SBJNativeToolProbeTests.swift) separately on supported Apple hardware. If Xcode does not retain the suite selection, select it directly in the Test Navigator. The plan enables only the native probes among live evaluations; normal package and umbrella tests do not require inference.
+The shared Xcode scheme defaults to the deterministic package test plan. Select [SBJStructuredAI-NativeTools.xctestplan](../SBJStructuredAI-NativeTools.xctestplan) and run the [native Apple tool completion suite](../Tests/SBJStructuredAITests/Provider/Apple/SBJNativeToolProbeTests.swift) separately on supported Apple hardware. Use the package-owned shared scheme; the plan selects the entire test target. The plan enables only the native probes among live evaluations; normal package and umbrella tests do not require inference.
 
 Two synthetic evaluations use fresh native sessions: a direct reproduction of the keypath lookup failure and an ordinary warehouse-code lookup control. The latter is a different task and schema, not a single-variable comparison. Neither uses the assistant, bridge, semantic actor, DataDefinition or framework instructions. The fixture has a single obvious answer, so acceptance checks one appropriate invocation and a completed answer containing the actual result, rather than just successful callbacks. A small diagnostic call limit terminates repetition instead of waiting for native context exhaustion. Native transcript stages are logged separately from recorded callback activity because the transcript may roll back after an error.
 
@@ -85,10 +85,22 @@ The comparative native evaluation now compares required vocabulary, preferred vo
 
 ## Phase 6E acceptance
 
-After the deterministic plan passes, add `SBJStructuredAI-NativeAcceptance.xctestplan` to the Xcode scheme and select it explicitly. Run on supported Apple hardware with the system model ready. The plan enables native probes, trajectory scoring, query, continuity, conversation, comparative disclosure (three repetitions), system lifecycle and a new isolated recipe mutation requiring host review. PCC remains opt-in separately. The default plan remains inference-free.
+After the deterministic plan passes, select `SBJStructuredAI-NativeAcceptance.xctestplan` in the package-owned shared scheme. Run on supported Apple hardware with the system model ready. The plan enables native probes, trajectory scoring, query, continuity, conversation, comparative disclosure (three repetitions), system lifecycle and a new isolated recipe mutation requiring host review. PCC remains opt-in separately. The default plan remains inference-free.
 
 The mutation fixture must produce a pending review, perform zero commits before approval, and commit exactly once with servings equal to six after approval. It never accesses a real user document. The JSON mutation report records the pre-approval turn; the test assertions cover the approval outcome.
 
 Collect the Xcode test result and `/tmp/sbj-structuredai-{query,continuity,conversation,comparative,mutation}.json` reports. Record hardware, OS, SDK, model availability and elapsed time. Inspect every comparative row for errors, evidence, answer correctness and unnecessary calls; the comparative test is diagnostic, not a quality gate. Compare with Batch 5 only using matched prompts, fixture, model and hardware; disclosure policies are not all equivalent across versions. Do not infer improvement from passing deterministic tests.
 
 Manual acceptance still includes read-only value retrieval, denied mutations, atomic multi-operation transformations, ambiguous runtime members, resource exhaustion and recovery, and the character application cases above. Record pass/fail/not run per case; a skipped native test is not a pass. Do not close Phase 6 until native results and remaining failures have been reviewed.
+
+## Phase 6E.1 read-only acceptance
+
+Select `SBJStructuredAI-NativeReadOnly.xctestplan` in the package-owned shared scheme. It enables `SBJ_RUN_LIVE_READ_TESTS` and disables mutation and direct synthetic tool probes; the original native acceptance plan remains available for those diagnostics. The new `/tmp/sbj-structuredai-read.json` report includes per-case answers, tool requests, evidence, errors, elapsed time and registration audit. Scalar and follow-up answers use a numeric marker (not a complete semantic evaluator); optional, collection and unknown answers require manual semantic review. The existing strict trajectory gate is unchanged. Native execution must be performed on a supported Apple system.
+
+### 6E.1 corrective batch
+Revision 23 / tooling 14: semantic member discovery is explicit. Read-only acceptance now includes a nested main-ingredient quantity and dictionary membership. Collection-name questions require describe rather than read; all expected name markers must appear. The nested read must target Ingredients / Olive oil / Quantity. Marker checks remain proxies, not full semantic grading. The comparative ambiguity and participant tests remain diagnostic/strict as before; do not infer that the failures are fixed.
+
+### Test plan selection (6E.1 corrective 2)
+All four plans select the entire test target. Environment traits, not fragile suite selection lists, enable native inference. The deterministic plan disables all live gates; NativeReadOnly enables read, query, continuity, conversation, comparative, trajectories and local lifecycle, but not mutation, PCC or synthetic probes. NativeAcceptance additionally enables mutation and probes. NativeTools enables probes and trajectories only (deterministic tests also run). The package-owned shared scheme references all four plans. Preserve `.swiftpm/xcode/xcshareddata/xcschemes/` when replacing the package. A separate host workspace scheme is not included. No individual test selection is needed.
+
+Freeze verification: see [Development status](DevelopmentStatus.md). The nested read assertion accepts the exact member or quantity leaf and supplementary unit reads, rejecting broad or unrelated paths.

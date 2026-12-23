@@ -127,6 +127,10 @@ struct SBJPathExecutionTests {
 		let path = SBJResolvedKeyPath(keys: [servings])
 		guard case .resolve(let resolution) = await actor.respond(toPath: .resolve(keys: [servings.lowercased()])) else { throw TestFailure.unexpectedResponse }
 		#expect(document.reads == 1)
+		let index = try #require(resolution.candidates.firstIndex { $0.containsResolvedPath(path) })
+		let declaration = try #require(resolution.declarations[index])
+		#expect(declaration.optionalDepth == 0)
+		#expect(!declaration.typeName.isEmpty)
 		#expect(resolution.candidates.contains { $0.containsResolvedPath(path) })
 		#expect(try await read(path, actor: actor) == .signed(Int64(document.content.servings)))
 		#expect(document.reads == 2)

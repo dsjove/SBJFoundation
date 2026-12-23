@@ -108,6 +108,34 @@ struct SBJPathDispatchTests {
 		#expect(assistant.audit().events.contains { $0.payload.contains("effective: dataDefinition") })
 	}
 
+	@Test func runtimeDescriptionUnifiesSemanticMembers() async throws {
+		let document = Document()
+		let provider = ControlledProvider()
+		provider.structuralToolsEnabled = true
+		provider.measuredRegistrationTokens = 500
+		provider.measuredTextTokens = 20
+		let names = document.content.ingredients.map(\.name)
+		provider.callbackScript = { _, execute in
+			for (index, entry) in [([], ["Servings", "Ingredients"]), (["Ingredients"], names), (["Pantry By Key"], ["reserve"])].enumerated() {
+				let response = try await execute(.init(id: "describe-\(index)", name: "describe", request: .describe(path: .init(keys: entry.0))))
+				guard case .describe(let description) = response else { throw SBJAIError.unexpectedModelOutput }
+				#expect(description.complete)
+				#expect(Set(entry.1).isSubset(of: Set(description.children)))
+				guard case .object(let fields) = response.encodingNode, case .array(let members)? = fields["members"] else { throw SBJAIError.unexpectedModelOutput }
+				for name in entry.1 {
+					let path = SBJEncodingNode.array((entry.0 + [name]).map { .object(["key": .string($0)]) })
+					#expect(members.contains(.object(["name": .string(name), "path": path])))
+				}
+			}
+			return .text("Members discovered")
+		}
+		let subject = SBJAssistant(host: SBJAIHost(read: { document.read() }), configuration: .testFixture(model: .provider(provider), toolScope: .readOnly))
+		try await subject.send("Discover semantic members")
+		let registration = try #require(provider.configurations.first)
+		#expect(!registration.instructions.contains("Olive oil"))
+		#expect(!registration.instructions.contains("reserve:"))
+	}
+
 	@Test func nativeResolutionUsesLiveMembersAndRefinesGroupedCandidates() async throws {
 		let catalog = SBJSchemaActor(type: SBJStructureSampleModel.self, options: .all, maximumDepth: 64).catalog
 		let ingredients = try #require(catalog.declarations.first { $0.path == [.property("ingredients")] }).primaryName

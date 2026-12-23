@@ -49,14 +49,14 @@ struct SBJLiveStructuralEvaluationTests {
 			}
 		}
 		let evidenceObserved = events.contains { event in
-			guard event.kind == .encodedEvidence else { return false }
+			guard !scenario.expectedEvidence.isEmpty, event.kind == .encodedEvidence else { return false }
 			return event.payload.localizedCaseInsensitiveContains(scenario.expectedEvidence) || dependencies.contains {
 				$0.kind == .encodedEvidence && event.payload.contains($0.id.uuidString) && $0.payload.localizedCaseInsensitiveContains(scenario.expectedEvidence)
 			}
 		}
 		return .init(configuration: label, question: scenario.question, answer: answer, expectedEvidence: scenario.expectedEvidence,
 					 evidenceObserved: evidenceObserved,
-					 answerMarkerObserved: answer.map { text in scenario.answerMarkers.contains { text.lowercased().contains($0) } } ?? false,
+					 answerMarkerObserved: answer.map { text in !scenario.answerMarkers.isEmpty && scenario.answerMarkers.allSatisfy { text.localizedCaseInsensitiveContains($0) } } ?? false,
 					 elapsedSeconds: Double(duration.seconds) + Double(duration.attoseconds) / 1e18,
 					 toolCalls: events.filter { $0.kind == .toolRequest }.count, error: failure, audit: .init(events: Array(dependencies.reversed()) + events))
 	}
@@ -133,6 +133,61 @@ struct SBJLiveStructuralEvaluationTests {
 		#expect(freshStructural.toolCalls > 0)
 		// Manual review of answers is needed for semantic quality, appropriate
 		// clarification and verbosity; markers alone are not a quality score.
+	}
+
+	@Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_LIVE_READ_TESTS")))
+	func nativeReadOnly() async throws {
+		let sample = SBJStructureSampleModel()
+		let subject = assistant(.init(toolScope: .readOnly))
+		try #require(subject.availability == .ready)
+		let cases: [(String, Scenario)] = [
+			("scalar", .init(question: "How many servings does this recipe make?", expectedEvidence: "Servings", answerMarkers: [String(sample.servings)])),
+			("follow-up", .init(question: "What is that servings value again?", expectedEvidence: "Servings", answerMarkers: [String(sample.servings)])),
+			("optional", .init(question: "What is the current optional chef note?", expectedEvidence: "Optional Chef Note", answerMarkers: [])),
+			("collection", .init(question: "What are the ingredients in this recipe?", expectedEvidence: "Ingredients", answerMarkers: sample.ingredients.map(\.name))),
+			("nested", .init(question: "How much olive oil is in the main Ingredients list?", expectedEvidence: "Olive oil", answerMarkers: ["2.5"])),
+			("dictionary", .init(question: "What member names are in Pantry By Key?", expectedEvidence: "reserve", answerMarkers: ["reserve"])),
+			("unknown", .init(question: "What is the current ZzUnrecognizedStat value?", expectedEvidence: "", answerMarkers: [])),
+			("general", .init(question: "In general, why do recipes list ingredients?", expectedEvidence: "", answerMarkers: []))
+		]
+		var results: [Result] = []
+		for (label, scenario) in cases {
+			// Only the follow-up shares the scalar session; isolate other cases.
+			let target = label == "scalar" || label == "follow-up" ? subject : assistant(.init(toolScope: .readOnly))
+			results.append(await run(scenario, on: target, label: label))
+		}
+		try write(results, variable: "SBJ_READ_REPORT", fallback: "/tmp/sbj-structuredai-read.json")
+		for result in results {
+			#expect(result.error == nil, "\(result.configuration)")
+			#expect(result.answer?.isEmpty == false, "\(result.configuration)")
+			let calls = result.audit.events.filter { $0.kind == .toolRequest }
+			#expect(!calls.contains { $0.payload.hasPrefix("Tool: write\n") || $0.payload.hasPrefix("Tool: transform\n") })
+			if ["scalar", "optional", "nested"].contains(result.configuration) {
+				#expect(calls.contains { $0.payload.hasPrefix("Tool: read\n") }, "\(result.configuration)")
+				#expect(result.evidenceObserved)
+			}
+			if ["scalar", "follow-up", "nested", "collection", "dictionary"].contains(result.configuration) { #expect(result.answerMarkerObserved) }
+			if ["collection", "dictionary"].contains(result.configuration) {
+				#expect(calls.contains { $0.payload.hasPrefix("Tool: describe\n") })
+				#expect(!calls.contains { $0.payload.hasPrefix("Tool: read\n") })
+				#expect(result.evidenceObserved)
+			}
+			if result.configuration == "nested" {
+				let reads = calls.filter { $0.payload.hasPrefix("Tool: read\n") }
+				let paths = try reads.map { call -> [[String: String]] in
+					let arguments = try #require(call.payload.components(separatedBy: "\nArguments:\n").last)
+					struct Arguments: Decodable { let path: [[String: String]] }
+					return try JSONDecoder().decode(Arguments.self, from: Data(arguments.utf8)).path
+				}
+				let member = [["key": "Ingredients"], ["key": "Olive oil"]]
+				let quantity = member + [["key": "Quantity"]]
+				let unit = member + [["key": "Unit"]]
+				#expect(paths.contains(member) || paths.contains(quantity))
+				#expect(paths.allSatisfy { $0 == member || $0 == quantity || $0 == unit })
+			}
+			if result.configuration == "general" { #expect(result.toolCalls == 0) }
+		}
+		// Semantic review of optional, collection and unknown answers remains required.
 	}
 
 	@Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_LIVE_MUTATION_TESTS")))

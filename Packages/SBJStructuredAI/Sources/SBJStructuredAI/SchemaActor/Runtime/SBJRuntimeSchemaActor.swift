@@ -156,7 +156,7 @@ final class SBJRuntimeSchemaActor<Root> {
 				let result = try SBJPathResolution(navigation: navigation, limits: .standard).resolve(keys)
 				disclosedCandidates.append(contentsOf: result.candidates.filter(\.resolved))
 				disclosedCandidates = Array(disclosedCandidates.suffix(256))
-				return .resolve(result)
+				return .resolve(.init(result, navigation: navigation))
 			case .describe(let path):
 				// Root description is the explicit entry into a new document.
 				guard path.components.isEmpty || pathIsCurrent(path) else { throw SBJPathFailure.Reason.stalePath }

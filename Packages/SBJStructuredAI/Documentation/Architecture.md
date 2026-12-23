@@ -20,3 +20,15 @@ The bridge intersects the selected scope, implemented tools and actual host capa
 ## Evidence and lifecycle
 
 The bridge accounts for arguments, evidence and repeated exchanges under the independent execution bounds of the [resource policy](ResourceManagement.md). A successful resolution and a completed model response are different events. Preparation, registration, tool receipt, actor completion, evidence encoding and inference completion each have their own audit stages. Encoded evidence ready for return is not proof of model consumption. Identical audit bodies refer to the original event rather than duplicating it. See [Model lifecycle](ModelLifecycle.md) for cancellation and history restoration.
+
+## Source ownership
+
+The five top-level source directories reflect architectural layers (one SwiftPM target):
+
+- `Presentation`: user interface and presentation state.
+- `Assistant`: orchestration, configuration and audit.
+- `Communication`: bridge, typed language, tools, instructions, encoding, projection and knowledge integration.
+- `Provider`: provider-neutral lifecycle and Apple native adapter.
+- `SchemaActor`: static/runtime structural execution, host contracts and development inspection.
+
+The test tree mirrors these responsibilities where applicable. Folder moves do not change module visibility or dependency direction. Development inspection remains separate from runtime execution.

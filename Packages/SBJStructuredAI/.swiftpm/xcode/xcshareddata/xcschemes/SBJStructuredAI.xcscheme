@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Scheme
-   LastUpgradeVersion = "2730"
+   LastUpgradeVersion = "2700"
    version = "1.7">
    <BuildAction
       parallelizeBuildables = "YES"
-      buildImplicitDependencies = "YES"
-      buildArchitectures = "Automatic">
+      buildImplicitDependencies = "YES">
       <BuildActionEntries>
          <BuildActionEntry
             buildForTesting = "YES"
@@ -17,6 +16,7 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "SBJStructuredAI"
                BuildableName = "SBJStructuredAI"
+               BlueprintName = "SBJStructuredAI"
                ReferencedContainer = "container:">
             </BuildableReference>
          </BuildActionEntry>
@@ -29,14 +29,17 @@
       shouldUseLaunchSchemeArgsEnv = "YES">
       <TestPlans>
          <TestPlanReference
-            reference = "container:SBJStructuredAI-NativeTools.xctestplan">
-         </TestPlanReference>
-         <TestPlanReference
-            reference = "container:SBJStructuredAI.xctestplan">
-         </TestPlanReference>
-         <TestPlanReference
-            reference = "container:SBJStructuredAI-NativeAcceptance.xctestplan"
+            reference = "container:SBJStructuredAI.xctestplan"
             default = "YES">
+         </TestPlanReference>
+         <TestPlanReference
+            reference = "container:SBJStructuredAI-NativeReadOnly.xctestplan">
+         </TestPlanReference>
+         <TestPlanReference
+            reference = "container:SBJStructuredAI-NativeAcceptance.xctestplan">
+         </TestPlanReference>
+         <TestPlanReference
+            reference = "container:SBJStructuredAI-NativeTools.xctestplan">
          </TestPlanReference>
       </TestPlans>
    </TestAction>
@@ -58,14 +61,6 @@
       savedToolIdentifier = ""
       useCustomWorkingDirectory = "NO"
       debugDocumentVersioning = "YES">
-      <MacroExpansion>
-         <BuildableReference
-            BuildableIdentifier = "primary"
-            BlueprintIdentifier = "SBJStructuredAI"
-            BuildableName = "SBJStructuredAI"
-            ReferencedContainer = "container:">
-         </BuildableReference>
-      </MacroExpansion>
    </ProfileAction>
    <AnalyzeAction
       buildConfiguration = "Debug">

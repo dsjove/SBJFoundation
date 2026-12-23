@@ -50,7 +50,7 @@ struct SBJSchemaActor: Sendable {
 		let navigation = SBJPathNavigation(catalog: catalog, source: .declarations, limit: 10_000)
 		do throws(SBJPathFailure.Reason) {
 			switch request {
-			case .resolve(let keys): return .resolve(try SBJPathResolution(navigation: navigation, limits: .standard).resolve(keys))
+			case .resolve(let keys): return .resolve(.init(try SBJPathResolution(navigation: navigation, limits: .standard).resolve(keys), navigation: navigation))
 			case .describe(let path): return .describe(try navigation.describe(path))
 			case .read, .write, .transform: return .failure(.init(path: request.exactPath, reason: .unsupportedOperation))
 			}

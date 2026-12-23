@@ -6,6 +6,8 @@ Read the [repository instructions](../../AGENTS.md) first, including their task-
 
 ## Package-specific guidance
 
+**Temporary code freeze:** read [Development status](Documentation/DevelopmentStatus.md) before any work. Do not start mutation implementation until explicitly authorized. Preserve the package-owned shared scheme and the architectural folder ownership documented in [Architecture](Documentation/Architecture.md).
+
 ## Ownership and implementation constraints
 
 - The LLM converses with the User and communicates with the Information Source only when intent requires application information or execution; it supports independent, multi-step, interleaved dialogs with both. The User supplies intent; the Information Source supplies authoritative structural knowledge and execution. The bridge facilitates, never interprets, these dialogs.
@@ -98,3 +100,9 @@ Decode native generated fields directly into canonical semantic requests; do not
 ### Phase 6E acceptance
 
 Keep deterministic tests inference-free. Run the opt-in NativeAcceptance plan on supported Apple hardware, retain actual native results and audit reports, and distinguish diagnostic comparisons from asserted acceptance. Do not claim native behavior or performance improvements from source parsing or controlled-provider tests. Preserve host review and deterministic actor authority.
+
+Phase 6E.1: prioritize resolve/describe/read using the native read-only acceptance plan. Declaration metadata is actor-derived, never authorization. Keep mutation registration unchanged until read-only behavior is validated; follow `Documentation/MutationDirection.md` for measured scalar, structural, complex and atomic mutation prototypes. Do not weaken strict trajectory gates to hide failures.
+
+- Keep static DataDefinition free of runtime member names. Describe exposes immediate semantic members uniformly across properties and collections. Resolve accepts runtime names outside vocabulary. Retain resolver weighting internally, but omit numeric weight from model-facing evidence to discourage arbitrary selection; preserve grouped alternatives, coverage and completeness. Validate narrow nested reads and name-only discovery in the native read-only plan.
+
+6E.1 corrective 2: preserve complete unique member paths in describe evidence; never invent addresses for duplicate or incomplete membership. Keep all test plans target-wide with explicit environment gates; do not require manual per-test selection. Instructions revision 24, tooling revision 15.

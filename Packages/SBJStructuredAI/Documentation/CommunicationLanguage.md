@@ -20,3 +20,5 @@ The actor exchanges typed semantic requests and evidence. Provider schemas and e
 Resolution evidence explicitly reports completeness and unmatched/unrecognized key lists. Paths use the same native key/ordinal component objects as arguments. YAML is reserved for static instructional data.
 
 Resolution status distinguishes candidatesFound, noMatch and incompleteSearch. Native argument decoding errors return invalidArguments evidence before actor dispatch; cancellation and execution failures are not converted into argument failures. Answer when evidence is sufficient; do not impose a mandatory tool sequence.
+
+Description evidence exposes immediate `members` with semantic `name` and full typed `path` when enumeration is complete and the name is unique. Duplicate or incompletely enumerated names carry `addressKind: notAddressable`; no occurrence or ordinal is invented. This matches the runtime actor's existing disclosed-path admission rule. Resolution evidence adds `multipleAddressChoices` for multiple resolved candidates or grouped alternatives; it does not infer user intent or prove uniqueness from incomplete exploration.
