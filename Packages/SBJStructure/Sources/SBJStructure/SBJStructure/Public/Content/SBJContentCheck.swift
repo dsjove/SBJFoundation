@@ -49,7 +49,7 @@ public enum SBJContentCheck {
 			return false
 		}
 
-		if SBJStructuralType.isAtomic(Swift.type(of: value)) || treatingAsLeaf(Swift.type(of: value)) {
+		if treatingAsLeaf(Swift.type(of: value)) {
 			return false
 		}
 

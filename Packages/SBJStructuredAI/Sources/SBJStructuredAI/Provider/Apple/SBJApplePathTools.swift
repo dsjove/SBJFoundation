@@ -111,7 +111,7 @@ struct SBJNativePathSchema {
 			}
 			root = object("BatchArguments", [property("operations", array(choice("Operation", alternatives), minimum: 1, maximum: 64))])
 		case .write: root = object("writeArguments", fields(.write))
-		case .read, .describe: root = object(tool.rawValue + "Arguments", [property("path", path, description: "Exact resolved key path")])
+		case .read, .describe: root = object(tool.rawValue + "Arguments", [property("path", path, description: "Exact path to one target, not sibling paths")])
 		}
 		return try GenerationSchema(root: root, dependencies: dependencies)
 	}

@@ -1,0 +1,78 @@
+import SBJStructure
+
+/// Requested information, independent of the occurrence's atomicity.
+public struct SBJSemanticProjectionOptions: OptionSet, Sendable {
+	public let rawValue: Int
+	public init(rawValue: Int) { self.rawValue = rawValue }
+	public static let summary = Self(rawValue: 1 << 0)
+	public static let value = Self(rawValue: 1 << 1)
+	public static let possessions = Self(rawValue: 1 << 2)
+	public static let capabilities = Self(rawValue: 1 << 3)
+	public static let overview: Self = [.summary, .possessions]
+}
+
+public enum SBJSemanticProjectedValue: Sendable, Equatable {
+	case notRequested, unavailable, value(SBJSchemaValue)
+}
+
+/// A selected occurrence or declaration. Addresses are snapshot claims, not authorization.
+public struct SBJSemanticProjection: Sendable {
+	public let name: String
+	public let address: SBJResolvedKeyPath?
+	public let declaration: SBJStructuralSemanticDeclaration
+	public let enumCase: SBJStructuralSemanticCase?
+	public let summary: String?
+	public let value: SBJSemanticProjectedValue
+	public let possessions: [SBJSemanticProjection]?
+	public let possessionsComplete: Bool?
+	public let supportedOwnershipOperations: Set<SBJCollectionOperationKind>?
+	public var isAtomic: Bool { declaration.isAtomic }
+}
+
+public extension SBJPathNavigation {
+	/// Project a selected node and, when requested, bounded semantic descendants.
+	/// A depth of zero does not enumerate possessions. Structural values retain
+	/// their representation even when the occurrence is semantically atomic.
+	func project(_ path: SBJResolvedKeyPath, information: SBJSemanticProjectionOptions = .overview,
+				 maximumDepth: Int = 1, budget: inout SBJRuntimeEvidenceBudget) throws -> SBJSemanticProjection {
+		let node = try locate(path)
+		let name: String
+		if case .key(let key)? = path.components.last { name = key }
+		else { name = node.occurrence?.members.last?.title ?? node.declaration.primaryName }
+		return try projectNode(node, name: name, address: path, information: information,
+			depth: max(0, min(64, maximumDepth)), budget: &budget)
+	}
+
+	private func projectNode(_ node: Node, name: String, address: SBJResolvedKeyPath?,
+		information: SBJSemanticProjectionOptions, depth: Int,
+		budget: inout SBJRuntimeEvidenceBudget) throws -> SBJSemanticProjection {
+		let summary = information.contains(.summary) && node.enumCase == nil
+			? node.occurrence.map { SBJStructuralSummary.summary(of: $0.value) } : nil
+		guard budget.consume(nodes: 1, bytes: name.utf8.count + (summary?.utf8.count ?? 0)) else {
+			throw SBJSemanticValueError.resourceLimit
+		}
+		let value: SBJSemanticProjectedValue
+		if !information.contains(.value) { value = .notRequested }
+		else if node.enumCase == nil, let occurrence = node.occurrence,
+			let projected = try SBJSchemaValue.readBounded(occurrence.value, options: projectionTraversalOptions, budget: &budget) {
+			value = .value(projected)
+		} else { value = .unavailable }
+		var possessions: [SBJSemanticProjection]? = nil
+		var complete: Bool? = nil
+		if information.contains(.possessions), depth > 0 {
+			let children = try children(of: node)
+			complete = children.complete
+			possessions = []
+			for (index, child) in children.entries.enumerated() {
+				let component = projectionComponent(for: child, index: index, siblings: children, parent: node)
+				let childAddress = address.flatMap { parent in component.map { SBJResolvedKeyPath(components: parent.components + [$0]) } }
+				let selected = try descend(to: child, from: node)
+				possessions?.append(try projectNode(selected, name: child.key, address: childAddress,
+					information: information, depth: depth - 1, budget: &budget))
+			}
+		}
+		return .init(name: name, address: address, declaration: node.declaration, enumCase: node.enumCase,
+			summary: summary, value: value, possessions: possessions, possessionsComplete: complete,
+			supportedOwnershipOperations: information.contains(.capabilities) ? node.supportedOwnershipOperations : nil)
+	}
+}

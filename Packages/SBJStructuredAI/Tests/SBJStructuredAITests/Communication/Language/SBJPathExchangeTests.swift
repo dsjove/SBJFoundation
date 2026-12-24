@@ -116,7 +116,7 @@ struct SBJPathExchangeTests {
 		#expect(first["complete"] == .boolean(false))
 		#expect(first["unmatchedKeys"] == fields["unrecognizedKeys"])
 		let noMatch = SBJPathResponse.resolve(.init(candidates: [], unrecognizedKeys: ["Unknown"], searchComplete: true))
-		#expect(noMatch.encodingNode == .object(["candidates": .array([]), "status": .string("noMatch"), "complete": .boolean(true), "unrecognizedKeys": .array([.string("Unknown")])]))
+		#expect(noMatch.encodingNode == .object(["candidates": .array([]), "status": .string("noMatch"), "complete": .boolean(true), "searchComplete": .boolean(true), "expansionsComplete": .boolean(true), "multipleAddressChoices": .boolean(false), "unrecognizedKeys": .array([.string("Unknown")])]))
 		#expect(!SBJResolutionResult(candidates: [], unrecognizedKeys: [], searchComplete: false).complete)
 		let root = try SBJResolutionCandidate(path: [], weight: 1, unmatchedKeys: [], resolved: true, complete: true)
 		#expect(root.containsResolvedPath(.init(keys: [])))

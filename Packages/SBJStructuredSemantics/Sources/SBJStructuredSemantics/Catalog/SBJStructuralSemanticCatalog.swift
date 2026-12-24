@@ -134,8 +134,11 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 		static let root = Self(constraints: [], hints: [], propertyKind: nil, storage: nil,
 							   visibility: nil, access: .readWrite, writable: true)
 
-		func member(constraints: [SBJPropertyConstraint], writable: Bool) -> Self {
-			.init(constraints: constraints, hints: [], propertyKind: nil, storage: nil,
+		func member(constraints: [SBJPropertyConstraint], writable: Bool, collectionElement: Bool = false) -> Self {
+			let memberHints: [SBJPropertyHint] = collectionElement ? hints.compactMap { hint in
+				if case .elementFieldPresentation(let presentation) = hint { return .fieldPresentation(presentation) }; return nil
+			} : []
+			return .init(constraints: constraints, hints: memberHints, propertyKind: nil, storage: nil,
 				  visibility: nil, access: writable ? .readWrite : .readOnly, writable: self.writable && writable)
 		}
 	}
@@ -157,9 +160,10 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 			while case .optional(let wrapped)? = SBJStructuralType.container(of: unwrapped) { unwrapped = wrapped; optionalDepth += 1 }
 			let metadata = SBJNomenclatureResolver.resolve(info, for: type)
 			let identity = ObjectIdentifier(type)
-			let atomic = SBJStructuralType.isAtomic(type)
+			let atomic = SBJStructuralType.isAtomic(type, override: SBJStructuralType.atomicityOverride(in: attributes.hints))
 			let kind: SBJStructuralSemanticKind
-			if atomic { kind = .leaf }
+			if optionalDepth > 0 { kind = .optional }
+			else if atomic { kind = .leaf }
 			else {
 				switch SBJStructuralType.container(of: type) {
 				case .optional?: kind = .optional
@@ -176,7 +180,7 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 			let cases = enumeration?.sbjCaseNames.map { name in
 				SBJStructuralSemanticCase(sourceName: name, nomenclature: enumeration?.sbjCaseNomenclature(for: name))
 			} ?? []
-			let expandable = !atomic && (kind == .structure || kind == .optional || kind == .array || kind == .set || kind == .dictionary || type is any SBJStructuredEnum.Type)
+			let expandable = kind == .optional || !atomic && (kind == .structure || kind == .optional || kind == .array || kind == .set || kind == .dictionary || type is any SBJStructuredEnum.Type)
 			let truncated = expandable && (ancestors.contains(identity) || path.count >= maximumDepth)
 			var local = [title]
 			if case .property(let name)? = path.last { local.append(name) }
@@ -194,7 +198,7 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 					typeName: String(describing: declared), vocabulary: vocabulary, truncated: truncated))
 			}
 			if truncated && !comparisonPath.starts(with: branch) { branchTruncated = true }
-			guard !truncated, !atomic else { return }
+			guard !truncated, !atomic || kind == .optional else { return }
 			let projection = SBJConstraintProjection(attributes.constraints)
 			var next = ancestors
 			next.insert(identity)
@@ -205,10 +209,10 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 				visit(wrapped, path: path + [.optionalMember], title: title, info: metadata, inherited: vocabulary, ancestors: next,
 					  attributes: .init(constraints: innerConstraints, hints: innerHints, propertyKind: nil, storage: nil, visibility: nil, access: attributes.access, writable: attributes.writable))
 			case .array(let element)?, .set(let element)?:
-				visit(element, path: path + [.member], title: "Element", info: nil, inherited: vocabulary, ancestors: next, attributes: attributes.member(constraints: projection.collectionElement.constraints, writable: true))
+				visit(element, path: path + [.member], title: "Element", info: nil, inherited: vocabulary, ancestors: next, attributes: attributes.member(constraints: projection.collectionElement.constraints, writable: true, collectionElement: true))
 			case .dictionary(let key, let value)?:
 				visit(key, path: path + [.member, .dictionaryKey], title: "Key", info: nil, inherited: vocabulary, ancestors: next, attributes: attributes.member(constraints: projection.dictionaryKey.constraints, writable: false))
-				visit(value, path: path + [.member, .dictionaryValue], title: "Value", info: nil, inherited: vocabulary, ancestors: next, attributes: attributes.member(constraints: projection.dictionaryValue.constraints, writable: true))
+				visit(value, path: path + [.member, .dictionaryValue], title: "Value", info: nil, inherited: vocabulary, ancestors: next, attributes: attributes.member(constraints: projection.dictionaryValue.constraints, writable: true, collectionElement: true))
 			default:
 				if let enumeration = type as? any SBJStructuredEnum.Type {
 					payloads(enumeration, path: path, vocabulary: vocabulary, ancestors: next, attributes: attributes)

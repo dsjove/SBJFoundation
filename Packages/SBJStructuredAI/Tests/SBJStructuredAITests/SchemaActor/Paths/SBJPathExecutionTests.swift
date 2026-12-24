@@ -66,6 +66,22 @@ struct SBJPathExecutionTests {
 		.failure(.init(path: path, reason: reason))
 	}
 
+	@Test func scopedRootReadDoesNotProjectPossessions() async throws {
+		let actor = makeActor(editable: false, evidenceBytes: 256 * 1024)
+		guard case .read(let result) = await actor.respond(toPath: .read(path: .init(keys: []))) else { throw TestFailure.unexpectedResponse }
+		#expect(result.content == .scoped)
+		let evidence = try #require(result.evidence)
+		#expect(evidence.possessions[try title([.property("ingredients")])] != nil)
+		guard case .object(let fields)? = evidence.value else { throw TestFailure.unexpectedResponse }
+		#expect(fields[try title([.property("ingredients")])] == nil)
+		#expect(fields[try title([.property("servings")])] == .signed(Int64(document.content.servings)))
+		guard case .object(let encoded) = SBJPathResponse.read(result).encodingNode else { throw TestFailure.unexpectedResponse }
+		#expect(encoded["value"] == nil)
+		#expect(encoded["atomicFields"] != nil)
+		#expect(encoded["members"] != nil)
+		#expect(encoded["summary"] != nil)
+	}
+
 	@Test func compoundOwnershipAndWriteCommitAsOneReviewedCandidate() async throws {
 		let actor = makeActor(editable: true, evidenceBytes: 256 * 1024)
 		let collection = SBJResolvedKeyPath(keys: [try title([.property("ingredients")])])
@@ -116,7 +132,13 @@ struct SBJPathExecutionTests {
 		document.revision += 1
 		#expect(await actor.respond(toPath: .read(path: target)) == failure(target, .stalePath))
 		_ = await actor.respond(toPath: .resolve(keys: collection.keys))
-		_ = try await read(collection, actor: actor)
+		guard case .read(let collectionRead) = await actor.respond(toPath: .read(path: collection)) else { throw TestFailure.unexpectedResponse }
+        #expect(collectionRead.content == .scoped)
+        #expect(collectionRead.evidence?.collectionCount == document.content.ingredients.count)
+        #expect(collectionRead.evidence?.memberSummaries.first?.relativePath == .init(components: [.ordinal(1)]))
+        #expect(collectionRead.projectedMembers?.first?.path == member)
+        guard case .object(let encoded) = SBJPathResponse.read(collectionRead).encodingNode, case .array(let members)? = encoded["members"], case .object(let first)? = members.first else { throw TestFailure.unexpectedResponse }
+        #expect(first["path"] == .array([.object(["key": .string(collection.keys[0])]), .object(["ordinal": .number("1")])]))
 		guard case .describe = await actor.respond(toPath: .describe(path: member)) else { throw TestFailure.unexpectedResponse }
 		#expect(try await read(target, actor: actor) == .decimal(document.content.ingredients[0].quantity))
 	}
@@ -147,7 +169,8 @@ struct SBJPathExecutionTests {
 		let note = SBJResolvedKeyPath(keys: [try title([.property("optionalChefNote")])])
 		#expect(try await read(note, actor: actor) == .null)
 		let batch = SBJResolvedKeyPath(keys: [try title([.property("optionalIngredientBatch")])])
-		#expect(try await read(batch, actor: actor) == .array([]))
+		guard case .read(let batchRead) = await actor.respond(toPath: .read(path: batch)) else { throw TestFailure.unexpectedResponse }
+        #expect(batchRead.evidence?.collectionCount == 0)
 		let readsBeforeDenied = document.reads
 		#expect(await actor.respond(toPath: .write(path: path, value: .signed(6))) == failure(path, .unauthorized))
 		#expect(document.reads == readsBeforeDenied && document.commits == 0)

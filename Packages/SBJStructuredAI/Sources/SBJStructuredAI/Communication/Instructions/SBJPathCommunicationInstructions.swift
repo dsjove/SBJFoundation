@@ -13,7 +13,7 @@
 /// turn discovery into a mandatory fixed workflow.
 /// https://developer.apple.com/documentation/technotes/tn3193-managing-the-on-device-foundation-model-s-context-window
 struct SBJPathCommunicationInstructions {
-	static let revision = 24
+	static let revision = 29
 	struct Context {
 		let capabilities: SBJAIInstructions.Capabilities
 		let domainInstructions: String
@@ -35,8 +35,8 @@ struct SBJPathCommunicationInstructions {
 			let vocabulary = context.dataDefinition == nil ? "" : ", DataDefinition"
 			guidance.append("For application targets, interpret terms using inherent knowledge\(vocabulary); tool evidence is authoritative for application structure and current state.")
 			guidance.append("Use resolve to find addresses and describe to discover meaning and immediate semantic members, including live collection names. Resolve can use runtime names. Refine unmatched or unrecognized keys when needed; resolve a single key when useful.")
-			guidance.append("Only exactAddress is directly usable. Grouped addresses represent choices, not one address. MatchKind reports key coverage, not intent. If multiple targets fit, ask which one; never select by ranking alone. Incomplete exploration does not prove absence.")
-			guidance.append("Reuse exact paths directly, including member paths returned by describe. Member names answer membership questions; do not inspect their contents. For grouped addresses select one alternative with its dependent subpath only when user intent identifies it. Declared type is not a current value or authorization. An empty path addresses the root; numeric keys are not ordinals.")
+			guidance.append("Exact addresses identify executable targets, not user intent. Grouped addresses represent alternatives. Refine ambiguous intent with the user; incomplete exploration does not prove absence.")
+			guidance.append("Reuse exact paths from evidence. Each path addresses one thing; an empty path addresses the root. Numeric keys are not ordinals. Declared type and constraints are not current values or authorization.")
 		}
 		if capabilities.contains(.runtimeSelection) || capabilities.contains(.runtimeReads) {
 			guidance.append("Resolve stale addresses again before using them.")
@@ -45,7 +45,7 @@ struct SBJPathCommunicationInstructions {
 			guidance.append("For an application resolution request, report the selected path or remaining ambiguity. Application current values and changes are unavailable; general conversation is unaffected.")
 		}
 		if capabilities.contains(.runtimeReads) {
-			guidance.append("Use read only when current values are needed. Read the narrowest exact path that answers the request. For member names alone, use describe; read a collection only when its contents are needed. An ordered collection read discloses immediate ordinals.")
+			guidance.append("Use read only when current values are needed, at the narrowest exact path. Member summaries are not complete values; use their explicit paths when more detail is needed.")
 		}
 		if capabilities.contains(.mutations) {
 			guidance.append("Use write for a single assignment. Use transform for atomic changes; each operation addresses the preceding operation's resulting state.")

@@ -81,3 +81,7 @@ Executable instruction text and literal protocol definitions remain in their own
 - [ResourceManagement.md](Documentation/ResourceManagement.md) — Provider resource measurement, budgeting and recovery bounds.
 
 For contributors: [package agent instructions](AGENTS.md), [shared coding standards](../../Documentation/CodingStandards.md), [umbrella testing strategy](../../Documentation/Testing.md) and [package dependencies](../../Documentation/PackageDependencies.md).
+
+### Scoped semantic path reads
+
+The ordered-path `read` tool uses `SBJStructuralSemanticOccurrence.read` with the default atomic interaction scope. Atomic values retain their complete bounded typed projection. Compound reads return `summary`, `atomicFields` (when available), `possessions` and `unprojectedFields`; collection reads report `collectionCount` rather than recursively projecting members. An absent optional retains its null value. Possession names in summary evidence are structural field names, not canonical executable path keys; use `describe` or `resolve` to discover those keys. Resolve evidence includes `semanticAtomic` from the semantic declaration. The native tool argument schema is unchanged. The older internal selection/projection interface retains explicit full-value reads for compatibility. No mutation operation or review policy is changed.

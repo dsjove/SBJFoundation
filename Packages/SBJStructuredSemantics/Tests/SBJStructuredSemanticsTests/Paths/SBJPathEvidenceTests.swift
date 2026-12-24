@@ -53,6 +53,15 @@ struct SBJPathEvidenceTests {
 		#expect(SBJPathReadResult(path: path, content: .value(.null)) != SBJPathReadResult(path: path, content: .state(.unset)))
 	}
 
+	@Test func fullAddressSurvivesIncompleteSearch() throws {
+		let candidate = try SBJResolutionCandidate(path: [.key("Servings")], weight: 1, unmatchedKeys: [], resolved: true, complete: true)
+		let result = SBJResolutionResult(candidates: [candidate], unrecognizedKeys: [], searchComplete: false)
+		#expect(!result.searchComplete)
+		#expect(result.expansionsComplete)
+		#expect(!result.complete)
+		#expect(result.addressableMatchingCandidates == [candidate])
+	}
+
 	@Test func descriptionPreservesDomainMeaningWithoutRecursiveChildren() {
 		let description = SBJPathDescription(path: .init(keys: ["Ingredients"]),
 			nomenclature: .init(title: "Ingredients", semanticType: "Ingredient", summary: "Food", children: ["name": .init(title: "Name")]),

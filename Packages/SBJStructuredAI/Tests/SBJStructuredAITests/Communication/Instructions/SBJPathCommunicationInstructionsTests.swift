@@ -13,6 +13,14 @@ struct SBJPathCommunicationInstructionsTests {
 		#expect(!compose([.staticDiscovery]).contributions.contains { $0.name == "exampleInstruction" })
 	}
 
+	@Test func discoveryGuidanceDistinguishesMembershipAndAmbiguity() throws {
+		let dialogue = try #require(compose([.staticDiscovery, .runtimeReads]).contributions.first { $0.name == "communicationInstruction" }).text
+		#expect(dialogue.contains("Each path addresses one thing"))
+		#expect(dialogue.contains("Grouped addresses represent alternatives"))
+		#expect(dialogue.contains("Refine ambiguous intent with the user"))
+		#expect(dialogue.contains("Use read only when current values are needed"))
+	}
+
 	@Test func unavailableCapabilitiesDoNotAddOperationalGuidance() {
 		let unavailable = compose([.calculations, .commands])
 		#expect(!unavailable.contributions.contains { $0.name == "communicationInstruction" || $0.name == "exampleInstruction" })

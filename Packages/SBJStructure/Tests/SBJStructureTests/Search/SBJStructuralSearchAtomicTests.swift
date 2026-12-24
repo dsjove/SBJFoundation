@@ -11,6 +11,7 @@ struct SBJStructuralSearchAtomicTests {
 	@Test("atomic values match their description but not reflected members")
 	func stopsReflection() {
 		let value = PrivateDetail(hidden: "secret token")
+		#expect(!SBJStructuralType.isAtomic(PrivateDetail.self))
 		#expect(sbjPredicated(value, search: "public summary"))
 		#expect(!sbjPredicated(value, search: "secret token"))
 	}

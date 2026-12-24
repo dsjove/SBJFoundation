@@ -300,7 +300,12 @@ struct SBJSemanticTransactionTests {
 	@Test func clearOptionalUsesExistingTransaction() async throws {
 		let store = Store(); store.authorization = .automatic
 		let transaction = store.coordinator()
-		_ = try await transaction.stageRemove(path: path("optionalServings"), expected: store.version,
+		let target = try path("optionalServings")
+		let navigation = SBJPathNavigation(catalog: catalog, source: .snapshot(store.recipe), limit: 10_000)
+		let node = try navigation.locate(target)
+		#expect(node.declaration.isAtomic)
+		#expect(node.supportedOwnershipOperations == [.clearOptional])
+		_ = try await transaction.stageRemove(path: target, expected: store.version,
 			catalog: catalog, limit: 10_000)
 		#expect(store.recipe.optionalServings == nil)
 		#expect(store.commits == 1)

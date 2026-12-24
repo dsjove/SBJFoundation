@@ -7,6 +7,7 @@ public protocol SBJTextPresentable {
 	var accessibilityValue: String? { get }
 	var abbreviation: String { get }
 	var multiLineDescription: String { get }
+	var summary: String { get }
 }
 
 public extension SBJTextPresentable {
@@ -18,6 +19,10 @@ public extension SBJTextPresentable {
 
 	var multiLineDescription: String {
 		presentedValue.replacingOccurrences(of: " ", with: "\n")
+	}
+
+	var summary: String {
+		presentedValue
 	}
 }
 

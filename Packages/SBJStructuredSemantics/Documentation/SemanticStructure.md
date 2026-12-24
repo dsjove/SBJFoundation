@@ -52,3 +52,5 @@ Methods with explicit nomenclature are discovered separately from property value
 ## Primary names and canonical identities
 
 A property, type, case, associated payload or method has a resolved human-facing primary name, using its declared nonempty title or a readable structural fallback. Consumers use this shared metadata rather than generating their own presentation titles. Source names, metatypes, canonical declaration paths, constructor labels and typed accessors remain distinct structural identities. Multiple declarations can have the same primary name; a name is not a unique address. Runtime collection identities remain separate from static nomenclature. No instance is constructed to resolve static names.
+
+Effective atomicity uses SBJStructure's property and collection-element presentation overrides. Optional wrappers preserve explicit presence and member paths while inheriting effective atomicity. The resolver follows the catalog's permitted declaration path rather than reapplying a runtime type-only atomicity guard.

@@ -82,18 +82,19 @@ public struct SBJStructuralChild {
 	}
 }
 
-/// User-facing traversal entry point. A leaf or atomic value is reported once;
-/// compound containers are reported and then recursively visited in declaration order.
+/// Structural traversal by default; semantic possession is explicitly selected.
 public extension SBJStructuralTraversal {
 	static func descendants<Root: SBJStructured>(in root: Root, options: SBJTraversalOptions = .all) -> [SBJStructuralValueOccurrence] {
-		root.sbjStructuralDescendants(
+		if options.contains(.semanticPossession), SBJStructuralType.isAtomic(Root.self) { return [] }
+		return root.sbjStructuralDescendants(
 			identityPath: [], locationPath: [], displayPath: [], isPositional: false, ancestorsWritable: true, options: options
 		)
 	}
 
 	/// Associated enums can also be traversed directly, without a wrapper model.
 	static func descendants<Root: SBJStructuredEnum>(in root: Root, options: SBJTraversalOptions = .all) -> [SBJStructuralValueOccurrence] {
-		SBJStructuralValueWalker.children(of: root, identityPath: [], locationPath: [], displayPath: [],
+		if options.contains(.semanticPossession), SBJStructuralType.isAtomic(Root.self) { return [] }
+		return SBJStructuralValueWalker.children(of: root, identityPath: [], locationPath: [], displayPath: [],
 										  isPositional: false, ancestorsWritable: true, options: options)
 	}
 
@@ -127,7 +128,6 @@ public extension SBJStructured {
 		options: SBJTraversalOptions = .all
 	) -> [SBJStructuralValueOccurrence] {
 		SBJReferenceTraversal.visit(self, operation: .descendants, onCycle: []) {
-			guard !SBJStructuralType.isAtomic(Self.self) else { return [] }
 			let writableNames: Set<String> = {
 				guard let mutable = Self.self as? any SBJMutableStructure.Type else { return [] }
 				return mutable._sbjWritableSourceNames()
@@ -151,7 +151,9 @@ public extension SBJStructured {
 					ancestorsWritable: ancestorsWritable && writableNames.contains(property.sourceName),
 					itemTitleKey: SBJStructuralCollectionKeys.title(in: property.hints),
 					identityKeyPath: SBJStructuralCollectionKeys.identityKeyPath(in: property.hints),
-					optionalTitleKey: SBJStructuralCollectionKeys.optionalTitle(in: property.hints), options: options
+					optionalTitleKey: SBJStructuralCollectionKeys.optionalTitle(in: property.hints),
+					atomicOverride: SBJStructuralType.atomicityOverride(in: property.hints),
+					elementAtomicOverride: SBJStructuralType.atomicityOverride(in: property.hints, element: true), options: options
 				)
 			}
 		}
@@ -245,10 +247,12 @@ public enum SBJStructuralValueWalker {
 		itemTitleKey: AnyKeyPath? = nil,
 		identityKeyPath: AnyKeyPath? = nil,
 		optionalTitleKey: AnyKeyPath? = nil,
+		atomicOverride: Bool? = nil,
+		elementAtomicOverride: Bool? = nil,
 		options: SBJTraversalOptions = .all
 	) -> [SBJStructuralValueOccurrence] {
 		let runtimeType = type(of: value)
-		if SBJStructuralType.isAtomic(runtimeType) { return [] }
+		if options.contains(.semanticPossession), SBJStructuralType.isAtomic(runtimeType, override: atomicOverride) { return [] }
 		if case .optional? = SBJStructuralType.container(of: runtimeType) {
 			guard let container = value as? any SBJStructuralValueContainer else { return [] }
 			return container.sbjStructuralChildren(itemTitleKey: optionalTitleKey, identityKeyPath: nil).flatMap { child in
@@ -256,7 +260,8 @@ public enum SBJStructuralValueWalker {
 						 displayPath: child.title.isEmpty ? displayPath : displayPath + [child.title],
 						 isPositional: isPositional, ancestorsWritable: ancestorsWritable,
 						 itemTitleKey: itemTitleKey,
-						 identityKeyPath: identityKeyPath, optionalTitleKey: nil, options: options)
+						 identityKeyPath: identityKeyPath, optionalTitleKey: nil, atomicOverride: atomicOverride,
+						 elementAtomicOverride: elementAtomicOverride, options: options)
 			}
 		}
 		if let structured = value as? any SBJStructured {
@@ -284,7 +289,8 @@ public enum SBJStructuralValueWalker {
 										locationPath: locations, displayPath: displays,
 										isPositional: positional, ancestorsWritable: ancestorsWritable,
 										itemTitleKey: child.identity.isEmpty ? itemTitleKey : nil,
-										identityKeyPath: child.identity.isEmpty ? identityKeyPath : nil, options: options)
+										identityKeyPath: child.identity.isEmpty ? identityKeyPath : nil,
+										atomicOverride: elementAtomicOverride, options: options)
 			}
 		}
 		if let associated = value as? any SBJStructuredEnum {

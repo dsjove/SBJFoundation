@@ -83,7 +83,7 @@ extension Dictionary: SBJStructuralCountProviding { fileprivate var sbjCollectio
 public extension SBJStructuralType {
 	static func collectionCount(of value: Any) -> Int? {
 		let type = Swift.type(of: value)
-		guard !isAtomic(type), container(of: type) != nil,
+		guard container(of: type) != nil,
 			  let collection = value as? any SBJStructuralCountProviding else { return nil }
 		return collection.sbjCollectionCount
 	}

@@ -169,11 +169,23 @@ final class SBJRuntimeSchemaActor<Root> {
 				guard node.enumCase == nil else { throw SBJPathFailure.Reason.unsupportedOperation }
 				guard let occurrence = node.occurrence else { throw SBJPathFailure.Reason.unavailable }
 				var budget = SBJRuntimeEvidenceBudget(nodes: resolutionLimit, bytes: evidenceByteLimit)
-				guard let value = try SBJSchemaValue.readBounded(occurrence.value, options: source.catalog.options, budget: &budget) else {
-					throw SBJPathFailure.Reason.unavailable
-				}
-				rememberRead(path, value: value, ordered: node.declaration.kind == .array)
-				return .read(.init(path: path, content: .value(value)))
+                let evidence = try occurrence.read(declaration: node.declaration, options: source.catalog.options, budget: &budget)
+                let content: SBJScopedPathReadResult.Content
+                if evidence.isAtomic || evidence.value == .null {
+                    content = evidence.value.map(SBJScopedPathReadResult.Content.value) ?? .scoped
+                } else if evidence.collectionCount == 0, node.declaration.kind == .array {
+                    content = .value(.array([]))
+                } else {
+                    content = .scoped
+                }
+                // Use navigation's semantic projection for member disclosure and address claims.
+                // Legacy scoped value evidence remains available during migration.
+                let projection = try navigation.project(path, information: [.summary, .possessions], maximumDepth: 1, budget: &budget)
+                let members: [SBJScopedPathReadResult.Member] = (projection.possessions ?? []).map {
+                    .init(name: $0.name, summary: $0.summary, path: $0.address)
+                }
+                rememberRead(path, members: members)
+                return .read(.init(path: path, content: content, evidence: evidence, projectedMembers: members))
 			case .write(let path, let value):
 				guard pathIsCurrent(path) else { throw SBJPathFailure.Reason.stalePath }
 				guard document.allowsEditing else { throw SBJPathFailure.Reason.unauthorized }
@@ -224,18 +236,13 @@ final class SBJRuntimeSchemaActor<Root> {
 		}
 	}
 
-	/// Reading an ordered collection discloses its immediate positions, not
-	/// arbitrary descendant paths. Describe a selected member to discover those.
-	private func rememberRead(
-		_ path: SBJResolvedKeyPath,
-		value: SBJSchemaValue,
-		ordered: Bool
-	) {
+	/// Remember only addresses actually disclosed by this read, not descendants.
+	private func rememberRead(_ path: SBJResolvedKeyPath, members: [SBJScopedPathReadResult.Member]) {
 		if disclosedPaths.count < resolutionLimit { disclosedPaths.insert(path) }
-		guard ordered, case .array(let members) = value else { return }
-		for index in members.indices {
+		for member in members {
 			guard disclosedPaths.count < resolutionLimit else { break }
-			disclosedPaths.insert(.init(components: path.components + [.ordinal(index + 1)]))
+			guard let address = member.path else { continue }
+			disclosedPaths.insert(address)
 		}
 	}
 
@@ -696,7 +703,7 @@ final class SBJRuntimeSchemaActor<Root> {
 														"aliases": .array(declared.aliases.map(SBJSchemaValue.text))]
 			if let summary = declared.nomenclature?.summary { description["summary"] = .text(summary) }
 			if let details = declared.nomenclature?.details { description["details"] = .text(details) }
-			if let atomic = occurrence.value as? any SBJAtomicStructuralValue { description["presentation"] = .text(atomic.presentedValue) }
+			description["presentation"] = .text(SBJStructuralSummary.summary(of: occurrence.value))
 			guard let bounded = try SBJSchemaValue.object(description).bounded(using: &budget) else { throw SBJSchemaFailure.resourceLimit }
 			content = .description(bounded)
 		case .count:
@@ -704,7 +711,9 @@ final class SBJRuntimeSchemaActor<Root> {
 		case .presence:
 			content = presence == .notOptional ? .unavailable : .presence(presence == .set)
 		case .children:
-			if count != nil {
+			if declared.isAtomic {
+				content = .children(try page([SBJReadChild](), request: request))
+			} else if count != nil {
 				let memberPage = try enumerate(target, request: request, context: context)
 				let members = memberPage.members
 				let continuation: SBJSchemaPage<SBJReadChild>.Continuation

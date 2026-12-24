@@ -82,7 +82,7 @@ public extension SBJStructuralSemanticCatalog {
 				return
 			}
 			let runtimeType = type(of: value)
-			guard !SBJStructuralType.isAtomic(runtimeType) else { return }
+			// The canonical catalog path already enforces contextual possession boundaries.
 			switch step {
 			case .optionalMember:
 				guard case .optional? = SBJStructuralType.container(of: runtimeType),

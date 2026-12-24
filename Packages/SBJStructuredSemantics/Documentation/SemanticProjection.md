@@ -1,0 +1,11 @@
+# Deterministic semantic projection
+
+Semantic classification is a declaration characteristic, not a request mode. A projection selects information (summary, authoritative typed value, possessions, ownership capabilities) and an independent maximum semantic depth. The declaration carries nomenclature, constraints and structural permissions. Runtime values are optional; not requested, unavailable and a typed null are distinct. Summaries are deterministic presentation, not authoritative values or generated explanations.
+
+`SBJPathNavigation.project` uses the same catalog, child enumeration and occurrence materialization as strict navigation. Child addresses are only emitted for complete sibling enumerations and unique literal keys, or array ordinals. Addresses are snapshot claims, not authorization. Atomic nodes have no semantic descendants; their typed value may retain structural constituents. A nil possessions field means no enumeration was requested at that depth; an empty array means no disclosed possessions. The completeness flag describes immediate enumeration only. Budget exhaustion throws rather than returning silently incomplete typed evidence.
+
+The existing occurrence read API remains a compatibility interface during migration. Its historical scoped representation and relative addresses are not the new projection contract. Grouped resolution paths remain unchanged in this delivery. Consumers must migrate before legacy evidence can be removed. Virtual enum cases have no independent runtime value or summary in this initial projection. Declaration-only projections do not supply runtime summaries. Capability projection currently exposes existing ownership operations, not authorization or a complete operation inventory.
+
+## Evaluation policy
+
+Semantic facts, navigation, classification, projection and transaction guarantees require deterministic correctness. AI terminology selection, tool selection, ambiguity recognition, evidence interpretation, conversation and efficiency are probabilistic. A single inference failure does not justify changing semantic contracts. Evaluate native behavior through repeated scenario-specific observations; distinguish correctness, effectiveness, efficiency and operational reliability. Never relax deterministic validation or authorization to accommodate inference variability.

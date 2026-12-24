@@ -61,14 +61,28 @@ extension SBJPathResponse {
 		switch self {
 		case .resolve(let result):
 			var fields: [String: N] = ["candidates": .array(result.candidates.enumerated().map { $0.element.encodingNode(declaration: result.declarations[$0.offset]) }), "complete": .boolean(result.complete)]
-			fields["status"] = .string(result.candidates.isEmpty ? (result.complete ? "noMatch" : "incompleteSearch") : "candidatesFound")
-			if !result.candidates.isEmpty {
-				let usable = result.candidates.filter(\.resolved)
-				let grouped = usable.contains { $0.path.contains { component in
-					switch component { case .key: false; case .alternatives, .branches: true }
-				} }
-				fields["multipleAddressChoices"] = .boolean(grouped || usable.count > 1)
-			}
+            let full = result.result.matchingCandidates
+            let usable = result.result.addressableMatchingCandidates
+            let grouped = usable.contains { $0.path.contains { component in
+                switch component { case .key: false; case .alternatives, .branches: true }
+            } }
+            let multiple = grouped || usable.count > 1
+            let status: String
+            if result.candidates.isEmpty {
+                status = result.complete ? "noMatch" : "incompleteSearch"
+            } else if full.isEmpty {
+                status = "partialMatchesOnly"
+            } else if usable.isEmpty {
+                status = "noExecutableAddress"
+            } else if multiple {
+                status = "multipleAddressChoices"
+            } else {
+                status = "singleObservedMatchingAddress"
+            }
+            fields["status"] = .string(status)
+            fields["searchComplete"] = .boolean(result.result.searchComplete)
+            fields["expansionsComplete"] = .boolean(result.result.expansionsComplete)
+            fields["multipleAddressChoices"] = .boolean(multiple)
 			fields["unrecognizedKeys"] = .list(result.unrecognizedKeys, N.string)
 			return .object(fields)
 		case .describe(let result):
@@ -88,7 +102,40 @@ extension SBJPathResponse {
 			switch result.content {
 			case .value(let value): fields["value"] = value.toolValueNode
 			case .state(let state): fields["state"] = .string(state.rawValue)
-			}
+            case .scoped:
+                if result.evidence?.projectionUnavailable == true {
+                    fields["projectionUnavailable"] = .boolean(true)
+                } else {
+                    fields["scope"] = .string("atomicInteraction")
+                    if let value = result.evidence?.value { fields["atomicFields"] = value.toolValueNode }
+                }
+            }
+            if let evidence = result.evidence {
+                fields["summary"] = .string(evidence.summary)
+                if let members = result.projectedMembers {
+                    if !members.isEmpty {
+                        fields["members"] = .list(members) { member in
+                            var entry: [String: N] = ["name": .string(member.name)]
+                            if let summary = member.summary { entry["summary"] = .string(summary) }
+                            if let path = member.path { entry["path"] = path.encodingNode }
+                            else { entry["addressKind"] = .string("notAddressable") }
+                            return .object(entry)
+                        }
+                    }
+                } else if !evidence.memberSummaries.isEmpty {
+                    fields["members"] = .list(evidence.memberSummaries) { member in
+                        var entry: [String: N] = ["name": .string(member.name), "summary": .string(member.summary)]
+                        if let relative = member.relativePath {
+                            entry["path"] = SBJResolvedKeyPath(components: result.path.components + relative.components).encodingNode
+                        } else {
+                            entry["addressKind"] = .string("notAddressable")
+                        }
+                        return .object(entry)
+                    }
+                }
+                if !evidence.unprojectedFields.isEmpty { fields["unprojectedFields"] = .object(evidence.unprojectedFields.mapValues { .string($0) }) }
+                if let count = evidence.collectionCount { fields["collectionCount"] = .integer(count) }
+            }
 			return .object(fields)
 		case .write(let result):
 			var fields = ["path": result.path.encodingNode]

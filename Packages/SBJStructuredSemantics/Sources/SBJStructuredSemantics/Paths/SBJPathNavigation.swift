@@ -20,7 +20,7 @@ public struct SBJPathNavigation {
 		/// Structurally supported ownership operations, not authorization or
 		/// a guarantee that a particular candidate will satisfy constraints.
 		public var supportedOwnershipOperations: Set<SBJCollectionOperationKind> {
-			guard enumCase == nil, !declaration.isAtomic, let occurrence,
+			guard enumCase == nil, (!declaration.isAtomic || declaration.kind == .optional), let occurrence,
 				  occurrence.isWritable, occurrence.locationPath != nil else { return [] }
 			let supported = SBJStructuralCollectionMutation.supportedOperations(for: occurrence.value)
 			switch declaration.kind {
@@ -168,7 +168,8 @@ public struct SBJPathNavigation {
 	/// names do, preserving the case ownership of associated values.
 	func children(of node: Node) throws(SBJPathFailure.Reason) -> Children {
 		var node = node
-		while node.enumCase == nil && node.declaration.kind == .optional && !node.declaration.isAtomic {
+		if node.declaration.isAtomic { return listed([], complete: true, unavailable: nil, inactive: []) }
+		while node.enumCase == nil && node.declaration.kind == .optional {
 			guard !node.declaration.truncated else { return listed([], complete: false, unavailable: .resourceLimit, inactive: []) }
 			if let occurrence = node.occurrence, SBJStructuralType.optionalPresence(of: occurrence.value) == .notSet {
 				return listed([], complete: true, unavailable: .runtimeState(.unset), inactive: [])
@@ -235,6 +236,18 @@ public struct SBJPathNavigation {
 		// Preserve duplicate occurrences: the same key can be present twice,
 		// but selecting it must fail rather than choose a member arbitrarily.
 		return .init(path: path, nomenclature: nomenclature, children: children.entries.map(\.key), complete: children.complete)
+	}
+
+	var projectionTraversalOptions: SBJTraversalOptions { catalog.options }
+
+	/// Derive only addresses that strict navigation can select in this snapshot.
+	func projectionComponent(for child: Child, index: Int, siblings: Children, parent: Node) -> SBJSemanticMemberReference? {
+		guard siblings.complete else { return nil }
+		if parent.declaration.kind == .array, parent.enumCase == nil, parent.occurrence != nil {
+			return .ordinal(index + 1)
+		}
+		guard siblings.entries.filter({ $0.key == child.key }).count == 1 else { return nil }
+		return .key(child.key)
 	}
 
 	private func declaredChild(_ declaration: SBJStructuralSemanticDeclaration) -> Child {

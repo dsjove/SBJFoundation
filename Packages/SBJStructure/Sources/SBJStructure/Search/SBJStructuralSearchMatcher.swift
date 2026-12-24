@@ -1,4 +1,5 @@
 import Foundation
+import SBJLocalization
 
 /// One normalized query reused throughout a structural match.  In particular,
 /// this avoids repeatedly allocating a full `String(describing:)` representation
@@ -25,22 +26,29 @@ private struct SBJStructuralSearchMatcher {
 		Root.sbjProperties.contains { property in
 			guard traversalOptions.includes(property) else { return false }
 			return matchesText(property.displayName) || matchesText(property.sourceName) ||
-				matches(property.value(in: root), depth: depth + 1)
+				matches(property.value(in: root), depth: depth + 1, atomicOverride: SBJStructuralType.atomicityOverride(in: property.hints), elementAtomicOverride: SBJStructuralType.atomicityOverride(in: property.hints, element: true))
 		}
 	}
 
-	func matches(_ value: Any, depth: Int = 0) -> Bool {
+	func matches(_ value: Any, depth: Int = 0, atomicOverride: Bool? = nil, elementAtomicOverride: Bool? = nil) -> Bool {
 		// Codable values should not form cycles in normal SBJStructure use, but
 		// keep cyclic structural graphs from recursing without bound.
 		guard depth < 64 else { return false }
 
-		if let atomic = value as? any SBJAtomicStructuralValue {
-			return matchesText(atomic.presentedValue)
-		}
+		if case .optional? = SBJStructuralType.container(of: type(of: value)),
+           let container = value as? any SBJStructuralValueContainer {
+            return container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).contains {
+                matches($0.value, depth: depth + 1, atomicOverride: atomicOverride, elementAtomicOverride: elementAtomicOverride)
+            }
+        }
+        if SBJStructuralType.isAtomic(type(of: value), override: atomicOverride) {
+            if let presentable = value as? any SBJTextPresentable { return matchesText(presentable.presentedValue) }
+            return matchesText(SBJStructuralSummary.summary(of: value))
+        }
 
 		// Structured subjects have an explicit visibility boundary. Do not fall
 		// back to reflection or a synthesized description for these values.
-		if let structured = value as? any SBJStructured, !(value is any SBJStructuralSearchAtomic) {
+		if let structured = value as? any SBJStructured {
 			return matchesStructured(structured, depth: depth)
 		}
 		if let associated = value as? any SBJStructuredEnum {
@@ -63,7 +71,7 @@ private struct SBJStructuralSearchMatcher {
 		if let container = value as? any SBJStructuralValueContainer {
 			return container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).contains { child in
 				(child.dictionaryKey.map { matches($0, depth: depth + 1) } ?? false)
-					|| matches(child.value, depth: depth + 1)
+					|| matches(child.value, depth: depth + 1, atomicOverride: elementAtomicOverride)
 			}
 		}
 		// Search-leaf types own this boundary. The matcher depends on the

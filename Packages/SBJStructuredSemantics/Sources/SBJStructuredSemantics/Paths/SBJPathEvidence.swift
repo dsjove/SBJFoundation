@@ -114,7 +114,15 @@ public struct SBJResolutionResult: Sendable, Equatable {
 	/// Occurrences not recognized in the explored search space. Definitive
 	/// absence is established only when complete is true.
 	public let unrecognizedKeys: [String]
-	public let complete: Bool
+	/// Whether traversal and candidate selection exhausted the search space.
+	public let searchComplete: Bool
+	/// Whether all disclosed candidate expansions are complete.
+	public var expansionsComplete: Bool { candidates.allSatisfy(\.complete) }
+	/// Compatibility aggregate; not a statement about match quality.
+	public var complete: Bool { searchComplete && expansionsComplete }
+
+	public var matchingCandidates: [SBJResolutionCandidate] { candidates.filter { $0.unmatchedKeys.isEmpty } }
+	public var addressableMatchingCandidates: [SBJResolutionCandidate] { matchingCandidates.filter(\.resolved) }
 
 	public init(
 		candidates: [SBJResolutionCandidate],
@@ -123,7 +131,7 @@ public struct SBJResolutionResult: Sendable, Equatable {
 	) {
 		self.candidates = candidates
 		self.unrecognizedKeys = unrecognizedKeys
-		complete = searchComplete && candidates.allSatisfy(\.complete)
+		self.searchComplete = searchComplete
 	}
 }
 

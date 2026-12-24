@@ -30,3 +30,6 @@ public enum MassUnit: String, UnitType {
 		}
 	}
 }
+
+// Semantic classification is independent of the unit conversion protocol.
+extension MassUnit: SBJAtomicStructuralValue {}

@@ -76,3 +76,6 @@ extension DurationUnit: Comparable {
 		[.milliseconds, .second, .minute, .hour, .day]
 	}
 }
+
+// Semantic classification is independent of the unit conversion protocol.
+extension DurationUnit: SBJAtomicStructuralValue {}

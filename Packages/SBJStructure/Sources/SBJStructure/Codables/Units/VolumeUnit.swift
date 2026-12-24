@@ -38,3 +38,6 @@ public enum VolumeUnit: String, UnitType {
 		}
 	}
 }
+
+// Semantic classification is independent of the unit conversion protocol.
+extension VolumeUnit: SBJAtomicStructuralValue {}

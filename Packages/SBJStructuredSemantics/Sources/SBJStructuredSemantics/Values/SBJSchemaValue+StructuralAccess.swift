@@ -15,7 +15,7 @@ public extension SBJSchemaValue {
 		options: SBJTraversalOptions,
 		budget: inout SBJRuntimeEvidenceBudget
 	) throws -> Self? {
-		let result = read(value, options: options, depth: 0, budget: &budget)
+		let result = read(value, options: options.subtracting(.semanticPossession), depth: 0, budget: &budget)
 		guard !budget.exhausted else { throw SBJSemanticValueError.resourceLimit }
 		return result
 	}
@@ -57,7 +57,6 @@ public extension SBJSchemaValue {
 		}
 		if let value = value as? any SBJSchemaMeasurement { return value.schemaMeasurement }
 		if let unit = value as? any UnitType { return .text(unit.symbol) }
-		if SBJStructuralType.isAtomic(type) { return nil }
 		if let associated = value as? any SBJStructuredEnum {
 			var payload: [String: Self] = [:]
 			for child in associated.sbjActiveAssociatedChildren() {

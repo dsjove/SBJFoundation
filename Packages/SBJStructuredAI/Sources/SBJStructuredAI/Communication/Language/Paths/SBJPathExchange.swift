@@ -62,6 +62,7 @@ public struct SBJResolvedDeclaration: Sendable, Equatable {
 	public let typeName: String
 	public let optionalDepth: Int
 	public let isWritable: Bool
+	public let isAtomic: Bool
 }
 
 /// Preserve the semantic resolver result and attach actor-derived declaration facts.
@@ -90,7 +91,7 @@ extension SBJPathResolutionEvidence {
 			guard keys.count == candidate.path.count,
 				  let node = try? navigation.locate(.init(keys: keys)), node.enumCase == nil else { continue }
 			let declaration = node.declaration
-			declarations[index] = .init(typeName: declaration.typeName, optionalDepth: declaration.optionalDepth, isWritable: declaration.isWritable)
+			declarations[index] = .init(typeName: declaration.typeName, optionalDepth: declaration.optionalDepth, isWritable: declaration.isWritable, isAtomic: declaration.isAtomic)
 		}
 		self.init(result, declarations: declarations)
 	}
@@ -101,8 +102,29 @@ extension SBJPathResolutionEvidence {
 public enum SBJPathResponse: Sendable, Equatable {
 	case resolve(SBJPathResolutionEvidence)
 	case describe(SBJPathDescription)
-	case read(SBJPathReadResult)
+	case read(SBJScopedPathReadResult)
 	case write(SBJPathWriteResult)
 	case transform(SBJPathTransformationResult)
 	case failure(SBJPathFailure)
+}
+
+/// Provider-independent read receipt. A scoped value is not a full structural projection.
+public struct SBJScopedPathReadResult: Sendable, Equatable {
+ public enum Content: Sendable, Equatable {
+  case value(SBJSchemaValue)
+  case state(SBJRuntimeState)
+  case scoped
+ }
+ public let path: SBJResolvedKeyPath
+ public let content: Content
+ public struct Member: Sendable, Equatable {
+  public let name: String
+  public let summary: String?
+  public let path: SBJResolvedKeyPath?
+ }
+ public let evidence: SBJSemanticReadEvidence?
+ public let projectedMembers: [Member]?
+ public init(path: SBJResolvedKeyPath, content: Content, evidence: SBJSemanticReadEvidence? = nil, projectedMembers: [Member]? = nil) {
+  self.path = path; self.content = content; self.evidence = evidence; self.projectedMembers = projectedMembers
+ }
 }

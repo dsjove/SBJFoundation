@@ -20,7 +20,43 @@ private struct CompoundExample {
 	var value = 1
 }
 
+@SBJStructure
+private struct AtomicOverrideExample {
+    @SBJFieldPresentation(atomic: false)
+    var expanded = UnitValue<LengthUnit>(2, unit: .foot)
+    @SBJFieldPresentation(atomic: true)
+    var collapsed = CompoundExample()
+    var measurements = [UnitValue<LengthUnit>(3, unit: .foot)]
+}
+
 @Suite struct SBJAtomicStructuralValueTests {
+    @Test func contextualAtomicityDoesNotChangeStructure() {
+        let model = AtomicOverrideExample()
+        let structural = SBJStructuralTraversal.descendants(in: model).map(\.identityPath)
+        let semantic = SBJStructuralTraversal.descendants(in: model, options: [.all, .semanticPossession]).map(\.identityPath)
+        #expect(structural.contains(["property:expanded", "property:value"]))
+        #expect(semantic.contains(["property:expanded", "property:value"]))
+        #expect(structural.contains(["property:collapsed", "property:value"]))
+        #expect(!semantic.contains(["property:collapsed", "property:value"]))
+        #expect(SBJStructuralType.isAtomic(String.self))
+        #expect(SBJStructuralType.isAtomic(LengthUnit.self))
+        #expect(SBJStructuralType.isAtomic(DurationUnit.self))
+        #expect(SBJStructuralType.isAtomic(MassUnit.self))
+        #expect(SBJStructuralType.isAtomic(VolumeUnit.self))
+        #expect(SBJStructuralTraversal.descendants(in: model.expanded, options: [.all, .semanticPossession]).isEmpty)
+        #expect(SBJStructuralType.isAtomic(UnitValue<LengthUnit>?.self))
+        #expect(!SBJStructuralType.isAtomic([UnitValue<LengthUnit>].self))
+        #expect(SBJStructuralSummary.summary(of: model.expanded) == model.expanded.presentedValue)
+        #expect(SBJStructuralSummary.summary(of: model.measurements) == "1")
+    }
+
+    @Test func comparisonIgnoresSemanticAtomicity() {
+        let before = UnitValue<LengthUnit>(2, unit: .foot)
+        let after = UnitValue<LengthUnit>(3, unit: .foot)
+        let differences = SBJStructuralDifferences.between(before, after, options: [.all, .semanticPossession])
+        #expect(differences.contains { $0.identityPath == ["property:value"] })
+    }
+
 	@Test func atomicTypeKeepsItsCanonicalDefinition() {
 		typealias Value = UnitValue<LengthUnit>
 		#expect(SBJStructuralType.isAtomic(Value.self))
@@ -34,10 +70,10 @@ private struct CompoundExample {
 
 	@Test func consumerTraversalStopsAtAtomicValueButValidationDoesNot() throws {
 		var model = AtomicMeasurementExample()
-		let occurrences = SBJStructuralTraversal.descendants(in: model)
+		let occurrences = SBJStructuralTraversal.descendants(in: model, options: [.all, .semanticPossession])
 		#expect(occurrences.map(\.identityPath) == [["property:distance"], ["property:optionalDistance"]])
 		model.optionalDistance = .init(1, unit: .inch)
-		#expect(SBJStructuralTraversal.descendants(in: model).count == 2)
+		#expect(SBJStructuralTraversal.descendants(in: model, options: [.all, .semanticPossession]).count == 2)
 		try model.invariant(at: .root)
 		model.distance = .init(-1, unit: .foot)
 		#expect(throws: (any Error).self) { try model.invariant(at: .root) }

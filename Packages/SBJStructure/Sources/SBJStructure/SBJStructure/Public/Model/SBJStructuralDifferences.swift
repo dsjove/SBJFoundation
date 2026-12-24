@@ -21,9 +21,8 @@ public enum SBJStructuralDifferences {
 		_ after: Root,
 		options: SBJTraversalOptions
 	) -> [SBJStructuralDifference] {
-		if SBJStructuralType.isAtomic(Root.self) { return compare([rootOccurrence(before)], [rootOccurrence(after)]) }
-		let left = SBJStructuralTraversal.descendants(in: before, options: options)
-		let right = SBJStructuralTraversal.descendants(in: after, options: options)
+		let left = SBJStructuralTraversal.descendants(in: before, options: options.subtracting(.semanticPossession))
+		let right = SBJStructuralTraversal.descendants(in: after, options: options.subtracting(.semanticPossession))
 		return compare(left, right)
 	}
 
@@ -32,8 +31,8 @@ public enum SBJStructuralDifferences {
 		_ after: Root,
 		options: SBJTraversalOptions
 	) -> [SBJStructuralDifference] {
-		compare([rootOccurrence(before)] + SBJStructuralTraversal.descendants(in: before, options: options),
-				[rootOccurrence(after)] + SBJStructuralTraversal.descendants(in: after, options: options))
+		compare([rootOccurrence(before)] + SBJStructuralTraversal.descendants(in: before, options: options.subtracting(.semanticPossession)),
+				[rootOccurrence(after)] + SBJStructuralTraversal.descendants(in: after, options: options.subtracting(.semanticPossession)))
 	}
 
 	private static func rootOccurrence<Root>(_ value: Root) -> SBJStructuralValueOccurrence {
@@ -123,7 +122,7 @@ public extension SBJStructuralMutation {
 		isolation: SBJStructuralIsolation<Root>,
 		options: SBJTraversalOptions
 	) throws -> SBJStructuralMutationResult<Root> {
-		try staging(current, isolation: isolation, options: options) { detached in
+		try staging(current, isolation: isolation, options: options.subtracting(.semanticPossession)) { detached in
 			try replacing(detached, at: location, with: replacement)
 		}
 	}
@@ -138,6 +137,6 @@ public extension SBJStructuralMutation {
 		transform: (Root) throws -> Root
 	) throws -> SBJStructuralMutationResult<Root> {
 		let (before, candidate) = try detachedCandidate(current, isolation: isolation, transform: transform)
-		return .init(candidate: candidate, differences: SBJStructuralDifferences.between(before, candidate, options: options))
+		return .init(candidate: candidate, differences: SBJStructuralDifferences.between(before, candidate, options: options.subtracting(.semanticPossession)))
 	}
 }

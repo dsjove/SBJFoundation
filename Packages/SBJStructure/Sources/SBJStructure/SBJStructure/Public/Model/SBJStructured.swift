@@ -92,7 +92,7 @@ public extension SBJStructured {
 		SBJReferenceTraversal.visit(self, operation: .emptyContent, onCycle: false) {
 			guard let checkable = self as? any HasContentCheckable else { return false }
 			if !checkable.hasContent { return true }
-			if SBJStructuralType.isAtomic(Self.self) || treatingAsLeaf(Self.self) { return false }
+			if treatingAsLeaf(Self.self) { return false }
 			return Self.sbjProperties.filter { !$0.isPresentationExcluded }.contains { property in
 				property.containsEmptyContent(in: self, treatingAsLeaf: treatingAsLeaf)
 			}

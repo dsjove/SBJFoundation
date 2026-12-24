@@ -11,6 +11,8 @@ public struct SBJTraversalOptions: OptionSet, Hashable, Sendable {
 	public static let packageAccess = Self(rawValue: 1 << 5)
 	public static let internalAccess = Self(rawValue: 1 << 6)
 	public static let presentationExcluded = Self(rawValue: 1 << 7)
+	/// Select semantic possession rather than structural composition.
+	public static let semanticPossession = Self(rawValue: 1 << 8)
 	public static let all: Self = [.stored, .computed, .readOnly, .readWrite, .publicAccess, .packageAccess, .internalAccess]
 	public static let editor: Self = [.stored, .computed, .readWrite, .publicAccess, .packageAccess, .internalAccess]
 	public static let definition: Self = [.all, .presentationExcluded]

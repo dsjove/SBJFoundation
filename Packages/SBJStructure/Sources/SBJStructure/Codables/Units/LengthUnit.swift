@@ -41,3 +41,6 @@ public enum LengthUnit: String, UnitType {
 		}
 	}
 }
+
+// Semantic classification is independent of the unit conversion protocol.
+extension LengthUnit: SBJAtomicStructuralValue {}

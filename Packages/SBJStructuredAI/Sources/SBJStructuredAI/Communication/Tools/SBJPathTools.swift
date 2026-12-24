@@ -2,7 +2,7 @@ import Foundation
 import SBJStructuredSemantics
 
 enum SBJPathTool: String, CaseIterable, Sendable {
-	static let revision = 15
+	static let revision = 19
 	case resolve, describe, read, write, transform
 
 	var capability: SBJAIInstructions.Capabilities {
@@ -24,8 +24,8 @@ enum SBJPathTool: String, CaseIterable, Sendable {
 	var explanation: String {
 		switch self {
 		case .resolve: "Find application addresses matching supplied semantic keys."
-		case .describe: "Discover meaning and immediate semantic members at an exact path, including existing collection names, without reading member contents."
-		case .read: "Return the current value at an exact path."
+		case .describe: "Discover meaning and immediate member names and addresses at one exact path."
+		case .read: "Read current values and summaries at one exact path."
 		case .write: "Assign a value at a resolved key path."
 		case .transform: "Propose an atomic sequence of transformations."
 		}

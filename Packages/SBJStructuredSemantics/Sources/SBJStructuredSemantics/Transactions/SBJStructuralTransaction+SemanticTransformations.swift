@@ -141,7 +141,7 @@ public extension SBJStructuralTransaction {
 		let node: SBJPathNavigation.Node
 		do throws(SBJPathFailure.Reason) { node = try navigation.locate(path) }
 		catch { throw SBJPathFailure(path: path, reason: error) }
-		guard node.enumCase == nil, !node.declaration.isAtomic, let occurrence = node.occurrence else {
+		guard node.enumCase == nil, let occurrence = node.occurrence else {
 			throw SBJPathFailure(path: path, reason: .unsupportedOperation)
 		}
 		guard occurrence.isWritable, let location = occurrence.locationPath else {
