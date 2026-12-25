@@ -26,6 +26,7 @@ Select the appropriate library product from this package or use the [SBJFoundati
 - [FutureArchitecture.md](Documentation/FutureArchitecture.md) — Proposed direction and boundaries; not implemented guarantees.
 - [Ownership.md](Documentation/Ownership.md) — Semantic ownership, cardinality and human operations.
 - [SemanticPaths.md](Documentation/SemanticPaths.md) — Path resolution, exact addressing and ambiguity.
+- [SemanticProjection.md](Documentation/SemanticProjection.md) — Consumer-independent projection, atomicity and property overlays.
 - [SemanticStructure.md](Documentation/SemanticStructure.md) — Semantic catalog and structural discovery.
 - [SemanticTransactions.md](Documentation/SemanticTransactions.md) — Semantic transaction integration and address continuity.
 - [StructuralMethods.md](Documentation/StructuralMethods.md) — Declared methods, discovery and invocation/navigation contracts.

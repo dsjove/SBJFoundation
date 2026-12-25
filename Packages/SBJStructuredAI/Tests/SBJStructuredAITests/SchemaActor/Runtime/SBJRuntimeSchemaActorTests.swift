@@ -124,6 +124,75 @@ struct SBJRuntimeSchemaActorTests {
 		#expect(document.commitCount == 0)
 	}
 
+	@Test func exactPathCommandRequiresDisclosureAndReview() async throws {
+		let document = self.document
+		var dispatches = 0
+		let handler = SBJAICommandHandler(resolve: { _ in .init(id: "simulated-printer", title: "Simulated printer") },
+			validate: { request in
+				let args = try JSONDecoder().decode([Int].self, from: request.selection.arguments)
+				guard args == [2] else { throw Failure.unexpectedResponse }
+			}, authorize: { _ in true }, dispatch: { _, completion in
+				dispatches += 1
+				completion(.executed("Simulated print accepted"))
+			})
+		let host = SBJAIHost(read: { document.read() }, authorizeMethod: { _, effect in effect == .externalCommand }, commands: handler)
+		let actor = SBJRuntimeSchemaActor(source: source, host: host)
+		let path = SBJResolvedKeyPath(keys: [])
+		let declared = try #require(source.catalog.methods(at: []).first { $0.definition.sourceName == "requestRecipePrint" })
+		let signature = SBJPathMethodDescription(declared).signature
+		let request = SBJPathRequest.invoke(path: path, method: signature, arguments: [.signed(2)])
+		#expect(await actor.respond(toPath: request) == .failure(.init(path: path, reason: .unauthorized)))
+		guard case .describe(let readOnly) = await actor.respond(toPath: .describe(path: path)) else { throw Failure.unexpectedResponse }
+		#expect(readOnly.methods.isEmpty)
+		guard case .describe(let description) = await actor.respond(toPath: .describe(path: path), discloseCommands: true) else { throw Failure.unexpectedResponse }
+		#expect(description.methods.contains { $0.signature == signature })
+		#expect(await actor.respond(toPath: .invoke(path: path, method: "invented", arguments: [])) == .failure(.init(path: path, reason: .unauthorized)))
+		guard case .failure = await actor.respond(toPath: .invoke(path: path, method: signature, arguments: [.bool(true)])) else { throw Failure.unexpectedResponse }
+		#expect(dispatches == 0)
+		#expect(await actor.respond(toPath: request) == .invoke(.init(path: path, outcome: .awaitingReview)))
+		let rejected = try #require(actor.pendingReview)
+		#expect(await actor.resolvePathReview(rejected.id, decision: .reject) == .invoke(.init(path: path, outcome: .rejected)))
+		#expect(dispatches == 0)
+		#expect(await actor.respond(toPath: request) == .invoke(.init(path: path, outcome: .awaitingReview)))
+		let stale = try #require(actor.pendingReview)
+		document.revision += 1
+		#expect(await actor.resolvePathReview(stale.id, decision: .approve) == .invoke(.init(path: path, outcome: .invalidated)))
+		#expect(dispatches == 0)
+		_ = await actor.respond(toPath: .describe(path: path), discloseCommands: true)
+		#expect(await actor.respond(toPath: request) == .invoke(.init(path: path, outcome: .awaitingReview)))
+		let approved = try #require(actor.pendingReview)
+		#expect(await actor.resolvePathReview(approved.id, decision: .approve) ==
+			.invoke(.init(path: path, outcome: .acknowledged(.executed("Simulated print accepted")))))
+		#expect(dispatches == 1)
+		#expect(actor.pendingReview == nil)
+		#expect(await actor.resolvePathReview(approved.id, decision: .approve) == .failure(.init(path: nil, reason: .unauthorized)))
+		#expect(document.commitCount == 0)
+	}
+
+	@Test func unknownCommandAcknowledgmentBlocksMoreDispatch() async throws {
+		let document = self.document
+		var dispatches = 0
+		let handler = SBJAICommandHandler(resolve: { _ in .init(id: "printer", title: "Printer") },
+			validate: { _ in }, authorize: { _ in true }, dispatch: { _, completion in
+				dispatches += 1
+				completion(.indeterminate("No final acknowledgment"))
+			}, requiresReview: { _ in false })
+		let host = SBJAIHost(read: { document.read() }, authorizeMethod: { _, effect in effect == .externalCommand }, commands: handler)
+		let actor = SBJRuntimeSchemaActor(source: source, host: host)
+		let path = SBJResolvedKeyPath(keys: [])
+		guard case .describe(let description) = await actor.respond(toPath: .describe(path: path), discloseCommands: true) else { throw Failure.unexpectedResponse }
+		let method = try #require(source.catalog.methods(at: []).first { $0.definition.sourceName == "requestRecipePrint" })
+		let signature = SBJPathMethodDescription(method).signature
+		#expect(description.methods.contains { $0.signature == signature })
+		let request = SBJPathRequest.invoke(path: path, method: signature, arguments: [.signed(2)])
+		#expect(await actor.respond(toPath: request) ==
+			.invoke(.init(path: path, outcome: .acknowledged(.indeterminate("No final acknowledgment")))))
+		_ = await actor.respond(toPath: .describe(path: path), discloseCommands: true)
+		#expect(await actor.respond(toPath: request) == .failure(.init(path: path, reason: .unauthorized)))
+		#expect(dispatches == 1)
+		#expect(document.commitCount == 0)
+	}
+
 	@Test func candidateReviewAndDuplicateApproval() async throws {
 		let actor = editingActor()
 		let target = try await address(actor, path: [.property("servings")])

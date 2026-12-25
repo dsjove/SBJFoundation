@@ -3,7 +3,7 @@ import IoTByJove
 import IoTFacilities
 import SBJStructure
 
-/// The read-only structural document uses the actual configuration.
+/// The live structural document uses the actual configuration.
 /// A topology revision invalidates disclosed paths when the discovery or
 /// connection ownership changes. Values are read live by the semantic actor.
 @MainActor

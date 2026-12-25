@@ -19,7 +19,10 @@ enum SBJEditorReadOnlyValue {
 			guard let child = container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).first else { return "—" }
 			return text(child.value, hints: hints, constraints: constraints, traversalOptions: traversalOptions)
 		}
-		if let atomic = value as? any SBJAtomicStructuralValue { return atomic.presentedValue }
+		if let observation = SBJEditorProjectedProperty.observation(value, override: SBJStructuralType.atomicityOverride(in: hints)) {
+			return SBJEditorProjectedProperty.text(observation)
+		}
+		if SBJStructuralType.isAtomic(type(of: value), override: SBJStructuralType.atomicityOverride(in: hints)) { return SBJStructuralSummary.summary(of: value) }
 		if value is any SBJStructuralSearchAtomic {
 			return SBJValueDescription.describe(value) ?? String(describing: value)
 		}
@@ -28,12 +31,17 @@ enum SBJEditorReadOnlyValue {
 			isPositional: false, ancestorsWritable: false,
 			itemTitleKey: SBJStructuralCollectionKeys.title(in: hints),
 			identityKeyPath: SBJStructuralCollectionKeys.identityKeyPath(in: hints),
-			options: traversalOptions
+			atomicOverride: SBJStructuralType.atomicityOverride(in: hints),
+			elementAtomicOverride: SBJStructuralType.atomicityOverride(in: hints, element: true),
+			options: traversalOptions.union(.semanticPossession)
 		)
 		if !descendants.isEmpty {
 			let description = descendants.compactMap { occurrence -> String? in
-				if let atomic = occurrence.value as? any SBJAtomicStructuralValue {
-					return occurrence.displayPath.joined(separator: " • ") + ": " + atomic.presentedValue
+				if let observation = SBJEditorProjectedProperty.observation(occurrence.value, override: SBJStructuralType.atomicityOverride(in: occurrence.hints)) {
+					return occurrence.displayPath.joined(separator: " • ") + ": " + SBJEditorProjectedProperty.text(observation)
+				}
+				if SBJStructuralType.isAtomic(occurrence.valueType, override: SBJStructuralType.atomicityOverride(in: occurrence.hints)) {
+					return occurrence.displayPath.joined(separator: " • ") + ": " + SBJStructuralSummary.summary(of: occurrence.value)
 				}
 				guard occurrence.value is any SBJStructuralSearchAtomic,
 					  let description = SBJValueDescription.describe(occurrence.value) else { return nil }

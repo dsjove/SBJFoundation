@@ -13,7 +13,7 @@
 /// turn discovery into a mandatory fixed workflow.
 /// https://developer.apple.com/documentation/technotes/tn3193-managing-the-on-device-foundation-model-s-context-window
 struct SBJPathCommunicationInstructions {
-	static let revision = 29
+	static let revision = 30
 	struct Context {
 		let capabilities: SBJAIInstructions.Capabilities
 		let domainInstructions: String
@@ -22,6 +22,7 @@ struct SBJPathCommunicationInstructions {
 		let knowledgeGuidance: String?
 		let encodingGuidance: String?
 		let dataDefinition: String?
+		var prospectiveAutomatic: Bool = false
 	}
 
 	private let context: Context
@@ -29,7 +30,7 @@ struct SBJPathCommunicationInstructions {
 	init(context: Context) { self.context = context }
 
 	var instructions: SBJAIInstructions {
-		let capabilities = context.capabilities.intersection([.staticDiscovery, .runtimeSelection, .runtimeReads, .mutations])
+		let capabilities = context.capabilities.intersection([.staticDiscovery, .runtimeSelection, .runtimeReads, .mutations, .commands])
 		var guidance: [String] = []
 		if capabilities.contains(.staticDiscovery) {
 			let vocabulary = context.dataDefinition == nil ? "" : ", DataDefinition"
@@ -48,8 +49,18 @@ struct SBJPathCommunicationInstructions {
 			guidance.append("Use read only when current values are needed, at the narrowest exact path. Member summaries are not complete values; use their explicit paths when more detail is needed.")
 		}
 		if capabilities.contains(.mutations) {
-			guidance.append("Use write for a single assignment. Use transform for atomic changes; each operation addresses the preceding operation's resulting state.")
-			guidance.append("Await required host approval. Conversation is not approval; a proposal is not a commit. Never retry an indeterminate outcome.")
+			if context.prospectiveAutomatic {
+				guidance.append("Use write for one typed scalar or supported atomic assignment to the declared destination. Applied means the setter returned, not that physical feedback confirms the requested value. Read current feedback when needed. Never retry an indeterminate outcome.")
+			} else {
+				if !capabilities.contains(.commands) {
+					guidance.append("Use write for one typed scalar or supported atomic assignment.")
+				}
+				guidance.append("Use transform for one or more ordered scalar assignments, removal, movement or insertion with a scalar or declared default; each operation addresses the preceding operation's resulting state.")
+				guidance.append("Await required host approval. Conversation is not approval; a proposal is not a commit. Never retry an indeterminate outcome.")
+			}
+		}
+		if capabilities.contains(.commands) {
+			guidance.append("Use describe on the exact receiver to discover commands. Use invoke with a disclosed signature and explicit arguments. Await required host approval; dispatch is not execution acknowledgment. Never retry an indeterminate command.")
 		}
 		if !capabilities.isEmpty {
 			guidance.append("Once evidence answers the request, respond to the user without another tool call. Seek additional evidence only when needed. Correct invalid arguments using the tool schema; never bypass authorization.")

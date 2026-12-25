@@ -7,9 +7,9 @@ SBJStructuredAI is a drop-in integration layer for applications built with SBJSt
 
 The goal is not to build a separate AI version of an application. It is to give a new interface to the application that already exists, using the same authoritative data definition, semantic relationships, validation and business rules as its conventional interfaces.
 
-## Development status — temporary read-only freeze
+## Development status — mutation design review
 
-Native resolve, describe and read have demonstrated end-to-end functionality on Apple hardware, including nested member reads and dictionary discovery. Mutation work is deferred; this is not a production reliability claim. See [Development status and TODOs](Documentation/DevelopmentStatus.md) for the checkpoint, outstanding validation and mutation direction.
+Native resolve, describe and read have demonstrated end-to-end functionality on Apple hardware, including nested member reads and dictionary discovery. The detached and prospective transaction routes exist; their native mutation representation requires replacement and on-device acceptance. This is not a production reliability claim. See [Development status and TODOs](Documentation/DevelopmentStatus.md) for the checkpoint, outstanding validation and mutation direction.
 
 ## One definition, multiple interfaces
 
@@ -39,7 +39,7 @@ let assistant = SBJAssistant(
 )
 ```
 
-This example illustrates the integration surface, assuming `Character` is the application's structured type and the required modules are imported. A complete application integration also manages model availability and the assistant lifecycle. A live read-only host supplies document access; mutation authority requires an explicit, isolated and revision-checked transaction contract. See [Public integration](Documentation/PublicInterfaces.md) for the complete integration patterns.
+This example illustrates the integration surface, assuming `Character` is the application's structured type and the required modules are imported. A complete application integration also manages model availability and the assistant lifecycle. A live read-only host supplies document access; mutation authority uses either the default isolated structural transaction or an explicitly selected prospective single-property route. See [Public integration](Documentation/PublicInterfaces.md) for the complete integration patterns.
 
 ### Conversation and presentation
 
@@ -72,7 +72,11 @@ Executable instruction text and literal protocol definitions remain in their own
 - [PublicInterfaces.md](Documentation/PublicInterfaces.md) — Supported public API, usage and integration patterns.
 - [Testing.md](Documentation/Testing.md) — Verification scope, regression coverage and limitations.
 - [CommunicationLanguage.md](Documentation/CommunicationLanguage.md) — Model-facing structured communication and representations.
-- [DocumentTransactions.md](Documentation/DocumentTransactions.md) — AI integration with structural review, approval and verified commits.
+- [DocumentTransactions.md](Documentation/DocumentTransactions.md) — AI integration with detached review, prospective assignment and external effects.
+- [MutationDirection.md](Documentation/MutationDirection.md) — Normative mutation design and staged acceptance.
+- [SemanticInteractionDesign.md](Documentation/SemanticInteractionDesign.md) — Semantic evidence and evaluation policy.
+- [NativeToolProtocol.md](Documentation/NativeToolProtocol.md) — Native communication boundary.
+- [DevelopmentStatus.md](Documentation/DevelopmentStatus.md) — Current evidence, conflicts and outstanding validation.
 - [AppleToolIntegration.md](Documentation/AppleToolIntegration.md) — Apple-native tool design, reference implementations, and review questions.
 - [InstructionContract.md](Documentation/InstructionContract.md) — Composition and authority boundaries of model-facing instructions.
 - [KnowledgeIntegration.md](Documentation/KnowledgeIntegration.md) — Static domain vocabulary, initial disclosure, progressive discovery and evaluation.
@@ -84,4 +88,4 @@ For contributors: [package agent instructions](AGENTS.md), [shared coding standa
 
 ### Scoped semantic path reads
 
-The ordered-path `read` tool uses `SBJStructuralSemanticOccurrence.read` with the default atomic interaction scope. Atomic values retain their complete bounded typed projection. Compound reads return `summary`, `atomicFields` (when available), `possessions` and `unprojectedFields`; collection reads report `collectionCount` rather than recursively projecting members. An absent optional retains its null value. Possession names in summary evidence are structural field names, not canonical executable path keys; use `describe` or `resolve` to discover those keys. Resolve evidence includes `semanticAtomic` from the semantic declaration. The native tool argument schema is unchanged. The older internal selection/projection interface retains explicit full-value reads for compatibility. No mutation operation or review policy is changed.
+The ordered-path `read` tool uses `SBJStructuralSemanticOccurrence.read` with the default atomic interaction scope. Atomic values retain their complete bounded typed projection. Compound reads return `summary`, `atomicFields` (when available), `possessions` and `unprojectedFields`; collection reads report `collectionCount` rather than recursively projecting members. An absent optional retains its null value. Possession names in summary evidence are structural field names, not canonical executable path keys; use `describe` or `resolve` to discover those keys. Resolve evidence includes `semanticAtomic` from the semantic declaration. The resolve, describe and read argument schemas remain unchanged. The older internal selection/projection interface retains explicit full-value reads for compatibility. Full scope uses a bounded nonrecursive native mutation carrier; the structural review default remains unchanged.

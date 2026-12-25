@@ -47,7 +47,11 @@ public extension ControlledProperty {
 @MainActor
 @Observable
 @SBJStructure(structuralEquivalence: false)
-public final class LocalControlledProperty<Published>: ControlledProperty {
+public final class LocalControlledProperty<Published>: ControlledProperty, @MainActor SBJStructuralPropertyOverlay, @MainActor SBJProspectiveInvariantCheckable {
+    public static var propertyOverlay: SBJPropertyOverlay<LocalControlledProperty<Published>> { .init(value: \.feedback, write: \.control) }
+    public func precheck<Value>(_ property: KeyPath<LocalControlledProperty<Published>, Value>, setting value: Value, at path: SBJValidationKeyPath) throws {
+        guard (property as AnyKeyPath) == (\LocalControlledProperty<Published>.control as AnyKeyPath) else { throw SBJProspectiveTransactionError.unsupportedValidation }
+    }
 
 	public nonisolated let id = UUID()
 	public var feedbackOrigin: FeedbackOrigin { .local }
@@ -81,7 +85,17 @@ public final class LocalControlledProperty<Published>: ControlledProperty {
 @MainActor
 @Observable
 @SBJStructure(structuralEquivalence: false)
-public final class TransformedProperty<T: ValueTransforming>: ControlledProperty {
+public final class TransformedProperty<T: ValueTransforming>: ControlledProperty, @MainActor SBJStructuralPropertyOverlay, @MainActor SBJProspectiveInvariantCheckable {
+    public static var propertyOverlay: SBJPropertyOverlay<TransformedProperty<T>> { .init(read: \.availableFeedback, write: \.control) }
+    public var availableFeedback: Published? { decodedLastFeedback ? feedback : nil }
+    public func precheck<Value>(_ property: KeyPath<TransformedProperty<T>, Value>, setting value: Value, at path: SBJValidationKeyPath) throws {
+        guard (property as AnyKeyPath) == (\TransformedProperty<T>.control as AnyKeyPath), let proposed = value as? Published else { throw SBJProspectiveTransactionError.unsupportedValidation }
+        guard sendControl != nil, prospectiveAvailability?(proposed) == true else {
+            throw SBJValidationError(value, at: path, "Control availability has not been established.")
+        }
+    }
+    @SBJExclude public var prospectiveAvailability: ((Published) -> Bool)?
+
 	public typealias Published = T.Published
 	public typealias Encoded = T.Encoded
 

@@ -63,7 +63,7 @@ tests do not establish native model behavior, timing, or a token-cost improvemen
 ## Batch 4 native trajectory evaluation
 
 The native tools plan also enables `SBJNativeTrajectoryTests` on SDK 27 with
-Evaluations available. Apple's Evaluation.run() executes the dataset; the test checks strict and completion metrics and response counts directly. The fixture uses
+Evaluations available. Apple's Evaluation.run() executes the dataset; the current test prints strict and completion metrics. These scores measure model behavior rather than deterministic semantic invariants. The fixture uses
 production native schemas, profile, instruction composition and static actor,
 with a compact YAML vocabulary. It does not exercise the full assistant bridge
 or runtime document. The strict single-call servings case exposes repetition;
@@ -95,7 +95,7 @@ Manual acceptance still includes read-only value retrieval, denied mutations, at
 
 ## Phase 6E.1 read-only acceptance
 
-Select `SBJStructuredAI-NativeReadOnly.xctestplan` in the package-owned shared scheme. It enables `SBJ_RUN_LIVE_READ_TESTS` and disables mutation and direct synthetic tool probes; the original native acceptance plan remains available for those diagnostics. The new `/tmp/sbj-structuredai-read.json` report includes per-case answers, tool requests, evidence, errors, elapsed time and registration audit. Scalar and follow-up answers use a numeric marker (not a complete semantic evaluator); optional, collection and unknown answers require manual semantic review. The existing strict trajectory gate is unchanged. Native execution must be performed on a supported Apple system.
+Select `SBJStructuredAI-NativeReadOnly.xctestplan` in the package-owned shared scheme. It enables `SBJ_RUN_LIVE_READ_TESTS` and disables mutation and direct synthetic tool probes; the original native acceptance plan remains available for those diagnostics. The new `/tmp/sbj-structuredai-read.json` report includes per-case answers, tool requests, evidence, errors, elapsed time and registration audit. Scalar and follow-up answers use a numeric marker (not a complete semantic evaluator); optional, collection and unknown answers require manual semantic review. The trajectory scores remain visible as model-behavior diagnostics. Native execution must be performed on a supported Apple system.
 
 ### 6E.1 corrective batch
 Revision 23 / tooling 14: semantic member discovery is explicit. Read-only acceptance now includes a nested main-ingredient quantity and dictionary membership. Collection-name questions require describe rather than read; all expected name markers must appear. The nested read must target Ingredients / Olive oil / Quantity. Marker checks remain proxies, not full semantic grading. The comparative ambiguity and participant tests remain diagnostic/strict as before; do not infer that the failures are fixed.
@@ -103,4 +103,29 @@ Revision 23 / tooling 14: semantic member discovery is explicit. Read-only accep
 ### Test plan selection (6E.1 corrective 2)
 All four plans select the entire test target. Environment traits, not fragile suite selection lists, enable native inference. The deterministic plan disables all live gates; NativeReadOnly enables read, query, continuity, conversation, comparative, trajectories and local lifecycle, but not mutation, PCC or synthetic probes. NativeAcceptance additionally enables mutation and probes. NativeTools enables probes and trajectories only (deterministic tests also run). The package-owned shared scheme references all four plans. Preserve `.swiftpm/xcode/xcshareddata/xcschemes/` when replacing the package. A separate host workspace scheme is not included. No individual test selection is needed.
 
-Freeze verification: see [Development status](DevelopmentStatus.md). The nested read assertion accepts the exact member or quantity leaf and supplementary unit reads, rejecting broad or unrelated paths.
+Read regression: see [Development status](DevelopmentStatus.md). The nested read assertion accepts the exact member or quantity leaf and supplementary unit reads, rejecting broad or unrelated paths.
+
+
+## Mutation implementation acceptance
+
+Run the existing **plans**, not ad hoc selections. Keep the complete target and explicit environment gates.
+
+| Plan (package-owned scheme) | Expectation |
+| --- | --- |
+| `SBJStructuredAI.xctestplan` | All deterministic tests pass, including malformed arguments, exact address admission, semantic delegation, capabilities, precheck, review, stale revision, bounded execution and receipts. Never require native inference. |
+| `SBJStructuredAI-NativeReadOnly.xctestplan` | Regression on the stable resolve/describe/read behavior; inspect per-scenario correctness, ambiguity, completion, call counts and resource results. No mutation registration in the read-only scope. |
+| `SBJStructuredAI-NativeTools.xctestplan` | Isolated native probes and trajectories, including strict call count and typed evidence. A repeat or excessiveToolCalls is a recorded inference/operational failure, not necessarily a structural defect. |
+| `SBJStructuredAI-NativeAcceptance.xctestplan` | End-to-end native effectiveness and execution safety after compact registration fits; review and live mode cases belong here using shared fixtures. The existing structural fixture verifies pending review and commit; nativeProspectiveOverlay reports simulated oven setter calls, requested value and outcome in /tmp/sbj-structuredai-prospective.json (or SBJ_PROSPECTIVE_REPORT). |
+
+The first implementation stage must also compare measured aggregate registration against the unchanged read-only baseline with actual vocabulary and enough context for representative exchanges. Record model/OS/SDK/hardware, prompt, policy, revisions and native audit. Classify registration rejection (no inference), invalid native arguments, selection/clarification/evidence errors, extra calls, completion failures, timeouts and actual execution errors separately.
+
+Deterministic safety is a zero-tolerance contract: malformed/unsupported/stale requests do not mutate; host review cannot be bypassed; failed property constraints or owner prospective precheck cause zero setter calls; a valid live request sets once for that accepted operation; an applied receipt is not physical feedback; structural validation/review/atomic commit and indeterminate protection are preserved. Exercise typed decoding and controlled provider callbacks without relying on native inference. A native run that requests the wrong operation or never requests a valid mutation is an effectiveness failure even when the model was safely prevented from changing the object.
+
+Native success is probabilistic. The direct probes still assert exact call trajectories, and a live mutation without a proposal is an asserted failure in the existing test. Retain these observations and their distinction from deterministic correctness; do not lower assertions merely to get a green report, or change the semantic model to force one inference trajectory. Report counts and denominators per scenario over repeated matched runs, including extra calls and operational failures. No statistical threshold is yet agreed; define the threshold, repetitions and representative scenario mix prior to a release-quality comparison, not in response to a bad run. A correct answer from an unsafe execution is never acceptable. See [Semantic interaction design](SemanticInteractionDesign.md).
+
+Manual user acceptance after each implemented capability, not additional application-level test targets:
+
+- Character application: unchanged default detached structural transaction; valid assignment creates review, rejection preserves the document, approval commits the exact candidate. Invalid full invariants do not commit.
+- IoTExplorer: its generic editor and AI use the same model graph and property overlay. Discover the named device and its power property; attempt an invalid power assignment (precheck rejects without invoking the setter), request valid 100% (setter is called without review) and separately read actual feedback. Test uncertainty/disconnection without equating setter return with hardware confirmation. The audited IoT host instead declares a writable Connected Boolean and uses a prospective setter for connection changes. Test that route; only test invoke where the application actually declares an external command and connects a command handler. No special app tool. Observe the actual device behavior in a safe controlled environment. Compare the UI/Editor and AI paths rather than adding IoTExplorer tests.
+
+No native feasibility results for the replacement mutation representation have yet been established. The new deterministic test cases establish expected contracts, not passing results. Do not advance to broader registration until the first stage's deterministic and measured native gates have been reviewed.

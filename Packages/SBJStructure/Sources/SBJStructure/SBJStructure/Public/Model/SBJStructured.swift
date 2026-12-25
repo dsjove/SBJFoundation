@@ -205,6 +205,7 @@ public struct SBJPropertyMetadata<Root: SBJStructured> {
 	private let typedVisit: (any SBJTypedPropertyVisitor<Root>, Self) -> Void
 	private let makeMutable: (Self) -> SBJMutableProperty<Root>?
 	private let validateAtPath: (Root, SBJValidationKeyPath) throws -> Void
+	private let validateProposed: (Any, SBJValidationKeyPath) throws -> Void
 	public let constraints: [SBJPropertyConstraint]
 	public let hints: [SBJPropertyHint]
 	public let dictionaryKeyGenerator: SBJDictionaryKeyGenerator?
@@ -228,7 +229,8 @@ public struct SBJPropertyMetadata<Root: SBJStructured> {
 		structurallyEqual: @escaping (Value, Value) -> Bool = { lhs, rhs in
 			SBJStructuralCompare.equals(lhs, rhs)
 		},
-		validate: ((Root, SBJValidationKeyPath) throws -> Void)? = nil
+		validate: ((Root, SBJValidationKeyPath) throws -> Void)? = nil,
+		validateValue: ((Value, SBJValidationKeyPath) throws -> Void)? = nil
 	) {
 		self.sourceName = sourceName
 		self.displayName = SBJNomenclature.resolvedTitle(info, fallback: displayName.isEmpty ? sourceName.uncamelCased : displayName)
@@ -244,7 +246,16 @@ public struct SBJPropertyMetadata<Root: SBJStructured> {
 			return SBJMutableProperty(metadata: metadata, keyPath: writable)
 		}
 		self.validateAtPath = validate ?? { root, path in
-			try SBJInvariantCheck.validate(root[keyPath: keyPath], at: path.appending(keyPath))
+			if let validateValue { try validateValue(root[keyPath: keyPath], path) }
+			else { try SBJInvariantCheck.validate(root[keyPath: keyPath], at: path.appending(keyPath)) }
+		}
+		self.validateProposed = { proposed, path in
+			guard let value = proposed as? Value else { throw SBJProspectiveTransactionError.invalidValueType }
+			if let validateValue { try validateValue(value, path) }
+			else {
+				guard validate == nil, constraints.isEmpty else { throw SBJProspectiveTransactionError.unsupportedValidation }
+				try SBJInvariantCheck.validate(value, at: path.appending(keyPath))
+			}
 		}
 		self.constraints = constraints
 		self.hints = hints
@@ -271,6 +282,10 @@ public struct SBJPropertyMetadata<Root: SBJStructured> {
 	public func visitTypedProperty(with visitor: any SBJTypedPropertyVisitor<Root>) { typedVisit(visitor, self) }
 	public func mutableProperty() -> SBJMutableProperty<Root>? { makeMutable(self) }
 	public func validate(in root: Root, at path: SBJValidationKeyPath) throws { try validateAtPath(root, path) }
+	/// Validate the proposed property value without reading or assigning the owner.
+	public func precheck(_ value: Any, at path: SBJValidationKeyPath = .root) throws {
+		try validateProposed(value, path)
+	}
 
 	/// Finds resource references in this property and its structured descendants.
 	public func referencedContentOccurrences(in root: Root, path: String = "") -> [SBJReferencedContentOccurrence] {

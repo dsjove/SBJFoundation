@@ -135,17 +135,46 @@ public struct SBJResolutionResult: Sendable, Equatable {
 	}
 }
 
+/// Declared method evidence at an exact receiver; never an execution token.
+public struct SBJPathMethodDescription: Sendable, Equatable {
+	public struct Parameter: Sendable, Equatable {
+		public let name: String
+		public let typeName: String
+	}
+
+	/// A literal signature to reuse, not a string to parse as Swift source.
+	public let signature: String
+	public let name: String
+	public let parameters: [Parameter]
+	public let summary: String?
+
+	public init(_ method: SBJStructuralSemanticMethod) {
+		let definition = method.definition
+		let identifier = definition.identifier
+		name = definition.primaryName
+		let arguments = identifier.parameters.map { ($0.label ?? "_") + ": " + $0.typeName }.joined(separator: ", ")
+		signature = name + "(" + arguments + ") -> " + identifier.returnTypeName
+		parameters = definition.parameters.map {
+			.init(name: $0.primaryName, typeName: String(describing: $0.valueType))
+		}
+		summary = definition.nomenclature.summary
+	}
+}
+
 public struct SBJPathDescription: Sendable, Equatable {
 	public let path: SBJResolvedKeyPath
 	public let nomenclature: SBJNomenclature
 	public let children: [String]
 	public let complete: Bool
+	/// Omitted for description without method disclosure.
+	public let methods: [SBJPathMethodDescription]
 
 	public init(
 		path: SBJResolvedKeyPath,
 		nomenclature: SBJNomenclature,
 		children: [String],
-		complete: Bool
+		complete: Bool,
+		methods: [SBJPathMethodDescription] = []
 	) {
 		self.path = path
 		// Describe only the addressed node, not subordinate nomenclature trees.
@@ -155,6 +184,7 @@ public struct SBJPathDescription: Sendable, Equatable {
 								  accessibilityHint: nomenclature.accessibilityHint, children: [:])
 		self.children = children
 		self.complete = complete
+		self.methods = methods
 	}
 }
 

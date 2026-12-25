@@ -19,3 +19,7 @@ Reports communicate declared definitions and supported constraints. They do not 
 The definition catalog provides a common artifact for people who do not read Swift. Keep resolved labels alongside canonical Swift identifiers so that a reviewer can discuss the field while an engineer can locate the declaration. Generate from the version under review, choose traversal independently of sorting, and do not include instance data by treating a schema report as an export. A reviewer may find an optional defense rating without the expected readiness rule; that is a useful review finding, not evidence that the report should invent a rule. Use executable tests for enforcement and keep private state outside the discoverable catalog.
 
 Reporting uses property and enum-case nomenclature summaries, details and symbols while omitting accessibility overrides. Reporting visibility and formatting remain separate from nomenclature.
+
+## Semantic atomicity metadata
+
+Type atomicity is a default; each property exposes its override, effective atomicity and optional member override. The PDF reports these declarations and includes them in specialization grouping. Canonical definitions remain discoverable regardless of atomicity. No instance summary is evaluated by the definition report.

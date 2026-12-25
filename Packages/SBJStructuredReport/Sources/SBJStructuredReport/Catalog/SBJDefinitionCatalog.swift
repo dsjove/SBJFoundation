@@ -23,6 +23,23 @@ public struct SBJDefinitionCatalogOptions: Sendable, Equatable {
 	}
 }
 
+/// Static overlay access metadata; no instance or getter is evaluated.
+public struct SBJDefinitionOverlay {
+ public let valueType: Any.Type
+ public let readSource: String?
+ public let writeDestination: String?
+ public var isWritable: Bool { writeDestination != nil }
+ fileprivate static func resolve(_ type: Any.Type) -> Self? {
+  if case .optional(let wrapped)? = SBJStructuralType.container(of: type) { return resolve(wrapped) }
+  guard let overlay = type as? any SBJStructuralPropertyOverlay.Type else { return nil }
+  return describe(overlay)
+ }
+ private static func describe<Root: SBJStructuralPropertyOverlay>(_ type: Root.Type) -> Self {
+  let overlay = Root.propertyOverlay
+  return .init(valueType: overlay.valueType, readSource: overlay.readMetadata?.sourceName, writeDestination: overlay.writeMetadata?.sourceName)
+ }
+}
+
 /// A report property is a type-level declaration, not an instance value.
 public struct SBJDefinitionProperty {
 	public let swiftIdentifier: String
@@ -38,7 +55,11 @@ public struct SBJDefinitionProperty {
 	public let visibility: SBJPropertyVisibility
 	/// Explicit field-presentation exclusion; traversal options determine inclusion.
 	public let isPresentationExcluded: Bool
+	public var propertyOverlay: SBJDefinitionOverlay? { SBJDefinitionOverlay.resolve(declaredType) }
 	public var isComputed: Bool { storage == .computed }
+	public var atomicityOverride: Bool? { SBJStructuralType.atomicityOverride(in: hints) }
+	public var isAtomic: Bool { SBJStructuralType.isAtomic(declaredType, override: atomicityOverride) }
+	public var elementAtomicityOverride: Bool? { SBJStructuralType.atomicityOverride(in: hints, element: true) }
 
 	public var primaryName: String { displayName }
 	public var title: String { primaryName }
@@ -80,6 +101,7 @@ public struct SBJDefinitionType {
 	public let swiftName: String
 	public var primaryName: String { SBJStructuralType.primaryName(of: swiftType) }
 	public var isAtomic: Bool { SBJStructuralType.isAtomic(swiftType) }
+	public var propertyOverlay: SBJDefinitionOverlay? { SBJDefinitionOverlay.resolve(swiftType) }
 	public let content: Content
 	public let methods: [SBJMethodDefinition]
 	public let declarationIndex: Int

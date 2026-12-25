@@ -52,7 +52,7 @@ struct SBJSchemaActor: Sendable {
 			switch request {
 			case .resolve(let keys): return .resolve(.init(try SBJPathResolution(navigation: navigation, limits: .standard).resolve(keys), navigation: navigation))
 			case .describe(let path): return .describe(try navigation.describe(path))
-			case .read, .write, .transform: return .failure(.init(path: request.exactPath, reason: .unsupportedOperation))
+			case .read, .write, .transform, .invoke: return .failure(.init(path: request.exactPath, reason: .unsupportedOperation))
 			}
 		} catch { return .failure(.init(path: request.exactPath, reason: error)) }
 	}

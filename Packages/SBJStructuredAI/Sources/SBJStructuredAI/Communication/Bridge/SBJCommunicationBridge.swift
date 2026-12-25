@@ -18,6 +18,7 @@ struct SBJCommunicationPlan {
 final class SBJCommunicationBridge<Root> {
 	private let configuration: SBJAIConfiguration
 	private let host: SBJAIHost<Root>
+	var usesProspectiveTransactions: Bool { host.usesProspectiveTransactions }
 	private let source: SBJSchemaActor
 	private let runtime: SBJRuntimeSchemaActor<Root>
 	private let projection: SBJStaticSchemaProjection
@@ -60,9 +61,15 @@ final class SBJCommunicationBridge<Root> {
 		switch configuration.toolScope {
 		case .resolution: connected = [.staticDiscovery, .runtimeSelection]
 		case .readOnly: connected = [.staticDiscovery, .runtimeSelection, .runtimeReads]
-		case .full: connected = [.staticDiscovery, .runtimeSelection, .runtimeReads, .mutations]
+		case .full: connected = [.staticDiscovery, .runtimeSelection, .runtimeReads, .mutations, .commands]
 		}
-		return SBJConnectedCapabilities(host: host, connected: connected).available
+		var available = SBJConnectedCapabilities(host: host, connected: connected).available
+		if available.contains(.commands),
+		   !source.catalog.methods.contains(where: { $0.definition.effect == .externalCommand &&
+			   !$0.definition.isMutating && host.permitsCommand($0) }) {
+			available.remove(.commands)
+		}
+		return available
 	}
 
 	func plan(
@@ -81,7 +88,7 @@ final class SBJCommunicationBridge<Root> {
 							   automatic: knowledge.automatic, schema: cachedPlan.schema)
 			return cachedPlan
 		}
-		let pathTools = SBJPathTool.available(capabilities: capabilities)
+		let pathTools = SBJPathTool.available(capabilities: capabilities, prospective: host.usesProspectiveTransactions)
 		let automatic = knowledge.automatic
 		let schemas = knowledge.candidates(recovering: recovering)
 		let root = source.staticRecords.first { $0.declaration.path.isEmpty }
@@ -161,14 +168,14 @@ final class SBJCommunicationBridge<Root> {
 		SBJPathCommunicationInstructions(context: .init(capabilities: capabilities,
 			domainInstructions: configuration.domainInstructions, enablesNaturalConversation: configuration.enablesNaturalConversation,
 			verbosity: configuration.verbosity, knowledgeGuidance: knowledgeGuidance, encodingGuidance: encodingGuidance,
-			dataDefinition: dataDefinition)).instructions
+			dataDefinition: dataDefinition, prospectiveAutomatic: host.usesProspectiveTransactions)).instructions
 	}
 
 	/// Canonical typed boundary for resolved-path providers. Native registration
 	/// and per-turn resource/audit dispatch are separate from this execution API.
-	func respond(toPath request: SBJPathRequest, runtimeSelection: Bool) async -> SBJPathResponse {
+	func respond(toPath request: SBJPathRequest, runtimeSelection: Bool, discloseCommands: Bool = false) async -> SBJPathResponse {
 		if !runtimeSelection { return source.respond(toPath: request) }
-		return await runtime.respond(toPath: request)
+		return await runtime.respond(toPath: request, discloseCommands: discloseCommands)
 	}
 
 	func resolvePathReview(_ id: UUID, decision: SBJAIReviewDecision) async -> SBJPathResponse {
@@ -250,19 +257,20 @@ final class SBJBridgeTurn<Root> {
 		var response: SBJPathResponse
 		do {
 			guard let tool = SBJPathTool(rawValue: call.name),
-				  SBJPathTool.available(capabilities: capabilities).contains(tool) else {
+				  SBJPathTool.available(capabilities: capabilities, prospective: bridge.usesProspectiveTransactions).contains(tool) else {
 				throw SBJSchemaFailure.unauthorized
 			}
 			switch tool {
 			case .resolve: reportProgress(.resolving)
 			case .describe: reportProgress(.describing)
 			case .read: reportProgress(.reading)
-			case .write, .transform: reportProgress(.preparingChange)
+			case .write, .transform, .invoke: reportProgress(.preparingChange)
 			}
 			try tool.validate(call.request)
 			let request = call.request
 			journal(.actorRequest, String(reflecting: request), exchange)
-			response = await bridge.respond(toPath: request, runtimeSelection: capabilities.contains(.runtimeSelection))
+			response = await bridge.respond(toPath: request, runtimeSelection: capabilities.contains(.runtimeSelection),
+													discloseCommands: capabilities.contains(.commands))
 			journal(.actorResponse, String(reflecting: response), exchange)
 		} catch SBJSchemaFailure.unauthorized {
 			journal(.toolRejection, "Tool not available in the active tool scope.", exchange)
@@ -281,7 +289,7 @@ final class SBJBridgeTurn<Root> {
 		reportProgress(.returningEvidence)
 		let receipt: Bool
 		switch response {
-		case .transform, .write:
+		case .transform, .write, .invoke:
 			receipt = true
 			journal(.execution, String(reflecting: response), exchange)
 		case .failure(let failure):
@@ -330,6 +338,11 @@ final class SBJBridgeTurn<Root> {
 			else { needsReviewOrUncertainEffect = false }
 		case .transform(let result):
 			needsReviewOrUncertainEffect = result.outcome == .awaitingReview || result.outcome == .indeterminate
+		case .invoke(let result):
+			switch result.outcome {
+			case .awaitingReview, .dispatched, .acknowledged(.indeterminate): needsReviewOrUncertainEffect = true
+			default: needsReviewOrUncertainEffect = false
+			}
 		default: needsReviewOrUncertainEffect = false
 		}
 		if calls >= policy.limits.maximumToolCalls || count >= policy.limits.maximumRepeatedExchanges ||

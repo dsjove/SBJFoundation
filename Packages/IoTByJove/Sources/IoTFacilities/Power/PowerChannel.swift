@@ -44,7 +44,20 @@ extension ControlDelivery: Sendable where Outcome: Sendable {}
 @MainActor
 @Observable
 @SBJStructure(structuralEquivalence: false)
-public final class PowerChannel<Outcome>: ControlRequesting {
+public final class PowerChannel<Outcome>: ControlRequesting, @MainActor SBJProspectiveInvariantCheckable, @MainActor SBJStructuralPropertyOverlay {
+    public static var propertyOverlay: SBJPropertyOverlay<PowerChannel<Outcome>> {
+        .init(read: \.feedback, write: \.control)
+    }
+
+    public func precheck<Value>(_ property: KeyPath<PowerChannel<Outcome>, Value>, setting value: Value, at path: SBJValidationKeyPath) throws {
+        guard (property as AnyKeyPath) == (\PowerChannel<Outcome>.control as AnyKeyPath), let percent = value as? Double else {
+            throw SBJProspectiveTransactionError.unsupportedValidation
+        }
+        guard isAvailable, percent.isFinite, role.range.contains(percent), role.calibrated(percent) != nil else {
+            throw SBJValidationError(value, at: path, "Power unavailable or outside the permitted range.")
+        }
+    }
+
 	public typealias Published = Double
 	public typealias Completion = @MainActor (Outcome) -> Void
 	public typealias Send = @MainActor (Double, @escaping Completion) -> Void
@@ -82,6 +95,10 @@ public final class PowerChannel<Outcome>: ControlRequesting {
 	public var isAvailable: Bool { available() }
 	public var feedback: Double? { read() }
 
+	private static var isAvailableNomenclature: SBJNomenclature {
+		.init(title: "Available", summary: "Whether the output currently accepts power requests.")
+	}
+
 	private static var requestedNomenclature: SBJNomenclature {
 		OutputStatus.requestedPercentNomenclature
 	}
@@ -93,21 +110,20 @@ public final class PowerChannel<Outcome>: ControlRequesting {
 	private static var deliveryNomenclature: SBJNomenclature {
 		.init(title: "Command delivery", summary: "Transport result, not confirmation of a physical effect.")
 	}
-	@SBJExclude public var control: Double {
+	private static var controlNomenclature: SBJNomenclature {
+		.init(title: "Power", summary: "Requested power in percent. Motor range is -100 to 100; lighting range is 0 to 100. Not measured feedback.")
+	}
+	@SBJNumber(range: -100...100)
+	public var control: Double {
 		get { requested }
 		set { request(newValue) }
 	}
 
-	private static var requestNomenclature: SBJNomenclature {
-		.init(title: "Request power", summary: "Request a setting in percent using the configured power role and calibration. Acceptance is not physical feedback.")
-	}
 
-	public static func methodEffect(for method: SBJMethodIdentifier) -> SBJStructuralMethodEffect {
-		method.sourceName == "request" ? .externalCommand : .unspecified
-	}
 
 	/// A repeated zero is intentional. The transport replaces queued work by key.
 	@discardableResult
+	@SBJExclude
 	public func request(_ percent: Double) -> Bool {
 		guard isAvailable, let output = role.calibrated(percent) else { return false }
 		requestRevision &+= 1

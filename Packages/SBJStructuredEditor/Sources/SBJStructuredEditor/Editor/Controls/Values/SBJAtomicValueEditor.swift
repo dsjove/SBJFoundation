@@ -38,7 +38,7 @@ struct SBJAtomicValueEditor<Value>: View {
 			Button {
 				isEditing = true
 			} label: {
-				Text((value as? any SBJAtomicStructuralValue)?.presentedValue ?? "—")
+				Text(SBJStructuralSummary.summary(of: value))
 			}
 			.accessibilityLabel(label.isEmpty ? "Collection member" : label)
 			.popover(isPresented: $isEditing) {

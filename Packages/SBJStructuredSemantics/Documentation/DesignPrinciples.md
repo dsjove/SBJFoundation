@@ -18,7 +18,7 @@ The caller supplies traversal and projection bounds, vocabulary disclosure optio
 
 ## Reuse established structure
 
-Use generated metadata and typed access, existing construction policies, validation and isolation. Do not reconstruct structural metadata by inventing a parallel domain model. Semantic access establishes what the structure supports. For revision-bound assignment, resolve the exact address inside the detached candidate and use the structural coordinator for permission enforcement, revision checks, candidate-bound review and commit verification. Application policy and persistence remain host responsibilities. Preserve data representations and initializer behavior until their compatibility requirements and architectural ownership are established.
+Use generated metadata and typed access, existing construction policies, validation and isolation. Do not reconstruct structural metadata by inventing a parallel domain model. Semantic access establishes what the structure supports. For revision-bound assignment, resolve the exact address inside the detached candidate and use the structural coordinator for permission enforcement, revision checks, candidate-bound review and commit verification. For a live prospective assignment, use the same exact semantic address, projected type and Structure precheck before the designated setter. Semantic projection does not choose the consumer transaction mode. Application policy and persistence remain host responsibilities. Preserve data representations and initializer behavior until their compatibility requirements and architectural ownership are established.
 
 ## Operational and projection semantics
 

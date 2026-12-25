@@ -145,6 +145,32 @@ public final class BLEFacilityHost<Configuration: BLEFacilityConfiguration> {
 			&& siblings.allSatisfy { !$0.closing && $0.entry.isActive }
 	}
 
+    /// Bind existing facility properties to the same lifecycle used by navigation.
+    public func bindConnectionControls() {
+        for entry in configuration.repository.facilities {
+            guard let facility = entry.facility as? any FacilityConnectionControlling else { continue }
+            facility.connectionAdmission = { [weak self, weak entry] requested in
+                guard let self, let entry else { return false }
+                return self.canRequestConnection(requested, for: entry)
+            }
+            facility.connectionRequest = { [weak self, weak entry] requested in
+                guard let self, let entry, self.canRequestConnection(requested, for: entry) else { return }
+                if requested {
+                    if self.activeSession(for: entry) == nil { self.select(entry.id) }
+                } else if let active = self.activeSession(for: entry) {
+                    self.disconnect(active)
+                }
+            }
+        }
+    }
+
+    private func canRequestConnection(_ requested: Bool, for entry: FacilityEntry) -> Bool {
+        guard isActive, !resettingScanner, !entry.isRemoved,
+              configuration.repository.facilities.contains(where: { $0 === entry }) else { return false }
+        if let active = activeSession(for: entry) { return !active.closing }
+        return requested ? canConnect(entry) : entry.connectionState.isDisconnected
+    }
+
 	public func activeSession(for entry: FacilityEntry) -> FacilityHostSession? {
 		guard let active = sessions[entry.id], active.entry === entry, !entry.isRemoved else { return nil }
 		return active

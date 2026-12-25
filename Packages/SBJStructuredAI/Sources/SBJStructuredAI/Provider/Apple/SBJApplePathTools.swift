@@ -45,42 +45,27 @@ struct SBJNativePathSchema {
 				object("OrdinalComponent", [property("ordinal", ordinal, description: "One-based position")])
 			]))
 		}
-		// Use finite named schemas rather than recursive macro expansion or
-		// unchecked recursive strings. Composite depth and node count are
-		// independently checked by deterministic decoding.
-		let acceptsValue = [.write, .transform].contains(tool)
-		if acceptsValue {
-			for depth in 0...12 {
-				let suffix = String(depth)
-				func variant(_ kind: String, _ value: D) -> D {
-					object("Value_\(kind)_\(suffix)", [property("kind", literal(kind)), property("value", value)])
-				}
-				var alternatives = [
-					variant("null", .null), variant("bool", .init(type: Bool.self)),
-					// GeneratedContent numbers are Double; strings preserve
-					// the full exact Int64/UInt64/Decimal ranges.
-					variant("signed", text), variant("unsigned", text),
-					variant("number", number), variant("decimal", text),
-					variant("text", text), variant("date", number),
-					variant("url", text), variant("data", text),
-					variant("measurement", object("Measurement_\(suffix)", [property("amount", text), property("unit", text)]))
-				]
-				if depth < 12 {
-					let child = D(referenceTo: "Value_\(depth + 1)")
-					let field = object("Field_\(suffix)", [property("name", text), property("value", child)])
-					dependencies.append(field)
-					let fields = array(D(referenceTo: "Field_\(suffix)"), maximum: 512)
-					alternatives += [
-						variant("array", array(child, maximum: 512)),
-						variant("object", fields),
-						variant("dictionary", array(object("Entry_\(suffix)", [property("key", child), property("value", child)]), maximum: 512)),
-						variant("enumeration", object("Enumeration_\(suffix)", [property("caseName", text), property("payload", array(.init(referenceTo: "Field_\(suffix)"), maximum: 512))]))
-					]
-				}
-				dependencies.append(choice("Value_\(suffix)", alternatives))
+		// The native operand is intentionally nonrecursive. The semantic
+		// value model can represent composites internally, but registering its
+		// entire grammar exhausts the on-device context before inference.
+		if [.write, .transform, .invoke].contains(tool) {
+			func variant(_ kind: String, _ value: D, description: String? = nil) -> D {
+				object("Operand_" + kind, [property("kind", literal(kind)), property("value", value, description: description)])
 			}
+			dependencies.append(choice("ScalarOperand", [
+				variant("null", .null), variant("bool", .init(type: Bool.self)),
+				// Exact scalar literals preserve full integer/decimal precision.
+				variant("signed", text, description: "Exact integer literal"), variant("unsigned", text, description: "Exact nonnegative integer literal"),
+				variant("number", number), variant("decimal", text, description: "Exact decimal literal"),
+				variant("text", text), variant("date", number, description: "Seconds since Unix epoch"),
+				variant("url", text), variant("data", text, description: "Base64 bytes"),
+				variant("enumCase", text, description: "Exact declared case name"),
+				variant("measurement", object("MeasurementOperand", [
+					property("amount", text), property("unit", text)
+				]))
+			]))
 		}
-		let value = D(referenceTo: "Value_0")
+		let value = D(referenceTo: "ScalarOperand")
 		func destination(_ insertion: Bool) -> D {
 			let prefix = insertion ? "Insertion" : "Movement"
 			let names = insertion ? ["first", "last"] : ["first", "last", "up", "down"]
@@ -111,6 +96,12 @@ struct SBJNativePathSchema {
 			}
 			root = object("BatchArguments", [property("operations", array(choice("Operation", alternatives), minimum: 1, maximum: 64))])
 		case .write: root = object("writeArguments", fields(.write))
+		case .invoke:
+			root = object("InvokeArguments", [
+				property("path", path, description: "Exact receiver path"),
+				property("method", text, description: "Exact method signature from describe"),
+				property("arguments", array(value, maximum: 32), description: "Ordered explicit arguments")
+			])
 		case .read, .describe: root = object(tool.rawValue + "Arguments", [property("path", path, description: "Exact path to one target, not sibling paths")])
 		}
 		return try GenerationSchema(root: root, dependencies: dependencies)
@@ -158,7 +149,10 @@ enum SBJNativePathArguments {
 	}
 	private static func destination(_ content: GeneratedContent) throws -> SBJSemanticMoveDestination {
 		let f = try fields(content), kind = try string(required(f, "kind"))
-		if kind == "ordinal", f.count == 2 { return .ordinal(try ordinal(required(f, "ordinal"))) }
+		if kind == "ordinal" {
+			try shape(f, required: ["kind", "ordinal"])
+			return .ordinal(try ordinal(required(f, "ordinal")))
+		}
 		guard f.count == 1 else { throw SBJAIError.unsupportedModelInput }
 		switch kind {
 		case "first": return .first
@@ -183,11 +177,16 @@ enum SBJNativePathArguments {
 			request = .describe(path: try path(required(f, "path")))
 		case .write:
 			try shape(f, required: ["path", "value"])
-			var remaining = 512
-			request = .write(path: try path(required(f, "path")), value: try operand(required(f, "value"), depth: 0, remaining: &remaining))
+			request = .write(path: try path(required(f, "path")), value: try operand(required(f, "value")))
 		case .read:
 			try shape(f, required: ["path"])
 			request = .read(path: try path(required(f, "path")))
+		case .invoke:
+			try shape(f, required: ["path", "method", "arguments"])
+			let arguments = try array(required(f, "arguments"))
+			guard arguments.count <= 32 else { throw SBJAIError.unsupportedModelInput }
+			request = .invoke(path: try path(required(f, "path")), method: try string(required(f, "method")),
+							  arguments: try arguments.map(operand))
 		case .transform:
 			try shape(f, required: ["operations"])
 			let items = try array(required(f, "operations"))
@@ -213,9 +212,8 @@ enum SBJNativePathArguments {
 		case .move: try shape(f, required: ["operation", "path", "member", "destination"])
 		}
 		let target = try path(required(f, "path"))
-		var remaining = 512
 		switch tool {
-		case .write: return .write(path: target, value: try operand(required(f, "value"), depth: 0, remaining: &remaining))
+		case .write: return .write(path: target, value: try operand(required(f, "value")))
 		case .remove:
 			if let selected = f["member"], selected.kind != .null { return .removeMember(collection: target, member: try member(selected)) }
 			return .remove(path: target)
@@ -227,7 +225,7 @@ enum SBJNativePathArguments {
 			case .last: destination = .last
 			default: throw SBJAIError.unsupportedModelInput
 			}
-			let value = try f["value"].flatMap { $0.kind == .null ? nil : try operand($0, depth: 0, remaining: &remaining) }
+			let value = try f["value"].flatMap { $0.kind == .null ? nil : try operand($0) }
 			return .insert(collection: target, destination: destination, value: value)
 		case .move:
 			return .move(collection: target, member: try member(required(f, "member")), destination: try destination(required(f, "destination")))
@@ -239,9 +237,7 @@ enum SBJNativePathArguments {
 			  let n = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")), !n.isNaN else { throw SBJAIError.unsupportedModelInput }
 		return n
 	}
-	private static func operand(_ content: GeneratedContent, depth: Int, remaining: inout Int) throws -> SBJSchemaValue {
-		guard depth <= 12, remaining > 0 else { throw SBJSchemaFailure.resourceLimit }
-		remaining -= 1
+	private static func operand(_ content: GeneratedContent) throws -> SBJSchemaValue {
 		let f = try fields(content)
 		guard f.count == 2 else { throw SBJAIError.unsupportedModelInput }
 		let kind = try string(required(f, "kind")), value = try required(f, "value")
@@ -250,15 +246,6 @@ enum SBJNativePathArguments {
 			return n
 		}
 		func literal() throws -> String { try string(value) }
-		func named(_ content: GeneratedContent) throws -> [String: SBJSchemaValue] {
-			var result: [String: SBJSchemaValue] = [:]
-			for item in try array(content) {
-				let field = try fields(item), name = try string(required(field, "name"))
-				guard field.count == 2, !name.isEmpty, result[name] == nil else { throw SBJAIError.unsupportedModelInput }
-				result[name] = try operand(required(field, "value"), depth: depth + 1, remaining: &remaining)
-			}
-			return result
-		}
 		switch kind {
 		case "null": guard case .null = value.kind else { throw SBJAIError.unsupportedModelInput }; return .null
 		case "bool": guard case .bool(let b) = value.kind else { throw SBJAIError.unsupportedModelInput }; return .bool(b)
@@ -274,20 +261,10 @@ enum SBJNativePathArguments {
 		case "date": return .date(Date(timeIntervalSince1970: try number()))
 		case "url": guard let url = URL(string: try literal()), url.scheme != nil else { throw SBJAIError.unsupportedModelInput }; return .url(url)
 		case "data": guard let data = Data(base64Encoded: try literal()) else { throw SBJAIError.unsupportedModelInput }; return .data(data)
-		case "array": return .array(try array(value).map { try operand($0, depth: depth + 1, remaining: &remaining) })
-		case "object": return .object(try named(value))
-		case "dictionary":
-			return .dictionary(try array(value).map {
-				let entry = try fields($0)
-				try shape(entry, required: ["key", "value"])
-				let key = try operand(required(entry, "key"), depth: depth + 1, remaining: &remaining)
-				let value = try operand(required(entry, "value"), depth: depth + 1, remaining: &remaining)
-				return .init(key: key, value: value)
-			})
-		case "enumeration":
-			let e = try fields(value), name = try string(required(e, "caseName"))
-			guard e.count == 2, !name.isEmpty else { throw SBJAIError.unsupportedModelInput }
-			return .enumeration(caseName: name, payload: try named(required(e, "payload")))
+		case "enumCase":
+			let name = try literal()
+			guard !name.isEmpty else { throw SBJAIError.unsupportedModelInput }
+			return .enumeration(caseName: name, payload: [:])
 		default: throw SBJAIError.unsupportedModelInput
 		}
 	}

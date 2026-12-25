@@ -9,6 +9,8 @@ public enum SBJPathRequest: Sendable, Equatable {
 	case write(path: SBJResolvedKeyPath, value: SBJSchemaValue)
 
 	case transform([SBJSemanticTransformation])
+	/// Signature must be an exact declared signature at the addressed receiver.
+	case invoke(path: SBJResolvedKeyPath, method: String, arguments: [SBJSchemaValue])
 
 	var exactPaths: [SBJResolvedKeyPath] {
 		switch self {
@@ -20,7 +22,7 @@ public enum SBJPathRequest: Sendable, Equatable {
 	var exactPath: SBJResolvedKeyPath? {
 		switch self {
 		case .resolve, .transform: nil
-		case .describe(let path), .read(let path), .write(let path, _): path
+		case .describe(let path), .read(let path), .write(let path, _), .invoke(let path, _, _): path
 		}
 	}
 }
@@ -49,9 +51,21 @@ public struct SBJPathWriteResult: Sendable, Equatable {
 		case awaitingReview
 		/// Nil means readback unavailable; .some(.null) is an actual null value.
 		case committed(value: SBJSchemaValue?)
+		/// The live setter returned; physical feedback is not implied.
+		case applied
 		case rejected
 		case invalidated
 		case indeterminate
+	}
+	public let path: SBJResolvedKeyPath
+	public let outcome: Outcome
+}
+
+/// External command lifecycle evidence. Dispatch is not acknowledgment.
+public struct SBJPathCommandResult: Sendable, Equatable {
+	public enum Outcome: Sendable, Equatable {
+		case awaitingReview, dispatched, rejected, invalidated
+		case acknowledged(SBJAICommandAcknowledgment)
 	}
 	public let path: SBJResolvedKeyPath
 	public let outcome: Outcome
@@ -91,7 +105,7 @@ extension SBJPathResolutionEvidence {
 			guard keys.count == candidate.path.count,
 				  let node = try? navigation.locate(.init(keys: keys)), node.enumCase == nil else { continue }
 			let declaration = node.declaration
-			declarations[index] = .init(typeName: declaration.typeName, optionalDepth: declaration.optionalDepth, isWritable: declaration.isWritable, isAtomic: declaration.isAtomic)
+			declarations[index] = .init(typeName: declaration.propertyOverlay == nil ? declaration.typeName : String(describing: declaration.projectedValueType), optionalDepth: declaration.propertyOverlay == nil ? declaration.optionalDepth : 0, isWritable: declaration.supportsProjectedAssignment, isAtomic: declaration.isAtomic)
 		}
 		self.init(result, declarations: declarations)
 	}
@@ -105,6 +119,7 @@ public enum SBJPathResponse: Sendable, Equatable {
 	case read(SBJScopedPathReadResult)
 	case write(SBJPathWriteResult)
 	case transform(SBJPathTransformationResult)
+	case invoke(SBJPathCommandResult)
 	case failure(SBJPathFailure)
 }
 

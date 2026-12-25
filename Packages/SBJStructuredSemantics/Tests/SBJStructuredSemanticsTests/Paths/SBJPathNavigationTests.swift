@@ -46,6 +46,18 @@ struct SBJPathNavigationTests {
 		#expect(try live.locate(rankPath).occurrence?.value as? Int == 9)
 	}
 
+	@Test func methodDescriptionIsOptInAndUsesDeclaredParameters() throws {
+		let navigation = navigation(SBJStructureSampleModel())
+		let root = SBJResolvedKeyPath(keys: [])
+		let ordinary = try navigation.describe(root)
+		#expect(ordinary.methods.isEmpty)
+		let method = try #require(catalog.methods(at: []).first { $0.definition.sourceName == "requestRecipePrint" })
+		let described = try navigation.describe(root, includingMethods: { $0.definition.identifier == method.definition.identifier })
+		#expect(described.children == ordinary.children)
+		#expect(described.methods == [SBJPathMethodDescription(method)])
+		#expect(described.methods.first?.parameters.count == method.definition.parameters.count)
+	}
+
 	@Test func runtimeCollectionNamesAreNotStaticDeclarations() throws {
 		let navigation = SBJPathNavigation(catalog: catalog, source: .declarations, limit: 10_000)
 		let ingredients = try title([.property("ingredients")], catalog: catalog)

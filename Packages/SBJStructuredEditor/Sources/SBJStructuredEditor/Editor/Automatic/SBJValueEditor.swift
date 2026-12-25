@@ -395,6 +395,12 @@ enum SBJValueEditor {
 		context: SBJEditTraversalContext = .root,
 		headerOnly: Bool = false
 	) -> AnyView {
+		if Value.self is any SBJStructuralPropertyOverlay.Type,
+		   !registry.hasCustomEditor(Value.self), let projected = SBJEditorProjectedProperty.render(
+			label: label, binding: value, registry: registry, context: context, writable: true, itemActions: itemActions
+		) {
+			return projected
+		}
 		var status = context.branch.status
 		if constraints.scalarValidationError(for: value.wrappedValue) != nil { status.isInvalid = true }
 		let context = context.withBranch(context.branch.withStatus(status))
@@ -541,7 +547,7 @@ enum SBJValueEditor {
 		}
 		let erased = SBJAnyBinding(value)
 
-		if let unitValue = Value.self as? any _SBJUnitValueEditorValue.Type {
+		if context.branch.atomicityOverride != false, let unitValue = Value.self as? any _SBJUnitValueEditorValue.Type {
 			return wrapLeaf(
 				unitValue._sbjMakeUnitValueEditor(
 					label: label,
@@ -605,7 +611,8 @@ enum SBJValueEditor {
 				headerOnly: headerOnly
 			)
 		}
-		if SBJStructuralType.isAtomic(Value.self) {
+		if SBJStructuralType.isAtomic(Value.self, override: context.branch.atomicityOverride),
+		   (Value.self is any SBJMutableStructure.Type || Value.self is any SBJStructuredEnum.Type) {
 			return wrapLeaf(
 				SBJAtomicValueEditor(label: label, value: value, registry: registry,
 					traversalOptions: context.branch.traversalOptions),

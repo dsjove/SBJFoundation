@@ -72,3 +72,30 @@ case .receipt(let receipt):
 ## Regression coverage
 
 `SBJStructuralTransactionTests` exercises the actual coordinator using the canonical recipe and a minimal asynchronous persistence boundary. Coverage includes automatic compound commit, review evidence and derived values, rejection and proposal identity, capability denial, invalid and no-op changes, stale identity and revision, changed state without revision, policy changes, reentrant callbacks across suspension, document replacement during commit, preservation of host failure provenance, and rejected or unverifiable commits without retry. Run the normal `SBJStructureTests` target in Debug using the supported Swift toolchain. See [Structural isolation](StructuralIsolation.md) for the prerequisite detachment and comparison contracts.
+
+## Prospective live assignment
+
+`SBJPropertyMetadata.precheck(_:at:)` validates an operand using the same generated
+value validator as ordinary property validation, without assigning it. Manually
+constructed metadata with custom owner validation or constraints must supply a
+`validateValue` closure to participate; unsupported validation fails closed.
+
+`SBJProspectiveInvariantCheckable` explicitly opts a reference model into live
+assignment and supplies its owner-dependent prospective invariant. A handwritten
+whole-object invariant cannot automatically be evaluated against a hypothetical
+change. The implementation must cover the relevant business rules without effects.
+
+`SBJProspectiveTransaction` binds a direct reference-writable property of that
+owner. It stages a typed proposed operand, uses the existing authorization and
+review enums, checks revision and validation again before applying, and invokes
+the setter once. Rejected or stale proposals are consumed without assignment.
+It does not construct a detached candidate or claim computed differences, rollback,
+or physical delivery. An applied receipt means only that the setter returned.
+
+The caller must serialize all relevant owner access and callbacks in one isolation
+domain, maintain a revision covering owner identity and relevant state, and supply
+stable value operands. Sendable reference operands are not automatically detached;
+this API is intended for stable value assignments, not arbitrary mutable graphs.
+No asynchronous suspension occurs between final validation and assignment.
+The existing detached transaction remains unchanged. This initial variant supports
+one direct property assignment, not multi-property or method transactions.

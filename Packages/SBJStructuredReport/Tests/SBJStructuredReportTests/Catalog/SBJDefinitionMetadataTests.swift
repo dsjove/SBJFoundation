@@ -3,6 +3,23 @@ import Testing
 import SBJStructure
 @testable import SBJStructuredReport
 
+@Test func reportDocumentsPropertyOverlayWithoutInstance() throws {
+ let catalog = SBJDefinitionCatalog(SBJStructureSampleLiveCooking.self)
+ let root = try #require(catalog.types.first { $0.swiftType == SBJStructureSampleLiveCooking.self })
+ guard case .structure(let fields) = root.content else { Issue.record("Expected structure"); return }
+ let field = try #require(fields.first { $0.swiftIdentifier == "ovenTemperature" })
+ let overlay = try #require(field.propertyOverlay)
+ #expect(ObjectIdentifier(overlay.valueType) == ObjectIdentifier(Double.self))
+ #expect(overlay.readSource == "observedTemperature")
+ #expect(overlay.writeDestination == "targetTemperature")
+ #expect(overlay.isWritable)
+ let oven = try #require(catalog.types.first { $0.swiftType == SBJStructureSampleOvenTemperature.self })
+ #expect(oven.propertyOverlay != nil)
+ guard case .structure(let members) = oven.content else { Issue.record("Expected canonical structure"); return }
+ #expect(members.contains { $0.swiftIdentifier == "observedTemperature" })
+ #expect(members.contains { $0.swiftIdentifier == "targetTemperature" })
+}
+
 @Test func reportRetainsMetadataExcludedFromEditors() throws {
 	let catalog = SBJDefinitionCatalog(SBJStructureSampleModel.self)
 	let fields = try recipeFields(in: catalog)
@@ -94,6 +111,29 @@ import SBJStructure
 		#expect(all.first { $0.swiftIdentifier == field.swiftIdentifier }?.declarationIndex == field.declarationIndex)
 	}
 	#expect(catalog.sorted(using: .init()).traversalOptions == traversalOptions)
+}
+
+@SBJStructure
+private struct ReportAtomicityFixture {
+    @SBJFieldPresentation(atomic: false) var expanded = ReportAtomicValue()
+    @SBJFieldPresentation(atomic: true) var collapsed = ReportAtomicityCompound()
+}
+@SBJStructure(atomic: true)
+private struct ReportAtomicValue { var amount = 1 }
+@SBJStructure
+private struct ReportAtomicityCompound { var amount = 1 }
+
+@Test func reportShowsContextualAtomicityWithoutHidingDefinitions() throws {
+    let catalog = SBJDefinitionCatalog(ReportAtomicityFixture.self)
+    let root = try #require(catalog.types.first { $0.swiftType == ReportAtomicityFixture.self })
+    guard case .structure(let fields) = root.content else { Issue.record("Expected structure"); return }
+    let expanded = try #require(fields.first { $0.swiftIdentifier == "expanded" })
+    let collapsed = try #require(fields.first { $0.swiftIdentifier == "collapsed" })
+    #expect(expanded.atomicityOverride == false)
+    #expect(!expanded.isAtomic)
+    #expect(collapsed.atomicityOverride == true)
+    #expect(collapsed.isAtomic)
+    #expect(catalog.types.contains { $0.swiftType == ReportAtomicityCompound.self })
 }
 
 private func recipeFields(in catalog: SBJDefinitionCatalog) throws -> [SBJDefinitionProperty] {

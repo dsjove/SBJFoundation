@@ -21,7 +21,7 @@ Conversational tone is an application decision. The natural-conversation configu
 
 The bridge intersects selected tool scope with implemented operations and host capabilities. A source can be absent, type-only or instance-backed. The active instruction contributions and registered tools reflect the same connected capabilities; disconnected sessions omit structural encoding and communication guidance. Static declarations are distinct from runtime state, and runtime authority belongs to the host. Session replacement restores completed conversational history, not the audit journal. The native path discovery mode does not add an initial prompt wrapper. The knowledge integration contribution supplies root orientation and, when selected, static vocabulary in registration. Declaration evidence is offered to the LLM for synthesis within the ongoing exchange. The Apple adapter submits unadorned user text when no real context needs restoration; otherwise it frames only the supplied context and prior turns. See [Architecture](Architecture.md) and [Communication language](CommunicationLanguage.md) for the operational contracts.
 
-The resolved-path contract uses the shared semantic actor results and native typed tool definitions. Deferred search, cross-collection transfer, copy and invocation are not advertised as executable path operations. Optional instruction examples are not application configuration; required semantics remain in their owning instruction and tool definitions. The defaults are declared in [`SBJAIConfiguration`](../Sources/SBJStructuredAI/Assistant/Configuration/SBJAIConfiguration.swift).
+The resolved-path contract uses the shared semantic actor results and native typed tool definitions. Deferred search, calculation, cross-collection transfer, copy and arbitrary native composite construction are not advertised as executable path operations. External command invocation is conditional on connected command authority and exact receiver description. Optional instruction examples are not application configuration; required semantics remain in their owning instruction and tool definitions. The defaults are declared in [`SBJAIConfiguration`](../Sources/SBJStructuredAI/Assistant/Configuration/SBJAIConfiguration.swift).
 
 ## Resolved-path vocabulary
 
@@ -36,13 +36,13 @@ Use the same terms in session guidance, tool descriptions, argument guides and c
 | Ordinal (`ordinal`) | One-based array position, not a persistent identity. |
 | Member (`member`) | Immediate collection element, selected by a unique key or supported ordinal. |
 | Destination (`destination`) | Position for insertion or movement, expressed by its kind and, when applicable, an ordinal. |
-| Typed value (`value`) | Explicit kind and value carrier, including the supported composite operand grammar. |
+| Typed value (`value`) | Explicit kind and value carrier; native mutation exposure must be a bounded subset of the canonical typed values. |
 | Unmatched key | Supplied occurrence not matched in a candidate. |
 | Unrecognized key | Supplied key not found in the explored structure; incomplete search does not prove absence. |
 | Weight | Structural correspondence, not probability of intent. |
 | Resolved / complete | Addressability and enumeration completeness are independent; neither establishes User intent or permission. |
 
-Tool descriptions state the operation's purpose. Argument guides state necessary parameter semantics, not implementation details. Session guidance covers selection, refinement, interpretation of returned evidence, freshness and host authority. Do not repeat a schema's list of legal discriminators in prose. The typed value carrier and grouped-path representation need guidance because their semantics are not fully expressed by native argument types. Include DataDefinition guidance only when the vocabulary was actually disclosed. Keep read and mutation guidance conditional on the selected scope and connected capabilities.
+Tool descriptions state the operation's purpose. Argument guides state necessary parameter semantics, not implementation details. Session guidance covers selection, refinement, interpretation of returned evidence, freshness and host authority. Do not repeat a schema's list of legal discriminators in prose. The typed value carrier and grouped-path representation need guidance because their semantics are not fully expressed by native argument types. Include DataDefinition guidance only when the vocabulary was actually disclosed. Keep read and mutation guidance conditional on the selected scope, actual registered operations and host mode. Do not advertise unsupported operand construction or methods. Instructions cannot replace destination type validation, transaction precheck, authorization or review.
 
 ## Instruction review
 

@@ -43,7 +43,8 @@ enum SBJEditorValueTraversal {
 		registry: SBJEditorRegistry,
 		context: SBJEditTraversalContext
 	) -> [SBJEditorTraversalNode] {
-		if let structural = Value.self as? any SBJMutableStructure.Type {
+		if let structural = Value.self as? any SBJMutableStructure.Type,
+		   !(Value.self is any SBJStructuralPropertyOverlay.Type) {
 			return structural._sbjStructuralBoundNodes(binding: SBJAnyBinding(binding), originalValue: originalValue,
 														registry: registry, context: context)
 		}
@@ -52,10 +53,16 @@ enum SBJEditorValueTraversal {
 						  context: context.withBranch(context.branch.withDisclosureMode(.alwaysOpen)), registry: registry)]
 	}
 
-	static func isLeaf(_ type: Any.Type) -> Bool {
-		if SBJStructuralType.isAtomic(type) || type is any SBJTypedEditorValue.Type { return true }
+	static func isCompound(_ type: Any.Type) -> Bool {
+		type is any SBJMutableStructure.Type || type is any SBJEditorTraversableValue.Type ||
+			type is any SBJStructuredEnum.Type
+	}
+
+	static func isLeaf(_ type: Any.Type, override: Bool? = nil) -> Bool {
+		if SBJStructuralType.isAtomic(type, override: override) { return true }
+		if override != false, type is any SBJTypedEditorValue.Type { return true }
 		if case .optional(let wrapped)? = SBJStructuralType.container(of: type) {
-			return isLeaf(wrapped)
+			return isLeaf(wrapped, override: override)
 		}
 		return false
 	}
@@ -67,7 +74,7 @@ enum SBJEditorValueTraversal {
 		identityKeyPath: AnyKeyPath? = nil,
 		elementPresentation: SBJFieldPresentationValue? = nil
 	) -> [SBJEditorTraversalNode] {
-		if isLeaf(Value.self) { return [] }
+		if isLeaf(Value.self, override: context.branch.atomicityOverride) { return [] }
 		if let associated = Value.self as? any SBJStructuredEnum.Type {
 			return associated._sbjAssociatedTraversalNodes(value: value, context: context)
 		}
@@ -94,7 +101,7 @@ enum SBJEditorValueTraversal {
 		removable: Bool = true,
 		insertable: Bool = true
 	) -> [SBJEditorTraversalNode] {
-		if registry.hasCustomEditor(Value.self) || isLeaf(Value.self) { return [] }
+		if (context.branch.liveAccess == nil && registry.hasCustomEditor(Value.self)) || isLeaf(Value.self, override: context.branch.atomicityOverride) { return [] }
 		if let associated = Value.self as? any SBJStructuredEnum.Type {
 			return associated._sbjBoundAssociatedTraversalNodes(
 				binding: SBJAnyBinding(binding), originalValue: originalValue, registry: registry, context: context
@@ -133,12 +140,20 @@ enum SBJEditorValueTraversal {
 	) -> SBJEditorTraversalNode {
 		SBJEditorTraversalNode(
 			context: context, name: name,
-			isDisclosure: !isLeaf(Value.self) &&
-				(Value.self is any SBJMutableStructure.Type
-				|| Value.self is any SBJEditorTraversableValue.Type
-				|| Value.self is any SBJStructuredEnum.Type),
+			isDisclosure: !isLeaf(Value.self, override: context.branch.atomicityOverride) &&
+				isCompound(Value.self),
 			render: { renderedContext in
-				SBJValueEditor.makeView(
+				if renderedContext.branch.liveAccess != nil {
+					if let overlay = SBJEditorProjectedProperty.render(label: name, binding: binding, registry: registry, context: renderedContext, writable: false) {
+						return overlay
+					}
+					if !isLeaf(Value.self, override: renderedContext.branch.atomicityOverride),
+					   isCompound(Value.self) {
+						return AnyView(SBJEditorGraphDisclosure(label: name, context: renderedContext))
+					}
+					return AnyView(SBJEditorGraphReadOnly(label: name, value: binding.wrappedValue, context: renderedContext))
+				}
+				return SBJValueEditor.makeView(
 					label: name, value: binding,
 					originalValue: originalValue.map { SBJEditorOriginalValue($0) }, registry: registry,
 					constraints: constraints,
@@ -151,13 +166,21 @@ enum SBJEditorValueTraversal {
 			// keeping entries included avoids incorrectly hiding edited rows.
 			isIncluded: { criteria in
 				criteria.includes(
-					isChanged: originalValue.map { !SBJStructuralCompare.equals(binding.wrappedValue, $0) } ?? true,
-					containsEmptyContent: SBJContentCheck.containsEmptyContent(
-						binding.wrappedValue,
-						treatingAsLeaf: { registry.hasCustomEditor($0) }
-					),
+					isChanged: context.branch.liveAccess == nil && (originalValue.map { !SBJStructuralCompare.equals(binding.wrappedValue, $0) } ?? true),
+					containsEmptyContent: {
+						if let observation = SBJEditorProjectedProperty.observation(binding.wrappedValue, override: context.branch.atomicityOverride) {
+							return SBJEditorProjectedProperty.value(observation).map { !SBJContentCheck.hasContent($0) } ?? true
+						}
+						return SBJContentCheck.containsEmptyContent(binding.wrappedValue, treatingAsLeaf: { registry.hasCustomEditor($0) })
+					}(),
 					matchesSearch: { query in
-						SBJEditorSearchMatcher.matches(label: name, value: binding.wrappedValue, query: query,
+						let value: Any
+						if let observation = SBJEditorProjectedProperty.observation(binding.wrappedValue, override: context.branch.atomicityOverride) {
+							value = SBJEditorProjectedProperty.value(observation) as Any
+						} else {
+							value = binding.wrappedValue
+						}
+						return SBJEditorSearchMatcher.matches(label: name, value: value, query: query,
 													   traversalOptions: context.branch.traversalOptions)
 					}
 				)
@@ -176,7 +199,7 @@ enum SBJEditorValueTraversal {
 		SBJEditorTraversalNode(
 			context: context,
 			name: name,
-			isDisclosure: !isLeaf(Value.self) &&
+			isDisclosure: !isLeaf(Value.self, override: context.branch.atomicityOverride) &&
 				(Value.self is any SBJMutableStructure.Type
 				|| Value.self is any SBJEditorTraversableValue.Type
 				|| Value.self is any SBJStructuredEnum.Type),
@@ -218,7 +241,7 @@ extension Array: SBJEditorTraversableValue {
 			let rowTitle = item.title
 			let childContext = context.collectionChild(
 				identifier: item.identifier, location: item.location, title: rowTitle
-			).withBranch(context.branch.withDisclosureMode(elementPresentation?.autoExpand == true ? .autoOpen : .closed))
+			).withBranch(context.branch.child.withAtomicityOverride(elementPresentation?.atomic).withDisclosureMode(elementPresentation?.autoExpand == true ? .autoOpen : .closed))
 			return SBJEditorValueTraversal.node(named: SBJEditorValueTraversal.memberLabel(item.value, fallback: rowTitle, itemTitleKey: itemTitleKey), value: item.value, context: childContext)
 		}
 	}
@@ -239,7 +262,7 @@ extension Set: SBJEditorTraversableValue {
 			let title = item.title
 			let childContext = context.collectionChild(
 				identifier: item.identifier, location: item.location, title: title
-			).withBranch(context.branch.withDisclosureMode(elementPresentation?.autoExpand == true ? .autoOpen : .closed))
+			).withBranch(context.branch.child.withAtomicityOverride(elementPresentation?.atomic).withDisclosureMode(elementPresentation?.autoExpand == true ? .autoOpen : .closed))
 			return SBJEditorValueTraversal.node(named: SBJEditorValueTraversal.memberLabel(element, fallback: title, itemTitleKey: itemTitleKey), value: element, context: childContext)
 		}
 	}
@@ -323,7 +346,7 @@ extension Array: SBJEditorBoundTraversableValue {
 			let title = item.title
 			let childContext = context.collectionChild(
 				identifier: item.identifier, location: item.location, title: title
-			)
+			).withBranch(context.branch.child.withAtomicityOverride(elementPresentation?.atomic).withDisclosureMode(elementPresentation?.autoExpand == true ? .autoOpen : .closed))
 			// A configured item identifier denotes logical identity, not the
 			// position occupied when this descriptor was created. Resolve its
 			// current index on each access so moves and insertions cannot
@@ -408,7 +431,12 @@ extension Set: SBJEditorBoundTraversableValue {
 			let label = SBJEditorValueTraversal.memberLabel(element, fallback: title, itemTitleKey: itemTitleKey)
 			let childContext = context.collectionChild(
 				identifier: item.identifier, location: item.location, title: title
-			).withBranch(context.branch.withDisclosureMode(elementPresentation?.autoExpand == true ? .autoOpen : .closed))
+			).withBranch(context.branch.child.withAtomicityOverride(elementPresentation?.atomic).withDisclosureMode(elementPresentation?.autoExpand == true ? .autoOpen : .closed))
+			if context.branch.liveAccess != nil {
+				return SBJEditorValueTraversal.boundNode(
+					named: label, binding: Binding.constant(element), context: childContext, registry: registry
+				)
+			}
 			return SBJEditorTraversalNode(
 				context: childContext, name: label,
 				render: { renderedContext in
@@ -480,7 +508,7 @@ extension Dictionary: SBJEditorBoundTraversableValue {
 					: String(describing: key))
 			let childContext = context.collectionChild(
 				identifier: item.identifier, location: item.location, title: title
-			).withBranch(context.branch.withDisclosureMode(dictionaryPresentation?.value?.autoExpand == true ? .autoOpen : .closed))
+			).withBranch(context.branch.child.withAtomicityOverride(dictionaryPresentation?.value?.atomic ?? elementPresentation?.atomic).withDisclosureMode(dictionaryPresentation?.value?.autoExpand == true ? .autoOpen : .closed))
 			let valueBinding = Binding<Value>(
 				get: { parent.wrappedValue[key] ?? entryValue },
 				set: { newValue in

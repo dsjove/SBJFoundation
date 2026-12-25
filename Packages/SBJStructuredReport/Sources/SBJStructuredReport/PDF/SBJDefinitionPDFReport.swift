@@ -179,7 +179,7 @@ public enum SBJDefinitionPDFReport {
 					 String(describing: field.info?.accessibilityLabel),
 					 String(describing: field.info?.accessibilityHint),
 					 String(describing: field.kind), String(describing: field.storage),
-					 String(describing: field.access), String(describing: field.visibility), String(field.isPresentationExcluded),
+					 String(describing: field.access), String(describing: field.visibility), String(field.isPresentationExcluded), String(field.isAtomic), String(reflecting: field.propertyOverlay?.valueType), field.propertyOverlay?.readSource ?? "", field.propertyOverlay?.writeDestination ?? "", String(describing: field.atomicityOverride), String(describing: field.elementAtomicityOverride),
 					 field.info?.aliases.joined(separator: "|") ?? "",
 					 field.constraints.map(\.description).joined(separator: "|"),
 					 field.hints.map(\.description).joined(separator: "|")].joined(separator: "\u{1f}")
@@ -197,7 +197,7 @@ public enum SBJDefinitionPDFReport {
 		for definition in catalog.types {
 			if let family = familyName(definition),
 			   let section = sections.indices.first(where: {
-				   guard let first = sections[$0].first, first.methods.isEmpty, definition.methods.isEmpty else { return false }
+				   guard let first = sections[$0].first, first.methods.isEmpty, definition.methods.isEmpty, first.propertyOverlay == nil, definition.propertyOverlay == nil else { return false }
 				   return family == familyName(first) && signature(first) == signature(definition)
 			   }) {
 				sections[section].append(definition)
@@ -211,8 +211,13 @@ public enum SBJDefinitionPDFReport {
 			line(String(format: "%02d  %@", index + 1, definition.primaryName), size: 16, bold: true,
 				 color: blue, section: "type-\(index)")
 			if definition.isAtomic {
-				metadata("Presentation", "Atomic value; members define its business rules.", keepWithPrevious: true)
+				metadata("Presentation", "Atomic by default; canonical constituents remain documented.", keepWithPrevious: true)
 			}
+			if let overlay = definition.propertyOverlay {
+                metadata("Property overlay", SBJDefinitionTypeDisplay.format(String(reflecting: overlay.valueType)), keepWithPrevious: true)
+                metadata("Read source", overlay.readSource ?? "Unavailable metadata")
+                metadata("Write destination", overlay.writeDestination ?? "Read-only")
+            }
 			switch definition.content {
 			case .structure(let properties):
 				if variants.count > 1 {
@@ -243,6 +248,13 @@ public enum SBJDefinitionPDFReport {
 					}
 					metadata("Declaration kind", "\(field.isComputed ? "Computed" : "Stored"), \(field.access == .readWrite ? "read-write" : "read-only")")
 					metadata("Visibility", visibilityName(field.visibility))
+					metadata("Semantic atomicity", (field.isAtomic ? "Atomic" : "Nonatomic") + (field.atomicityOverride == nil ? " (inherited)" : " (override)"))
+                    if let overlay = field.propertyOverlay {
+                        metadata("Property overlay", SBJDefinitionTypeDisplay.format(String(reflecting: overlay.valueType)))
+                        metadata("Read source", overlay.readSource ?? "Unavailable metadata")
+                        metadata("Write destination", overlay.writeDestination ?? "Read-only")
+                    }
+					if let element = field.elementAtomicityOverride { metadata("Member atomicity", element ? "Atomic (override)" : "Nonatomic (override)") }
 					if let summary = field.info?.summary {
 						metadata("Summary", summary, keepWithPrevious: !hasDeclaration)
 					}

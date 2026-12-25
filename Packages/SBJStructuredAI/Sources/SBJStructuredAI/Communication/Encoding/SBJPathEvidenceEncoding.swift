@@ -87,7 +87,7 @@ extension SBJPathResponse {
 			return .object(fields)
 		case .describe(let result):
 			let counts = Dictionary(grouping: result.children, by: { $0 }).mapValues(\.count)
-			return .object(["path": result.path.encodingNode, "nomenclature": encodeNomenclature(result.nomenclature),
+			var fields: [String: N] = ["path": result.path.encodingNode, "nomenclature": encodeNomenclature(result.nomenclature),
 				"members": .list(result.children) { key in
 					var member: [String: N] = ["name": .string(key)]
 					if result.complete && counts[key] == 1 {
@@ -96,7 +96,16 @@ extension SBJPathResponse {
 						member["addressKind"] = .string("notAddressable")
 					}
 					return .object(member)
-				}, "complete": .boolean(result.complete)])
+				}, "complete": .boolean(result.complete)]
+			if !result.methods.isEmpty {
+				fields["methods"] = .list(result.methods) { method in
+					var evidence: [String: N] = ["name": .string(method.name), "signature": .string(method.signature),
+						"parameters": .list(method.parameters) { .object(["name": .string($0.name), "type": .string($0.typeName)]) }]
+					if let summary = method.summary { evidence["summary"] = .string(summary) }
+					return .object(evidence)
+				}
+			}
+			return .object(fields)
 		case .read(let result):
 			var fields = ["path": result.path.encodingNode]
 			switch result.content {
@@ -144,6 +153,7 @@ extension SBJPathResponse {
 			case .committed(let value):
 				fields["status"] = .string("committed")
 				if let value { fields["value"] = value.toolValueNode }
+			case .applied: fields["status"] = .string("applied")
 			case .rejected: fields["status"] = .string("rejected")
 			case .invalidated: fields["status"] = .string("invalidated")
 			case .indeterminate: fields["status"] = .string("indeterminate")
@@ -151,6 +161,21 @@ extension SBJPathResponse {
 			return .object(fields)
 		case .transform(let result):
 			return .object(["status": .string(result.outcome.rawValue)])
+		case .invoke(let result):
+			var fields: [String: N] = ["path": result.path.encodingNode]
+			switch result.outcome {
+			case .awaitingReview: fields["status"] = .string("awaitingReview")
+			case .dispatched: fields["status"] = .string("dispatched")
+			case .rejected: fields["status"] = .string("rejected")
+			case .invalidated: fields["status"] = .string("invalidated")
+			case .acknowledged(let acknowledgment):
+				switch acknowledgment {
+				case .executed(let message): fields["status"] = .string("executed"); fields["message"] = .string(message)
+				case .notExecuted(let message): fields["status"] = .string("notExecuted"); fields["message"] = .string(message)
+				case .indeterminate(let message): fields["status"] = .string("indeterminate"); fields["message"] = .string(message)
+				}
+			}
+			return .object(fields)
 		case .failure(let failure):
 			var fields: [String: N] = ["status": .string("failure")]
 			if let path = failure.path { fields["path"] = path.encodingNode }

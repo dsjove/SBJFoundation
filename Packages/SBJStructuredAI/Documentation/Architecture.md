@@ -15,7 +15,7 @@ Audit records actual contributions, tool calls, actor evidence, encoding, provid
 
 A metatype host supplies declaration evidence without constructing an instance. Static descriptions can identify collection schemas, but concrete member names, ordinals and values require a live snapshot. Static declarations of methods do not authorize invocation.
 
-The bridge intersects the selected scope, implemented tools and actual host capabilities. A live resolve may search member names and positions without returning their values; exact paths must be revalidated against the current snapshot. A host without an available document cannot grant runtime access. The current model-facing path tools do not expose calculation or external command invocation. Static plans can be cached; current document evidence cannot be inferred from that cache.
+The bridge intersects the selected scope, implemented tools and actual host capabilities. A live resolve may search member names and positions without returning their values; exact paths must be revalidated against the current snapshot. A host without an available document cannot grant runtime access. Calculation is not exposed. Full scope may expose external command invocation only when the host connects a handler and permits a declared external method; method metadata is disclosed on demand at the exact receiver. Static plans can be cached; current document evidence cannot be inferred from that cache.
 
 ## Evidence and lifecycle
 

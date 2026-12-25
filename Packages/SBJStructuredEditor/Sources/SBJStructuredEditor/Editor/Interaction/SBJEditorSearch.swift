@@ -9,6 +9,7 @@ struct SBJEditorSearchBar: View {
 	@Binding var searchText: String
 	@Binding var criteria: SBJStructuralSearchCriteria
 	let hasIssues: Bool?
+	let showsChangedFilter: Bool
 	let showIssues: () -> Void
 	let showStructure: () -> Void
 
@@ -16,11 +17,13 @@ struct SBJEditorSearchBar: View {
 		HStack(spacing: 8) {
 			HStack(spacing: 8) {
 				SearchField(searching: $searchText, activeSearchBorderPadding: nil)
-				SBJToggleButton(
-					SBJStructuredEditorNomenclature.searchChanged,
-					isOn: $criteria.showChangedOnly
-				) {
-					SBJEditorStatusSymbol(kind: .changed)
+				if showsChangedFilter {
+					SBJToggleButton(
+						SBJStructuredEditorNomenclature.searchChanged,
+						isOn: $criteria.showChangedOnly
+					) {
+						SBJEditorStatusSymbol(kind: .changed)
+					}
 				}
 
 				SBJToggleButton(

@@ -7,8 +7,9 @@ public extension SBJStructuralType {
     static func isAtomic(_ type: Any.Type) -> Bool {
         if case .optional(let wrapped)? = container(of: type) { return isAtomic(wrapped) }
         if container(of: type) != nil { return false }
-        return type is any SBJAtomicStructuralValue.Type || type is any SBJStructuralScalar.Type
-
+        return type is any SBJAtomicStructuralValue.Type
+            || type is any SBJStructuralPropertyOverlay.Type
+            || type is any SBJStructuralScalar.Type
     }
 
     /// Property overrides apply to the occurrence, not to its type or descendants.

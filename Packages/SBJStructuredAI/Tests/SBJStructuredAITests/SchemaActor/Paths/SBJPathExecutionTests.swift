@@ -185,6 +185,18 @@ struct SBJPathExecutionTests {
 		#expect(actor.pendingReview == nil && document.commits == 0)
 	}
 
+	@Test func explicitNullClearsOptionalThroughStructuralReview() async throws {
+		document.content.optionalChefNote = "Keep warm"
+		let actor = makeActor(editable: true, evidenceBytes: 256 * 1024)
+		let path = SBJResolvedKeyPath(keys: [try title([.property("optionalChefNote")])])
+		#expect(await actor.respond(toPath: .write(path: path, value: .null)) == .write(.init(path: path, outcome: .awaitingReview)))
+		let review = try #require(actor.pendingReview)
+		#expect(document.content.optionalChefNote == "Keep warm" && document.commits == 0)
+		guard case .write(let result) = await actor.resolvePathReview(review.id, decision: .approve),
+			  case .committed = result.outcome else { Issue.record("Expected committed optional clear"); return }
+		#expect(document.content.optionalChefNote == nil && document.commits == 1)
+	}
+
 	@Test func exactWriteStagesHostReviewAndApprovalCommitsAtMostOnce() async throws {
 		let actor = makeActor(editable: true, evidenceBytes: 256 * 1024)
 		let path = SBJResolvedKeyPath(keys: [try title([.property("servings")])])

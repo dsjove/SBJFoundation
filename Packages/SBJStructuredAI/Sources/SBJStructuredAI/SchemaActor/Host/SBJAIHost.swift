@@ -6,6 +6,10 @@ import SBJStructure
 /// supplied through the structural transaction contracts.
 @MainActor
 public struct SBJAIHost<Root> {
+	/// Opt-in live single-property assignment. The default initializer retains detached review.
+	public enum TransactionMode: Sendable, Equatable { case structural, prospectiveAutomatic }
+	public let transactionMode: TransactionMode
+	var usesProspectiveTransactions: Bool { transactionMode == .prospectiveAutomatic }
 	public typealias Read = @MainActor () -> SBJStructuralDocument<Root>?
 	public typealias Commit = @MainActor (Root, SBJStructuralDocument<Root>) async throws -> Void
 
@@ -23,7 +27,10 @@ public struct SBJAIHost<Root> {
 	var supportsRuntimeAccess: Bool { read != nil }
 	private let commit: Commit?
 	private let mutationAuthorization: @MainActor (SBJStructuralTransactionProposal?) -> SBJStructuralMutationAuthorization
-	var mutationEnabled: Bool { supportsCommit && mutationAuthorization(nil) != .prohibited }
+	var mutationEnabled: Bool { usesProspectiveTransactions || (supportsCommit && mutationAuthorization(nil) != .prohibited) }
+	func allowsAssignment(_ document: SBJStructuralDocument<Root>) -> Bool {
+		mutationEnabled && (usesProspectiveTransactions || document.allowsEditing)
+	}
 	func permitsMutation(_ method: SBJStructuralSemanticMethod) -> Bool { authorizeMethod(method, .documentMutation) }
 	/// The coordinator and these callbacks are confined to the
 	/// Schema Actor's MainActor isolation domain. The host retains authority.
@@ -49,8 +56,10 @@ public struct SBJAIHost<Root> {
 		commit: Commit? = nil,
 		authorizeMethod: @escaping AuthorizeMethod = { _, _ in false },
 		commands: SBJAICommandHandler? = nil,
-		mutationAuthorization: @escaping @MainActor (SBJStructuralTransactionProposal?) -> SBJStructuralMutationAuthorization = { _ in .review }
+		mutationAuthorization: @escaping @MainActor (SBJStructuralTransactionProposal?) -> SBJStructuralMutationAuthorization = { _ in .review },
+		transactionMode: TransactionMode = .structural
 	) {
+		self.transactionMode = transactionMode
 		self.mutationAuthorization = mutationAuthorization
 		schemaType = Root.self
 		self.commands = commands
@@ -61,6 +70,7 @@ public struct SBJAIHost<Root> {
 
 	/// Expose compile-time structure without granting access to any instance.
 	public init(type: Root.Type) {
+		transactionMode = .structural
 		schemaType = type
 		read = nil
 		commit = nil
@@ -71,6 +81,7 @@ public struct SBJAIHost<Root> {
 
 	/// A general conversational assistant without an application Information Source.
 	public init() where Root == Void {
+		transactionMode = .structural
 		schemaType = nil
 		read = nil
 		commit = nil

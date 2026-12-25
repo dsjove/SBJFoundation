@@ -22,6 +22,7 @@ public struct SBJEditorView<Value: SBJStructuralMutationNode>: View {
 	private let traversalOptions: SBJTraversalOptions
 	private let options: SBJEditorOptions
 	private let isolation: SBJStructuralIsolation<Value>
+	private let transactionMode: SBJEditorTransactionMode
 	@State private var baseline: SBJEditorBaseline<Value>?
 
 	/// Pass a stable logical document ID when this view can switch documents
@@ -36,7 +37,8 @@ public struct SBJEditorView<Value: SBJStructuralMutationNode>: View {
 		documentID: String? = nil,
 		traversalOptions: SBJTraversalOptions = .editor,
 		options: SBJEditorOptions = .init(),
-		isolation: SBJStructuralIsolation<Value> = .valueSemantic
+		isolation: SBJStructuralIsolation<Value> = .valueSemantic,
+		transactionMode: SBJEditorTransactionMode = .direct
 	) {
 		self._value = value
 		self.documentID = documentID
@@ -45,54 +47,88 @@ public struct SBJEditorView<Value: SBJStructuralMutationNode>: View {
 		self.presentationModel = presentationModel
 		self.registry = registry
 		self.isolation = isolation
+		self.transactionMode = transactionMode
 		self._baseline = State(initialValue: nil)
+	}
+
+	/// Edit a live graph without obtaining a writable binding to its root.
+	public init(
+		liveValue: Value,
+		presentationModel: SBJEditorPresentationModel,
+		revision: @escaping @MainActor () -> SBJStructuralDocumentRevision?,
+		registry: SBJEditorRegistry = .init(),
+		traversalOptions: SBJTraversalOptions = .all,
+		options: SBJEditorOptions = .init()
+	) where Value: AnyObject {
+		self.init(value: .constant(liveValue), presentationModel: presentationModel, registry: registry,
+			traversalOptions: traversalOptions, options: options, transactionMode: .prospectiveAutomatic(revision: revision))
 	}
 
 	/// Project only the exposed nodes; closed branches never construct child
 	/// descriptors or SwiftUI views. The host owns the scrolling container.
-	private func editorRows(originalValue: Value) -> [SBJEditorTraversalNode] {
+	private func editorRows(originalValue: Value?, liveAccess: SBJEditorLiveAccess?) -> [SBJEditorTraversalNode] {
 		SBJEditorPerformanceDiagnostics.measure("Editor Row Projection") {
-			sbjEditorRows(
+			var branch = SBJEditorBranchContext(traversalOptions: traversalOptions)
+			branch.liveAccess = liveAccess
+			return sbjEditorRows(
 				roots: SBJEditorValueTraversal.rootNodes(
 					binding: $value, originalValue: originalValue, registry: registry,
-					context: .root.withBranch(.init(traversalOptions: traversalOptions))
+					context: .root.withBranch(branch)
 				),
 				presentationModel: presentationModel
 			)
 		}
 	}
 
-	public var body: some View {
-		Group {
-			if let baseline, baseline.documentID == documentID {
-				switch baseline.result {
-				case .failure(let error):
-					Text(error.localizedDescription).foregroundStyle(.red)
-				case .success(let originalValue):
-					LazyVStack(alignment: .leading, spacing: 8) {
-						ForEach(editorRows(originalValue: originalValue)) { row in
-							VStack(alignment: .leading, spacing: 8) {
-								if let rendered = row.renderedRow() {
-									rendered.sbjEditorNavigationAnchor(for: row.context.navigationPath)
-								}
-								ForEach(Array(row.endDividerLevels.enumerated()), id: \.offset) { entry in
-									SBJEditorGroupEnd(indentLevel: entry.element)
-								}
-							}
-							.id(row.id)
-						}
+	private func rows(originalValue: Value?, liveAccess: SBJEditorLiveAccess?) -> some View {
+		LazyVStack(alignment: .leading, spacing: 8) {
+			ForEach(editorRows(originalValue: originalValue, liveAccess: liveAccess)) { row in
+				VStack(alignment: .leading, spacing: 8) {
+					if let rendered = row.renderedRow() {
+						rendered.sbjEditorNavigationAnchor(for: row.context.navigationPath)
+					}
+					ForEach(Array(row.endDividerLevels.enumerated()), id: \.offset) { entry in
+						SBJEditorGroupEnd(indentLevel: entry.element)
 					}
 				}
-			} else {
-				ProgressView()
+				.id(row.id)
+			}
+		}
+	}
+
+	private var usesLiveTransactions: Bool {
+		if case .prospectiveAutomatic = transactionMode { return true }
+		return false
+	}
+
+	private func refreshBaseline() {
+		guard !usesLiveTransactions else { baseline = nil; return }
+		if let baseline, baseline.documentID == documentID { return }
+		baseline = SBJEditorBaseline(documentID: documentID, value: value, isolation: isolation)
+	}
+
+	public var body: some View {
+		Group {
+			switch transactionMode {
+			case .prospectiveAutomatic(let revision):
+				rows(originalValue: nil, liveAccess: SBJEditorLiveAccess(revision: revision))
+			case .direct:
+				if let baseline, baseline.documentID == documentID {
+					switch baseline.result {
+					case .failure(let error):
+						Text(error.localizedDescription).foregroundStyle(.red)
+					case .success(let originalValue):
+						rows(originalValue: originalValue, liveAccess: nil)
+					}
+				} else {
+					ProgressView()
+				}
 			}
 		}
 		.frame(maxWidth: .infinity, alignment: .leading)
 		.environment(presentationModel)
-		.onChange(of: documentID, initial: true) { _, _ in
-			if let baseline, baseline.documentID == documentID { return }
-			baseline = SBJEditorBaseline(documentID: documentID, value: value, isolation: isolation)
-		}
+		.onChange(of: documentID, initial: true) { _, _ in refreshBaseline() }
+		.onChange(of: usesLiveTransactions) { _, _ in refreshBaseline() }
 		.transaction { transaction in
 			if !options.animationsEnabled {
 				transaction.animation = nil
@@ -116,6 +152,7 @@ public struct SBJEditorCore<Value: SBJMutableStructure>: View {
 	private let traversalOptions: SBJTraversalOptions
 	private let options: SBJEditorOptions
 	private let isolation: SBJStructuralIsolation<Value>
+	private let transactionMode: SBJEditorTransactionMode
 	private let documentID: String?
 	@State private var presentationModel = SBJEditorPresentationModel()
 
@@ -125,21 +162,40 @@ public struct SBJEditorCore<Value: SBJMutableStructure>: View {
 		traversalOptions: SBJTraversalOptions = .editor,
 		options: SBJEditorOptions = .init(),
 		documentID: String? = nil,
-		isolation: SBJStructuralIsolation<Value>
+		isolation: SBJStructuralIsolation<Value>,
+		transactionMode: SBJEditorTransactionMode = .direct
 	) {
 		self._value = value
 		self.registry = registry
 		self.options = options
 		self.traversalOptions = traversalOptions
 		self.isolation = isolation
+		self.transactionMode = transactionMode
 		self.documentID = documentID
+	}
+
+	/// Live graph editing does not require a writable root or a comparison copy.
+	public init(
+		liveValue: Value,
+		revision: @escaping @MainActor () -> SBJStructuralDocumentRevision?,
+		registry: SBJEditorRegistry = .init(),
+		traversalOptions: SBJTraversalOptions = .all,
+		options: SBJEditorOptions = .init()
+	) where Value: AnyObject {
+		self.init(value: .constant(liveValue), registry: registry, traversalOptions: traversalOptions,
+			options: options, isolation: .valueSemantic, transactionMode: .prospectiveAutomatic(revision: revision))
+	}
+
+	private var showsChangedFilter: Bool {
+		if case .direct = transactionMode { return true }
+		return false
 	}
 
 	public var body: some View {
 		VStack(alignment: .leading, spacing: 8) {
-			SBJEditorSearchView(value: value, presentationModel: presentationModel, registry: registry, traversalOptions: traversalOptions)
+			SBJEditorSearchView(value: value, presentationModel: presentationModel, registry: registry, traversalOptions: traversalOptions, showsChangedFilter: showsChangedFilter)
 			SBJEditorScrollView(presentationModel: presentationModel) {
-				SBJEditorView(value: $value, presentationModel: presentationModel, registry: registry, documentID: documentID, traversalOptions: traversalOptions, options: options, isolation: isolation)
+				SBJEditorView(value: $value, presentationModel: presentationModel, registry: registry, documentID: documentID, traversalOptions: traversalOptions, options: options, isolation: isolation, transactionMode: transactionMode)
 			}
 		}
 		.frame(maxWidth: .infinity, alignment: .leading)

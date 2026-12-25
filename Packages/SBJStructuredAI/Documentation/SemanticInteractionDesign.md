@@ -1,6 +1,6 @@
 # Semantic interaction design and evaluation policy
 
-Structure and Semantics own deterministic classification, projection and addresses. AI interprets intent and chooses requests; it does not redefine semantic facts. Summary is independent of atomicity and is not an authoritative value. A structured atomic value retains its representation. A disclosed address is not authorization. Host review, validation, revision checks and transaction integrity remain mandatory.
+Structure and Semantics own deterministic classification, projection and addresses. AI interprets intent and chooses requests; it does not redefine semantic facts. Summary is independent of atomicity and is not an authoritative value. A structured atomic value retains its representation. A declared property overlay projects one typed human-facing value (read via feedback, write via designated setter); underlying structure remains accessible through structural interfaces. Selection of a transaction mode does not redefine the projection. A disclosed address is not authorization. Host review, validation, revision checks and transaction integrity remain mandatory.
 
 ## Migration boundary
 

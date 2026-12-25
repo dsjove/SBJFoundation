@@ -105,8 +105,10 @@ func sbjEditorRows(
 		return result
 	}
 
+	var criteria = presentationModel.searchCriteria
+	if roots.first?.context.branch.liveAccess != nil { criteria.showChangedOnly = false }
 	return roots.flatMap { root in
-		project(root, criteria: presentationModel.searchCriteria,
+		project(root, criteria: criteria,
 				expectedLevel: root.context.treeLevel)
 	}
 }

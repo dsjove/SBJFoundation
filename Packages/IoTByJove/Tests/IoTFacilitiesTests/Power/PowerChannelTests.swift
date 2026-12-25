@@ -79,18 +79,17 @@ final class PowerChannelTests: XCTestCase {
 		let properties = PowerChannel<Bool>.sbjProperties
 		let requested = try XCTUnwrap(properties.first { $0.sourceName == "requested" })
 		XCTAssertEqual(requested.access, .readOnly)
-		XCTAssertFalse(properties.contains { $0.sourceName == "control" })
+		let control = try XCTUnwrap(properties.first { $0.sourceName == "control" })
+		XCTAssertEqual(control.access, .readWrite)
+		let overlay = PowerChannel<Bool>.propertyOverlay
+		XCTAssertEqual(overlay.writeMetadata?.sourceName, "control")
+		XCTAssertEqual(overlay.readMetadata?.sourceName, "feedback")
 		XCTAssertEqual(
 			PowerChannel<Bool>.propertyNomenclature(for: \.requested)?.title,
 			"Requested power"
 		)
-		let operation = try XCTUnwrap(PowerChannel<Bool>.sbjMethods.first { $0.definition.sourceName == "request" })
-		XCTAssertEqual(operation.definition.effect, .externalCommand)
+		XCTAssertFalse(PowerChannel<Bool>.sbjMethods.contains { $0.definition.sourceName == "request" })
 		XCTAssertFalse(PowerChannel<Bool>.sbjMethods.contains { $0.definition.sourceName == "setIdlePercent" })
-		XCTAssertTrue(commands.isEmpty)
-		XCTAssertThrowsError(try operation.invokingIsolated(
-			on: channel, arguments: [50.0], isolation: .init { $0 }
-		))
 		XCTAssertTrue(commands.isEmpty)
 		XCTAssertTrue(channel.request(50))
 		XCTAssertEqual(commands, [50])

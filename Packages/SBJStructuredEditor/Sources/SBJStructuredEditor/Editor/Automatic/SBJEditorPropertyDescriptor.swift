@@ -48,7 +48,7 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 		let name = metadata.primaryName
 		self.name = name
 		self.traversalDisclosureMode = disclosureMode
-		self.isTraversalDisclosure = !SBJEditorValueTraversal.isLeaf(Value.self) &&
+		self.isTraversalDisclosure = !SBJEditorValueTraversal.isLeaf(Value.self, override: SBJStructuralType.atomicityOverride(in: metadata.hints)) &&
 			(Value.self is any SBJMutableStructure.Type
 			|| Value.self is any SBJEditorTraversableValue.Type
 			|| Value.self is any SBJStructuredEnum.Type)
@@ -57,7 +57,15 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 
 		self.makeView = {
 			root, originalRoot, registry, overrideName, focusRequest, labelIsUnknown, context, headerOnly in
-			AnyView(
+			if context.branch.liveAccess != nil {
+				return SBJEditorProjectedProperty.liveField(
+					label: overrideName ?? name, root: root, keyPath: keyPath,
+					configuration: configuration, registry: registry,
+					context: context.withBranch(context.branch.withAtomicityOverride(configuration.atomicityOverride).withDisclosureMode(disclosureMode)),
+					allowWrite: true
+				)
+			}
+			return AnyView(
 				SBJEditField(
 					root: root,
 					originalRoot: originalRoot,
@@ -76,17 +84,19 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 		self.traverseChildren = { root, context in
 			SBJEditorValueTraversal.children(
 				of: root[keyPath: keyPath],
-				context: context,
+				context: context.withBranch(context.branch.withAtomicityOverride(SBJStructuralType.atomicityOverride(in: metadata.hints))),
 				itemTitleKey: configuration.collectionItemTitleKey,
 				identityKeyPath: configuration.collectionIdentityKeyPath,
 				elementPresentation: configuration.collectionElementPresentation
 			)
 		}
 		self.traverseBoundChildren = { root, originalRoot, registry, context in
-			SBJEditorValueTraversal.boundChildren(
-				of: root[dynamicMember: keyPath],
+			let child = context.branch.liveAccess == nil ? root[dynamicMember: keyPath] :
+				Binding(get: { root.wrappedValue[keyPath: keyPath] }, set: { _ in })
+			return SBJEditorValueTraversal.boundChildren(
+				of: child,
 				originalValue: originalRoot?[keyPath: keyPath],
-				context: context,
+				context: context.withBranch(context.branch.withAtomicityOverride(SBJStructuralType.atomicityOverride(in: metadata.hints))),
 				registry: registry,
 				itemTitleKey: configuration.collectionItemTitleKey,
 				identityKeyPath: configuration.collectionIdentityKeyPath,
@@ -116,8 +126,17 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 		self.metadata = metadata
 		self.traversalDisclosureMode = .closed
 		self.isTraversalDisclosure = false
-		self.makeView = { root, _, _, overrideName, _, _, context, _ in
-			AnyView(
+		let configuration = SBJEditFieldConfiguration(metadata: metadata)
+		self.makeView = { root, _, registry, overrideName, _, _, context, _ in
+			if context.branch.liveAccess != nil {
+				return SBJEditorProjectedProperty.liveField(
+					label: overrideName ?? name, root: root, keyPath: keyPath,
+					configuration: configuration, registry: registry,
+					context: context.withBranch(context.branch.withAtomicityOverride(configuration.atomicityOverride)),
+					allowWrite: false
+				)
+			}
+			return AnyView(
 				SBJEditorNomenclatureContainer(
 					content: AnyView(SBJEditorRow(context: context) {
 						HStack(alignment: .firstTextBaseline) {
@@ -134,7 +153,18 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 			)
 		}
 		self.traverseChildren = { _, _ in [] }
-		self.traverseBoundChildren = { _, _, _, _ in [] }
+		self.traverseBoundChildren = { root, _, registry, context in
+			guard context.branch.liveAccess != nil else { return [] }
+			let binding = Binding<Value>(get: { root.wrappedValue[keyPath: keyPath] }, set: { _ in })
+			return SBJEditorValueTraversal.boundChildren(
+				of: binding, context: context.withBranch(context.branch.withAtomicityOverride(configuration.atomicityOverride)),
+				registry: registry, itemTitleKey: configuration.collectionItemTitleKey,
+				identityKeyPath: configuration.collectionIdentityKeyPath,
+				elementPresentation: configuration.collectionElementPresentation,
+				dictionaryPresentation: configuration.dictionaryPresentation,
+				constraints: configuration.constraintProjection, reorderable: false, removable: false, insertable: false
+			)
+		}
 		self.collectIssues = { _, _, _, _ in [] }
 	}
 
@@ -164,14 +194,17 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 			context: context,
 			name: name,
 			disclosureMode: traversalDisclosureMode,
-			isDisclosure: isTraversalDisclosure,
+			isDisclosure: context.branch.liveAccess == nil ? isTraversalDisclosure :
+				(!SBJEditorValueTraversal.isLeaf(metadata.valueType, override: SBJStructuralType.atomicityOverride(in: metadata.hints)) &&
+				 SBJEditorValueTraversal.isCompound(metadata.valueType)),
 			render: { [self] renderedContext in
 				view(root: root, originalRoot: originalRoot, registry: registry,
 						 context: renderedContext,
 						 applyFiltering: false, headerOnly: true)
 			},
 			isIncluded: { [self] criteria in
-				self.isIncluded(root: root.wrappedValue, originalRoot: originalRoot,
+				if context.branch.liveAccess != nil, criteria.showChangedOnly { return false }
+				return self.isIncluded(root: root.wrappedValue, originalRoot: originalRoot,
 												registry: registry, criteria: criteria,
 												traversalOptions: context.branch.traversalOptions)
 			},
@@ -181,9 +214,27 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 		)
 	}
 
+	private func projectedObservation(in root: Root) -> SBJPropertyOverlayRead? {
+		SBJEditorProjectedProperty.observation(metadata.value(in: root), override: SBJStructuralType.atomicityOverride(in: metadata.hints))
+	}
+
+	private func searchValue(in root: Root) -> Any {
+		if let observation = projectedObservation(in: root) {
+			return SBJEditorProjectedProperty.value(observation) as Any
+		}
+		return metadata.value(in: root)
+	}
+
 	private func hasChanged(in root: Root, from originalRoot: Root?) -> Bool {
 		// Compare the actual visible value, including computed consequences.
 		guard let originalRoot else { return true }
+		if let current = projectedObservation(in: root), let original = projectedObservation(in: originalRoot) {
+			switch (current, original) {
+			case (.unavailable, .unavailable): return false
+			case (.value(let lhs), .value(let rhs)): return !SBJStructuralCompare.equals(lhs, rhs)
+			default: return true
+			}
+		}
 		return !metadata.structurallyEquals(in: root, originalRoot)
 	}
 
@@ -191,7 +242,10 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 		root: Root,
 		registry: SBJEditorRegistry
 	) -> Bool {
-		metadata.containsEmptyContent(
+		if let observation = projectedObservation(in: root) {
+			return SBJEditorProjectedProperty.value(observation).map { !SBJContentCheck.hasContent($0) } ?? true
+		}
+		return metadata.containsEmptyContent(
 			in: root,
 			treatingAsLeaf: { registry.hasCustomEditor($0) }
 		)
@@ -217,7 +271,7 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 			isChanged: hasChanged(in: root, from: originalRoot),
 			containsEmptyContent: containsEmptyContent(root: root, registry: registry),
 			matchesSearch: { query in
-				SBJEditorSearchMatcher.matches(label: name, value: metadata.value(in: root), query: query,
+				SBJEditorSearchMatcher.matches(label: name, value: searchValue(in: root), query: query,
 																			traversalOptions: traversalOptions)
 			}
 		)
@@ -235,12 +289,18 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 		applyFiltering: Bool = true,
 		headerOnly: Bool = false
 	) -> AnyView {
-		let changed = hasChanged(in: root.wrappedValue, from: originalRoot)
-		let contentState = metadata.hasContent(in: root.wrappedValue)
-		let rootValidationError = rootValidation.resolving(root.wrappedValue)
-		let invalid =
-			(metadata.validationError(in: root.wrappedValue) != nil
-				|| (rootValidationError?.keyPath.contains(property: metadata.keyPath) == true))
+		let changed = context.branch.liveAccess == nil && hasChanged(in: root.wrappedValue, from: originalRoot)
+		let contentState = projectedObservation(in: root.wrappedValue).map {
+			SBJEditorProjectedProperty.value($0).map { SBJContentCheck.hasContent($0) } ?? false
+		} ?? metadata.hasContent(in: root.wrappedValue)
+		let invalid: Bool
+		if context.branch.liveAccess != nil {
+			invalid = false
+		} else {
+			let rootValidationError = rootValidation.resolving(root.wrappedValue)
+			invalid = metadata.validationError(in: root.wrappedValue) != nil
+				|| (rootValidationError?.keyPath.contains(property: metadata.keyPath) == true)
+		}
 		let rowContext = context.withBranch(context.branch.withStatus(
 			SBJEditorRowStatus(isChanged: changed, hasContent: contentState, isInvalid: invalid)
 		))
@@ -256,7 +316,7 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 				content: { AnyView(rendered) },
 				isChanged: changed,
 				matchesSearch: { query in
-					SBJEditorSearchMatcher.matches(label: name, value: metadata.value(in: root.wrappedValue), query: query,
+					SBJEditorSearchMatcher.matches(label: name, value: searchValue(in: root.wrappedValue), query: query,
 																				 traversalOptions: context.branch.traversalOptions)
 				},
 				containsEmptyContent: {

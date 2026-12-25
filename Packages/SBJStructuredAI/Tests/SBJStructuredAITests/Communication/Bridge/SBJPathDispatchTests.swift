@@ -44,6 +44,42 @@ struct SBJPathDispatchTests {
 		#expect(assistant.pendingReview == nil)
 	}
 
+	@Test func fullCommandScopeDisclosesAndInvokesThroughExistingHandler() async throws {
+		let provider = ControlledProvider()
+		provider.structuralToolsEnabled = true
+		provider.measuredRegistrationTokens = 500
+		provider.measuredTextTokens = 30
+		let document = Document()
+		var dispatches = 0
+		let handler = SBJAICommandHandler(resolve: { _ in .init(id: "printer", title: "Simulated printer") },
+			validate: { _ in }, authorize: { _ in true }, dispatch: { _, completion in
+				dispatches += 1
+				completion(.executed("Accepted"))
+			}, requiresReview: { _ in false })
+		let host = SBJAIHost(read: { document.read() },
+			authorizeMethod: { method, effect in effect == .externalCommand && method.definition.sourceName == "requestRecipePrint" },
+			commands: handler)
+		let path = SBJResolvedKeyPath(keys: [])
+		provider.callbackScript = { _, execute in
+			let response = try await execute(.init(id: "commands", name: "describe", request: .describe(path: path)))
+			guard case .describe(let description) = response else {
+				Issue.record("Missing command declaration"); return .text("Unavailable")
+			}
+			let method = try #require(description.methods.first)
+			#expect(description.methods.count == 1)
+			let receipt = try await execute(.init(id: "invoke", name: "invoke",
+				request: .invoke(path: path, method: method.signature, arguments: [.signed(2)])))
+			#expect(receipt == .invoke(.init(path: path, outcome: .acknowledged(.executed("Accepted")))))
+			return .text("Accepted")
+		}
+		let assistant = SBJAssistant(host: host, configuration: .testFixture(model: .provider(provider),
+			knowledgeIntegration: .init(initialDisclosure: .discovery), toolScope: .full))
+		try await assistant.send("Print two recipes")
+		#expect(provider.configurations.first?.tools.map(\.name) == ["resolve", "describe", "read", "invoke"])
+		#expect(dispatches == 1 && document.commits == 0)
+		#expect(assistant.pendingReview == nil)
+	}
+
 	@Test func discoveryAndDataDefinitionDoNotWrapTheInitialUserMessage() async throws {
 		for disclosure in [SBJAIKnowledgeIntegration.InitialDisclosure.discovery, .vocabulary(options: .testVocabulary(aliases: true))] {
 			let provider = ControlledProvider()

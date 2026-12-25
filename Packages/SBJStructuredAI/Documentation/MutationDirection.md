@@ -1,15 +1,53 @@
-# Mutation direction after read-only stabilization
+# Mutation design and acceptance sequence
 
-Phase 6E.1 prioritizes resolve, describe and read. Do not change mutation semantics to make the read-only plan pass. The full native acceptance plan remains a reproducer for the mutation registration failure.
+Resolve, describe and read are the established foundation. Their semantic contracts, evidence and capability boundaries are not to be redesigned as part of mutation work. This guide owns the intended mutation communication design; [Document transactions](DocumentTransactions.md) owns the execution guarantees, [Apple tool integration](AppleToolIntegration.md) owns the native representation investigation, and [Testing](Testing.md) owns acceptance.
 
-The observed system context is 4,096 tokens; full registration measured 35,458 tokens. The native schema builder in `SBJApplePathTools.swift` creates named Value_0 through Value_12 definitions, repeating scalar alternatives and composite variants at each depth. Write and transform each register that value family. Named references already exist; the measured cost establishes that this representation is too expensive, not that Apple necessarily expands references exponentially.
+## Requirements
 
-## Progression
+- Annotate the existing domain once. Do not create an AI-specific business model, per-property tools, parallel resolver, transaction coordinator or application-specific adapter to compensate for a framework gap.
+- Preserve the provider-neutral typed request/result boundary. Use native typed tool arguments and results. YAML is for static vocabulary only; no generated JSON strings, expression evaluation, flattened serialization of arbitrary trees, or simulated invocation. The canonical bounded composite value model is useful for internal execution and read evidence; it is not a requirement to make every possible operand generatable in every native call.
+- Register only connected capabilities, use concise purpose/parameter descriptions, keep a small tool inventory and disclose static and runtime details progressively. Never register a universal recursive operand schema, even a finite depth-unrolled version with named references. Do not retain it as a fallback. The registration budget must leave room for useful exchanges, not merely pass admission.
+- Semantic destination metadata determines admissible operation and operand type. A model-provided discriminator describes the operand, not the destination. Exact current address, ambiguity, compatibility, constraints, authorization, isolation, revision, review and receipts are independently enforced. No inferred selectors, permission, unit conversion or default construction outside the existing declared contract.
+- Keep one semantic mutation language and one execution boundary. A native action need not correspond one-to-one to an internal operation enum. Keep selection autonomous; no mandatory resolve/describe/read sequence if current exact evidence is already sufficient. Do not read a value merely to learn its declared type.
 
-1. Establish reliable resolve/read and declaration evidence. Exact resolved candidates expose type name, optional depth and declared writability from the same navigation snapshot. Grouped candidates retain their original alternatives; per-alternative metadata and explicit element type are deferred until the semantic dependency exposes a bounded traversal contract. Never infer type from a runtime value or interpret declared writability as host authority.
-2. Prototype compact scalar set/clear schemas. Preserve signed/unsigned integer and decimal precision (exact literal strings within typed variants, not serialized JSON operands). Measure each native tool and combined registration before inference. Require usable context headroom for prompt, evidence and response. Keep the actor responsible for declared compatibility, constraints and review.
-3. Separate move/remove and other address-only operations from recursive value generation; compare small semantically distinct tools against consolidated schemas. Preserve existing atomicity and revision checks.
-4. Investigate destination-specific dynamic generation for construction, insertion and method arguments. Use authoritative declaration metadata, native generated content, and explicit bounded generation. Prototype session continuity and cost before adopting it. Do not assume dynamic schemas can be changed inside an active native tool call.
-5. Validate compound transactions, ordered operations, denial, stale candidates, cancellation and indeterminate outcomes. Never replay a possibly committed mutation. Preserve deterministic staging and host review.
+## Semantic contract
 
-No mutation interface changes are made in 6E.1. Native behavioral results are required before claiming reliability. Compare the direct Apple probe separately to distinguish model completion behavior from application behavior.
+A request expresses an operation, one exact current target (with a member/position where required), and the minimum typed operand needed by that operation. The host, not the model, selects transaction mode. Existing `SBJPathRequest`, `SBJSchemaValue`, `SBJSemanticTransformation` and the semantic transaction adapters are the starting point; changing the native representation does not require changing these types or inventing a second domain grammar.
+
+| Operation | Required information | Meaning / execution boundary |
+| --- | --- | --- |
+| Assign scalar or atomic value | Exact target and compatible typed operand | Replace the declared value; an overlay targets its projected value and designated setter, not feedback or the containing object. |
+| Clear optional | Exact optional target and explicit null/clear | Establish absence, not an omitted operand or empty collection. Supported only if the destination and selected transaction can represent it. |
+| Remove | Exact collection/member, or explicit clear of optional/collection | Terminate ownership using existing semantic removal; not assignment of an invented value. |
+| Insert | Exact collection, supported destination, declared default or typed element | Use the existing factory or construct a supported declared element; never infer a missing field or silently append. |
+| Move | Exact collection, unique member and supported final position | Reorder in the same possession; not transfer or copy. |
+| Invoke declared external method | Exact receiver, declared method/overload and typed arguments | Use existing method/effect authority; connect/disconnect are commands when declared as such. A genuinely declared writable connection property is instead an ordinary prospective assignment. No special device tool. |
+| Compound transform (supported ordered edits) | Explicit ordered operations and operands | One isolated structural candidate, validate/review/commit once. Never emulate this with separate committed writes. |
+
+An atomic value may be a scalar or a compound value. A property overlay is stronger: it projects a single human-facing typed value while preserving structural constituents for structural consumers. Scalar and overlay assignment are the first implementation scope. A declared optional, collection, compound type or method does not automatically establish that its operand can be generated or executed in the selected mode.
+
+Resolve supplies bounded ranked candidates and declaration facts for concrete addresses. Describe supplies meaning and immediate child/member evidence. Destination type, optionality, constraints, supported operations and relevant argument/element declarations come from Semantics/Structure, not from type-name parsing, runtime value sampling or model speculation. Existing resolution results do not disclose a complete operand schema: grouped candidates lack per-alternative declaration metadata, and an element type/construction contract is not fully surfaced. If a later operation requires additional metadata, extend the owning semantic projection narrowly, independently and with deterministic tests; do not expand initial vocabulary or alter the resolver to support it. Omitted metadata is not proof of absence.
+
+The Character consumer retains detached invariant validation and exact host review by default. The live-device consumer explicitly opts into prospective single-property precheck and immediate setter application. This is not a global relaxation of review, nor a promise that all structural assignments, optional clears or method invocations work in the live mode. A successful setter receipt is not feedback or device acknowledgment. See [Document transactions](DocumentTransactions.md).
+
+## Native tool inventory and progression
+
+The implementation retains the three stable tools `resolve`, `describe`, `read`. Native write, transform and invoke share a nonrecursive typed scalar carrier, with precision-preserving integer/decimal literals and explicit tagged null. No depth-unrolled references to operands remain. Registration depends on actual connected capabilities:
+
+| Connected full-scope authority | Additional tools |
+| --- | --- |
+| Structural mutation | write, transform |
+| Prospective mutation | write |
+| External command | invoke |
+| Structural mutation + command | transform, invoke (one-operation transform replaces write) |
+| Prospective mutation + command | write, invoke |
+
+This preserves a maximum of five tools without silently dropping native single-property assignment. No tool count alone proves feasibility.
+
+1. **Scalar/overlay set and supported clear:** implemented; use the owning semantic conversion, exact path and selected transaction mode. Optional built-in scalars support explicit null through the prospective wrapper.
+2. **Ownership operations:** structural transform exposes remove, move, and insertion through a declared default or a scalar operand. An explicitly tagged null is not an omitted operand.
+3. **Destination-specific typed composite operands:** deferred. Only after selection reveals the declared target, investigate bounded generation of the particular construction/element type. Do not assume automatic in-call schema replacement. Canonical internal composite values remain supported.
+4. **Declared external methods:** describe may disclose a host-permitted external command at an exact receiver. Invoke uses its literal signature and explicit ordered scalar arguments, followed by the existing host command lifecycle. Calculations and local methods remain outside native exposure. The audited IoT host's connection control is a writable Connected property; no command handler is necessary for that property.
+5. **Compound operations:** structural transform stages supported ordered edits in one isolated candidate, reviews and commits once; prospective mode does not imply batch atomicity.
+
+This is an implementation candidate, not a native acceptance result. Run the deterministic and native plans in Testing.md, including actual combined token measurements. Unsupported measurement or inference remains an acceptance item, not a reason to loosen semantics. Do not broaden composite construction before a bounded destination-specific native path is demonstrated.

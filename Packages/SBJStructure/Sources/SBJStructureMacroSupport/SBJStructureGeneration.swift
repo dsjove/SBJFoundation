@@ -1972,7 +1972,7 @@ public enum SBJStructureGeneration {
 		case "internal", "private", "fileprivate": visibility = ".internalAccess"
 		default: visibility = defaultVisibility
 		}
-		let entry = "SBJPropertyMetadata<\(rootType)>(sourceName: \"\(name)\", displayName: \(fieldDisplayName(on: variable, fallback: name)), keyPath: \\\(rootType).\(name), kind: \(kind), storage: \(computed ? ".computed" : ".stored"), visibility: \(visibility), access: \(writable ? ".readWrite" : ".readOnly"), constraints: [\(constraints)], hints: [\(hints)], dictionaryKeyGenerator: \(dictionaryKeyGenerator), info: \(rootType).propertyNomenclature(for: \\\(rootType).\(name)), validate: { _sbjRoot, _sbjPath in let \(name) = _sbjRoot.\(name); \(invariantStatements.map { $0.replacingOccurrences(of: "keyPath.appending", with: "_sbjPath.appending") }.joined(separator: "; ")) })"
+		let entry = "SBJPropertyMetadata<\(rootType)>(sourceName: \"\(name)\", displayName: \(fieldDisplayName(on: variable, fallback: name)), keyPath: \\\(rootType).\(name), kind: \(kind), storage: \(computed ? ".computed" : ".stored"), visibility: \(visibility), access: \(writable ? ".readWrite" : ".readOnly"), constraints: [\(constraints)], hints: [\(hints)], dictionaryKeyGenerator: \(dictionaryKeyGenerator), info: \(rootType).propertyNomenclature(for: \\\(rootType).\(name)), validateValue: { \(name), _sbjPath in \(invariantStatements.map { $0.replacingOccurrences(of: "keyPath.appending", with: "_sbjPath.appending") }.joined(separator: "; ")) })"
 
 		return (entry, invariantStatements)
 	}

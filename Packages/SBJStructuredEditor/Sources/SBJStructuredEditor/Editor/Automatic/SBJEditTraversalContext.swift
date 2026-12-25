@@ -97,6 +97,8 @@ public enum SBJEditorNomenclaturePlacement: Hashable, Sendable {
 
 public struct SBJEditorBranchContext: Hashable, Sendable {
 	/// Inherited presentation filter; unlike row status, it survives descent.
+	public var atomicityOverride: Bool? = nil
+	var liveAccess: SBJEditorLiveAccess? = nil
 	public var traversalOptions: SBJTraversalOptions
 	public var searchCriteria: SBJStructuralSearchCriteria
 	public var placement: SBJEditorRowPlacement
@@ -138,6 +140,12 @@ public struct SBJEditorBranchContext: Hashable, Sendable {
 		return result
 	}
 
+	public func withAtomicityOverride(_ value: Bool?) -> Self {
+		var result = self
+		result.atomicityOverride = value
+		return result
+	}
+
 	public func withDisclosureMode(_ mode: SBJPresentationDisclosureMode) -> Self {
 		var result = self
 		result.disclosureMode = mode
@@ -151,7 +159,9 @@ public struct SBJEditorBranchContext: Hashable, Sendable {
 	}
 
 	public var child: Self {
-		.init(searchCriteria: searchCriteria, traversalOptions: traversalOptions)
+		var result = Self(searchCriteria: searchCriteria, traversalOptions: traversalOptions)
+		result.liveAccess = liveAccess
+		return result
 	}
 }
 

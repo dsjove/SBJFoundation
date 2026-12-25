@@ -33,7 +33,26 @@ public struct SBJStructuralSemanticCase: Sendable {
 	}
 }
 
+public struct SBJSemanticPropertyOverlay: Sendable {
+ public let valueType: Any.Type
+ public let readSource: String?
+ public let writeSource: String?
+ public let constraints: [SBJPropertyConstraint]
+ public var isWritable: Bool { writeSource != nil }
+
+ static func describe<Root: SBJStructuralPropertyOverlay>(_ type: Root.Type) -> Self {
+  let overlay = type.propertyOverlay
+  return .init(valueType: overlay.valueType, readSource: overlay.readMetadata?.sourceName,
+               writeSource: overlay.writeMetadata?.sourceName, constraints: overlay.writeMetadata?.constraints ?? [])
+ }
+}
+
 public struct SBJStructuralSemanticDeclaration: Sendable {
+ public let propertyOverlay: SBJSemanticPropertyOverlay?
+ public var projectedValueType: Any.Type { propertyOverlay?.valueType ?? declaredType }
+ public var projectedConstraints: [SBJPropertyConstraint] { propertyOverlay?.constraints ?? constraints }
+ public var supportsProjectedAssignment: Bool { propertyOverlay?.isWritable ?? isWritable }
+
 	public let path: [SBJStructuralSemanticStep]
 	public let title: String
 	public var primaryName: String { title }
@@ -161,6 +180,7 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 			let metadata = SBJNomenclatureResolver.resolve(info, for: type)
 			let identity = ObjectIdentifier(type)
 			let atomic = SBJStructuralType.isAtomic(type, override: SBJStructuralType.atomicityOverride(in: attributes.hints))
+			let overlay = atomic ? (unwrapped as? any SBJStructuralPropertyOverlay.Type).map { SBJSemanticPropertyOverlay.describe($0) } : nil
 			let kind: SBJStructuralSemanticKind
 			if optionalDepth > 0 { kind = .optional }
 			else if atomic { kind = .leaf }
@@ -190,7 +210,7 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 			local = unique(local)
 			let vocabulary = unique(inherited + local)
 			if comparisonPath.starts(with: branch) {
-				declarations.append(.init(path: path, title: title, nomenclature: metadata,
+				declarations.append(.init(propertyOverlay: overlay, path: path, title: title, nomenclature: metadata,
 					declaredType: declared, unwrappedType: unwrapped, optionalDepth: optionalDepth, kind: kind,
 					propertyKind: attributes.propertyKind, storage: attributes.storage, visibility: attributes.visibility,
 					access: attributes.access, isWritable: attributes.writable, constraints: attributes.constraints,

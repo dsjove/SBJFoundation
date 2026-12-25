@@ -224,6 +224,18 @@ public struct SBJPathNavigation {
 	}
 
 	public func describe(_ path: SBJResolvedKeyPath) throws(SBJPathFailure.Reason) -> SBJPathDescription {
+		try describe(path, includeMethods: false, includingMethods: { _ in false })
+	}
+
+	/// Select declared method metadata without materializing the terminal value.
+	/// The caller selects the capabilities to disclose; execution must revalidate.
+	public func describe(_ path: SBJResolvedKeyPath,
+						 includingMethods: (SBJStructuralSemanticMethod) -> Bool) throws(SBJPathFailure.Reason) -> SBJPathDescription {
+		try describe(path, includeMethods: true, includingMethods: includingMethods)
+	}
+
+	private func describe(_ path: SBJResolvedKeyPath, includeMethods: Bool,
+						  includingMethods: (SBJStructuralSemanticMethod) -> Bool) throws(SBJPathFailure.Reason) -> SBJPathDescription {
 		let node = try locate(path, materializeTerminal: false)
 		let children = try children(of: node)
 		let info = node.enumCase?.nomenclature ?? (node.enumCase == nil ? node.declaration.nomenclature : nil)
@@ -235,7 +247,15 @@ public struct SBJPathNavigation {
 			accessibilityHint: info?.accessibilityHint)
 		// Preserve duplicate occurrences: the same key can be present twice,
 		// but selecting it must fail rather than choose a member arbitrarily.
-		return .init(path: path, nomenclature: nomenclature, children: children.entries.map(\.key), complete: children.complete)
+		let methods = includeMethods && node.enumCase == nil ? catalog.methods(at: node.declaration.path) : []
+		// Never disclose a signature which cannot select one exact overload.
+		let descriptions = methods.map { SBJPathMethodDescription($0) }
+		let counts = Dictionary(grouping: descriptions, by: \.signature).mapValues(\.count)
+		let disclosed: [SBJPathMethodDescription] = zip(methods, descriptions).compactMap { method, description in
+			includingMethods(method) && counts[description.signature] == 1 ? description : nil
+		}
+		return .init(path: path, nomenclature: nomenclature, children: children.entries.map(\.key),
+					 complete: children.complete, methods: disclosed)
 	}
 
 	var projectionTraversalOptions: SBJTraversalOptions { catalog.options }

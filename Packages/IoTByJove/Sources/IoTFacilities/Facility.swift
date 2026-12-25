@@ -1,6 +1,7 @@
 import Foundation
 import IoTByJove
 import SBJLocalization
+import SBJStructure
 
 /// An application-defined operational identity. Keep id and connection stable
 /// for the lifetime of this instance. Observable names update repository order.
@@ -40,4 +41,19 @@ public extension Facility {
 @MainActor
 public protocol StoppableFacility: Facility {
 	func fullStop()
+}
+
+/// Host-owned connection admission and shutdown for a live facility.
+@MainActor
+public protocol FacilityConnectionControlling: Facility {
+    var connectionAdmission: ((Bool) -> Bool)? { get set }
+    var connectionRequest: ((Bool) -> Void)? { get set }
+}
+
+public extension FacilityConnectionControlling {
+    func validateConnectionRequest(_ requested: Bool, at path: SBJValidationKeyPath) throws {
+        guard connectionAdmission?(requested) == true else {
+            throw SBJValidationError(requested, at: path, "Connection request is unavailable.")
+        }
+    }
 }

@@ -31,6 +31,10 @@ public extension TransformedProperty where T.Encoded: IoTSerializable {
 			defaultValue: defaultValue
 		)
 
+        prospectiveAvailability = { [weak broadcaster] _ in
+            (broadcaster as? BLEDevice)?.canWrite(controlChar) == true
+        }
+
 		if let data = broadcaster.cachedValue(for: feedbackChar), !data.isEmpty {
 			receiveFeedback(encodedValue: try? Encoded(unpack: data))
 		}

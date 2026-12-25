@@ -27,3 +27,14 @@ The traversal-context tests check logical identity independently of current loca
 Unnamed leaf collection members have no visible field label. Traversal identifiers, locations and navigation titles are independent of field labels. Named members retain labels; unnamed compound members retain disclosure headers for navigation. Empty field labels do not allocate a separate label row in the text or adaptive labeled editors.
 
 Collection leaf labels use the configured element name; array and set leaves without one are unlabeled. Dictionary values fall back to the key description unless key presentation is excluded. Dictionary keys remain subject to creation constraints but are not projected as separate editable rows. Compound members retain disclosure headers.
+
+## Contextual atomicity and summaries
+
+The editor uses SBJStructure's effective atomicity query. Field overrides are carried in the row context, including through optional unwrapping; child contexts reset the override. Collection element hints apply to member rows. Atomic detail editors and read-only atomic rows use the shared structural summary. Custom editor registration remains a rendering capability, not a structural declaration.
+
+
+### Property overlays
+
+A property overlay occupies one row at its declaring occurrence, including when feedback is unavailable. The outer name and identity remain the structural property's; the displayed value is the overlay's read operand. The command editor uses the underlying writable operand's type, constraints and presentation hints. It holds a local draft and submits its parsed value only on Apply. The observed value is never replaced optimistically by the command value. Read-only overlays have no command control. Explicit `atomic: false` retains normal constituent traversal.
+
+In prospective mode, an immutable outer property can still expose a command when its referenced overlay owner has opted into prospective checks. The outer property itself is never replaced. An unavailable read does not mean that the write operand is optional or that an otherwise eligible write must be hidden. In direct editing, the overlay follows the existing writable binding policy. Registered exact-type custom editors retain their direct-mode presentation precedence.

@@ -17,3 +17,7 @@ Exact navigation establishes addressability against the supplied snapshot only. 
 ## Context is part of the evidence
 
 A request represented by the keys Mira, Belt Pouch and Healing Potion may omit the Inventory property and arrive in a different key order. Resolution must retain each candidate's ownership context and expose bounds/incompleteness rather than assemble a target from independently matching words. Two identically named items remain two candidates until the consumer has enough information to select an exact address. A declaration search in an empty campaign can succeed even though no matching current occurrence exists. The matcher does not understand sentences, infer synonyms or correct spelling; normalization and scoring must follow its documented contract. An exact typed ordinal and an approximate literal key also have different roles. Do not hide incomplete results or treat candidate ranking as write authorization.
+
+### Optional method description
+
+Exact description can additionally select declared method metadata using the caller's method predicate. It exposes a literal overload signature and ordered parameter declarations without invoking the method or materializing the selected terminal solely for method discovery. Ambiguous signatures are omitted. Ordinary describe retains its property-only evidence; the consuming effect boundary must authorize and revalidate any invocation separately.

@@ -19,3 +19,39 @@ Structural and semantic contracts are deterministic for fixed inputs, configurat
 ## Scope of this revision
 
 Separate search classification from semantic atomicity, explicitly classify units and Foundation leaves, and honor the atomic root boundary for direct associated-enum traversal. Preserve scalar compatibility, summary behavior, structural traversal and transactions. Semantic projection, semantic address construction and AI evaluation changes are deferred to their owning layers.
+
+## Property overlays
+
+`SBJStructuralPropertyOverlay` refines atomicity with an explicit projected value.
+`SBJStructuralType.isAtomic` recognizes overlay conformance directly; the overlay
+protocol does not inherit the macro-associated atomic marker.
+Its static `SBJPropertyOverlay<Self>` associates existing structural key paths;
+no synthetic Swift property or storage is needed. The containing occurrence
+supplies the semantic name. The canonical structural definition is unchanged.
+
+The live recipe sample `SBJStructureSampleLiveCooking` owns an oven temperature
+object. Its overlay reads `observedTemperature: Double?` and writes
+`targetTemperature: Double`. Missing feedback is `.unavailable`, not a null
+write operand. Use `init(value:write:)` for an always-available read path.
+Omitting the write path declares a read-only overlay. Both paths must refer to
+existing structural metadata; a missing or non-writable declaration fails closed.
+The write metadata supplies constraints and presentation hints. `precheck` on
+the descriptor checks value constraints only; the prospective transaction also
+checks the actual owner's business invariant before assignment.
+
+For a live owner conforming to `SBJProspectiveInvariantCheckable`, use
+`propertyOverlay.transaction(owner:valueType:revision:authorize:)` to bind the
+existing prospective transaction to the write key path. The transaction retains
+its serialization, revision, review and cancellation requirements. Assignment
+is not evidence of feedback or physical delivery. No rollback is promised.
+
+The sample use cases cover unavailable feedback, independent read/write values,
+constraint and owner rejection before assignment, automatic and reviewed
+assignment, read-only overlays and incorrect operand type. Existing constituent
+metadata remains available. The live cooking sample is separate from the
+serializable recipe fixture to avoid changing its document schema.
+
+This layer does not automatically substitute overlays in canonical traversal,
+summary, Editor or Semantics. Consumers explicitly select the overlay contract;
+those integrations are subsequent work. Method-backed access and detached
+value-type overlay assignment are not implemented by this live transaction API.

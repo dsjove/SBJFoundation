@@ -1,32 +1,14 @@
 # Fixed native tool protocol
 
-The current decision removes protocol format and guided/autonomous switches.
-Use the current Apple Foundation Models API (iOS/macOS 27 and related SDKs).
-The two data boundaries are:
+Use the current Apple Foundation Models API (iOS/macOS 27 and related SDKs), with one canonical provider-neutral typed language. The two boundaries are:
 
-- **Instructional DataDefinition:** compact YAML, retaining the existing
-  vocabulary inclusion parameters. It describes terminology, never runtime
-  values, permissions or execution results.
-- **Operational tools:** native Foundation Models Tool, GenerationSchema and
-  GeneratedContent. A generated native argument is validated and mapped to
-  SBJPathRequest; the deterministic actor returns SBJPathResponse. The adapter
-  converts that evidence directly into GeneratedContent. No text parse,
-  simulated tool call, synthetic continuation prompt or alternate wire format.
+- **Instructional DataDefinition:** compact YAML with existing vocabulary inclusion parameters; terminology, never runtime values, permission or execution results.
+- **Operational tools:** native Foundation Models Tool, GenerationSchema and GeneratedContent. Completed native arguments are validated and mapped to SBJPathRequest; the deterministic actor returns SBJPathResponse, converted directly to native GeneratedContent. No generated serialization strings, simulated calls, synthetic continuation prompts or alternate wire format.
 
-Exact path components have one property, key or ordinal. A resolved result
-uses the very same component shapes. Grouped candidates are not concrete paths.
-Typed operands share a kind/value grammar with read results, including
-structured arrays, named fields, dictionaries and enumeration payloads.
-Int64, UInt64 and Decimal use exact literal strings inside their typed carrier
-because GeneratedContent represents numbers as Double. Measurements use an exact decimal amount and unit in both directions; actor conversion and validation determine whether a destination accepts them. Nonfinite numbers are not valid mutation operands.
+Exact-path components are disjoint literal key or one-based ordinal objects, shared with native results. A grouped candidate is not an exact path. Describe returns immediate literal keys and current unique member addresses; read returns bounded current evidence. Preserve those representations during mutation work.
 
-Describe returns immediate literal keys in native component shape. It does not invent ordinal children. Direct write dispatches the direct typed write request and returns its path and receipt, while transform returns the atomic batch receipt. Prefer narrow exact reads; whole-collection reads remain bounded by the existing actor limits.
+Typed internal values remain capable of representing scalars, arrays, named fields, dictionaries and enum payloads. Precise Int64, UInt64 and Decimal are not losslessly represented by a general Double carrier; the current native adapter uses exact scalar literal strings for them, and for measurement amounts. Those strings are typed scalar fields, not serialized operands. Nonfinite values are not valid mutation operands. The destination declaration and conversion/validation contract determine compatibility.
 
-The tool schema constrains representation, not intent or permission. Actor
-validation, current state and host authority remain mandatory. Canonical evidence flow text is used only for audit and byte budgets, independent of provider. It is not the native transcript or its actual occupancy. Native argument JSON remains diagnostic and participates in admission bounds. Native registration cost and transcript behavior
-must be measured independently using Apple's APIs.
+**Registration restriction:** the finite depth-unrolled composite schema has been removed from native registration and decoding. Native write, transform and invoke share a bounded nonrecursive scalar choice; explicit null, payload-free enum case names and exact numeric literals are distinct operands. Do not treat its 12-level grammar as a required native tool argument interface. The canonical typed value model and bounded internal decoding/construction are not being eliminated. Read evidence need not be generatable by the mutating tool. See [Mutation direction](MutationDirection.md) and [Apple tool integration](AppleToolIntegration.md) for the replacement scope and measurable gate.
 
-The finite composite schema (depth 12, 512 value nodes per operand) must be
-tested for schema validation, registration cost and inference accuracy on the
-actual SDK/model. Malformed generated arguments fail before actor dispatch.
-Concurrent callback admission is now supported by a bounded, cancellation-aware deterministic execution gate. The native session uses a DynamicProfile and SessionProperty for dispatch context. Repeated discovery, tool naming and the discovery-to-answer transition remain separate logical review items.
+The current path request types distinguish direct writes, ordered transformations and external commands; their authority and outcomes remain separate from wire shape. Transform supports scalar assignments, clear/remove, move and insertion with a scalar or an omitted operand for the declared factory. Omitted insertion operands and explicitly tagged null remain distinct. Invoke requires exact signature evidence from describe. The tool schema constrains representation, not intent, type compatibility or authorization. Malformed native arguments fail before dispatch. The deterministic bridge retains concurrency admission, cancellation and independent resource bounds. Native argument JSON is diagnostic only; canonical evidence flow text is for audit and byte budgets, not model context. Actual native registration and transcript occupancy must be measured using provider APIs.

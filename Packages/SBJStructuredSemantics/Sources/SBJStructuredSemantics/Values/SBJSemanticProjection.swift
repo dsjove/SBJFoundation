@@ -46,14 +46,25 @@ public extension SBJPathNavigation {
 	private func projectNode(_ node: Node, name: String, address: SBJResolvedKeyPath?,
 		information: SBJSemanticProjectionOptions, depth: Int,
 		budget: inout SBJRuntimeEvidenceBudget) throws -> SBJSemanticProjection {
-		let summary = information.contains(.summary) && node.enumCase == nil
-			? node.occurrence.map { SBJStructuralSummary.summary(of: $0.value) } : nil
+		let overlayRead = try node.occurrence.flatMap { occurrence in
+            try semanticOverlayRead(occurrence.value, enabled: node.declaration.propertyOverlay != nil && !information.intersection([.summary, .value]).isEmpty)
+        }
+        let summary: String?
+        if information.contains(.summary), node.enumCase == nil {
+            summary = overlayRead.map { semanticOverlaySummary($0) } ?? node.occurrence.map { SBJStructuralSummary.summary(of: $0.value) }
+        } else { summary = nil }
 		guard budget.consume(nodes: 1, bytes: name.utf8.count + (summary?.utf8.count ?? 0)) else {
 			throw SBJSemanticValueError.resourceLimit
 		}
 		let value: SBJSemanticProjectedValue
 		if !information.contains(.value) { value = .notRequested }
-		else if node.enumCase == nil, let occurrence = node.occurrence,
+		else if let overlayRead {
+            if case .value(let raw) = overlayRead,
+               let projected = try SBJSchemaValue.readBounded(raw, options: projectionTraversalOptions, budget: &budget) {
+                value = .value(projected)
+            } else { value = .unavailable }
+        }
+        else if node.enumCase == nil, let occurrence = node.occurrence,
 			let projected = try SBJSchemaValue.readBounded(occurrence.value, options: projectionTraversalOptions, budget: &budget) {
 			value = .value(projected)
 		} else { value = .unavailable }
@@ -75,4 +86,23 @@ public extension SBJPathNavigation {
 			summary: summary, value: value, possessions: possessions, possessionsComplete: complete,
 			supportedOwnershipOperations: information.contains(.capabilities) ? node.supportedOwnershipOperations : nil)
 	}
+}
+
+// Optional owner absence is distinct from unavailable feedback on a present owner.
+func semanticOverlayRead(_ value: Any, enabled: Bool) throws -> SBJPropertyOverlayRead? {
+    guard enabled else { return nil }
+    if let overlay = value as? any SBJStructuralPropertyOverlay { return try overlay.readOverlay() }
+    if case .optional? = SBJStructuralType.container(of: Swift.type(of: value)),
+       let container = value as? any SBJStructuralValueContainer,
+       let child = container.sbjStructuralChildren(itemTitleKey: nil, identityKeyPath: nil).first {
+        return try semanticOverlayRead(child.value, enabled: true)
+    }
+    return nil
+}
+
+func semanticOverlaySummary(_ read: SBJPropertyOverlayRead) -> String {
+    switch read {
+    case .unavailable: return "Unavailable"
+    case .value(let value): return SBJStructuralSummary.summary(of: value)
+    }
 }

@@ -23,9 +23,11 @@ A user turn exports a single resource-statistics block. It contains provider-rep
 
 Apple registration diagnostics retain the aggregate native instruction/tool transcript measurement, separate instruction and tool-array counts, and exact prepared schema observations. Per-tool standalone and marginal token passes have been removed from production preparation: they do not determine admission. Actual input and output usage is reported by the native response; diagnostic JSON bytes are independent communication bounds rather than model-token estimates.
 
+Mutation registration must fit on its own merits under the same admission rules and leave working headroom for discovery, typed evidence, execution and the answer. Neither tool count nor a smaller reserve establishes usability. Reject universally unrolled operand families; compare actual combined native registration with the same vocabulary and read baseline, then measure the entire dialogue. See [Apple tool integration](AppleToolIntegration.md) for the experiment and [Development status](DevelopmentStatus.md) for the measured failure.
+
 Phase 6A: resource bounds and token reserves are internal framework policy; deterministic tests may override them through the internal configuration initializer. Existing defaults are unchanged.
 
-Phase 6C: evidence byte limits measure the canonical evidence tree rendered as flow text, consistently across providers. They do not measure Apple JSON serialization bytes or tokens. Argument limits still use the larger of the provider diagnostic and typed request descriptions. Oversized non-receipt evidence is replaced once with a bounded resource failure; receipts are never replaced.
+Phase 6C: evidence byte limits measure the canonical evidence tree rendered as flow text, consistently across providers. They do not measure Apple JSON serialization bytes or tokens. Argument limits still use the larger of the provider diagnostic and typed request descriptions. Oversized non-receipt evidence is replaced once with a bounded resource failure; effect receipts are retained in the audit even when their delivery must be compacted or terminated.
 
 
 Initial vocabulary is counted in native registration; no separate static context message or supplementary nomenclature admission pass is constructed.

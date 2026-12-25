@@ -1,5 +1,9 @@
 # Semantic transactions
 
+Two transaction routes reuse Structure: detached structural staging for full-document validation and candidate-bound commit, and prospective single-property assignment for live reference owners. Choose the route explicitly; semantic addresses and typed value conversion are shared. Neither route interprets natural language or defines native tool schemas.
+
+## Detached structural assignment
+
 A human-oriented address is not a programmatic mutation location. For example, a recipe owns ingredients, and a named ingredient owns a quantity. The exact path through those names selects a quantity in a particular document revision. A caller should not need to construct the corresponding structural field and collection indices.
 
 `SBJStructuralTransaction.stageWrite` is a semantic extension of the existing SBJStructure coordinator. It supplies a single exact-path assignment as the coordinator's detached transformation. It introduces no additional host, authorization, pending review or commit types.
@@ -81,4 +85,16 @@ Operations use typed structural collection mutation, not reconstruction of the e
 
 `stageInsert(collection:destination:value:...)` accepts `.ordinal(n)`, `.first`, or `.last`. `.last` appends against current staged cardinality, including after an earlier insertion/removal, without exposing the count to callers. Existing ordinal overloads remain available. Nil requests the declared factory. `stageWrite` does not implicitly append.
 
-Transfer, Copy, Search and AI method invocation remain deferred (see Ownership).
+Transfer, Copy and Search remain deferred (see Ownership). Declared methods use their independent effect and invocation contracts; native AI method exposure is a consumer concern.
+
+## Prospective single-property assignment
+
+`SBJSemanticProspectiveTransaction` adapts the existing `SBJProspectiveTransaction` for exact semantic paths against a live reference model. It checks revision and exact navigation, selects the declared projected operand type, performs bounded typed conversion and delegates owner/operand validation and authorization to Structure. An ordinary property requires a reference-writable location on a prospective-checkable owner. An overlay instead selects the declared overlay owner and designated write location. No setter may run before the prospective precheck and authorization pass. The same isolation domain must serialize snapshot access, revision observation, review and assignment. Revision coverage must include replacement of an owner and relevant business state.
+
+The underlying wrapper's default authorizer requests review; an explicitly selected automatic policy applies a passing operand immediately. Pending review retains the exact proposal ID and revision-bound operation in the wrapper; resolve it through the same wrapper. An applied receipt means the setter returned, not that an external effect was acknowledged. The caller owns any separate observation of actual feedback. Rejected, incompatible, stale or unsupported operations must not reach the setter.
+
+The dynamic entry point dispatches through a registry keyed by the declared projected value metatype; it starts with supported scalar types and permits registration of additional Sendable operand types. A typed overload accepts the explicit Sendable metatype. Neither entry point may derive a type from the runtime feedback value or assume an arbitrary erased type is Sendable. Compatibility and registration are necessary, not sufficient: the existing typed conversion must represent that value and the owner must support a prospective check. Optional clear and custom compound types are only supported where these contracts are satisfied; there is no generic promise of live replacement of arbitrary structural values.
+
+This path does not stage a detached candidate, run a full-document post-mutation invariant, perform collection transformations or promise compound atomicity. It does not implement an independent document transaction engine. Use Structure's [Structural transactions](../../SBJStructure/Documentation/StructuralTransactions.md) for precheck and structural guarantees; see [Semantic projection](SemanticProjection.md) for type/read semantics.
+
+Built-in prospective operand registrations include the corresponding singly optional scalar types, so an explicit semantic null can clear a compatible optional property without bypassing Structure precheck. Nonregistered overlay or compound types still require a declared consumer registration.

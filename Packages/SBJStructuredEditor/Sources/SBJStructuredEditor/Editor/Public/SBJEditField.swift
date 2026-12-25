@@ -1,3 +1,4 @@
+import SBJStructure
 import SBJUIVocabulary
 #if !os(tvOS) && !os(watchOS)
 import SwiftUI
@@ -5,6 +6,7 @@ import SwiftUI
 /// Configuration distilled from structural property metadata for one editor field.
 @MainActor
 struct SBJEditFieldConfiguration {
+	let atomicityOverride: Bool?
 	let constraintProjection: SBJConstraintProjection
 	let propertyNomenclature: SBJNomenclature?
 	let stringPresentation: SBJStringPresentationValue
@@ -28,6 +30,7 @@ struct SBJEditFieldConfiguration {
 	init<Root: SBJStructured>(metadata: SBJPropertyMetadata<Root>?) {
 		let projection = SBJConstraintProjection(metadata?.constraints ?? [])
 		constraintProjection = projection
+		atomicityOverride = SBJStructuralType.atomicityOverride(in: metadata?.hints ?? [])
 		propertyNomenclature = metadata?.info
 		let stringPresentation = metadata?.hints.compactMap { hint -> SBJStringPresentationValue? in
 			if case .stringPresentation(let value) = hint { return value }
@@ -199,7 +202,7 @@ public struct SBJEditField<Value>: View {
 				collectionIdentityKeyPath: configuration.collectionIdentityKeyPath,
 				focusRequest: focusRequest,
 				labelIsUnknown: labelIsUnknown,
-				context: context,
+				context: context.withBranch(context.branch.withAtomicityOverride(configuration.atomicityOverride)),
 				headerOnly: headerOnly
 			)
 			let content =

@@ -198,14 +198,14 @@ private extension SBJDeclarationRecord {
 			structure: includesStructure ? .init(declaredType: declaration.declaredType, unwrappedType: declaration.unwrappedType,
 				propertyKind: declaration.propertyKind, storage: declaration.storage,
 				visibility: declaration.visibility, access: declaration.access) : nil,
-			constraints: includesConstraints ? declaration.constraints : nil, hints: includesConstraints ? declaration.hints : nil,
+			constraints: includesConstraints ? declaration.projectedConstraints : nil, hints: includesConstraints ? declaration.hints : nil,
 			valueOperations: includesOperations ? valueOperations : nil, collectionOperations: includesOperations ? collectionOperations : nil) : nil
 		return .init(id: id, path: declaration.path, facets: facets,
 					 kind: includesStructure ? declaration.kind : nil,
-					 typeName: includesStructure ? declaration.typeName : nil,
+					 typeName: includesStructure ? (declaration.propertyOverlay == nil ? declaration.typeName : String(describing: declaration.projectedValueType)) : nil,
 					 optionalDepth: includesStructure ? declaration.optionalDepth : nil,
 					 isAtomic: includesStructure ? declaration.isAtomic : nil,
-					 isWritable: includesStructure ? declaration.isWritable : nil,
+					 isWritable: includesStructure ? declaration.supportsProjectedAssignment : nil,
 					 nomenclature: (declaration.nomenclature ?? .init(title: declaration.primaryName)).projected(policy: effectivePolicy, primaryName: declaration.primaryName),
 					 cases: (includesStructure || effectivePolicy != .onDemand ? declaration.cases : []).map { item in
 						 .init(sourceName: item.sourceName,

@@ -20,6 +20,7 @@ public struct SBJEditorSearchView<Value: SBJMutableStructure>: View {
 	private let presentationModel: SBJEditorPresentationModel
 	private let registry: SBJEditorRegistry
 	private let traversalOptions: SBJTraversalOptions
+	private let showsChangedFilter: Bool
 	@State private var draftSearchText: String
 	// Distinguishes our debounced commits from programmatic model updates.
 	@State private var lastCommittedSearchText: String
@@ -28,12 +29,14 @@ public struct SBJEditorSearchView<Value: SBJMutableStructure>: View {
 		value: Value,
 		presentationModel: SBJEditorPresentationModel,
 		registry: SBJEditorRegistry = .init(),
-		traversalOptions: SBJTraversalOptions = .editor
+		traversalOptions: SBJTraversalOptions = .editor,
+		showsChangedFilter: Bool = true
 	) {
 		self.value = value
 		self.presentationModel = presentationModel
 		self.registry = registry
 		self.traversalOptions = traversalOptions
+		self.showsChangedFilter = showsChangedFilter
 		self._draftSearchText = State(initialValue: presentationModel.searchCriteria.searchQuery)
 		self._lastCommittedSearchText = State(initialValue: presentationModel.searchCriteria.searchQuery)
 	}
@@ -54,6 +57,7 @@ public struct SBJEditorSearchView<Value: SBJMutableStructure>: View {
 			searchText: $draftSearchText,
 			criteria: $model.searchCriteria,
 			hasIssues: presentationModel.hasIssues,
+			showsChangedFilter: showsChangedFilter,
 			showIssues: refreshIssuesAndShow,
 			showStructure: { presentationModel.isShowingStructure = true}
 		)

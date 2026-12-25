@@ -27,6 +27,23 @@ Supply `isolation: .valueSemantic` for audited value-semantic models or an `SBJS
 
 When the same SwiftUI view identity can edit different documents, supply a stable `documentID` to `SBJEditorView` so the changed-only comparison baseline resets when switching documents, not on every edit.
 
+## Editing live models
+
+For a live reference graph, use the convenience composition with a host-owned revision:
+
+```swift
+SBJEditorCore(
+	liveValue: configuration,
+	revision: { currentDocumentRevision() }
+)
+```
+
+The equivalent `SBJEditorView(liveValue:presentationModel:revision:...)` lets a host place the search and scroll views independently. The live convenience initializers include read-only graph links by default. Binding-based initializers also accept `transactionMode: .prospectiveAutomatic(revision: ...)`; pass `.all` traversal when those links are needed. Existing initializers continue to use `.direct` by default.
+
+The revision closure returns a current `SBJStructuralDocumentRevision?` on the main actor; return nil when the graph is unavailable. The host must advance the revision for changes affecting address/owner continuity or authorization. A command applies to its actual live owner, after prospective checks, without a separate host-review step. A failure leaves the model unassigned. Setter completion does not establish physical delivery or feedback.
+
+The live editor supports standard value-semantic scalar operands (Boolean, text, integer and floating point, Decimal, Date, URL, UUID, Data, and their optionals). Other values remain visible but are not offered as prospective assignments. Compound objects and collections remain navigable; live graph topology is not edited. For separately hosted search controls, set `showsChangedFilter: false` because a live session has no detached comparison baseline.
+
 ## Ownership and dependencies
 
 - `SBJLocalization`: semantic labels, accessibility metadata, and domain-level invariants.

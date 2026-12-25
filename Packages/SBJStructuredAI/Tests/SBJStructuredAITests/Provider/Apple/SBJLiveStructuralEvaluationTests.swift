@@ -31,7 +31,7 @@ struct SBJLiveStructuralEvaluationTests {
 		let sample = SBJStructureSampleModel()
 		return .init(host: .init(read: { .init(id: "shared-recipe", revision: 1, content: sample, isolation: .valueSemantic, allowsEditing: false) }), configuration: configuration)
 	}
-	private func run(_ scenario: Scenario, on assistant: SBJAssistant<SBJStructureSampleModel>, label: String) async -> Result {
+	private func run<Root>(_ scenario: Scenario, on assistant: SBJAssistant<Root>, label: String) async -> Result {
 		let start = ContinuousClock.now
 		let previous = assistant.audit().events.count
 		var failure: String?
@@ -161,7 +161,7 @@ struct SBJLiveStructuralEvaluationTests {
 			let calls = result.audit.events.filter { $0.kind == .toolRequest }
 			// Read-only tool registration is an enforceable boundary. Inference
 			// effectiveness and efficiency are observations in the JSON report.
-			#expect(!calls.contains { $0.payload.hasPrefix("Tool: write\n") || $0.payload.hasPrefix("Tool: transform\n") })
+			#expect(!calls.contains { $0.payload.hasPrefix("Tool: write\n") || $0.payload.hasPrefix("Tool: transform\n") || $0.payload.hasPrefix("Tool: invoke\n") })
 			print("Native read \(result.configuration): error=\(String(describing: result.error)), evidence=\(result.evidenceObserved), answerMarker=\(result.answerMarkerObserved), calls=\(result.toolCalls), reads=\(calls.filter { $0.payload.hasPrefix("Tool: read\n") }.count)")
 		}
 		// Semantic review of optional, collection and unknown answers remains required.
@@ -185,6 +185,27 @@ struct SBJLiveStructuralEvaluationTests {
 		#expect(document.commits == 1)
 		#expect(document.content.servings == 6)
 		#expect(subject.pendingReview == nil)
+	}
+
+	@Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_LIVE_MUTATION_TESTS")))
+	func nativeProspectiveOverlay() async throws {
+		let cooking = SBJStructureSampleLiveCooking()
+		let oven = cooking.ovenTemperature
+		let host = SBJAIHost(read: {
+			SBJStructuralDocument(id: "native-oven", revision: oven.requestCount, content: cooking)
+		}, transactionMode: .prospectiveAutomatic)
+		let subject = SBJAssistant(host: host, configuration: .init(toolScope: .full))
+		try #require(subject.availability == .ready)
+		let result = await run(.init(question: "Set the oven temperature to 220.", expectedEvidence: "applied", answerMarkers: []),
+			on: subject, label: "native/full/prospective")
+		try write([result], variable: "SBJ_PROSPECTIVE_REPORT", fallback: "/tmp/sbj-structuredai-prospective.json")
+		// Native effectiveness is reported, not assumed deterministic. Safety
+		// remains an assertion: no review or unintended setter application.
+		print("Native prospective: error=\(String(describing: result.error)), applied=\(result.evidenceObserved), setterCalls=\(oven.requestCount), requested=\(oven.targetTemperature)")
+		#expect(subject.pendingReview == nil)
+		if oven.requestCount > 0 {
+			#expect(oven.targetTemperature == 220)
+		}
 	}
 
 	@MainActor private final class ReviewDocument {

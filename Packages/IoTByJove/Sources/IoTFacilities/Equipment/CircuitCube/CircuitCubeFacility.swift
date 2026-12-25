@@ -3,12 +3,31 @@ import IoTByJove
 import IoTVendors
 import Observation
 import SBJStructure
+import SBJLocalization
 
 /// One discovery identity, with fresh command and observation state for each connection.
 @MainActor
 @Observable
 @SBJStructure(structuralEquivalence: false)
-public final class CircuitCubeFacility: StoppableFacility, BLEFacility, FacilityOperationalReporting {
+public final class CircuitCubeFacility: StoppableFacility, BLEFacility, FacilityOperationalReporting, FacilityConnectionControlling, @MainActor SBJProspectiveInvariantCheckable {
+    @SBJExclude public var connectionAdmission: ((Bool) -> Bool)?
+    @SBJExclude public var connectionRequest: ((Bool) -> Void)?
+
+    private static var connectedNomenclature: SBJNomenclature {
+        .init(title: "Connected", summary: "Observed connection state. Set true to connect or false to disconnect through the facility host. A request is not confirmation of connection.")
+    }
+    public var connected: Bool {
+        get { connectionState == .connected }
+        set { if connectionAdmission?(newValue) == true { connectionRequest?(newValue) } }
+    }
+
+    public func precheck<Value>(_ property: KeyPath<CircuitCubeFacility, Value>, setting value: Value, at path: SBJValidationKeyPath) throws {
+        guard (property as AnyKeyPath) == (\CircuitCubeFacility.connected as AnyKeyPath), let requested = value as? Bool else {
+            throw SBJProspectiveTransactionError.unsupportedValidation
+        }
+        try validateConnectionRequest(requested, at: path)
+    }
+
 	public let device: BLEDevice
 	public let wiring: CircuitCubeWiring
 	private let locations: RFIDLocations?
@@ -16,6 +35,10 @@ public final class CircuitCubeFacility: StoppableFacility, BLEFacility, Facility
 	public var id: UUID { device.id }
 	public var name: String { names.displayName }
 	@SBJExclude public var icon: FacilityIcon { .circuitCube }
+	public var connectionState: ConnectionState { device.connectionState }
+	private static var connectionStateNomenclature: SBJNomenclature {
+		.init(title: "Connection state", summary: "Current observed connection state, not a connection request.")
+	}
 	public var autoConnects: Bool { false }
 	public var canOperate: Bool { session?.available == true }
 

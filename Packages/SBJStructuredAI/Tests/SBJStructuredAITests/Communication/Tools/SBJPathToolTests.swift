@@ -12,6 +12,9 @@ struct SBJPathToolTests {
 		#expect(SBJPathTool.available(capabilities: [.staticDiscovery]) == [.resolve, .describe])
 		#expect(SBJPathTool.available(capabilities: [.staticDiscovery, .runtimeReads]) == [.resolve, .describe, .read])
 		#expect(SBJPathTool.available(capabilities: []).isEmpty)
+		#expect(SBJPathTool.available(capabilities: capabilities, prospective: true) == [.resolve, .describe, .read, .write])
+		#expect(SBJPathTool.available(capabilities: capabilities.union(.commands)) == [.resolve, .describe, .read, .transform, .invoke])
+		#expect(SBJPathTool.available(capabilities: capabilities.union(.commands), prospective: true) == [.resolve, .describe, .read, .write, .invoke])
 	}
 
 	@Test func typedRequestsPreserveLiteralAndOrdinalPaths() throws {
@@ -46,6 +49,8 @@ struct SBJNativePathToolTests {
 			let definitions = SBJPathTool.available(capabilities: [.staticDiscovery, .runtimeReads, .mutations]).map(\.definition)
 			let tools = try SBJNativeTools(definitions: definitions)
 			#expect(tools.map { $0.name } == definitions.map(\.name))
+			let commands = SBJPathTool.available(capabilities: [.staticDiscovery, .runtimeReads, .mutations, .commands]).map(\.definition)
+			#expect(try SBJNativeTools(definitions: commands).map { $0.name } == commands.map(\.name))
 		}
 	}
 

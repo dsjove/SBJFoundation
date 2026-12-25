@@ -10,10 +10,11 @@ public extension BLEFacilityHost where Configuration: SBJStructured {
 	func informationSource() -> SBJAIHost<Configuration> {
 		let source = FacilityDocument<Configuration> {
 			guard self.isActive, !self.resettingScanner else { return nil }
+			self.bindConnectionControls()
 			let root = self.configuration
 			return (root, root.repository)
 		}
-		return SBJAIHost(read: { source.read() })
+		return SBJAIHost(read: { source.read() }, transactionMode: .prospectiveAutomatic)
 	}
 }
 #endif
