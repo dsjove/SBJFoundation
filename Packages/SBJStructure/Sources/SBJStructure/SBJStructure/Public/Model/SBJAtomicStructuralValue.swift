@@ -1,6 +1,8 @@
 import SBJLocalization
 
-/// Default semantic presentation as one thing, independent of structural composition.
+/// Default presentation of a compound or scalar value as a whole.
+/// Its components remain structurally accessible. Atomicity does not declare
+/// a separate logical value type or an overlay's read and write accessors.
 public protocol SBJAtomicStructuralValue {}
 
 public extension SBJStructuralType {
@@ -8,7 +10,6 @@ public extension SBJStructuralType {
         if case .optional(let wrapped)? = container(of: type) { return isAtomic(wrapped) }
         if container(of: type) != nil { return false }
         return type is any SBJAtomicStructuralValue.Type
-            || type is any SBJStructuralPropertyOverlay.Type
             || type is any SBJStructuralScalar.Type
     }
 

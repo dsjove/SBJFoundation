@@ -12,6 +12,10 @@ struct SBJEditorTraversalNode: Identifiable {
 	let name: String
 	/// True for compound disclosures, including currently empty collections.
 	let isDisclosure: Bool
+	/// Nil only for synthetic editor rows without a canonical structural type.
+	let valueCapabilities: SBJStructuralValueCapabilities?
+	var hasValue: Bool { valueCapabilities?.hasValue ?? false }
+	var hasChildren: Bool { valueCapabilities?.hasChildren ?? isDisclosure }
 	private let descend: (SBJEditTraversalContext) -> [SBJEditorTraversalNode]
 	private let renderRow: ((SBJEditTraversalContext) -> AnyView)?
 	/// Footer decorations assigned by ancestor groups, deepest first.
@@ -28,6 +32,7 @@ struct SBJEditorTraversalNode: Identifiable {
 		name: String,
 		disclosureMode: SBJPresentationDisclosureMode? = nil,
 		isDisclosure: Bool = false,
+		valueCapabilities: SBJStructuralValueCapabilities? = nil,
 		render: ((SBJEditTraversalContext) -> AnyView)? = nil,
 		isIncluded: @escaping (SBJStructuralSearchCriteria) -> Bool = { _ in true },
 		children: @escaping (SBJEditTraversalContext) -> [SBJEditorTraversalNode] = { _ in [] }
@@ -35,6 +40,7 @@ struct SBJEditorTraversalNode: Identifiable {
 		self.context = context.withBranch(context.branch.withDisclosureMode(disclosureMode ?? context.branch.disclosureMode))
 		self.name = name
 		self.isDisclosure = isDisclosure
+		self.valueCapabilities = valueCapabilities
 		self.descend = children
 		self.renderRow = render
 		self.includeRow = isIncluded

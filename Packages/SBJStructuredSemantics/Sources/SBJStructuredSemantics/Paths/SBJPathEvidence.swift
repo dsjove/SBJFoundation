@@ -166,6 +166,11 @@ public struct SBJPathDescription: Sendable, Equatable {
 	public let nomenclature: SBJNomenclature
 	public let children: [String]
 	public let complete: Bool
+	/// Declared direct value and child capability, independent of enumeration.
+	public let hasValue: Bool
+	public let hasChildren: Bool
+	public let valueTypeName: String?
+	public let isAtomic: Bool
 	/// Omitted for description without method disclosure.
 	public let methods: [SBJPathMethodDescription]
 
@@ -174,7 +179,11 @@ public struct SBJPathDescription: Sendable, Equatable {
 		nomenclature: SBJNomenclature,
 		children: [String],
 		complete: Bool,
-		methods: [SBJPathMethodDescription] = []
+		methods: [SBJPathMethodDescription] = [],
+		hasValue: Bool = false,
+		hasChildren: Bool? = nil,
+		valueTypeName: String? = nil,
+		isAtomic: Bool = false
 	) {
 		self.path = path
 		// Describe only the addressed node, not subordinate nomenclature trees.
@@ -185,6 +194,10 @@ public struct SBJPathDescription: Sendable, Equatable {
 		self.children = children
 		self.complete = complete
 		self.methods = methods
+		self.hasValue = hasValue
+		self.hasChildren = hasChildren ?? !children.isEmpty
+		self.valueTypeName = valueTypeName
+		self.isAtomic = isAtomic
 	}
 }
 

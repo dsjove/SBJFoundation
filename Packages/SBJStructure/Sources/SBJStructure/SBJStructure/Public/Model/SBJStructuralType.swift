@@ -93,3 +93,61 @@ public extension SBJStructuralType {
 		return (value as? any SBJOptionalPresenceProviding)?.sbjOptionalPresence ?? .notOptional
 	}
 }
+
+
+/// Instance-independent value access and declared child capability.
+/// Neither a missing observation nor an empty collection changes these facts.
+/// Child capability describes the selected discovery options, not enumeration
+/// completeness. Optional wrappers are transparent for child capability.
+public struct SBJStructuralValueCapabilities: Sendable {
+	public let isAtomic: Bool
+	public let valueType: Any.Type?
+	public let hasChildren: Bool
+	public let propertyOverlay: SBJStructuralOverlayMetadata?
+	public var hasValue: Bool { valueType != nil }
+}
+
+/// Type-erased declaration metadata, not an access or authorization decision.
+/// Retain each designated property's meaning independently of the owner's name.
+public struct SBJStructuralOverlayMetadata: Sendable {
+	public let valueType: Any.Type
+	public let readSource: String?
+	public let writeSource: String?
+	public let readNomenclature: SBJNomenclature?
+	public let writeNomenclature: SBJNomenclature?
+	public let constraints: [SBJPropertyConstraint]
+	public var isWritable: Bool { writeSource != nil }
+
+	fileprivate init<Root: SBJStructuralPropertyOverlay>(_ type: Root.Type) {
+		let overlay = type.propertyOverlay
+		valueType = overlay.valueType
+		readSource = overlay.readMetadata?.sourceName
+		writeSource = overlay.writeMetadata?.sourceName
+		readNomenclature = overlay.readMetadata?.info
+		writeNomenclature = overlay.writeMetadata?.info
+		constraints = overlay.writeMetadata?.constraints ?? []
+	}
+}
+
+public extension SBJStructuralType {
+	/// Logical value access and child capability are independent. A compound
+	/// non-atomic owner without an overlay has no direct domain value. Its
+	/// full structural representation remains available. Opaque leaves and
+	/// enumerations can expose a value; conversion support is a separate fact.
+	static func valueCapabilities(
+		of type: Any.Type,
+		atomicOverride: Bool? = nil,
+		options: SBJTraversalOptions = .all
+	) -> SBJStructuralValueCapabilities {
+		var unwrapped = type
+		while case .optional(let wrapped)? = container(of: unwrapped) { unwrapped = wrapped }
+		let atomic = isAtomic(type, override: atomicOverride)
+		let overlay = (unwrapped as? any SBJStructuralPropertyOverlay.Type).map { SBJStructuralOverlayMetadata($0) }
+		let leaf = container(of: unwrapped) == nil &&
+			(!(unwrapped is any SBJStructured.Type) && !(unwrapped is any SBJStructuredEnum.Type))
+		let hasValue = atomic || overlay != nil || leaf
+		return .init(isAtomic: atomic, valueType: overlay?.valueType ?? (hasValue ? type : nil),
+			hasChildren: !SBJStructuralTraversal.childTypes(of: unwrapped, options: options).isEmpty,
+			propertyOverlay: overlay)
+	}
+}

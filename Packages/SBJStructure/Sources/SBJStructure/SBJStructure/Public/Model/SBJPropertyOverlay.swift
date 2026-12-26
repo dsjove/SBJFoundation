@@ -1,7 +1,10 @@
 import SBJLocalization
 
-/// A compound structural value presented as one property. The constituent
-/// properties remain in the canonical structural definition.
+/// Adds a directly accessible logical value to a structured owner.
+/// The designated read and write properties express access roles, not
+/// necessarily constituents of a compound value. The owner and all of its
+/// discoverable properties retain their structural identity.
+/// Overlay conformance neither implies nor requires semantic atomicity.
 public protocol SBJStructuralPropertyOverlay: SBJStructured {
     static var propertyOverlay: SBJPropertyOverlay<Self> { get }
 }
@@ -11,8 +14,11 @@ public enum SBJPropertyOverlayRead {
     case value(Any)
 }
 
-/// An overlay describes access, not storage. The read and write operands share
-/// a value type; optional feedback expresses availability, not write optionality.
+/// An overlay describes access, not storage or atomicity. Its logical value
+/// type is independent of the owner's type. The designated properties retain
+/// their own nomenclature, constraints and structural metadata.
+/// The read and write operands share a value type; optional feedback expresses
+/// availability, not write optionality.
 public struct SBJPropertyOverlay<Root: SBJStructured> {
     public let readKeyPath: PartialKeyPath<Root>
     public let writeKeyPath: PartialKeyPath<Root>?

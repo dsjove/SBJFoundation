@@ -180,7 +180,8 @@ struct SBJPathNavigationTests {
 		}
 		let atomic = try title([.property("panDepth")], catalog: catalog)
 		let leaf = try current.describe(.init(keys: [atomic]))
-		#expect(leaf.children.isEmpty && leaf.complete)
+		#expect(leaf.hasValue && leaf.hasChildren && leaf.complete)
+		#expect(!leaf.children.isEmpty)
 		let empty = try title([.property("optionalIngredientBatch")], catalog: catalog)
 		#expect(try current.describe(.init(keys: [empty])).children.isEmpty)
 		#expect(throws: SBJPathFailure.Reason.invalidPath) {

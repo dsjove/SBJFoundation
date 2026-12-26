@@ -99,6 +99,10 @@ public struct SBJEditorBranchContext: Hashable, Sendable {
 	/// Inherited presentation filter; unlike row status, it survives descent.
 	public var atomicityOverride: Bool? = nil
 	var liveAccess: SBJEditorLiveAccess? = nil
+	/// The value row also has a deferred component disclosure.
+	var componentDisclosure = false
+	/// An immutable binding can expose components for inspection, not mutation.
+	var readOnlyInspection = false
 	public var traversalOptions: SBJTraversalOptions
 	public var searchCriteria: SBJStructuralSearchCriteria
 	public var placement: SBJEditorRowPlacement
@@ -161,6 +165,7 @@ public struct SBJEditorBranchContext: Hashable, Sendable {
 	public var child: Self {
 		var result = Self(searchCriteria: searchCriteria, traversalOptions: traversalOptions)
 		result.liveAccess = liveAccess
+		result.readOnlyInspection = readOnlyInspection
 		return result
 	}
 }

@@ -7,19 +7,47 @@ import SBJStructure
 @MainActor
 @Suite("Collection and unit interaction contracts")
 struct SBJCollectionAndUnitInteractionTests {
-	@Test("Mixed and paired units are editor-atomic, even when optional")
+	@Test("Mixed and paired units retain atomic presentation and accessible components, even when optional")
 	func atomicUnitTraversal() {
+		@MainActor func expectProjection<Value>(_ value: Value, components: [String]) {
+			let context = SBJEditTraversalContext.root
+			let expected = components.map { context.itemIdentifier.appending($0) }
+			let children = SBJEditorValueTraversal.children(of: value, context: context)
+			#expect(children.map(\.id) == expected)
+
+			let node = SBJEditorValueTraversal.boundNode(
+				named: "Measurement", binding: .constant(value), context: context, registry: .init()
+			)
+			#expect(node.valueCapabilities?.isAtomic == true)
+			#expect(node.hasValue && node.hasChildren && node.isDisclosure)
+			#expect(node.context.branch.componentDisclosure)
+			#expect(node.children().map(\.id) == expected)
+
+			// A compact value row and component disclosure are independent.
+			let presentation = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
+			#expect(sbjEditorRows(roots: [node], presentationModel: presentation).map(\.id) == [node.id])
+			presentation.setUserExpansion(true, for: node.id, search: false)
+			#expect(sbjEditorRows(roots: [node], presentationModel: presentation).map(\.id) == [node.id] + expected)
+			presentation.setUserExpansion(false, for: node.id, search: false)
+			#expect(sbjEditorRows(roots: [node], presentationModel: presentation).map(\.id) == [node.id])
+		}
+
 		let mixed = MixedUnitValue<LengthUnit>(
 			major: .init(5, unit: .foot),
 			minor: .init(9, unit: .inch)
 		)
 		let paired = PairedUnitValue<LengthUnit>(20, 60, unit: .foot)
-		#expect(SBJEditorValueTraversal.children(of: mixed, context: .root).isEmpty)
-		#expect(SBJEditorValueTraversal.children(of: paired, context: .root).isEmpty)
 		let optionalMixed: MixedUnitValue<LengthUnit>? = mixed
 		let optionalPaired: PairedUnitValue<LengthUnit>? = paired
-		#expect(SBJEditorValueTraversal.children(of: optionalMixed, context: .root).isEmpty)
-		#expect(SBJEditorValueTraversal.children(of: optionalPaired, context: .root).isEmpty)
+		let absentMixed: MixedUnitValue<LengthUnit>? = nil
+		let absentPaired: PairedUnitValue<LengthUnit>? = nil
+
+		expectProjection(mixed, components: ["property:major", "property:minor"])
+		expectProjection(paired, components: ["property:first", "property:second"])
+		expectProjection(optionalMixed, components: ["property:major", "property:minor"])
+		expectProjection(optionalPaired, components: ["property:first", "property:second"])
+		expectProjection(absentMixed, components: [])
+		expectProjection(absentPaired, components: [])
 	}
 
 	@Test("Array item actions resolve the live position, not their initial slot")

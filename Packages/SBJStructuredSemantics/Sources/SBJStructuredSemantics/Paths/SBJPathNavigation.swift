@@ -16,6 +16,10 @@ public struct SBJPathNavigation {
 		/// A case is a virtual structural node. Its occurrence is the owning
 		/// enumeration, not an independently assignable payload value.
 		public let enumCase: SBJStructuralSemanticCase?
+		public var hasValue: Bool { enumCase == nil && declaration.hasValue }
+		public var hasChildren: Bool {
+			enumCase?.hasChildren ?? declaration.hasChildren
+		}
 
 		/// Structurally supported ownership operations, not authorization or
 		/// a guarantee that a particular candidate will satisfy constraints.
@@ -120,8 +124,7 @@ public struct SBJPathNavigation {
 	}
 
 	func locateMember(of parent: Node, member: SBJSemanticMemberReference) throws(SBJPathFailure.Reason) -> Node {
-		guard parent.enumCase == nil, !parent.declaration.isAtomic,
-			  parent.occurrence != nil else { throw .unsupportedOperation }
+		guard parent.enumCase == nil, parent.occurrence != nil else { throw .unsupportedOperation }
 		switch parent.declaration.kind {
 		case .array, .set, .dictionary: break
 		default: throw .unsupportedOperation
@@ -157,7 +160,8 @@ public struct SBJPathNavigation {
 	/// searching a live document. Container/enum/optional traversal may need
 	/// the selected runtime value to establish the actual child keys.
 	func descendForNavigation(to child: Child, from parent: Node) throws(SBJPathFailure.Reason) -> Node {
-		if child.enumCase == nil && (child.declaration.isAtomic || child.declaration.kind == .leaf) {
+		if child.enumCase == nil && (child.declaration.kind == .leaf ||
+			(child.declaration.kind == .optional && !child.declaration.hasChildren && child.declaration.isAtomic)) {
 			return .init(declaration: child.declaration, occurrence: child.occurrence, enumCase: nil)
 		}
 		return try descend(to: child, from: parent)
@@ -168,7 +172,11 @@ public struct SBJPathNavigation {
 	/// names do, preserving the case ownership of associated values.
 	func children(of node: Node) throws(SBJPathFailure.Reason) -> Children {
 		var node = node
-		if node.declaration.isAtomic { return listed([], complete: true, unavailable: nil, inactive: []) }
+		// An optional scalar has presence and a value, but no semantic
+		// possessions. Describing it need not evaluate its getter.
+		if node.declaration.kind == .optional && !node.hasChildren {
+			return listed([], complete: true, unavailable: nil, inactive: [])
+		}
 		while node.enumCase == nil && node.declaration.kind == .optional {
 			guard !node.declaration.truncated else { return listed([], complete: false, unavailable: .resourceLimit, inactive: []) }
 			if let occurrence = node.occurrence, SBJStructuralType.optionalPresence(of: occurrence.value) == .notSet {
@@ -180,7 +188,6 @@ public struct SBJPathNavigation {
 
 		let declaration = node.declaration
 		guard !declaration.truncated else { return listed([], complete: false, unavailable: .resourceLimit, inactive: []) }
-		guard !declaration.isAtomic else { return listed([], complete: true, unavailable: nil, inactive: []) }
 		if let enumCase = node.enumCase {
 			let payloads = (immediate[declaration.path] ?? []).filter {
 				if case .enumPayload(let name, _)? = $0.path.last { return name == enumCase.sourceName }
@@ -255,7 +262,11 @@ public struct SBJPathNavigation {
 			includingMethods(method) && counts[description.signature] == 1 ? description : nil
 		}
 		return .init(path: path, nomenclature: nomenclature, children: children.entries.map(\.key),
-					 complete: children.complete, methods: disclosed)
+					 complete: children.complete, methods: disclosed,
+					 hasValue: node.hasValue,
+					 hasChildren: node.hasChildren,
+					 valueTypeName: node.enumCase == nil ? node.declaration.logicalValueType.map { String(describing: $0) } : nil,
+					 isAtomic: node.enumCase == nil && node.declaration.isAtomic)
 	}
 
 	var projectionTraversalOptions: SBJTraversalOptions { catalog.options }

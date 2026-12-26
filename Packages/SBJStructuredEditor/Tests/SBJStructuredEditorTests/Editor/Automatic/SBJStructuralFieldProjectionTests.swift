@@ -64,7 +64,7 @@ extension SBJStructuralFieldProjectionTests {
 	@Test @MainActor
 	func publicRootEditorAcceptsStructureOnlyModels() {
 		let binding = Binding.constant(StructuralProjectionFixture())
-		let presentation = SBJEditorPresentationModel()
+		let presentation = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		_ = SBJEditorView(value: binding, presentationModel: presentation, isolation: .valueSemantic)
 	}
 

@@ -61,7 +61,7 @@ struct SBJEditorReadOnlyFilterTests {
 
 	@Test func textSearchDoesNotRevealHiddenPropertiesOrTheirAncestors() {
 		let root = SBJStructureSampleReadOnlyRoot()
-		let presentation = SBJEditorPresentationModel(searchCriteria: .init(searchQuery: "derived-token"))
+		let presentation = SBJEditorPresentationModel(searchCriteria: .init(searchQuery: "derived-token"), expansionOptions: .sessionOnly)
 		for showsReadOnly in [false, true] {
 			let context = SBJEditTraversalContext.root.withBranch(.init(traversalOptions: showsReadOnly ? .all : .editor))
 			let bound = SBJStructureSampleReadOnlyRoot._sbjStructuralBoundNodes(

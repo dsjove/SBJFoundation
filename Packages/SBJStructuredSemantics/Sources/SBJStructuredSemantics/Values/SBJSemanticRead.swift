@@ -20,14 +20,17 @@ public struct SBJSemanticReadEvidence: Sendable, Equatable {
 	public let unprojectedFields: [String: String]
 	public let collectionCount: Int?
 	public let isAtomic: Bool
+	public let hasValue: Bool
+	public let hasChildren: Bool
 	public let memberSummaries: [SBJSemanticPossessionSummary]
 
-	public var projectionUnavailable: Bool { isAtomic && value == nil }
+	public var projectionUnavailable: Bool { hasValue && value == nil }
 
-	init(summary: String, value: SBJSchemaValue?, possessions: [String: String], unprojectedFields: [String: String], collectionCount: Int?, isAtomic: Bool = false, memberSummaries: [SBJSemanticPossessionSummary] = []) {
+	init(summary: String, value: SBJSchemaValue?, possessions: [String: String], unprojectedFields: [String: String], collectionCount: Int?, isAtomic: Bool = false, memberSummaries: [SBJSemanticPossessionSummary] = [], hasValue: Bool = false, hasChildren: Bool = false) {
 		self.summary = summary; self.value = value; self.possessions = possessions
 		self.unprojectedFields = unprojectedFields; self.collectionCount = collectionCount
 		self.isAtomic = isAtomic; self.memberSummaries = memberSummaries
+		self.hasValue = hasValue; self.hasChildren = hasChildren
 	}
 }
 
@@ -44,15 +47,19 @@ public extension SBJStructuralSemanticOccurrence {
             case .unavailable: projected = nil
             case .value(let raw): projected = try SBJSchemaValue.readBounded(raw, options: options, budget: &budget)
             }
-            return .init(summary: summary, value: projected, possessions: [:], unprojectedFields: [:], collectionCount: nil, isAtomic: true)
+            return .init(summary: summary, value: projected, possessions: [:], unprojectedFields: [:], collectionCount: nil, isAtomic: declaration.isAtomic, hasValue: declaration.hasValue, hasChildren: declaration.hasChildren)
         }
         let summary = SBJStructuralSummary.summary(of: value)
 		guard budget.consume(nodes: 1, bytes: summary.utf8.count) else { throw SBJSemanticValueError.resourceLimit }
 		let count = semanticCollectionCount(value)
-		if scope == .structural || declaration.isAtomic || declaration.kind == .leaf {
-			return .init(summary: summary, value: try SBJSchemaValue.readBounded(value, options: options, budget: &budget), possessions: [:], unprojectedFields: [:], collectionCount: count, isAtomic: declaration.isAtomic || declaration.kind == .leaf)
+		if scope == .structural || declaration.hasValue {
+			return .init(summary: summary, value: try SBJSchemaValue.readBounded(value, options: options, budget: &budget), possessions: [:], unprojectedFields: [:], collectionCount: count, isAtomic: declaration.isAtomic, hasValue: declaration.hasValue, hasChildren: declaration.hasChildren)
 		}
-		return try scopedEvidence(value, summary: summary, hints: declaration.hints, options: options, budget: &budget)
+		let compact = try scopedEvidence(value, summary: summary, hints: declaration.hints, options: options, budget: &budget)
+		return .init(summary: compact.summary, value: compact.value, possessions: compact.possessions,
+			unprojectedFields: compact.unprojectedFields, collectionCount: compact.collectionCount,
+			isAtomic: declaration.isAtomic, memberSummaries: compact.memberSummaries,
+			hasValue: declaration.hasValue, hasChildren: declaration.hasChildren)
 	}
 }
 
@@ -100,17 +107,17 @@ private func scopedStructure<Value: SBJStructured>(_ value: Value, summary: Stri
 		let child = property.metadata.value(in: value)
 		let name = property.primaryName
 		guard budget.consume(nodes: 1, bytes: name.utf8.count) else { throw SBJSemanticValueError.resourceLimit }
-		let atomic = SBJStructuralType.isAtomic(property.valueType, override: SBJStructuralType.atomicityOverride(in: property.hints))
-		if let overlay = try semanticOverlayRead(child, enabled: atomic) {
+		let capabilities = property.valueCapabilities(options: options)
+		if let overlay = try semanticOverlayRead(child, enabled: capabilities.propertyOverlay != nil) {
             if case .value(let raw) = overlay, let projected = try SBJSchemaValue.readBounded(raw, options: options, budget: &budget) {
                 fields[name] = projected
             } else { unprojected[name] = semanticOverlaySummary(overlay) }
-        } else if atomic, let projected = try SBJSchemaValue.readBounded(child, options: options, budget: &budget) {
+        } else if capabilities.hasValue, let projected = try SBJSchemaValue.readBounded(child, options: options, budget: &budget) {
 			fields[name] = projected
 		} else {
 			let description = SBJStructuralSummary.summary(of: child)
 			guard budget.consume(nodes: 0, bytes: description.utf8.count) else { throw SBJSemanticValueError.resourceLimit }
-			if atomic { unprojected[name] = description } else {
+			if capabilities.hasValue { unprojected[name] = description } else {
 				possessions[name] = description
 				members.append(.init(name: name, relativePath: frequencies[name] == 1 ? .init(keys: [name]) : nil, summary: description))
 			}

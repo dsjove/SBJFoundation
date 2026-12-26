@@ -48,16 +48,13 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 		let name = metadata.primaryName
 		self.name = name
 		self.traversalDisclosureMode = disclosureMode
-		self.isTraversalDisclosure = !SBJEditorValueTraversal.isLeaf(Value.self, override: SBJStructuralType.atomicityOverride(in: metadata.hints)) &&
-			(Value.self is any SBJMutableStructure.Type
-			|| Value.self is any SBJEditorTraversableValue.Type
-			|| Value.self is any SBJStructuredEnum.Type)
+		self.isTraversalDisclosure = SBJEditorValueTraversal.hasChildren(Value.self, options: .all)
 		self.metadata = metadata
 		let configuration = SBJEditFieldConfiguration(metadata: metadata)
 
 		self.makeView = {
 			root, originalRoot, registry, overrideName, focusRequest, labelIsUnknown, context, headerOnly in
-			if context.branch.liveAccess != nil {
+			if context.branch.liveAccess != nil || context.branch.readOnlyInspection {
 				return SBJEditorProjectedProperty.liveField(
 					label: overrideName ?? name, root: root, keyPath: keyPath,
 					configuration: configuration, registry: registry,
@@ -91,7 +88,7 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 			)
 		}
 		self.traverseBoundChildren = { root, originalRoot, registry, context in
-			let child = context.branch.liveAccess == nil ? root[dynamicMember: keyPath] :
+			let child = context.branch.liveAccess == nil && !context.branch.readOnlyInspection ? root[dynamicMember: keyPath] :
 				Binding(get: { root.wrappedValue[keyPath: keyPath] }, set: { _ in })
 			return SBJEditorValueTraversal.boundChildren(
 				of: child,
@@ -125,10 +122,10 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 		self.name = name
 		self.metadata = metadata
 		self.traversalDisclosureMode = .closed
-		self.isTraversalDisclosure = false
+		self.isTraversalDisclosure = SBJEditorValueTraversal.hasChildren(Value.self, options: .all)
 		let configuration = SBJEditFieldConfiguration(metadata: metadata)
 		self.makeView = { root, _, registry, overrideName, _, _, context, _ in
-			if context.branch.liveAccess != nil {
+			if context.branch.liveAccess != nil || context.branch.readOnlyInspection {
 				return SBJEditorProjectedProperty.liveField(
 					label: overrideName ?? name, root: root, keyPath: keyPath,
 					configuration: configuration, registry: registry,
@@ -152,12 +149,19 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 				)
 			)
 		}
-		self.traverseChildren = { _, _ in [] }
+		self.traverseChildren = { root, context in
+			SBJEditorValueTraversal.children(of: root[keyPath: keyPath],
+				context: context.withBranch(context.branch.withAtomicityOverride(configuration.atomicityOverride)),
+				itemTitleKey: configuration.collectionItemTitleKey,
+				identityKeyPath: configuration.collectionIdentityKeyPath,
+				elementPresentation: configuration.collectionElementPresentation)
+		}
 		self.traverseBoundChildren = { root, _, registry, context in
-			guard context.branch.liveAccess != nil else { return [] }
 			let binding = Binding<Value>(get: { root.wrappedValue[keyPath: keyPath] }, set: { _ in })
+			var branch = context.branch.withAtomicityOverride(configuration.atomicityOverride)
+			if branch.liveAccess == nil { branch.readOnlyInspection = true }
 			return SBJEditorValueTraversal.boundChildren(
-				of: binding, context: context.withBranch(context.branch.withAtomicityOverride(configuration.atomicityOverride)),
+				of: binding, context: context.withBranch(branch),
 				registry: registry, itemTitleKey: configuration.collectionItemTitleKey,
 				identityKeyPath: configuration.collectionIdentityKeyPath,
 				elementPresentation: configuration.collectionElementPresentation,
@@ -175,7 +179,9 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 			context: context,
 			name: name,
 			disclosureMode: traversalDisclosureMode,
-			isDisclosure: isTraversalDisclosure,
+			isDisclosure: SBJEditorValueTraversal.hasChildren(metadata.valueType, options: context.branch.traversalOptions),
+			valueCapabilities: SBJStructuralType.valueCapabilities(of: metadata.valueType,
+				atomicOverride: SBJStructuralType.atomicityOverride(in: metadata.hints), options: context.branch.traversalOptions),
 			children: { [traverseChildren] projectedContext in
 				traverseChildren(root, projectedContext)
 			}
@@ -190,13 +196,18 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 		registry: SBJEditorRegistry,
 		context: SBJEditTraversalContext
 	) -> SBJEditorTraversalNode {
-		SBJEditorTraversalNode(
-			context: context,
+		let hasChildren = SBJEditorValueTraversal.hasChildren(metadata.valueType, options: context.branch.traversalOptions)
+		var branch = context.branch
+		branch.componentDisclosure = hasChildren && (
+			SBJEditorValueTraversal.isLeaf(metadata.valueType, override: SBJStructuralType.atomicityOverride(in: metadata.hints)) ||
+			registry.hasCustomEditor(metadata.valueType) || branch.readOnlyInspection || metadata.access == .readOnly)
+		return SBJEditorTraversalNode(
+			context: context.withBranch(branch),
 			name: name,
 			disclosureMode: traversalDisclosureMode,
-			isDisclosure: context.branch.liveAccess == nil ? isTraversalDisclosure :
-				(!SBJEditorValueTraversal.isLeaf(metadata.valueType, override: SBJStructuralType.atomicityOverride(in: metadata.hints)) &&
-				 SBJEditorValueTraversal.isCompound(metadata.valueType)),
+			isDisclosure: hasChildren,
+			valueCapabilities: SBJStructuralType.valueCapabilities(of: metadata.valueType,
+				atomicOverride: SBJStructuralType.atomicityOverride(in: metadata.hints), options: branch.traversalOptions),
 			render: { [self] renderedContext in
 				view(root: root, originalRoot: originalRoot, registry: registry,
 						 context: renderedContext,

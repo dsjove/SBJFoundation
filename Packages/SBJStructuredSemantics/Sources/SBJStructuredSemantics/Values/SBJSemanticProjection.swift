@@ -12,7 +12,7 @@ public struct SBJSemanticProjectionOptions: OptionSet, Sendable {
 }
 
 public enum SBJSemanticProjectedValue: Sendable, Equatable {
-	case notRequested, unavailable, value(SBJSchemaValue)
+	case notRequested, notApplicable, unavailable, value(SBJSchemaValue)
 }
 
 /// A selected occurrence or declaration. Addresses are snapshot claims, not authorization.
@@ -26,7 +26,12 @@ public struct SBJSemanticProjection: Sendable {
 	public let possessions: [SBJSemanticProjection]?
 	public let possessionsComplete: Bool?
 	public let supportedOwnershipOperations: Set<SBJCollectionOperationKind>?
-	public var isAtomic: Bool { declaration.isAtomic }
+	public var isAtomic: Bool { enumCase == nil && declaration.isAtomic }
+	public var hasValue: Bool { enumCase == nil && declaration.hasValue }
+	public var hasChildren: Bool {
+		enumCase?.hasChildren ?? declaration.hasChildren
+	}
+	public var valueType: Any.Type? { enumCase == nil ? declaration.logicalValueType : nil }
 }
 
 public extension SBJPathNavigation {
@@ -58,6 +63,7 @@ public extension SBJPathNavigation {
 		}
 		let value: SBJSemanticProjectedValue
 		if !information.contains(.value) { value = .notRequested }
+		else if node.enumCase != nil || !node.declaration.hasValue { value = .notApplicable }
 		else if let overlayRead {
             if case .value(let raw) = overlayRead,
                let projected = try SBJSchemaValue.readBounded(raw, options: projectionTraversalOptions, budget: &budget) {

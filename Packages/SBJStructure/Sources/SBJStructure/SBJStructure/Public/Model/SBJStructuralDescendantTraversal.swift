@@ -12,6 +12,11 @@ public struct SBJStructuralValueOccurrence {
 	public let displayPath: [String]
 	public let value: Any
 	public let valueType: Any.Type
+	/// Declared capabilities under the caller's chosen discovery options.
+	public func valueCapabilities(options: SBJTraversalOptions = .all) -> SBJStructuralValueCapabilities {
+		SBJStructuralType.valueCapabilities(of: valueType,
+			atomicOverride: SBJStructuralType.atomicityOverride(in: hints), options: options)
+	}
 	public let info: SBJNomenclature?
 	public let hints: [SBJPropertyHint]
 	/// Declared invariants, distinct from editor usage hints.

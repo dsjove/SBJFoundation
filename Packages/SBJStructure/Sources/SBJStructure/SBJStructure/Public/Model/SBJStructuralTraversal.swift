@@ -40,6 +40,10 @@ public struct SBJStructuralDefinitionProperty<Root: SBJStructured> {
 	public var constraints: [SBJPropertyConstraint] { metadata.constraints }
 	public var hints: [SBJPropertyHint] { metadata.hints }
 	public var info: SBJNomenclature? { metadata.info }
+	public func valueCapabilities(options: SBJTraversalOptions = .definition) -> SBJStructuralValueCapabilities {
+		SBJStructuralType.valueCapabilities(of: valueType,
+			atomicOverride: SBJStructuralType.atomicityOverride(in: hints), options: options)
+	}
 
 	/// Position is useful for display order; use identity for semantic links.
 	public var locationComponent: String { "field:\(ordinal)" }

@@ -21,7 +21,7 @@ struct SBJSemanticAtomicReadTests {
 	@Test func contextualResolutionAndScopedRead() throws {
 		let model = SemanticReadFixture()
 		let catalog = SBJStructuralSemanticCatalog(type: SemanticReadFixture.self)
-		#expect(catalog.declaration(at: [.property("pair"), .property("first")]) == nil)
+		#expect(catalog.declaration(at: [.property("pair"), .property("first")]) != nil)
 		let expandedPath: SBJDeclarationPath = [.property("expanded"), .property("first")]
 		#expect(catalog.resolve(in: model, path: expandedPath).occurrences.first?.value as? Int == 1)
 		let root = try #require(catalog.declaration(at: []))
@@ -61,7 +61,12 @@ extension SBJSemanticAtomicReadTests {
 		let pair = try navigation.project(.init(keys: [pairName]), information: [.summary, .value, .possessions], budget: &budget)
 		#expect(pair.isAtomic)
 		#expect(pair.value == .value(.object(["first": .signed(1), "second": .signed(2)])))
-		#expect(pair.possessions?.isEmpty == true)
+		#expect(pair.hasValue && pair.hasChildren)
+		let first = try #require(catalog.declaration(at: [.property("pair"), .property("first")]))
+		let child = try #require(pair.possessions?.first { $0.name == first.primaryName })
+		#expect(child.value == .value(.signed(1)))
+		let firstAddress = try #require(child.address)
+		#expect(try navigation.locate(firstAddress).occurrence?.value as? Int == 1)
 		let numbersName = try #require(catalog.declaration(at: [.property("numbers")])).primaryName
 		let numbers = try navigation.project(.init(keys: [numbersName]), budget: &budget)
 		let members = try #require(numbers.possessions)

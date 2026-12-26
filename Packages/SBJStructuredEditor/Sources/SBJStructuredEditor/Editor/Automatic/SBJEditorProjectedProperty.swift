@@ -9,7 +9,7 @@ import CoreGraphics
 @MainActor
 enum SBJEditorProjectedProperty {
 	static func observation(_ value: Any, override: Bool?) -> SBJPropertyOverlayRead? {
-		guard override != false, let overlay = value as? any SBJStructuralPropertyOverlay else { return nil }
+		guard let overlay = value as? any SBJStructuralPropertyOverlay else { return nil }
 		return (try? overlay.readOverlay()) ?? .unavailable
 	}
 
@@ -35,8 +35,7 @@ enum SBJEditorProjectedProperty {
 		writable: Bool,
 		itemActions: SBJEditorItemActions? = nil
 	) -> AnyView? {
-		guard context.branch.atomicityOverride != false,
-			  let overlay = binding.wrappedValue as? any SBJStructuralPropertyOverlay else { return nil }
+		guard let overlay = binding.wrappedValue as? any SBJStructuralPropertyOverlay else { return nil }
 		return overlay.sbjEditorOverlay(
 			label: label, current: { binding.wrappedValue as Any },
 			assign: writable ? { value in
@@ -95,7 +94,7 @@ private extension SBJStructuralPropertyOverlay {
 	) -> AnyView {
 		let overlay = Self.propertyOverlay
 		let read: () -> String = {
-			guard let owner = current() as? Self, let result = try? overlay.read(in: owner) else { return "Unavailable" }
+			guard let owner = current() as? Self, let result = try? owner.readOverlay() else { return "Unavailable" }
 			return SBJEditorProjectedProperty.text(result)
 		}
 		guard overlay.readMetadata != nil, let metadata = overlay.writeMetadata else {

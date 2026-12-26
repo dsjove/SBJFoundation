@@ -15,7 +15,7 @@ import Testing
 		}
 	}
 
-	@Test func immutableGraphLinkProjectsOneOverlayRow() throws {
+	@Test func immutableGraphLinkProjectsValueAndDeferredComponents() throws {
 		let cooking = SBJStructureSampleLiveCooking()
 		let revision = SBJStructuralDocumentRevision(documentID: "cooking", revision: 1)
 		var branch = SBJEditorBranchContext(traversalOptions: .all)
@@ -25,8 +25,12 @@ import Testing
 			originalValue: nil, registry: .init(), context: root)
 		#expect(rows.count == 1)
 		let row = try #require(rows.first)
-		#expect(!row.isDisclosure)
-		#expect(row.children().isEmpty)
+		#expect(row.isDisclosure && row.hasValue && row.hasChildren)
+		#expect(row.context.branch.componentDisclosure)
+		let children = row.children()
+		#expect(children.count == SBJStructureSampleOvenTemperature.sbjProperties.count)
+		let presentation = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
+		#expect(sbjEditorRows(roots: rows, presentationModel: presentation).count == 1)
 		#expect(row.renderedRow() != nil)
 		#expect(cooking.ovenTemperature.requestCount == 0)
 
@@ -41,9 +45,11 @@ import Testing
 			return
 		}
 		#expect(value as? Double == 160)
-		if case .some = SBJEditorProjectedProperty.observation(oven, override: false) {
-			Issue.record("Explicit expansion must bypass the overlay")
+		guard case .value(let expandedValue)? = SBJEditorProjectedProperty.observation(oven, override: false) else {
+			Issue.record("Atomicity override must not disable overlay access")
+			return
 		}
+		#expect(expandedValue as? Double == 160)
 		let expanded = SBJEditorValueTraversal.boundNode(named: "Oven", binding: .constant(oven),
 			context: root.withBranch(branch.withAtomicityOverride(false)), registry: .init())
 		#expect(expanded.isDisclosure)

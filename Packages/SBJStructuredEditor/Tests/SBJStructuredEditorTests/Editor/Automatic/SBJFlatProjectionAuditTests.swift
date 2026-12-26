@@ -22,7 +22,7 @@ struct SBJProjectedDisclosureDividerTests {
 
 	@Test("projection normalizes stale child depths and closes deepest first")
 	func correctedChildDepth() {
-		let model = SBJEditorPresentationModel()
+		let model = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		model.open(.root.appending("outer"))
 		model.open(.root.appending("middle"))
 		model.open(.root.appending("inner"))
@@ -40,7 +40,7 @@ struct SBJProjectedDisclosureDividerTests {
 
 	@Test("child factory receives the projected parent context at every level")
 	func projectedContextReachesChildren() {
-		let model = SBJEditorPresentationModel()
+		let model = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		let outerID = SBJEditorItemIdentifier.root.appending("outer")
 		let middleID = outerID.appending("middle")
 		let innerID = middleID.appending("inner")
@@ -74,7 +74,7 @@ struct SBJProjectedDisclosureDividerTests {
 
 	@Test("collapsed groups do not close with dividers")
 	func collapsed() {
-		let model = SBJEditorPresentationModel()
+		let model = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		let parent = node("parent", depth: 0, isDisclosure: true) { _ in
 			[self.node("child", depth: 1)]
 		}
@@ -85,7 +85,7 @@ struct SBJProjectedDisclosureDividerTests {
 
 	@Test("expanded nested groups close from deepest to shallowest")
 	func nested() {
-		let model = SBJEditorPresentationModel()
+		let model = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		model.open(.root.appending("outer"))
 		model.open(.root.appending("inner"))
 		let inner = node("inner", depth: 1, isDisclosure: true) { _ in
@@ -101,7 +101,7 @@ struct SBJProjectedDisclosureDividerTests {
 
 	@Test("open empty disclosure still gets a closing divider")
 	func empty() {
-		let model = SBJEditorPresentationModel()
+		let model = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		model.open(.root.appending("empty"))
 		let rows = sbjEditorRows(
 			roots: [node("empty", depth: 0, isDisclosure: true)],
@@ -114,7 +114,7 @@ struct SBJProjectedDisclosureDividerTests {
 
 	@Test("projected search state is stored in the row context")
 	func projectedSearchContext() {
-		let model = SBJEditorPresentationModel()
+		let model = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		let root = node("field", depth: 0)
 		let rows = sbjEditorRows(roots: [root], presentationModel: model)
 		#expect(rows.count == 1)
@@ -135,7 +135,7 @@ struct SBJProjectedDisclosureDividerTests {
 
 	@Test("flat rendering uses projected context, never factory-captured context")
 	func projectedContextReachesRow() {
-		let model = SBJEditorPresentationModel()
+		let model = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		let original = SBJEditTraversalContext(
 			treeLevel: 3,
 			itemIdentifier: .root.appending("bound"),
@@ -160,7 +160,7 @@ struct SBJProjectedDisclosureDividerTests {
 
 	@Test("a rendered nested disclosure and its divider use the same traversal tree")
 	func renderedContextMatchesGroupEnds() {
-		let model = SBJEditorPresentationModel()
+		let model = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		model.open(.root.appending("group"))
 		let context = SBJEditTraversalContext(
 			treeLevel: 3,
@@ -186,7 +186,7 @@ struct SBJProjectedDisclosureDividerTests {
 
 	@Test("a leaf cannot gain a divider from forced expansion")
 	func leaf() {
-		let model = SBJEditorPresentationModel()
+		let model = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		model.open(.root.appending("leaf"))
 		let rows = sbjEditorRows(roots: [node("leaf", depth: 0)], presentationModel: model)
 		#expect(rows.count == 1)

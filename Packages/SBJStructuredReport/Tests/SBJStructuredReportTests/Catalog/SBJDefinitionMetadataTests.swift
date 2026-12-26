@@ -15,6 +15,11 @@ import SBJStructure
  #expect(overlay.isWritable)
  let oven = try #require(catalog.types.first { $0.swiftType == SBJStructureSampleOvenTemperature.self })
  #expect(oven.propertyOverlay != nil)
+	#expect(!root.hasValue && root.hasChildren)
+	#expect(field.hasValue && field.hasChildren && !field.isAtomic)
+	#expect(oven.hasValue && oven.hasChildren && !oven.isAtomic)
+	let projectedType = try #require(field.projectedValueType)
+	#expect(ObjectIdentifier(projectedType) == ObjectIdentifier(Double.self))
  guard case .structure(let members) = oven.content else { Issue.record("Expected canonical structure"); return }
  #expect(members.contains { $0.swiftIdentifier == "observedTemperature" })
  #expect(members.contains { $0.swiftIdentifier == "targetTemperature" })
@@ -87,7 +92,7 @@ import SBJStructure
 	let root = try #require(catalog.types.first { $0.swiftType == SBJStructureSampleModel.self })
 	#expect(!root.isAtomic)
 	let unit = try #require(catalog.types.first { $0.swiftType == UnitValue<VolumeUnit>.self })
-	#expect(unit.isAtomic)
+	#expect(unit.isAtomic && unit.hasValue && unit.hasChildren)
 	guard case .structure(let fields) = unit.content else {
 		Issue.record("Expected canonical measurement definition")
 		return
@@ -130,9 +135,9 @@ private struct ReportAtomicityCompound { var amount = 1 }
     let expanded = try #require(fields.first { $0.swiftIdentifier == "expanded" })
     let collapsed = try #require(fields.first { $0.swiftIdentifier == "collapsed" })
     #expect(expanded.atomicityOverride == false)
-    #expect(!expanded.isAtomic)
+    #expect(!expanded.isAtomic && !expanded.hasValue && expanded.hasChildren)
     #expect(collapsed.atomicityOverride == true)
-    #expect(collapsed.isAtomic)
+    #expect(collapsed.isAtomic && collapsed.hasValue && collapsed.hasChildren)
     #expect(catalog.types.contains { $0.swiftType == ReportAtomicityCompound.self })
 }
 

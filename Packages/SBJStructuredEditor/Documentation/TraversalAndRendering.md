@@ -10,7 +10,7 @@ A descendant inherits search criteria; transient row status, placement and discl
 
 ## Traversal and projection
 
-`SBJEditorValueTraversal` performs editor traversal for structures, associated-value enums, optionals and collections. Typed editor values are atomic, so their internal structure is not traversed for rendering. Registered custom editors are atomic for bound traversal.
+`SBJEditorValueTraversal` performs editor traversal for structures, associated-value enums, optionals and collections. Typed and custom editors select the value control; they do not delete the structural components. Structure supplies independent value and child capabilities. A value row can offer a deferred component disclosure, with the normal expansion, filter and navigation state. Closed rows do not build descendants. Component inspection through an immutable binding is read-only unless the existing prospective mode authorizes a reference-property assignment.
 
 Collection ordering, titles and identity policies come from `SBJCollectionTraversal` in `SBJStructure`. A read-only projection describes the value tree; a bound projection retains live bindings. Array bindings resolve stable identifiers against current contents, with positional identity when configured identifiers are duplicated or unavailable. Set entry editing uses draft-and-commit semantics to preserve uniqueness checks.
 
@@ -35,6 +35,6 @@ The editor uses SBJStructure's effective atomicity query. Field overrides are ca
 
 ### Property overlays
 
-A property overlay occupies one row at its declaring occurrence, including when feedback is unavailable. The outer name and identity remain the structural property's; the displayed value is the overlay's read operand. The command editor uses the underlying writable operand's type, constraints and presentation hints. It holds a local draft and submits its parsed value only on Apply. The observed value is never replaced optimistically by the command value. Read-only overlays have no command control. Explicit `atomic: false` retains normal constituent traversal.
+A property overlay occupies one row at its declaring occurrence, including when feedback is unavailable. The outer name and identity remain the structural property's; the displayed value is the overlay's read operand. The command editor uses the underlying writable operand's type, constraints and presentation hints. It holds a local draft and submits its parsed value only on Apply. The observed value is never replaced optimistically by the command value. Read-only overlays have no command control. An atomicity override does not disable the overlay. The value row retains the normal component disclosure for its canonical discoverable children, including when the overlay owner cannot be replaced.
 
 In prospective mode, an immutable outer property can still expose a command when its referenced overlay owner has opted into prospective checks. The outer property itself is never replaced. An unavailable read does not mean that the write operand is optional or that an otherwise eligible write must be hidden. In direct editing, the overlay follows the existing writable binding policy. Registered exact-type custom editors retain their direct-mode presentation precedence.

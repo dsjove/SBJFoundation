@@ -22,4 +22,4 @@ Reporting uses property and enum-case nomenclature summaries, details and symbol
 
 ## Semantic atomicity metadata
 
-Type atomicity is a default; each property exposes its override, effective atomicity and optional member override. The PDF reports these declarations and includes them in specialization grouping. Canonical definitions remain discoverable regardless of atomicity. No instance summary is evaluated by the definition report.
+Type atomicity is a default; each property exposes its override, effective atomicity and optional member override. The PDF reports these declarations and includes them in specialization grouping. Canonical definitions remain discoverable regardless of atomicity. The catalog and PDF report the independent direct-value and declared-child capabilities and projected value type from Structure, under the catalog traversal options. Overlay read and write sources remain separate from the owning declaration. No instance summary is evaluated by the definition report.

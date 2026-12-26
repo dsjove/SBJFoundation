@@ -172,20 +172,20 @@ public enum SBJDefinitionPDFReport {
 		func signature(_ definition: SBJDefinitionType) -> [String] {
 			switch definition.content {
 			case .structure(let fields):
-				return ["struct", String(definition.isAtomic)] + fields.map { field in
+				return ["struct", String(definition.isAtomic), String(definition.hasValue), String(definition.hasChildren)] + fields.map { field in
 					[field.swiftIdentifier, field.primaryName,
 					 field.info?.summary ?? "", field.info?.details ?? "",
 					 String(describing: field.info?.symbol),
 					 String(describing: field.info?.accessibilityLabel),
 					 String(describing: field.info?.accessibilityHint),
 					 String(describing: field.kind), String(describing: field.storage),
-					 String(describing: field.access), String(describing: field.visibility), String(field.isPresentationExcluded), String(field.isAtomic), String(reflecting: field.propertyOverlay?.valueType), field.propertyOverlay?.readSource ?? "", field.propertyOverlay?.writeDestination ?? "", String(describing: field.atomicityOverride), String(describing: field.elementAtomicityOverride),
+					 String(describing: field.access), String(describing: field.visibility), String(field.isPresentationExcluded), String(field.isAtomic), String(field.hasValue), String(field.hasChildren), String(reflecting: field.propertyOverlay?.valueType), field.propertyOverlay?.readSource ?? "", field.propertyOverlay?.writeDestination ?? "", String(describing: field.atomicityOverride), String(describing: field.elementAtomicityOverride),
 					 field.info?.aliases.joined(separator: "|") ?? "",
 					 field.constraints.map(\.description).joined(separator: "|"),
 					 field.hints.map(\.description).joined(separator: "|")].joined(separator: "\u{1f}")
 				}
 			case .enumeration(let cases):
-				return ["enum", String(definition.isAtomic)] + cases.map { item in
+				return ["enum", String(definition.isAtomic), String(definition.hasValue), String(definition.hasChildren)] + cases.map { item in
 					[item.swiftIdentifier, item.primaryName, item.info?.summary ?? "",
 					 item.info?.details ?? "", String(describing: item.info?.symbol),
 					 item.payloads.map { "\($0.name):\($0.primaryName):\($0.constructorLabel ?? "_"):\($0.typeName)" }.joined(separator: "|"),
@@ -210,6 +210,10 @@ public enum SBJDefinitionPDFReport {
 			line(" ", size: 4)
 			line(String(format: "%02d  %@", index + 1, definition.primaryName), size: 16, bold: true,
 				 color: blue, section: "type-\(index)")
+			metadata("Value capability", definition.hasValue ? "Yes" : "No", keepWithPrevious: true)
+			metadata("Declared children", definition.hasChildren ? "Yes" : "No")
+			let valueTypes = Set(variants.compactMap { $0.projectedValueType.map { SBJDefinitionTypeDisplay.format(String(reflecting: $0)) } })
+			if !valueTypes.isEmpty { metadata("Value type", valueTypes.sorted().joined(separator: "\n")) }
 			if definition.isAtomic {
 				metadata("Presentation", "Atomic by default; canonical constituents remain documented.", keepWithPrevious: true)
 			}
@@ -248,6 +252,10 @@ public enum SBJDefinitionPDFReport {
 					}
 					metadata("Declaration kind", "\(field.isComputed ? "Computed" : "Stored"), \(field.access == .readWrite ? "read-write" : "read-only")")
 					metadata("Visibility", visibilityName(field.visibility))
+					metadata("Value capability", field.hasValue ? "Yes" : "No")
+					metadata("Declared children", field.hasChildren ? "Yes" : "No")
+					let fieldValueTypes = Set(corresponding.compactMap { $0.projectedValueType.map { SBJDefinitionTypeDisplay.format(String(reflecting: $0)) } })
+					if !fieldValueTypes.isEmpty { metadata("Value type", fieldValueTypes.sorted().joined(separator: "\n")) }
 					metadata("Semantic atomicity", (field.isAtomic ? "Atomic" : "Nonatomic") + (field.atomicityOverride == nil ? " (inherited)" : " (override)"))
                     if let overlay = field.propertyOverlay {
                         metadata("Property overlay", SBJDefinitionTypeDisplay.format(String(reflecting: overlay.valueType)))
@@ -307,6 +315,11 @@ public enum SBJDefinitionPDFReport {
 					if !value.payloads.isEmpty {
 						for payload in value.payloads {
 							metadata("Associated value — \(payload.primaryName)", "\(payload.constructorLabel.map { $0 + ": " } ?? "")\(SBJDefinitionTypeDisplay.format(payload.typeName))")
+							metadata("Value capability", payload.hasValue ? "Yes" : "No")
+							metadata("Declared children", payload.hasChildren ? "Yes" : "No")
+							if let type = payload.projectedValueType {
+								metadata("Value type", SBJDefinitionTypeDisplay.format(String(reflecting: type)))
+							}
 						}
 					}
 					flushPropertyMetadata()

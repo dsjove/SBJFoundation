@@ -30,7 +30,7 @@ struct SBJEditorNavigationTests {
 	}
 
 	@MainActor @Test func navigationRequestsCanRepeatForTheSameProperty() {
-		let state = SBJEditorPresentationModel()
+		let state = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		let target = SBJEditorNavigationTarget(issuePath: "Nutrition › Protein Grams")
 
 		state.navigate(to: target)

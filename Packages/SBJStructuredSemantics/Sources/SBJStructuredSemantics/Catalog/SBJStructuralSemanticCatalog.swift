@@ -23,35 +23,35 @@ public enum SBJStructuralSemanticKind: Sendable, Equatable {
 public struct SBJStructuralSemanticCase: Sendable {
 	public let sourceName: String
 	public let nomenclature: SBJNomenclature?
+	public let hasChildren: Bool
 	public var primaryName: String {
 		SBJNomenclature.resolvedTitle(nomenclature, fallback: sourceName.uncamelCased)
 	}
 
-	public init(sourceName: String, nomenclature: SBJNomenclature?) {
+	public init(sourceName: String, nomenclature: SBJNomenclature?, hasChildren: Bool = false) {
 		self.sourceName = sourceName
 		self.nomenclature = nomenclature
+		self.hasChildren = hasChildren
 	}
 }
 
-public struct SBJSemanticPropertyOverlay: Sendable {
- public let valueType: Any.Type
- public let readSource: String?
- public let writeSource: String?
- public let constraints: [SBJPropertyConstraint]
- public var isWritable: Bool { writeSource != nil }
-
- static func describe<Root: SBJStructuralPropertyOverlay>(_ type: Root.Type) -> Self {
-  let overlay = type.propertyOverlay
-  return .init(valueType: overlay.valueType, readSource: overlay.readMetadata?.sourceName,
-               writeSource: overlay.writeMetadata?.sourceName, constraints: overlay.writeMetadata?.constraints ?? [])
- }
-}
+public typealias SBJSemanticPropertyOverlay = SBJStructuralOverlayMetadata
 
 public struct SBJStructuralSemanticDeclaration: Sendable {
- public let propertyOverlay: SBJSemanticPropertyOverlay?
- public var projectedValueType: Any.Type { propertyOverlay?.valueType ?? declaredType }
- public var projectedConstraints: [SBJPropertyConstraint] { propertyOverlay?.constraints ?? constraints }
- public var supportsProjectedAssignment: Bool { propertyOverlay?.isWritable ?? isWritable }
+	public let valueCapabilities: SBJStructuralValueCapabilities
+	public var hasValue: Bool { valueCapabilities.hasValue }
+	public var hasChildren: Bool {
+		valueCapabilities.hasChildren || kind == .enumeration ||
+			(kind == .optional && !isAtomic && unwrappedType is any SBJEnumCaseIdentifiable.Type)
+	}
+	public var isAtomic: Bool { valueCapabilities.isAtomic }
+	public var propertyOverlay: SBJSemanticPropertyOverlay? { valueCapabilities.propertyOverlay }
+	/// Logical value type, not a replacement type for an owner without a value.
+	public var logicalValueType: Any.Type? { valueCapabilities.valueType }
+	/// Existing assignment type; full structural replacement remains distinct.
+	public var projectedValueType: Any.Type { logicalValueType ?? declaredType }
+	public var projectedConstraints: [SBJPropertyConstraint] { propertyOverlay?.constraints ?? constraints }
+	public var supportsProjectedAssignment: Bool { propertyOverlay?.isWritable ?? isWritable }
 
 	public let path: [SBJStructuralSemanticStep]
 	public let title: String
@@ -72,7 +72,6 @@ public struct SBJStructuralSemanticDeclaration: Sendable {
 	public let constraints: [SBJPropertyConstraint]
 	public let hints: [SBJPropertyHint]
 	public let cases: [SBJStructuralSemanticCase]
-	public let isAtomic: Bool
 	public let localVocabulary: [String]
 	public let typeName: String
 	public let vocabulary: [String]
@@ -179,11 +178,10 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 			while case .optional(let wrapped)? = SBJStructuralType.container(of: unwrapped) { unwrapped = wrapped; optionalDepth += 1 }
 			let metadata = SBJNomenclatureResolver.resolve(info, for: type)
 			let identity = ObjectIdentifier(type)
-			let atomic = SBJStructuralType.isAtomic(type, override: SBJStructuralType.atomicityOverride(in: attributes.hints))
-			let overlay = atomic ? (unwrapped as? any SBJStructuralPropertyOverlay.Type).map { SBJSemanticPropertyOverlay.describe($0) } : nil
+			let capabilities = SBJStructuralType.valueCapabilities(of: type,
+				atomicOverride: SBJStructuralType.atomicityOverride(in: attributes.hints), options: options)
 			let kind: SBJStructuralSemanticKind
 			if optionalDepth > 0 { kind = .optional }
-			else if atomic { kind = .leaf }
 			else {
 				switch SBJStructuralType.container(of: type) {
 				case .optional?: kind = .optional
@@ -191,16 +189,18 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 				case .set?: kind = .set
 				case .dictionary?: kind = .dictionary
 				default:
-					if type is any SBJEnumCaseIdentifiable.Type { kind = .enumeration }
+					if type is any SBJStructuredEnum.Type || (type is any SBJEnumCaseIdentifiable.Type && !capabilities.isAtomic) { kind = .enumeration }
 					else if type is any SBJStructured.Type { kind = .structure }
 					else { kind = .leaf }
 				}
 			}
 			let enumeration = type as? any SBJEnumCaseIdentifiable.Type
+			let payloadCases = (type as? any SBJStructuredEnum.Type).map { casesWithPayloads($0) } ?? []
 			let cases = enumeration?.sbjCaseNames.map { name in
-				SBJStructuralSemanticCase(sourceName: name, nomenclature: enumeration?.sbjCaseNomenclature(for: name))
+				SBJStructuralSemanticCase(sourceName: name, nomenclature: enumeration?.sbjCaseNomenclature(for: name),
+					hasChildren: payloadCases.contains(name))
 			} ?? []
-			let expandable = kind == .optional || !atomic && (kind == .structure || kind == .optional || kind == .array || kind == .set || kind == .dictionary || type is any SBJStructuredEnum.Type)
+			let expandable = kind == .optional || capabilities.hasChildren
 			let truncated = expandable && (ancestors.contains(identity) || path.count >= maximumDepth)
 			var local = [title]
 			if case .property(let name)? = path.last { local.append(name) }
@@ -210,15 +210,15 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 			local = unique(local)
 			let vocabulary = unique(inherited + local)
 			if comparisonPath.starts(with: branch) {
-				declarations.append(.init(propertyOverlay: overlay, path: path, title: title, nomenclature: metadata,
+				declarations.append(.init(valueCapabilities: capabilities, path: path, title: title, nomenclature: metadata,
 					declaredType: declared, unwrappedType: unwrapped, optionalDepth: optionalDepth, kind: kind,
 					propertyKind: attributes.propertyKind, storage: attributes.storage, visibility: attributes.visibility,
 					access: attributes.access, isWritable: attributes.writable, constraints: attributes.constraints,
-					hints: attributes.hints, cases: cases, isAtomic: atomic, localVocabulary: local,
+					hints: attributes.hints, cases: cases, localVocabulary: local,
 					typeName: String(describing: declared), vocabulary: vocabulary, truncated: truncated))
 			}
 			if truncated && !comparisonPath.starts(with: branch) { branchTruncated = true }
-			guard !truncated, !atomic || kind == .optional else { return }
+			guard !truncated else { return }
 			let projection = SBJConstraintProjection(attributes.constraints)
 			var next = ancestors
 			next.insert(identity)
@@ -240,6 +240,10 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 					properties(structure, path: path, vocabulary: vocabulary, ancestors: next, attributes: attributes)
 				}
 			}
+		}
+
+		private func casesWithPayloads<Enum: SBJStructuredEnum>(_ type: Enum.Type) -> Set<String> {
+			Set(type.sbjAssociatedCases.filter { !$0.associatedValues.isEmpty }.map(\.sourceName))
 		}
 
 		func unique(_ terms: [String]) -> [String] {

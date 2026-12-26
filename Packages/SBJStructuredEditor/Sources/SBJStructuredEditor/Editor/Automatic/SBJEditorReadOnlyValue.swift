@@ -36,8 +36,11 @@ enum SBJEditorReadOnlyValue {
 			options: traversalOptions.union(.semanticPossession)
 		)
 		if !descendants.isEmpty {
+			var compactOwners: [[String]] = []
 			let description = descendants.compactMap { occurrence -> String? in
+				guard !compactOwners.contains(where: { occurrence.identityPath.starts(with: $0) }) else { return nil }
 				if let observation = SBJEditorProjectedProperty.observation(occurrence.value, override: SBJStructuralType.atomicityOverride(in: occurrence.hints)) {
+					compactOwners.append(occurrence.identityPath)
 					return occurrence.displayPath.joined(separator: " • ") + ": " + SBJEditorProjectedProperty.text(observation)
 				}
 				if SBJStructuralType.isAtomic(occurrence.valueType, override: SBJStructuralType.atomicityOverride(in: occurrence.hints)) {

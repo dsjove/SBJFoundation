@@ -69,7 +69,8 @@ struct SBJStructuralSemanticCatalogTests {
 		let distance = try #require(recipeCatalog.declaration(at: [.property("panDepth")]))
 		#expect(distance.kind == .optional && distance.optionalDepth == 1)
 		let atomic = try #require(recipeCatalog.declaration(at: distance.path + [.optionalMember]))
-		#expect(atomic.isAtomic && recipeCatalog.descendants(of: atomic.path).isEmpty)
+		#expect(atomic.isAtomic && atomic.hasValue && atomic.hasChildren)
+		#expect(!recipeCatalog.descendants(of: atomic.path).isEmpty)
 		let branchPath: SBJDeclarationPath = [.property("garnish"), .optionalMember, .property("name")]
 		let branch = SBJStructuralSemanticCatalog(type: SBJStructureSampleModel.self, branch: branchPath)
 		let name = try #require(branch.declaration(at: branchPath))

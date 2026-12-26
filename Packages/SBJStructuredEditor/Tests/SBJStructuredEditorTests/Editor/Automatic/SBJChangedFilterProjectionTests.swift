@@ -38,7 +38,7 @@ struct SBJChangedFilterProjectionTests {
 	@Test("Changed retains unmatched ancestors of changed descendants")
 	func changedDescendant() {
 		let fixture = Fixture()
-		let model = SBJEditorPresentationModel()
+		let model = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		model.searchCriteria.showChangedOnly = true
 		fixture.mark = "Normal"
 		let rows = sbjEditorRows(roots: [tree(fixture)], presentationModel: model)
@@ -50,7 +50,7 @@ struct SBJChangedFilterProjectionTests {
 	@Test("Filter toggling and restoring the value do not retain stale matches")
 	func filterToggleAndRestore() {
 		let fixture = Fixture()
-		let model = SBJEditorPresentationModel()
+		let model = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		let root = tree(fixture)
 		model.searchCriteria.showChangedOnly = true
 		#expect(sbjEditorRows(roots: [root], presentationModel: model).isEmpty)

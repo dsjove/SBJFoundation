@@ -25,19 +25,11 @@ public struct SBJDefinitionCatalogOptions: Sendable, Equatable {
 
 /// Static overlay access metadata; no instance or getter is evaluated.
 public struct SBJDefinitionOverlay {
- public let valueType: Any.Type
- public let readSource: String?
- public let writeDestination: String?
- public var isWritable: Bool { writeDestination != nil }
- fileprivate static func resolve(_ type: Any.Type) -> Self? {
-  if case .optional(let wrapped)? = SBJStructuralType.container(of: type) { return resolve(wrapped) }
-  guard let overlay = type as? any SBJStructuralPropertyOverlay.Type else { return nil }
-  return describe(overlay)
- }
- private static func describe<Root: SBJStructuralPropertyOverlay>(_ type: Root.Type) -> Self {
-  let overlay = Root.propertyOverlay
-  return .init(valueType: overlay.valueType, readSource: overlay.readMetadata?.sourceName, writeDestination: overlay.writeMetadata?.sourceName)
- }
+	public let metadata: SBJStructuralOverlayMetadata
+	public var valueType: Any.Type { metadata.valueType }
+	public var readSource: String? { metadata.readSource }
+	public var writeDestination: String? { metadata.writeSource }
+	public var isWritable: Bool { metadata.isWritable }
 }
 
 /// A report property is a type-level declaration, not an instance value.
@@ -55,10 +47,17 @@ public struct SBJDefinitionProperty {
 	public let visibility: SBJPropertyVisibility
 	/// Explicit field-presentation exclusion; traversal options determine inclusion.
 	public let isPresentationExcluded: Bool
-	public var propertyOverlay: SBJDefinitionOverlay? { SBJDefinitionOverlay.resolve(declaredType) }
+	public var valueCapabilities: SBJStructuralValueCapabilities {
+		SBJStructuralType.valueCapabilities(of: declaredType, atomicOverride: atomicityOverride, options: traversalOptions)
+	}
+	public var hasValue: Bool { valueCapabilities.hasValue }
+	public var hasChildren: Bool { valueCapabilities.hasChildren }
+	public var projectedValueType: Any.Type? { valueCapabilities.valueType }
+	public var propertyOverlay: SBJDefinitionOverlay? { valueCapabilities.propertyOverlay.map { .init(metadata: $0) } }
+	let traversalOptions: SBJTraversalOptions
 	public var isComputed: Bool { storage == .computed }
 	public var atomicityOverride: Bool? { SBJStructuralType.atomicityOverride(in: hints) }
-	public var isAtomic: Bool { SBJStructuralType.isAtomic(declaredType, override: atomicityOverride) }
+	public var isAtomic: Bool { valueCapabilities.isAtomic }
 	public var elementAtomicityOverride: Bool? { SBJStructuralType.atomicityOverride(in: hints, element: true) }
 
 	public var primaryName: String { displayName }
@@ -73,7 +72,14 @@ public struct SBJDefinitionPayload {
 	public let constructorLabel: String?
 	public let declaredType: Any.Type
 	public let declarationIndex: Int
+	let traversalOptions: SBJTraversalOptions
 	public var typeName: String { String(reflecting: declaredType) }
+	public var valueCapabilities: SBJStructuralValueCapabilities {
+		SBJStructuralType.valueCapabilities(of: declaredType, options: traversalOptions)
+	}
+	public var hasValue: Bool { valueCapabilities.hasValue }
+	public var hasChildren: Bool { valueCapabilities.hasChildren }
+	public var projectedValueType: Any.Type? { valueCapabilities.valueType }
 }
 
 public struct SBJDefinitionCase {
@@ -100,8 +106,15 @@ public struct SBJDefinitionType {
 	public let swiftType: Any.Type
 	public let swiftName: String
 	public var primaryName: String { SBJStructuralType.primaryName(of: swiftType) }
-	public var isAtomic: Bool { SBJStructuralType.isAtomic(swiftType) }
-	public var propertyOverlay: SBJDefinitionOverlay? { SBJDefinitionOverlay.resolve(swiftType) }
+	public var valueCapabilities: SBJStructuralValueCapabilities {
+		SBJStructuralType.valueCapabilities(of: swiftType, options: traversalOptions)
+	}
+	public var hasValue: Bool { valueCapabilities.hasValue }
+	public var hasChildren: Bool { valueCapabilities.hasChildren }
+	public var projectedValueType: Any.Type? { valueCapabilities.valueType }
+	public var isAtomic: Bool { valueCapabilities.isAtomic }
+	public var propertyOverlay: SBJDefinitionOverlay? { valueCapabilities.propertyOverlay.map { .init(metadata: $0) } }
+	let traversalOptions: SBJTraversalOptions
 	public let content: Content
 	public let methods: [SBJMethodDefinition]
 	public let declarationIndex: Int
@@ -127,7 +140,7 @@ public struct SBJDefinitionCatalog {
 					? cases.sorted { Self.sortNames($0.swiftIdentifier, $0.declarationIndex, $1.swiftIdentifier, $1.declarationIndex) }
 					: cases.sorted { $0.declarationIndex < $1.declarationIndex })
 			}
-			return SBJDefinitionType(swiftType: definition.swiftType, swiftName: definition.swiftName,
+			return SBJDefinitionType(swiftType: definition.swiftType, swiftName: definition.swiftName, traversalOptions: definition.traversalOptions,
 									 content: content, methods: definition.methods, declarationIndex: definition.declarationIndex)
 		}
 		let ordered = options.typeSort == .alphabetical
@@ -177,13 +190,13 @@ public struct SBJDefinitionCatalog {
 					declaredType: field.valueType, kind: field.kind,
 					info: field.info, constraints: field.constraints, hints: field.hints,
 					declarationIndex: field.ordinal, storage: field.metadata.storage,
-					access: field.metadata.access, visibility: field.metadata.visibility, isPresentationExcluded: field.metadata.isPresentationExcluded)
+					access: field.metadata.access, visibility: field.metadata.visibility, isPresentationExcluded: field.metadata.isPresentationExcluded, traversalOptions: traversalOptions)
 			}
 			if options.propertySort == .alphabetical {
 				fields.sort { Self.comesFirst($0.swiftIdentifier, $0.declarationIndex,
 											   $1.swiftIdentifier, $1.declarationIndex) }
 			}
-			definitions[id] = SBJDefinitionType(swiftType: type, swiftName: String(reflecting: type),
+			definitions[id] = SBJDefinitionType(swiftType: type, swiftName: String(reflecting: type), traversalOptions: traversalOptions,
 												 content: .structure(fields), methods: methodDefinitions(of: type), declarationIndex: order.count)
 			order.append(id)
 		}
@@ -214,7 +227,7 @@ public struct SBJDefinitionCatalog {
 				let payloads = enumCase.associatedValues.enumerated().map { ordinal, payload in
 					SBJDefinitionPayload(name: payload.name, primaryName: payload.primaryName,
 										 constructorLabel: payload.constructorLabel, declaredType: payload.valueType,
-										 declarationIndex: ordinal)
+										 declarationIndex: ordinal, traversalOptions: traversalOptions)
 				}
 				return SBJDefinitionCase(swiftIdentifier: enumCase.sourceName,
 										 info: type.sbjCaseNomenclature(for: enumCase.sourceName),
@@ -231,7 +244,7 @@ public struct SBJDefinitionCatalog {
 				result.sort { Self.comesFirst($0.swiftIdentifier, $0.declarationIndex,
 											  $1.swiftIdentifier, $1.declarationIndex) }
 			}
-			definitions[id] = SBJDefinitionType(swiftType: type, swiftName: String(reflecting: type),
+			definitions[id] = SBJDefinitionType(swiftType: type, swiftName: String(reflecting: type), traversalOptions: traversalOptions,
 												content: .enumeration(result), methods: methodDefinitions(of: type), declarationIndex: order.count)
 			order.append(id)
 		}

@@ -51,7 +51,7 @@ extension SBJAssociatedCaseBridgeTests {
 		var selection = BridgeSelection.noModel
 		let binding = Binding(get: { selection }, set: { selection = $0 })
 		let registry = SBJEditorRegistry()
-		let presentation = SBJEditorPresentationModel()
+		let presentation = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		_ = SBJEditorView(value: binding, presentationModel: presentation, registry: registry, isolation: .valueSemantic)
 		func rows() -> [SBJEditorTraversalNode] {
 			sbjEditorRows(roots: SBJEditorValueTraversal.rootNodes(binding: binding, originalValue: nil, registry: registry, context: .root), presentationModel: presentation)
@@ -67,7 +67,7 @@ extension SBJAssociatedCaseBridgeTests {
 		var model = BridgeRoot()
 		let binding = Binding(get: { model }, set: { model = $0 })
 		let registry = SBJEditorRegistry()
-		let presentation = SBJEditorPresentationModel()
+		let presentation = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		func roots() -> [SBJEditorTraversalNode] {
 			SBJEditorValueTraversal.rootNodes(binding: binding, originalValue: nil, registry: registry, context: .root)
 		}

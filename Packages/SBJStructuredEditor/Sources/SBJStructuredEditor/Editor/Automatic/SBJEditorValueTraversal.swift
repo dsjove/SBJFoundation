@@ -44,13 +44,13 @@ enum SBJEditorValueTraversal {
 		context: SBJEditTraversalContext
 	) -> [SBJEditorTraversalNode] {
 		if let structural = Value.self as? any SBJMutableStructure.Type,
-		   !(Value.self is any SBJStructuralPropertyOverlay.Type) {
+		   !SBJStructuralType.valueCapabilities(of: Value.self, options: context.branch.traversalOptions).hasValue {
 			return structural._sbjStructuralBoundNodes(binding: SBJAnyBinding(binding), originalValue: originalValue,
 														registry: registry, context: context)
 		}
 		// An enum root needs its own selector, including when its active case has no payload.
 		return [boundNode(named: String(describing: Value.self), binding: binding, originalValue: originalValue,
-						  context: context.withBranch(context.branch.withDisclosureMode(.alwaysOpen)), registry: registry)]
+						  context: context.withBranch(context.branch.withDisclosureMode(isLeaf(Value.self, override: context.branch.atomicityOverride) ? .closed : .alwaysOpen)), registry: registry)]
 	}
 
 	static func isCompound(_ type: Any.Type) -> Bool {
@@ -59,12 +59,18 @@ enum SBJEditorValueTraversal {
 	}
 
 	static func isLeaf(_ type: Any.Type, override: Bool? = nil) -> Bool {
-		if SBJStructuralType.isAtomic(type, override: override) { return true }
+		if SBJStructuralType.valueCapabilities(of: type, atomicOverride: override).hasValue { return true }
 		if override != false, type is any SBJTypedEditorValue.Type { return true }
 		if case .optional(let wrapped)? = SBJStructuralType.container(of: type) {
 			return isLeaf(wrapped, override: override)
 		}
 		return false
+	}
+
+	/// Structural capability controls traversal; control selection remains a
+	/// separate presentation decision. The row can therefore be both.
+	static func hasChildren(_ type: Any.Type, options: SBJTraversalOptions) -> Bool {
+		isCompound(type) && SBJStructuralType.valueCapabilities(of: type, options: options).hasChildren
 	}
 
 	static func children<Value>(
@@ -74,7 +80,7 @@ enum SBJEditorValueTraversal {
 		identityKeyPath: AnyKeyPath? = nil,
 		elementPresentation: SBJFieldPresentationValue? = nil
 	) -> [SBJEditorTraversalNode] {
-		if isLeaf(Value.self, override: context.branch.atomicityOverride) { return [] }
+		guard hasChildren(Value.self, options: context.branch.traversalOptions) else { return [] }
 		if let associated = Value.self as? any SBJStructuredEnum.Type {
 			return associated._sbjAssociatedTraversalNodes(value: value, context: context)
 		}
@@ -101,7 +107,7 @@ enum SBJEditorValueTraversal {
 		removable: Bool = true,
 		insertable: Bool = true
 	) -> [SBJEditorTraversalNode] {
-		if (context.branch.liveAccess == nil && registry.hasCustomEditor(Value.self)) || isLeaf(Value.self, override: context.branch.atomicityOverride) { return [] }
+		guard hasChildren(Value.self, options: context.branch.traversalOptions) else { return [] }
 		if let associated = Value.self as? any SBJStructuredEnum.Type {
 			return associated._sbjBoundAssociatedTraversalNodes(
 				binding: SBJAnyBinding(binding), originalValue: originalValue, registry: registry, context: context
@@ -138,12 +144,16 @@ enum SBJEditorValueTraversal {
 		itemActions: SBJEditorItemActions? = nil,
 		constraints: SBJConstraintProjection = .init()
 	) -> SBJEditorTraversalNode {
-		SBJEditorTraversalNode(
-			context: context, name: name,
-			isDisclosure: !isLeaf(Value.self, override: context.branch.atomicityOverride) &&
-				isCompound(Value.self),
+		let hasChildren = Self.hasChildren(Value.self, options: context.branch.traversalOptions)
+		var branch = context.branch
+		branch.componentDisclosure = hasChildren && (isLeaf(Value.self, override: branch.atomicityOverride) || registry.hasCustomEditor(Value.self) || branch.readOnlyInspection)
+		return SBJEditorTraversalNode(
+			context: context.withBranch(branch), name: name,
+			isDisclosure: hasChildren,
+			valueCapabilities: SBJStructuralType.valueCapabilities(of: Value.self,
+				atomicOverride: branch.atomicityOverride, options: branch.traversalOptions),
 			render: { renderedContext in
-				if renderedContext.branch.liveAccess != nil {
+				if renderedContext.branch.liveAccess != nil || renderedContext.branch.readOnlyInspection {
 					if let overlay = SBJEditorProjectedProperty.render(label: name, binding: binding, registry: registry, context: renderedContext, writable: false) {
 						return overlay
 					}
@@ -199,10 +209,9 @@ enum SBJEditorValueTraversal {
 		SBJEditorTraversalNode(
 			context: context,
 			name: name,
-			isDisclosure: !isLeaf(Value.self, override: context.branch.atomicityOverride) &&
-				(Value.self is any SBJMutableStructure.Type
-				|| Value.self is any SBJEditorTraversableValue.Type
-				|| Value.self is any SBJStructuredEnum.Type),
+			isDisclosure: hasChildren(Value.self, options: context.branch.traversalOptions),
+			valueCapabilities: SBJStructuralType.valueCapabilities(of: Value.self,
+				atomicOverride: context.branch.atomicityOverride, options: context.branch.traversalOptions),
 			children: { projectedContext in
 				children(of: value, context: projectedContext)
 			}

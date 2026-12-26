@@ -1,4 +1,7 @@
 import Foundation
+#if !os(tvOS) && !os(watchOS)
+import SwiftUI
+#endif
 import Testing
 @testable import SBJStructuredEditor
 import SBJStructure
@@ -48,11 +51,45 @@ extension UnitValueEditorTests {
 #if !os(tvOS) && !os(watchOS)
 extension UnitValueEditorTests {
 	@MainActor
-	@Test func unitValueIsAtomicInStructuralTraversal() {
+	@Test func unitValueRetainsAtomicPresentationAndComponents() {
+		// Atomic presentation does not remove canonical structural children.
+		@MainActor func expectProjection<Value>(_ value: Value, components: [String]) {
+			let context = SBJEditTraversalContext.root
+			let children = SBJEditorValueTraversal.children(of: value, context: context)
+			let expected = components.map { context.itemIdentifier.appending($0) }
+			#expect(children.map(\.id) == expected)
+
+			let node = SBJEditorValueTraversal.boundNode(
+				named: "Height", binding: .constant(value), context: context, registry: .init()
+			)
+			#expect(node.valueCapabilities?.isAtomic == true)
+			#expect(node.hasValue && node.hasChildren && node.isDisclosure)
+			#expect(node.context.branch.componentDisclosure)
+			#expect(node.children().map(\.id) == expected)
+
+			let presentation = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
+			#expect(sbjEditorRows(roots: [node], presentationModel: presentation).map(\.id) == [node.id])
+			presentation.setUserExpansion(true, for: node.id, search: false)
+			#expect(sbjEditorRows(roots: [node], presentationModel: presentation).map(\.id) == [node.id] + expected)
+			presentation.setUserExpansion(false, for: node.id, search: false)
+			#expect(sbjEditorRows(roots: [node], presentationModel: presentation).map(\.id) == [node.id])
+		}
+
 		let height = UnitValue<LengthUnit>(5.9, unit: .foot)
-		#expect(SBJEditorValueTraversal.children(of: height, context: .root).isEmpty)
 		let optionalHeight: UnitValue<LengthUnit>? = height
-		#expect(SBJEditorValueTraversal.children(of: optionalHeight, context: .root).isEmpty)
+		let absentHeight: UnitValue<LengthUnit>? = nil
+		expectProjection(height, components: ["property:value"])
+		expectProjection(optionalHeight, components: ["property:value"])
+		expectProjection(absentHeight, components: [])
+
+		// The editor's writable traversal excludes the immutable unit member;
+		// structural inspection can still expose it.
+		let inspection = SBJEditTraversalContext.root.withBranch(.init(traversalOptions: .all))
+		let children = SBJEditorValueTraversal.children(of: height, context: inspection)
+		#expect(children.map(\.id) == [
+			inspection.itemIdentifier.appending("property:value"),
+			inspection.itemIdentifier.appending("property:unit")
+		])
 	}
 }
 #endif

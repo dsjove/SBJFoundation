@@ -156,6 +156,10 @@ struct SBJEditorRow<Content: View>: View {
 		return HStack(alignment: .sbjEditorFirstLineCenter, spacing: sbjFormatting.laneSpacing) {
 			if let disclosureControl {
 				compactControl(disclosureControl)
+			} else if branch.componentDisclosure, branch.disclosureMode != .alwaysOpen, let model = sbjFormattingModel {
+				compactControl(AnyView(SBJDisclosureButton(
+					context.navigationPath.last ?? "Components",
+					isExpanded: model.disclosureBinding(for: context))))
 			}
 			if let elementAction {
 				compactControl(elementAction)

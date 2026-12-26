@@ -3,7 +3,7 @@
 Annotate Swift structs, enums and final classes at compile time, without wrapping property storage or intercepting access. Generated metadata enables automatic discovery of accessible stored and computed properties and supported instance methods with explicit nomenclature, and allows tools to apply SBJLocalization semantics. Codable is not required. The Codables area supplies the reusable value types Apple should have supplied, including units, colors and fonts.
 
 
-Beyond field inspection, the model distinguishes meaningful content, stored-state equivalence, discovery and validity. Typed construction and method metadata, atomic values, referenced-content traversal and isolated transaction contracts support consumers without duplicating domain rules.
+Beyond field inspection, the model distinguishes meaningful content, stored-state equivalence, discovery and validity. Typed construction and method metadata, atomic values, property overlays, referenced-content traversal and isolated transaction contracts support consumers without duplicating domain rules.
 
 ## Example
 
@@ -43,6 +43,7 @@ Select the appropriate library product from this package or use the [SBJFoundati
 - [StructuralMethods.md](Documentation/StructuralMethods.md) — Declared methods, discovery and invocation/navigation contracts.
 - [StructuralModelGuide.md](Documentation/StructuralModelGuide.md) — Declaring and using structured models.
 - [StructuralTransactions.md](Documentation/StructuralTransactions.md) — Structural document identity, revision, candidate review and commit.
+- [SemanticDesign.md](Documentation/SemanticDesign.md) — Atomicity, projected value access and the structural foundation for semantic projection.
 - [StructureMetadataContracts.md](Documentation/StructureMetadataContracts.md) — Metadata declaration and access contracts.
 - [SwiftSourceEncoding.md](Documentation/SwiftSourceEncoding.md) — Structural Swift source encoding design and constraints.
 - [Units.md](Documentation/Units.md) — Unit-aware values and conversions.
