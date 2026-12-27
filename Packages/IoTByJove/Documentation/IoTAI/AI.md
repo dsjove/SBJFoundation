@@ -11,12 +11,13 @@ let assistant = SBJAssistant(
 	host: host.informationSource(),
 	configuration: .init(
 		domainInstructions: "You assist the user with the installed equipment.",
-		toolScope: .readOnly
+		toolScope: .full,
+		traversalOrder: .siblingFirst
 	)
 )
 ```
 
-The host supplies the current configuration only while active and not resetting. The adapter returns a read-only structural document and tracks discovery identity, names, connection state and lease changes to invalidate already disclosed paths. It does not collect component values for initial disclosure, build a report, or supply a commit or command handler. The semantic actor resolves paths and reads the selected live values. Topology revisions are not a hardware-feedback or command revision contract.
+The host supplies the current configuration only while active and not resetting. The adapter supplies the actual live structural model and tracks discovery identity, names, connection state and lease changes to invalidate already disclosed paths. It does not collect component values for initial disclosure, build a report, or supply a commit or command handler. The semantic actor resolves paths, reads selected live values and delegates admitted assignments to the shared prospective transaction. The host selects prospectiveAutomatic; a read-only tool scope remains available. Topology revisions are not a hardware-feedback or command revision contract.
 
 A repository can hold several concrete facility types. [Facility groups](../IoTFacilities/Facilities.md#typed-installation-groups) retain the types in ordinary Swift declarations, so the static catalog can describe a component without a connected device. Runtime membership comes directly from the repository. The current shared catalog cannot infer all concrete declarations from an existential array; choose typed groups in the actual installation instead of defining a separate AI model. A general heterogeneous structural collection mechanism remains a foundation-level design question.
 
@@ -24,9 +25,9 @@ Use the existing structural visibility, exclusions, hints and nomenclature. Choo
 
 ## Operations
 
-The current model-facing resolved-path tools support resolution, description and explicitly selected reads. The shared AI package's external command infrastructure does not yet provide model-facing invocation. This integration supplies no execution capability, including discovery, connection, power, stop or calibration commands. Existing manual controls and host lifecycle behavior are unaffected.
+The shared AI package registers the generic tools according to model capabilities, configuration and host authority. The application does not enumerate tools or insert device-specific schemas. Explorer selects sibling-first traversal; SBJStructure owns traversal and SBJStructuredSemantics owns resolution. The assistant receives only the semantic projection needed for the operation.
 
-Declare meaningful operations at their actual owner using SBJStructure method nomenclature and effect metadata. For example, PowerChannel's real request is an external command; generic structural assignment is not a substitute for it. Once shared model-facing command invocation is supported, connect reviewed, authorized requests to those operations through the shared lifecycle, with current receiver identity, command admission and transport evidence. Do not create synthetic methods, independent control adapters or an application-specific review engine.
+The live facility Connected property reads observed connection state; writing true or false requests the existing host connection lifecycle, including normal shutdown. PowerChannel exposes its structural property overlay: reads obtain feedback, writes reach the existing control setter. Children remain inspectable, including requested power and observed feedback. For these owners, prospective validation checks the proposed value and current admission before any setter executes. Valid assignments use the live host’s automatic transaction mode without a detached copy or review sheet. The normal UI control and transport paths are unchanged. This does not grant arbitrary method invocation, calibration, or device-specific command routes.
 
 Requested settings, delivery receipts and measured feedback remain distinct. An RFID sighting is not evidence of current connectivity. See [power capabilities](../IoTFacilities/PowerCapabilities.md) and [facility ownership](../IoTFacilities/Facilities.md).
 

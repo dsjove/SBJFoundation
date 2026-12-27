@@ -3,6 +3,7 @@ import IoTByJove
 import IoTVendors
 import Observation
 import SBJStructure
+import SBJLocalization
 
 /// The live adapter and output requests for one connection generation.
 @MainActor
@@ -13,6 +14,7 @@ public final class CircuitCubeSession {
 	public let cube: CircuitCube
 	public let device: BLEDevice
 	public let battery: BatteryMonitor
+	private static let outputsNomenclature = SBJNomenclature(title: "Outputs", summary: "Live named motor and lighting controls for this connection.")
 	public private(set) var outputs: [PowerChannel<BLEUARTOutcome>] = []
 	public private(set) var closing = false
 	private var valid = true

@@ -6,6 +6,7 @@ import SBJStructure
 /// The same catalog namespace is used for discovery and initial projection.
 struct SBJSchemaActor: Sendable {
 	let catalog: SBJStructuralSemanticCatalog
+	private let traversalOrder: SBJTraversalOrder
 	let namespace: String
 	private let ordinals: [SBJDeclarationPath: Int]
 	private let childOrdinals: [SBJDeclarationPath: [Int]]
@@ -16,10 +17,12 @@ struct SBJSchemaActor: Sendable {
 	init(
 		type: Any.Type,
 		options: SBJTraversalOptions,
-		maximumDepth: Int
+		maximumDepth: Int,
+		traversalOrder: SBJTraversalOrder = .ownershipFirst
 	) {
 		let catalog = SBJStructuralSemanticCatalog(type: type, options: options, maximumDepth: maximumDepth)
 		self.catalog = catalog
+		self.traversalOrder = traversalOrder
 		namespace = UUID().uuidString
 		let ordinals = Dictionary(uniqueKeysWithValues: catalog.declarations.enumerated().map { ($0.element.path, $0.offset) })
 		self.ordinals = ordinals
@@ -45,12 +48,18 @@ struct SBJSchemaActor: Sendable {
 		}
 	}
 
+	/// Static and snapshot resolution share the configured semantic resolver.
+	/// Structure owns traversal; the actor supplies only the selected source.
+	func resolve(_ keys: [String], navigation: SBJPathNavigation) throws(SBJPathFailure.Reason) -> SBJResolutionResult {
+		try SBJPathResolution(navigation: navigation, limits: .standard, traversalOrder: traversalOrder).resolve(keys)
+	}
+
 	/// Static path requests never construct or read a document.
 	func respond(toPath request: SBJPathRequest) -> SBJPathResponse {
 		let navigation = SBJPathNavigation(catalog: catalog, source: .declarations, limit: 10_000)
 		do throws(SBJPathFailure.Reason) {
 			switch request {
-			case .resolve(let keys): return .resolve(.init(try SBJPathResolution(navigation: navigation, limits: .standard).resolve(keys), navigation: navigation))
+			case .resolve(let keys): return .resolve(.init(try resolve(keys, navigation: navigation), navigation: navigation))
 			case .describe(let path): return .describe(try navigation.describe(path))
 			case .read, .write, .transform, .invoke: return .failure(.init(path: request.exactPath, reason: .unsupportedOperation))
 			}

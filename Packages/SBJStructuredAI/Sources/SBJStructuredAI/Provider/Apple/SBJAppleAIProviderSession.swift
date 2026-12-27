@@ -47,21 +47,36 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
 		observe: @escaping @MainActor (SBJAIProviderObservation) -> Void,
 		executeTool: @escaping SBJAIExecuteTool
 	) async throws -> SBJAIModelOutput {
-		guard !input.messages.isEmpty else { throw SBJAIError.unsupportedModelInput }
+		guard !input.messages.isEmpty else {
+			observe(.lifecycle("Native input rejected: no messages."))
+			throw SBJAIError.unsupportedModelInput
+		}
 		try Task.checkCancellation()
 		// Session properties replace the custom activation-ID relay. The
 		// provider session is never reused while responding;
 		// retain application cancellation checks for late, noncooperative work.
 		// Protect the host dispatch context from accidental overwrite before
 		// the native session itself can reject a concurrent respond request.
-		guard native.properties.sbjActiveTurn == nil, !native.isResponding else { throw SBJAIError.operationInProgress }
-		let (promptParts, history) = try Self.render(input.messages)
+		guard native.properties.sbjActiveTurn == nil, !native.isResponding else {
+			observe(.lifecycle("Native input rejected: session already responding."))
+			throw SBJAIError.operationInProgress
+		}
+		let rendered: ([String], [Transcript.Entry])
+		do { rendered = try Self.render(input.messages) }
+		catch {
+			observe(.lifecycle("Native input rendering failed: \(String(reflecting: error))"))
+			throw error
+		}
+		let (promptParts, history) = rendered
 		let prompt = promptParts.joined()
 		// The native history view excludes the instructions entry and preserves
 		// the registered tools. Appending completed turns preserves their roles.
 		// https://developer.apple.com/documentation/foundationmodels/transcript/history
 		if !history.isEmpty {
-			guard native.properties.history.isEmpty else { throw SBJAIError.unsupportedModelInput }
+			guard native.properties.history.isEmpty else {
+				observe(.lifecycle("Native history restoration rejected: existing history is not empty."))
+				throw SBJAIError.unsupportedModelInput
+			}
 			native.properties.history.append(contentsOf: history)
 		}
 		native.properties.sbjSynthesisOnly = false
@@ -109,14 +124,16 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
 		// diagnostic string. Transcript rollback does not undo host effects.
 		// https://developer.apple.com/documentation/foundationmodels/languagemodelsession/toolcallerror
 		} catch let error as LanguageModelSession.ToolCallError {
+			observe(.lifecycle("Native tool callback failed: \(String(reflecting: error))"))
 			throw error.underlyingError
 		} catch let error as LanguageModelError {
+			observe(.lifecycle("Native language model error: \(String(reflecting: error))"))
 			if case .contextSizeExceeded = error {
 				// The native error does not distinguish prompt, tool result, or
 				// output exhaustion. Preserve actual known transcript occupancy.
-				let count = try? await contextTokens()
-				try Task.checkCancellation()
-				observe(.resourceMeasurement(name: "nativeTranscriptTokensAtContextLimit", value: count))
+				try await measure("nativeTranscriptTokensAtContextLimit", observe: observe) {
+					try await contextTokens()
+				}
 				throw SBJAIError.contextLimit
 			}
 			throw error
@@ -126,13 +143,27 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
 	private func recordInputResources(_ prompt: String, observe: @MainActor (SBJAIProviderObservation) -> Void) async throws {
 		observe(.progress(.preparingContext))
 		observe(.lifecycle("Measuring native rendered prompt."))
-		let promptCount = try? await model.measuredTokens(for: prompt)
-		try Task.checkCancellation()
-		observe(.resourceMeasurement(name: "nativeRenderedPromptTokens", value: promptCount))
+		try await measure("nativeRenderedPromptTokens", observe: observe) {
+			try await model.measuredTokens(for: prompt)
+		}
 		observe(.lifecycle("Measuring native transcript before inference."))
-		let occupancy = try? await contextTokens()
+		try await measure("nativeTranscriptTokensBeforeInference", observe: observe) {
+			try await contextTokens()
+		}
+	}
+
+	/// Measurement failures remain diagnostic; unknown measurements do not
+	/// become zero or alter admission. Preserve the existing cancellation check.
+	private func measure(_ name: String, observe: @MainActor (SBJAIProviderObservation) -> Void,
+						 operation: @MainActor () async throws -> Int?) async throws {
+		let count: Int?
+		do { count = try await operation() }
+		catch {
+			count = nil
+			observe(.lifecycle("Native measurement \(name) failed: \(String(reflecting: error))"))
+		}
 		try Task.checkCancellation()
-		observe(.resourceMeasurement(name: "nativeTranscriptTokensBeforeInference", value: occupancy))
+		observe(.resourceMeasurement(name: name, value: count))
 	}
 
 	static func render(_ messages: [SBJAIModelInput.Message]) throws -> ([String], [Transcript.Entry]) {

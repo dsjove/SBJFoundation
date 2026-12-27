@@ -39,14 +39,17 @@ public struct CircuitCubeOutput: Sendable {
 	@MainActor
 	@SBJExclude var nomenclature: SBJNomenclature {
 		let labels = ports.map { $0.abbreviation }.joined(separator: " + ")
-		let summary: String?
+		// The application declares the logical output name. Physical ports are
+		// wiring information, not part of the output's semantic identity.
+		let mapping = ports.count == 1 ? "Controls port \(labels)." : "Controls ports \(labels)."
+		let summary: String
 		switch role {
 		case .motor:
-			summary = nil
+			summary = mapping
 		case .lighting:
-			summary = ports.count > 1 ? "Lights change together." : nil
+			summary = ports.count > 1 ? "\(mapping) Lights change together." : mapping
 		}
-		return .init(title: "\(title) \(labels)", summary: summary)
+		return .init(title: title, summary: summary)
 	}
 }
 

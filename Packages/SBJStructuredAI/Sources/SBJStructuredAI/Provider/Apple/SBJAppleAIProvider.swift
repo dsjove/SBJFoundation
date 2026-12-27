@@ -68,14 +68,24 @@ struct SBJAppleAIProvider: SBJAIProvider {
 
 	func sessionTokenCount(for configuration: SBJAIProviderSessionConfiguration,
 						   observe: @MainActor (SBJAIRegistrationObservation) -> Void) async throws -> Int? {
-		let nativeTools = try SBJNativeTools(definitions: configuration.tools)
+		let nativeTools: [any Tool]
+		do { nativeTools = try SBJNativeTools(definitions: configuration.tools) }
+		catch {
+			observe(.measurementFailure(name: "native tool schema construction", reason: String(reflecting: error)))
+			throw error
+		}
 		let encoder = JSONEncoder()
 		encoder.outputFormatting = [.sortedKeys]
 		observe(.preparedPayload("Prepared Apple native registration (not a created session): " +
 			(nativeTools.isEmpty ? "no native tools" : nativeTools.map { $0.name }.joined(separator: ", "))))
 		for tool in nativeTools {
 			let schema = tool.parameters
-			let parameters = (try? encoder.encode(schema)).map { String(decoding: $0, as: UTF8.self) } ?? schema.debugDescription
+			let parameters: String
+			do { parameters = String(decoding: try encoder.encode(schema), as: UTF8.self) }
+			catch {
+				observe(.measurementFailure(name: "native tool \(tool.name) schema diagnostic encoding", reason: String(reflecting: error)))
+				parameters = schema.debugDescription
+			}
 			observe(.preparedContent(name: "Apple native tool \(tool.name) description", text: tool.description))
 			observe(.preparedContent(name: "Apple native tool \(tool.name) parameters", text: parameters))
 		}

@@ -75,7 +75,7 @@ public extension SBJStructuralTransaction {
 			}
 			do { _ = try value.bounded(using: &budget) }
 			catch { throw SBJPathFailure(path: path, reason: .resourceLimit) }
-			guard let replacement = value.swiftOperand(as: type(of: occurrence.value)) else {
+			guard let replacement = value.swiftOperand(as: node.declaration.projectedValueType) else {
 				throw SBJPathFailure(path: path, reason: .invalidValue(expectedType: node.declaration.nomenclature?.semanticType ?? node.declaration.primaryName))
 			}
 			return try SBJStructuralMutation.replacing(candidate, at: location[...], with: replacement)

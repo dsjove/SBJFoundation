@@ -3,6 +3,7 @@ import XCTest
 import Observation
 import IoTByJove
 import IoTVendors
+import SBJStructure
 @testable import IoTFacilities
 
 @MainActor
@@ -22,6 +23,29 @@ private final class TestAvailability {
 final class CircuitCubeCompositionTests: XCTestCase {
 	private let motor = CircuitCubeOutput("motor", title: "Motor", role: .motor(idlePercent: 25), ports: [.a])
 	private let lights = CircuitCubeOutput("lighting", title: "Lights", role: .lighting, ports: [.b, .c])
+
+	/// The installed output's logical name is the canonical collection key,
+	/// independent of which physical ports the wiring controls.
+	func testLogicalOutputNomenclatureDoesNotIncludePortLabels() throws {
+		let wiring = try CircuitCubeWiring([motor, lights])
+		let channels = wiring.channels(available: { true }) { _, _, _ in
+			XCTFail("Inspecting output nomenclature must not send a command")
+		}
+		XCTAssertEqual(channels.map(\.name), ["Motor", "Lights"])
+		XCTAssertEqual(channels.enumerated().map { index, channel in
+			SBJCollectionItemIdentification.arrayTitle(for: channel, index: index)
+		}, ["Motor", "Lights"])
+		XCTAssertEqual(channels.first?.nomenclature.summary, "Controls port A.")
+		XCTAssertEqual(channels.last?.nomenclature.summary, "Controls ports B + C. Lights change together.")
+
+		let remapped = CircuitCubeOutput("motor", title: "Motor", role: .motor(idlePercent: 25), ports: [.c])
+		let remappedChannels = try CircuitCubeWiring([remapped]).channels(available: { true }) { _, _, _ in
+			XCTFail("Inspecting output nomenclature must not send a command")
+		}
+		let channel = try XCTUnwrap(remappedChannels.first)
+		XCTAssertEqual(SBJCollectionItemIdentification.arrayTitle(for: channel, index: 0), "Motor")
+		XCTAssertEqual(channel.nomenclature.summary, "Controls port C.")
+	}
 
 	func testOriginalWiringAndRepeatedStops() throws {
 		let wiring = try CircuitCubeWiring([motor, lights])
@@ -93,7 +117,7 @@ final class CircuitCubeCompositionTests: XCTestCase {
 		scanner.devices = [device]
 		let repository = FacilityRepository()
 		let wiring = try CircuitCubeWiring([lights])
-		repository.addScanner(scanner) { [CircuitCubeFacility(device: $0, wiring: wiring, locations: nil, delivery: .paced)] }
+		repository.addScanner(scanner) { [CircuitCubeFacility(device: $0, wiring: wiring, locations: nil)] }
 		let entry = try XCTUnwrap(repository.facilities.first)
 		let facility = try XCTUnwrap(entry.facility as? CircuitCubeFacility)
 		XCTAssertNil(facility.session)
@@ -130,7 +154,7 @@ extension CircuitCubeCompositionTests {
 		scanner.devices = [device]
 		let repository = FacilityRepository()
 		let wiring = try CircuitCubeWiring([motor])
-		repository.addScanner(scanner) { [CircuitCubeFacility(device: $0, wiring: wiring, locations: nil, delivery: .paced)] }
+		repository.addScanner(scanner) { [CircuitCubeFacility(device: $0, wiring: wiring, locations: nil)] }
 		let entry = try XCTUnwrap(repository.facilities.first)
 		let facility = try XCTUnwrap(entry.facility as? CircuitCubeFacility)
 		entry.connect()
@@ -207,7 +231,7 @@ extension CircuitCubeCompositionTests {
 		let repository = FacilityRepository()
 		let system = FacilitySystem(repository: repository, locations: RFIDLocations(), radio: { "" }, disclose: { _ in false })
 		let wiring = try CircuitCubeWiring([motor])
-		repository.addScanner(scanner) { [CircuitCubeFacility(device: $0, wiring: wiring, locations: nil, delivery: .paced)] }
+		repository.addScanner(scanner) { [CircuitCubeFacility(device: $0, wiring: wiring, locations: nil)] }
 		let initial = system.report()
 		XCTAssertEqual(initial.status.devices.count, 2)
 		XCTAssertFalse(system.requestAllOff(matching: initial))

@@ -49,7 +49,7 @@ struct SBJProspectivePathTests {
             let invalid = try await execute(.init(id: "invalid-oven", name: "write", request: .write(path: path, value: .number(300))))
             guard case .failure = invalid else { Issue.record("Expected precheck rejection"); return .text("Rejected") }
             #expect(oven.requestCount == 0)
-            let result = try await execute(.init(id: "write-oven", name: "write", request: .write(path: path, value: .number(220))))
+            let result = try await execute(.init(id: "write-oven", name: "write", request: .write(path: path, value: .text("220"))))
             #expect(result == .write(.init(path: path, outcome: .applied)))
             return .text("Oven setting applied; feedback not confirmed.")
         }

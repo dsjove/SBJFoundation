@@ -1,4 +1,5 @@
 import SBJStructuredSemantics
+import SBJStructure
 import Foundation
 #if canImport(FoundationModels) && !os(watchOS) && !os(tvOS) && !arch(x86_64)
 import FoundationModels
@@ -81,6 +82,9 @@ public struct SBJAIConfiguration {
 	/// Whether the provider generates provisional response snapshots.
 	public let streamsResponses: Bool
 	public let toolScope: SBJAIToolScope
+	/// Exploration order for semantic resolution. It affects bounded discovery
+	/// and tie order, not match weights, address validation or authority.
+	public let traversalOrder: SBJTraversalOrder
 	/// Initial domain disclosure is a selectable policy, not a framework requirement.
 	public let knowledgeIntegration: SBJAIKnowledgeIntegration
 	public let domainInstructions: String
@@ -102,9 +106,10 @@ public struct SBJAIConfiguration {
 		domainInstructions: String = "",
 		enablesNaturalConversation: Bool = true,
 		verbosity: SBJAIVerbosity = .concise,
-		toolScope: SBJAIToolScope = .resolution
+		toolScope: SBJAIToolScope = .resolution,
+		traversalOrder: SBJTraversalOrder = .ownershipFirst
 	) {
-		self.init(model: model, isEnabled: isEnabled, streamsResponses: streamsResponses, knowledgeIntegration: knowledgeIntegration, domainInstructions: domainInstructions, enablesNaturalConversation: enablesNaturalConversation, verbosity: verbosity, toolScope: toolScope, automaticVocabularyReserveTokens: 384, responseReserveTokens: 128, resourceLimits: .init())
+		self.init(model: model, isEnabled: isEnabled, streamsResponses: streamsResponses, knowledgeIntegration: knowledgeIntegration, domainInstructions: domainInstructions, enablesNaturalConversation: enablesNaturalConversation, verbosity: verbosity, toolScope: toolScope, traversalOrder: traversalOrder, automaticVocabularyReserveTokens: 384, responseReserveTokens: 128, resourceLimits: .init())
 	}
 
 	init(
@@ -116,11 +121,13 @@ public struct SBJAIConfiguration {
 		enablesNaturalConversation: Bool = true,
 		verbosity: SBJAIVerbosity = .concise,
 		toolScope: SBJAIToolScope = .resolution,
+		traversalOrder: SBJTraversalOrder,
 		automaticVocabularyReserveTokens: Int = 384,
 		responseReserveTokens: Int = 128,
 		resourceLimits: SBJAIResourceLimits
 	) {
 		self.toolScope = toolScope
+		self.traversalOrder = traversalOrder
 		self.model = model
 		self.isEnabled = isEnabled
 		self.streamsResponses = streamsResponses

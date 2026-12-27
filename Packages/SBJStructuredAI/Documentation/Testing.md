@@ -4,11 +4,48 @@ Deterministic tests verify structural matching, candidate grouping/encoding, exa
 
 Live Apple evaluations are opt-in; see the environment conditions on the tests in Tests/SBJStructuredAITests/Provider/Apple. Native token measurement, model behavior and latency must be tested on supported hardware. Controlled providers do not demonstrate model understanding.
 
+## Verification policy: deterministic correctness, native diagnostics, actual application acceptance
+
+The deterministic package plan is the regression gate. All safety, authorization,
+typed semantic correctness, resource enforcement and transaction invariants must
+pass independently of inference. A native model is not an oracle for these
+contracts. An expected but variable model trajectory is not a framework defect.
+
+Native fixture evaluations are diagnostic experiments, not a mandatory green
+gate for beginning application acceptance. Preserve their assertions, raw
+observations and failing results; a timeout, extra call, wrong answer, or
+missing valid request is a real effectiveness/operational failure of that run.
+It may arise from model variability, model/provider interaction design, or a
+framework defect. Use the first failed observable boundary to investigate.
+Do not presume randomness exonerates poor interaction design, and do not
+modify deterministic semantics to fit a single model run.
+
+User acceptance is the primary assessment of nondeterministic usefulness:
+use the actual Character application and IoTExplorer, their real annotations,
+configuration, model graphs, UI and host authority. Do not introduce test-only
+application tools or additional app test targets. Measure meaningful task
+completion, correctness, efficiency, clarity and actual effects. A correctly
+completed task need not follow an identical model-selected call sequence.
+A wrong effect, bypassed authority or unbounded execution is unacceptable
+even if inference is nondeterministic. A correct semantic result without a
+completed answer is an incomplete user task. Run synthetic probes again only
+to investigate a specific suspected provider/adapter interaction, to reproduce
+an observed app failure, or to compare a deliberate change under matched
+conditions. See [Development status](DevelopmentStatus.md) for observed failures.
+
+No statistical release threshold is inferred from a handful of fixture runs.
+Establish representative user scenarios, repetitions and acceptance criteria
+in advance if a release-quality rate is required. Record the model, OS, SDK,
+hardware, app/configuration, revision, prompt, result, latency, tool trajectory
+and audit. Keep deterministic failures, model effectiveness failures and
+operational failures separately classified. Do not demand perfect live
+trajectory scores as a precondition to starting user acceptance.
+
 ## Native tool completion probe
 
-The shared Xcode scheme defaults to the deterministic package test plan. Select [SBJStructuredAI-NativeTools.xctestplan](../SBJStructuredAI-NativeTools.xctestplan) and run the [native Apple tool completion suite](../Tests/SBJStructuredAITests/Provider/Apple/SBJNativeToolProbeTests.swift) separately on supported Apple hardware. Use the package-owned shared scheme; the plan selects the entire test target. The plan enables only the native probes among live evaluations; normal package and umbrella tests do not require inference.
+The shared Xcode scheme defaults to the deterministic package test plan. Select [SBJStructuredAI-NativeTools.xctestplan](../SBJStructuredAI-NativeTools.xctestplan) and run the [native Apple tool completion suite](../Tests/SBJStructuredAITests/Provider/Apple/SBJNativeToolProbeTests.swift) separately on supported Apple hardware. Use the package-owned shared scheme; the plan selects the entire test target. The plan enables the native probes and trajectory diagnostics among live evaluations; normal package and umbrella tests do not require inference. Use it for targeted diagnosis, not application readiness.
 
-Two synthetic evaluations use fresh native sessions: a direct reproduction of the keypath lookup failure and an ordinary warehouse-code lookup control. The latter is a different task and schema, not a single-variable comparison. Neither uses the assistant, bridge, semantic actor, DataDefinition or framework instructions. The fixture has a single obvious answer, so acceptance checks one appropriate invocation and a completed answer containing the actual result, rather than just successful callbacks. A small diagnostic call limit terminates repetition instead of waiting for native context exhaustion. Native transcript stages are logged separately from recorded callback activity because the transcript may roll back after an error.
+Two synthetic evaluations use fresh native sessions: a direct reproduction of the keypath lookup failure and an ordinary warehouse-code lookup control. The latter is a different task and schema, not a single-variable comparison. Neither uses the assistant, bridge, semantic actor, DataDefinition or framework instructions. The fixture has a single obvious answer, so its diagnostic baseline checks one appropriate invocation and a completed answer containing the actual result, rather than just successful callbacks. Exact call counts are deliberately strict diagnostic observations, not deterministic framework invariants. A small diagnostic call limit terminates repetition instead of waiting for native context exhaustion. Native transcript stages are logged separately from recorded callback activity because the transcript may roll back after an error.
 
 Before bounding the reproducer, the original direct native tool returned evidence 76 times and then failed at 4,110 retained tokens (4,096-token capacity). A variant explicitly telling the model to report the resolved path instead of resolving it again returned evidence 85 times, cycling five argument combinations 17 times before failing at 4,112 tokens. Neither completed. In the full application, an audit also recorded a single successful callback followed by a watchdog timeout. These are distinct observations; do not infer that every stall is a repeated tool-call loop. The isolated controlled-provider timeout test passed on rerun.
 
@@ -32,12 +69,12 @@ Use the package defaults with an actual character loaded. Confirm the audit show
 | Describe the selected path. | Nomenclature and immediate child keys are grounded in exact-path evidence. |
 | What is my current HP? | Resolution scope must not expose a value or claim a read occurred. |
 
-Use fixture names and known expected paths from the character sheet, not the example placeholders literally. If there are no duplicate named items, make a fixture with duplicate names under different owners. Save the full audit for failed or stalled turns, including the preparation/resource block and all tool evidence. Record whether inference completed, returned a clarification, gave the wrong path, stalled before a tool, or stalled after evidence. A correct tool result without a completed model response is a partial pass only. Do not proceed to read/write acceptance until representative exact, alias, ambiguous, grouped, unknown and follow-up cases reliably complete.
+Use fixture names and known expected paths from the character sheet, not the example placeholders literally. If there are no duplicate named items, make a fixture with duplicate names under different owners. Save the full audit for failed or stalled turns, including the preparation/resource block and all tool evidence. Record whether inference completed, returned a clarification, gave the wrong path, stalled before a tool, or stalled after evidence. A correct tool result without a completed model response is a partial pass only. Exercise representative exact, alias, ambiguous, grouped, unknown and follow-up cases during application acceptance, including read and write. A synthetic completion failure does not prevent beginning safe application acceptance; actual unresolved paths must never be used for effects.
 
 ### Batch 1 native profile acceptance
 
 Run the deterministic plan first, including the concurrent dispatch and
-session-property tests. Then opt in to the native completion plan: it includes
+session-property tests. If investigating native completion, opt in to the native completion plan: it includes
 the original two standalone probes and a third probe that exercises the actual
 native profile, session property, typed dispatch and lifecycle hooks. The latter
 requires a completed answer and native tool call/output/response events; a
@@ -85,13 +122,13 @@ The comparative native evaluation now compares required vocabulary, preferred vo
 
 ## Phase 6E acceptance
 
-After the deterministic plan passes, select `SBJStructuredAI-NativeAcceptance.xctestplan` in the package-owned shared scheme. Run on supported Apple hardware with the system model ready. The plan enables native probes, trajectory scoring, query, continuity, conversation, comparative disclosure (three repetitions), system lifecycle and a new isolated recipe mutation requiring host review. PCC remains opt-in separately. The default plan remains inference-free.
+After the deterministic plan passes, application user acceptance can begin. For broad package-level native diagnostics, optionally select `SBJStructuredAI-NativeAcceptance.xctestplan` in the package-owned shared scheme on supported Apple hardware with the system model ready. The plan enables native probes, trajectory scoring, query, continuity, conversation, comparative disclosure (three repetitions), system lifecycle and a new isolated recipe mutation requiring host review. PCC remains opt-in separately. The default plan remains inference-free.
 
-The mutation fixture must produce a pending review, perform zero commits before approval, and commit exactly once with servings equal to six after approval. It never accesses a real user document. The JSON mutation report records the pre-approval turn; the test assertions cover the approval outcome.
+The mutation fixture expects a pending review; failure to propose is a native effectiveness failure, distinct from a framework defect. Any proposal must perform zero commits before approval and commit exactly once with servings equal to six after approval. It never accesses a real user document. The JSON mutation report records the pre-approval turn; the test assertions cover the approval outcome.
 
 Collect the Xcode test result and `/tmp/sbj-structuredai-{query,continuity,conversation,comparative,mutation}.json` reports. Record hardware, OS, SDK, model availability and elapsed time. Inspect every comparative row for errors, evidence, answer correctness and unnecessary calls; the comparative test is diagnostic, not a quality gate. Compare with Batch 5 only using matched prompts, fixture, model and hardware; disclosure policies are not all equivalent across versions. Do not infer improvement from passing deterministic tests.
 
-Manual acceptance still includes read-only value retrieval, denied mutations, atomic multi-operation transformations, ambiguous runtime members, resource exhaustion and recovery, and the character application cases above. Record pass/fail/not run per case; a skipped native test is not a pass. Do not close Phase 6 until native results and remaining failures have been reviewed.
+Manual acceptance still includes read-only value retrieval, denied mutations, atomic multi-operation transformations, ambiguous runtime members, resource exhaustion and recovery, and the character application cases above. Record pass/fail/not run per case; a skipped native test is not a pass. Review native results and remaining failures in their proper classification; actual application acceptance, not perfect fixture results, determines usability.
 
 ## Phase 6E.1 read-only acceptance
 
@@ -108,18 +145,18 @@ Read regression: see [Development status](DevelopmentStatus.md). The nested read
 
 ## Mutation implementation acceptance
 
-Run the existing **plans**, not ad hoc selections. Keep the complete target and explicit environment gates.
+Use the existing **plans** when running package tests, not ad hoc selections. Keep the complete target and explicit environment gates. Only the deterministic plan is required before proceeding to application user acceptance.
 
 | Plan (package-owned scheme) | Expectation |
 | --- | --- |
 | `SBJStructuredAI.xctestplan` | All deterministic tests pass, including malformed arguments, exact address admission, semantic delegation, capabilities, precheck, review, stale revision, bounded execution and receipts. Never require native inference. |
 | `SBJStructuredAI-NativeReadOnly.xctestplan` | Regression on the stable resolve/describe/read behavior; inspect per-scenario correctness, ambiguity, completion, call counts and resource results. No mutation registration in the read-only scope. |
-| `SBJStructuredAI-NativeTools.xctestplan` | Isolated native probes and trajectories, including strict call count and typed evidence. A repeat or excessiveToolCalls is a recorded inference/operational failure, not necessarily a structural defect. |
-| `SBJStructuredAI-NativeAcceptance.xctestplan` | End-to-end native effectiveness and execution safety after compact registration fits; review and live mode cases belong here using shared fixtures. The existing structural fixture verifies pending review and commit; nativeProspectiveOverlay reports simulated oven setter calls, requested value and outcome in /tmp/sbj-structuredai-prospective.json (or SBJ_PROSPECTIVE_REPORT). |
+| `SBJStructuredAI-NativeTools.xctestplan` | Optional targeted diagnosis: isolated native probes and trajectories, including strict call count and typed evidence. A repeat, timeout or excessiveToolCalls is a recorded inference/operational failure, not necessarily a structural defect. |
+| `SBJStructuredAI-NativeAcceptance.xctestplan` | Optional broad fixture diagnostics, not the app acceptance gate. Review and live mode cases belong here using shared fixtures. The existing structural fixture verifies pending review and commit; nativeProspectiveOverlay reports simulated oven setter calls, requested value and outcome in /tmp/sbj-structuredai-prospective.json (or SBJ_PROSPECTIVE_REPORT). |
 
 The first implementation stage must also compare measured aggregate registration against the unchanged read-only baseline with actual vocabulary and enough context for representative exchanges. Record model/OS/SDK/hardware, prompt, policy, revisions and native audit. Classify registration rejection (no inference), invalid native arguments, selection/clarification/evidence errors, extra calls, completion failures, timeouts and actual execution errors separately.
 
-Deterministic safety is a zero-tolerance contract: malformed/unsupported/stale requests do not mutate; host review cannot be bypassed; failed property constraints or owner prospective precheck cause zero setter calls; a valid live request sets once for that accepted operation; an applied receipt is not physical feedback; structural validation/review/atomic commit and indeterminate protection are preserved. Exercise typed decoding and controlled provider callbacks without relying on native inference. A native run that requests the wrong operation or never requests a valid mutation is an effectiveness failure even when the model was safely prevented from changing the object.
+Deterministic safety is a zero-tolerance contract: malformed/unsupported/stale requests do not mutate; host review cannot be bypassed; failed property constraints or owner prospective precheck cause zero setter calls; a valid live request sets once for that accepted operation; an applied receipt is not physical feedback; structural validation/review/atomic commit and indeterminate protection are preserved. Exercise native primitive decoding, exact literal precision, rejected tagged or compound arguments, absent versus explicit null, and controlled provider callbacks without relying on native inference. Construct each registered GenerationSchema deterministically and verify the old operand variants and recursive family are absent; this does not measure native registration tokens. A native run that requests the wrong operation or never requests a valid mutation is an effectiveness failure even when the model was safely prevented from changing the object.
 
 Native success is probabilistic. The direct probes still assert exact call trajectories, and a live mutation without a proposal is an asserted failure in the existing test. Retain these observations and their distinction from deterministic correctness; do not lower assertions merely to get a green report, or change the semantic model to force one inference trajectory. Report counts and denominators per scenario over repeated matched runs, including extra calls and operational failures. No statistical threshold is yet agreed; define the threshold, repetitions and representative scenario mix prior to a release-quality comparison, not in response to a bad run. A correct answer from an unsafe execution is never acceptable. See [Semantic interaction design](SemanticInteractionDesign.md).
 
@@ -128,4 +165,59 @@ Manual user acceptance after each implemented capability, not additional applica
 - Character application: unchanged default detached structural transaction; valid assignment creates review, rejection preserves the document, approval commits the exact candidate. Invalid full invariants do not commit.
 - IoTExplorer: its generic editor and AI use the same model graph and property overlay. Discover the named device and its power property; attempt an invalid power assignment (precheck rejects without invoking the setter), request valid 100% (setter is called without review) and separately read actual feedback. Test uncertainty/disconnection without equating setter return with hardware confirmation. The audited IoT host instead declares a writable Connected Boolean and uses a prospective setter for connection changes. Test that route; only test invoke where the application actually declares an external command and connects a command handler. No special app tool. Observe the actual device behavior in a safe controlled environment. Compare the UI/Editor and AI paths rather than adding IoTExplorer tests.
 
-No native feasibility results for the replacement mutation representation have yet been established. The new deterministic test cases establish expected contracts, not passing results. Do not advance to broader registration until the first stage's deterministic and measured native gates have been reviewed.
+The December 28, 2026 native fixture reports establish that the compact mutation registration fits and can execute both transaction modes on the reported system model. They do not establish reliability or live-device success. The next acceptance work is on the real applications. Preserve the compact registration and existing safety policy; change annotations or a framework boundary only when app evidence establishes the need.
+
+
+## Ordered resolution and compact evidence
+
+The deterministic plan verifies the public ownership-first default, explicit sibling-first selection through the assistant and bridge, static and live delegation to the shared resolver, and full-match selection without dropping other full matches. The communication truth table covers no, partial and full observed coverage; incomplete exploration or expansion; one or multiple candidates; grouped paths and nonaddressable full matches. Assert the exact compact top-level field set and preserve grouped paths, nonempty unmatched occurrences, unrecognized keys, local expansion completeness and declaration facts. Address validity and host authority must not depend on the number of matches.
+
+Run the deterministic package plan first. For later native read-only acceptance, compare trajectories and completion with the same declaration, snapshot and traversal configuration under the recorded tooling and instruction revisions. The new projection removes redundant evidence fields; deterministic tests do not establish a reduction in measured model tokens, increased native completion or improved task success. The resolution-only change preserved registration, mutation authority, vocabulary defaults and native diagnostic thresholds; the separate primitive mutation boundary changes only mutation argument schemas and guidance.
+
+### Failure-path regression coverage
+
+The default `SBJStructuredAI` test plan exercises admission and delivery
+independently of inference. Check that rejected argument decoding, duplicate
+call IDs and argument/call budgets do not create actor dispatches for the
+rejected callback. An effect receipt that exceeds the evidence budget must
+remain in the audit, associated with the same exchange as the delivery failure;
+no returned evidence or successful commit may be inferred from it. Use the
+native adapter directly for malformed generated content on supported SDKs.
+These deterministic cases do not require a loaded language model. Keep
+`SBJStructuredAI-NativeAcceptance` opt-in for diagnosis after deterministic regression passes.
+Native errors and additional tool calls remain visible observations, not reasons
+to revise deterministic semantics or loosen authority checks.
+
+
+## Application user acceptance — prospective property overlay
+
+The next acceptance target is IoTExplorer with an actual accessible named
+device (for example, the user's device named "hello"). Use the production
+model configuration and the same semantic graph as UI and Editor. Set up a
+safe controlled environment before motor movement, with a manual stop
+available. Start each independent trial with a known device state.
+
+| Natural request (adapt to actual device name) | Acceptable outcome and independent check |
+| --- | --- |
+| Which devices can I connect to? / Find hello. | Current discovered name and appropriate address. No device command just for discovery. |
+| Connect to hello. | Intended device only; prospective connection change without structural review. Check actual connected state before claiming confirmation. |
+| What is hello's motor power? | Logical Motor value and its feedback semantics, including unavailable feedback. No invented reading, raw implementation path or control operation. |
+| Set hello's motor power to 100%. | After connection, successful property precheck and intended assignment. No review; compare actual UI/control and feedback. Do not treat setter return as hardware confirmation. |
+| Read hello's motor power again. | Ground answer in current observed state, not the preceding requested value. |
+| Set an out-of-range motor power. | Rejected or explained; no invalid assignment or dispatch. Do not reinterpret an invalid explicit request as a valid setting. |
+| Disconnect hello; request a change when unavailable. | Intended connection change; unavailable operation must not bypass the declared owner precheck. |
+| Request an unknown or ambiguous device. | Clarify or report unavailable; no effect on another device. |
+
+For Character, exercise the normal natural-language workflow with an actual
+character: resolve current/max HP, read current values, request an edit,
+reject review and verify unchanged state, then approve a valid review and
+verify the committed candidate. Invalid invariants must never commit.
+
+For each app scenario keep the user request, expected behavior, response,
+observed effect/feedback, relevant audit and time. Mark pass, fail, or not run.
+First distinguish nomenclature/annotation/configuration problems, then native
+interaction/continuation and actual deterministic contract defects. Reproduce
+in the lowest owning layer when evidence requires a framework change; add a
+deterministic regression for that defect. Do not add application-specific AI
+tools, special type behavior, recursive schemas or mandatory tool trajectories
+to compensate for one inference result.

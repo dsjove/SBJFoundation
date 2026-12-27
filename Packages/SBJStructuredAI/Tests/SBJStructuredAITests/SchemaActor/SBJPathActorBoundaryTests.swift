@@ -25,6 +25,23 @@ struct SBJPathActorBoundaryTests {
 		}
 		#expect(actor.pendingReview == nil)
 	}
+	@Test func configuredStaticResolveDelegatesToTheSameSemanticResult() async throws {
+		let type = SBJStructureSampleModel.self
+		for order in [SBJTraversalOrder.ownershipFirst, .siblingFirst] {
+			let source = SBJSchemaActor(type: type, options: .all, maximumDepth: 64, traversalOrder: order)
+			let navigation = SBJPathNavigation(catalog: source.catalog, source: .declarations, limit: 10_000)
+			let keys = ["Name"]
+			let expected = try SBJPathResolution(navigation: navigation, limits: .standard, traversalOrder: order).resolve(keys)
+			let actor = SBJRuntimeSchemaActor(source: source, host: SBJAIHost(type: type))
+			let response = await actor.respond(toPath: .resolve(keys: keys))
+			guard case .resolve(let evidence) = response else {
+				Issue.record("Expected declaration resolution"); continue
+			}
+			#expect(evidence.result == expected)
+			#expect(response == source.respond(toPath: .resolve(keys: keys)))
+		}
+	}
+
 	@Test func describeUsesOneSnapshotAndNeverCommits() async throws {
 		let source = SBJSchemaActor(type: SBJStructureSampleModel.self, options: .all, maximumDepth: 64)
 		let state = AccessState()

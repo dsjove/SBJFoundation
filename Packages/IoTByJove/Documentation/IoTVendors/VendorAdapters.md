@@ -12,7 +12,7 @@ Live resource owners opt out of structural equivalence and document-content clas
 
 The vendor [Circuit Cubes protocol reference](Circuit%20Cubes.pdf) describes the UART commands, names, battery and output operations. The command and response characteristics carry multiple operations, not independent BLE registers. See [CircuitCube](../../Sources/IoTVendors/CircuitCube/CircuitCube.swift) for framing, timing, encoding and validation.
 
-The rename adapter validates the name, submits one write, then uses bounded readback to determine the stored name. An uncertain write is never repeated automatically. Readback can establish the result even if acknowledgment failed; a mismatch preserves the observed value and diagnostic.
+Cube power requests always use the existing feedback response window, not a selectable delivery strategy. No launch argument alters transport behavior. The rename adapter validates the name, submits one write, then uses bounded readback to determine the stored name. An uncertain write is never repeated automatically. Readback can establish the result even if acknowledgment failed; a mismatch preserves the observed value and diagnostic.
 
 ## Direct BLE and Arduino
 

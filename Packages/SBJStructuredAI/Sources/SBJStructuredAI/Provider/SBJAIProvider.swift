@@ -84,6 +84,9 @@ public enum SBJAIProviderObservation: Sendable {
 	case receivedPayload(String)
 	/// Complete provisional text snapshot, not a delta or completed response.
 	case provisionalText(String)
+	/// Provider-side argument rejection before the typed bridge is entered.
+	/// The callback ID is adapter-local, not a native transcript invocation ID.
+	case rejectedToolCall(id: UUID, name: String, argumentBytes: Int, reason: String, evidence: String)
 	case resourceMeasurement(name: String, value: Int?)
 	case progress(SBJAssistantProgress)
 }

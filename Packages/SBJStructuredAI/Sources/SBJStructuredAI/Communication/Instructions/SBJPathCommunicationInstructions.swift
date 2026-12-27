@@ -13,7 +13,7 @@
 /// turn discovery into a mandatory fixed workflow.
 /// https://developer.apple.com/documentation/technotes/tn3193-managing-the-on-device-foundation-model-s-context-window
 struct SBJPathCommunicationInstructions {
-	static let revision = 30
+	static let revision = 32
 	struct Context {
 		let capabilities: SBJAIInstructions.Capabilities
 		let domainInstructions: String
@@ -36,7 +36,7 @@ struct SBJPathCommunicationInstructions {
 			let vocabulary = context.dataDefinition == nil ? "" : ", DataDefinition"
 			guidance.append("For application targets, interpret terms using inherent knowledge\(vocabulary); tool evidence is authoritative for application structure and current state.")
 			guidance.append("Use resolve to find addresses and describe to discover meaning and immediate semantic members, including live collection names. Resolve can use runtime names. Refine unmatched or unrecognized keys when needed; resolve a single key when useful.")
-			guidance.append("Exact addresses identify executable targets, not user intent. Grouped addresses represent alternatives. Refine ambiguous intent with the user; incomplete exploration does not prove absence.")
+			guidance.append("Full matches cover every supplied key, not necessarily an addressable target. Grouped addresses represent alternatives. Refine ambiguous intent with the user; complete=false means more matches or alternatives may exist.")
 			guidance.append("Reuse exact paths from evidence. Each path addresses one thing; an empty path addresses the root. Numeric keys are not ordinals. Declared type and constraints are not current values or authorization.")
 		}
 		if capabilities.contains(.runtimeSelection) || capabilities.contains(.runtimeReads) {
@@ -48,14 +48,17 @@ struct SBJPathCommunicationInstructions {
 		if capabilities.contains(.runtimeReads) {
 			guidance.append("Use read only when current values are needed, at the narrowest exact path. Member summaries are not complete values; use their explicit paths when more detail is needed.")
 		}
+		if capabilities.contains(.mutations) || capabilities.contains(.commands) {
+			guidance.append("Provide scalar values for the declared destination or parameter type. Use exact literal strings for precision, native null only for explicit absence. Do not copy read-value tags or encode objects as strings.")
+		}
 		if capabilities.contains(.mutations) {
 			if context.prospectiveAutomatic {
-				guidance.append("Use write for one typed scalar or supported atomic assignment to the declared destination. Applied means the setter returned, not that physical feedback confirms the requested value. Read current feedback when needed. Never retry an indeterminate outcome.")
+				guidance.append("Use write for one scalar assignment to the declared destination. Applied means the setter returned, not that physical feedback confirms the requested value. Read current feedback when needed. Never retry an indeterminate outcome.")
 			} else {
 				if !capabilities.contains(.commands) {
-					guidance.append("Use write for one typed scalar or supported atomic assignment.")
+					guidance.append("Use write for one scalar assignment.")
 				}
-				guidance.append("Use transform for one or more ordered scalar assignments, removal, movement or insertion with a scalar or declared default; each operation addresses the preceding operation's resulting state.")
+				guidance.append("Use transform for ordered scalar assignments, removal, movement or insertion with a scalar or declared default; each operation addresses the preceding operation's resulting state.")
 				guidance.append("Await required host approval. Conversation is not approval; a proposal is not a commit. Never retry an indeterminate outcome.")
 			}
 		}

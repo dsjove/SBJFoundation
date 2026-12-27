@@ -50,7 +50,6 @@ public final class CircuitCubeFacility: StoppableFacility, BLEFacility, Facility
 		return nil
 	}
 	public private(set) var session: CircuitCubeSession?
-	private let delivery: CircuitCube.PowerDelivery
 
 	@ObservationIgnored private var storedConnection: FacilityConnection?
 	@SBJExclude public var connection: FacilityConnection {
@@ -67,19 +66,17 @@ public final class CircuitCubeFacility: StoppableFacility, BLEFacility, Facility
 	public init(
 		device: BLEDevice,
 		wiring: CircuitCubeWiring,
-		locations: RFIDLocations? = nil,
-		delivery: CircuitCube.PowerDelivery = .paced
+		locations: RFIDLocations? = nil
 	) {
 		self.device = device
 		self.wiring = wiring
 		self.locations = locations
-		self.delivery = delivery
 	}
 
 	private func open() {
 		guard device.connectionState.isDisconnected else { return }
 		close()
-		let cube = CircuitCube(device: device, powerDelivery: delivery)
+		let cube = CircuitCube(device: device)
 		session = CircuitCubeSession(cube: cube, device: device, wiring: wiring)
 		cube.connect()
 	}
@@ -109,11 +106,10 @@ public final class CircuitCubeFacility: StoppableFacility, BLEFacility, Facility
 public extension FacilityRegistration where Service == BLEServiceIdentity, Device == BLEDevice {
 	static func circuitCube(
 		wiring: CircuitCubeWiring,
-		locations: RFIDLocations? = nil,
-		delivery: CircuitCube.PowerDelivery = .paced
+		locations: RFIDLocations? = nil
 	) -> Self {
 		Self(CircuitCube.Service, hardwareName: "Circuit Cube") { device in
-			[CircuitCubeFacility(device: device, wiring: wiring, locations: locations, delivery: delivery)]
+			[CircuitCubeFacility(device: device, wiring: wiring, locations: locations)]
 		}
 	}
 }

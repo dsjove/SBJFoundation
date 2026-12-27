@@ -4,9 +4,34 @@
 
 `SBJPathResolution` matches literal keys case-insensitively. One optional leading root primary name is removed before ranking; the prefix comparison ignores case and surrounding whitespace. A root-only request resolves to the empty path. Later occurrences of the same name remain ordinary keys, and the virtual root never contributes to the score. Exact navigation stays root-relative and does not strip a prefix. Other keys retain their literal whitespace. Coverage ranks first, then a normalized score comprising coverage (70%), relative order (20%), endpoint matching (10%). Order is omitted and weights normalized when fewer than two occurrences match. Depth, missing intermediate levels and collection expansion do not reduce rank. Matching does not perform spelling correction, synonym expansion or linguistic inference.
 
-`SBJResolutionComponent` groups concrete paths using literal keys, alternatives and dependent branch maps. Each branch consumes its own key and subpath before the common suffix. `containsResolvedPath` checks membership without generating Cartesian products. A grouped candidate is evidence, never an executable address. Completeness is independent of whether disclosed alternatives were addressable. Unrecognized keys are definitive only after complete search. Limits bound traversal, correspondence work, candidate groups and expansion.
+## Traversal order
 
-Semantic type is disclosed in descriptions, not an alternate execution key or automatic scoring bonus. Programmer-defined structural ordering is separate design work. Typed ordinal navigation does not change the current scoring algorithm.
+The caller may select Structure’s `SBJTraversalOrder` when constructing a resolver. SBJStructure owns the shared bounded traversal machinery; Semantics supplies semantic child references and matching. See the [structural traversal ownership contract](../../SBJStructure/Documentation/Architecture.md#traversal-ownership). Ownership-first (the default) explores one owner's descendants before moving to the next sibling. Sibling-first explores all nodes at one semantic depth before their descendants. Siblings are visited in the established literal-key order in both modes. The walker bounds pending work by the remaining node budget, and a child's runtime value is not materialized simply because it was scheduled.
+
+The declaration catalog also uses the Structure walker, in canonical ownership-first order. It retains declaration depth and per-ancestor cycle checks as source policy, not an independent traversal algorithm. Following a fixed exact address, enumerating immediate semantic children and projecting grouped paths remain semantic operations, not alternate graph search schedulers.
+
+Traversal order determines exploration under resource limits and the order of equally ranked candidates. It does not change lexical correspondence, coverage, weight, addressability or exact navigation. Neither mode silently selects a target or removes a genuine full match merely because another match is shallower.
+
+```swift
+let resolver = SBJPathResolution(
+	navigation: navigation,
+	limits: .standard,
+	traversalOrder: .siblingFirst
+)
+let result = try resolver.resolve(keys)
+```
+
+## Coverage and disclosure
+
+A full match means every supplied key occurrence (after optional leading root orientation) has a distinct corresponding occurrence in the candidate path. Intermediate owners and reordered keys are permitted; neither path length nor weight determines full coverage. A full match need not be addressable. The resolver still finds contextual endpoints and useful partial collection-member hints, not every unrelated descendant of a matched ancestor.
+
+If any full matches are observed, return only the ranked full matches. Otherwise return the ranked partial matches. Select this tier before applying the candidate limit. Missing lower-tier partial candidates are deliberately omitted, not evidence of an incomplete search. All full-match candidates remain eligible regardless of their relative weight or addressability.
+
+`SBJResolutionComponent` groups concrete paths using literal keys, alternatives and dependent branch maps. Each branch consumes its own key and subpath before the common suffix. `containsResolvedPath` checks membership without generating Cartesian products. A grouped candidate is evidence, never an executable address.
+
+Search completeness means traversal and disclosure of the selected match tier were exhaustive: incomplete traversal, discarded selected-tier candidates due to limits, or failure to project a selected candidate make `searchComplete` false. An omitted lower tier does not. Candidate expansion completeness remains separate; truncating an alternative list may leave an addressable observed subset. The aggregate `complete` requires both search and expansion completeness. Unrecognized keys are provisional unless evidence is complete. Resource limits never establish that an observed match is unique across unsearched or undisclosed candidates.
+
+Semantic type is disclosed in descriptions, not an alternate execution key or automatic scoring bonus. Typed ordinal navigation does not change the current scoring algorithm.
 
 Exact navigation establishes addressability against the supplied snapshot only. Consumers must revalidate freshness, identity and authority before operations.
 

@@ -90,6 +90,26 @@ struct SBJStructuralTransactionTests {
 		#expect(store.commits == 1)
 	}
 
+	@Test func constructedOperandUsesExistingDetachedReview() async throws {
+		let store = Store(), transaction = store.coordinator()
+		let property = try #require(SBJStructureSampleModel.sbjMutableProperties.first {
+			$0.structuralMetadata.sourceName == "preparationMinutes"
+		})
+		let operand = try SBJRuntimeConstruction.constructValue(property.valueType, fromLiteral: "30")
+		let staged = try proposal(await transaction.stage(expected: store.version) { current in
+			var candidate = current
+			guard property.setValue(operand, in: &candidate) else {
+				throw SBJProspectiveTransactionError.invalidValueType
+			}
+			return candidate
+		})
+		#expect(store.recipe.preparationMinutes == 20)
+		#expect(store.commits == 0)
+		_ = try await transaction.resolve(staged.id, decision: .approve)
+		#expect(store.recipe.preparationMinutes == 30)
+		#expect(store.commits == 1)
+	}
+
 	@Test func rejectionDoesNotCommitAndPermitsAnotherProposal() async throws {
 		let store = Store(), transaction = store.coordinator()
 		let staged = try proposal(await transaction.stage(expected: store.version, transform: scale))

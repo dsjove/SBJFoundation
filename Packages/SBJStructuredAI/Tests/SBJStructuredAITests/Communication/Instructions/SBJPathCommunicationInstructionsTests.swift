@@ -17,6 +17,8 @@ struct SBJPathCommunicationInstructionsTests {
 		let dialogue = try #require(compose([.staticDiscovery, .runtimeReads]).contributions.first { $0.name == "communicationInstruction" }).text
 		#expect(dialogue.contains("Each path addresses one thing"))
 		#expect(dialogue.contains("Grouped addresses represent alternatives"))
+		#expect(dialogue.contains("Full matches cover every supplied key"))
+		#expect(dialogue.contains("complete=false means more matches or alternatives may exist"))
 		#expect(dialogue.contains("Refine ambiguous intent with the user"))
 		#expect(dialogue.contains("Use read only when current values are needed"))
 	}

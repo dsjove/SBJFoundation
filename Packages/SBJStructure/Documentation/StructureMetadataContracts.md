@@ -41,6 +41,8 @@ collections and associated enum payloads. No option exposes private or
 fileprivate declarations. Explicit developer-provided names and presentations
 remain separate from property traversal.
 
+`SBJTraversalOrder` is an independent policy, not another property-inclusion flag. The shared traversal owner, bounded work scheduling and occurrence/identity boundaries are defined in [Architecture](Architecture.md#traversal-ownership).
+
 When enabled (see [independent structural capabilities](StructuralModelGuide.md#independent-structural-capabilities)), structural equivalence is synthesized from stored instance declarations, both
 `let` and `var`, including private/fileprivate state. Static and computed
 properties are not compared. `@SBJExcludeFromStructuralEquivalence` omits a

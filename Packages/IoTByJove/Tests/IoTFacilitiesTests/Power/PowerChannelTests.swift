@@ -5,6 +5,11 @@ import SBJStructure
 
 @MainActor
 final class PowerChannelTests: XCTestCase {
+@MainActor
+private final class Availability {
+    var value = true
+}
+
 	func testStructuralCollectionUsesExistingOutputName() {
 		let channel = PowerChannel<BLEUARTOutcome>(
 			nomenclature: .init(title: "Motor"),
@@ -15,6 +20,24 @@ final class PowerChannelTests: XCTestCase {
 			send: { _, _ in XCTFail("Naming must not submit a request") }
 		)
 		XCTAssertEqual(SBJCollectionItemIdentification.arrayTitle(for: channel, index: 0), channel.nomenclature.title)
+	}
+
+	/// The classification of an output is not another named output.
+	func testRoleNomenclatureDistinguishesClassificationFromOutputName() {
+		let role = PowerRole.motor(idlePercent: 25)
+		XCTAssertEqual(role.sbjCasePrimaryName, "Motor role")
+		XCTAssertEqual(PowerRole.lighting.sbjCasePrimaryName, "Lighting role")
+		XCTAssertEqual(role.sbjCaseName, "motor")
+		XCTAssertEqual(role.idlePercent, 25)
+
+		let channel = PowerChannel<Bool>(
+			nomenclature: .init(title: "Motor"), role: role,
+			available: { true }, send: { _, _ in
+				XCTFail("Inspecting role metadata must not send a command")
+			}
+		)
+		XCTAssertEqual(SBJCollectionItemIdentification.arrayTitle(for: channel, index: 0), "Motor")
+		XCTAssertEqual(channel.role.sbjCasePrimaryName, "Motor role")
 	}
 
 	func testLateCompletionsCannotOverwriteANewerCommand() throws {
@@ -62,6 +85,31 @@ final class PowerChannelTests: XCTestCase {
 		XCTAssertEqual(sent, [0, 100])
 		XCTAssertEqual(channel.control, 100)
 		XCTAssertEqual(channel.feedback, 37)
+	}
+
+	func testProspectivePowerAdmissionDoesNotDispatch() throws {
+		let available = Availability()
+		var commands: [Double] = []
+		let motor = PowerChannel<Bool>(
+			nomenclature: .init(title: "Motor"),
+			role: .motor(idlePercent: 25),
+			available: { available.value }
+		) { percent, completion in
+			commands.append(percent)
+			completion(true)
+		}
+		try motor.precheck(\.control, setting: 100.0, at: .root)
+		XCTAssertThrowsError(try motor.precheck(\.control, setting: 101.0, at: .root))
+		XCTAssertThrowsError(try motor.precheck(\.control, setting: Double.nan, at: .root))
+		available.value = false
+		XCTAssertThrowsError(try motor.precheck(\.control, setting: 100.0, at: .root))
+		XCTAssertTrue(commands.isEmpty)
+		XCTAssertEqual(motor.requestRevision, 0)
+		available.value = true
+		try motor.precheck(\.control, setting: 100.0, at: .root)
+		motor.control = 100
+		XCTAssertEqual(commands, [100])
+		XCTAssertNil(motor.feedback)
 	}
 
 	func testStructuralInspectionDoesNotExposeASecondCommandPath() throws {

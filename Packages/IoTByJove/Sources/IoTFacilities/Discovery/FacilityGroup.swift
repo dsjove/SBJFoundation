@@ -16,6 +16,9 @@ public struct FacilityGroup<Model: Facility, Service: Hashable, Device> {
 		self.registrations = registrations
 	}
 
+	private static var facilitiesNomenclature: SBJNomenclature {
+		.init(title: "Facilities", summary: "Currently discovered live facilities in this group, addressed by their names.")
+	}
 	public var facilities: [Model] {
 		repository.facilities.compactMap { $0.facility as? Model }
 	}

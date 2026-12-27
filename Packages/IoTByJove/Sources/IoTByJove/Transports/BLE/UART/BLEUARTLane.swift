@@ -153,7 +153,6 @@ final class BLEUARTLane {
 				case .feedback: break
 				case .matching(let accepts):
 					guard accepts(bytes) else {
-						BLEUARTTrace.record("Ignored feedback for \(active.write.id): \(BLEUARTTrace.hex(bytes))")
 						return nil
 					}
 				case .writeOnly: return nil

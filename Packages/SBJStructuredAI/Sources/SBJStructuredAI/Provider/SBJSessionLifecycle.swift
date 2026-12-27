@@ -91,6 +91,7 @@ final class SBJSessionLifecycle {
 				identity = requested
 				restoresHistory = true
 			}
+			stage = "model availability"
 			guard model.availability == .ready else {
 				throw SBJAIError.modelUnavailable(model.availability)
 			}

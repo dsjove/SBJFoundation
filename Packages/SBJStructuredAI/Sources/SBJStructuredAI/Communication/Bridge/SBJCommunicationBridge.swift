@@ -41,7 +41,12 @@ final class SBJCommunicationBridge<Root> {
 	) {
 		self.configuration = configuration
 		self.host = host
-		let source = SBJSchemaActor(type: type, options: .all, maximumDepth: 64)
+		let source = SBJSchemaActor(
+			type: type,
+			options: .all,
+			maximumDepth: 64,
+			traversalOrder: configuration.traversalOrder
+		)
 		self.source = source
 		runtime = SBJRuntimeSchemaActor(source: source, host: host, commandLifecycle: commandLifecycle)
 		projection = SBJStaticSchemaProjection(source: source)
@@ -203,6 +208,7 @@ final class SBJBridgeTurn<Root> {
 	private var callIDs: Set<String> = []
 	private var repeated: [(name: String, request: SBJPathRequest, response: SBJPathResponse, count: Int)] = []
 	private let executionGate: SBJExecutionGate
+	private var outstandingEffect: (name: String, exchange: UUID)?
 
 	init(
 		bridge: SBJCommunicationBridge<Root>,
@@ -220,7 +226,13 @@ final class SBJBridgeTurn<Root> {
 		self.journal = journal; self.executionGate = SBJExecutionGate(isCurrent: isCurrent); self.reportProgress = reportProgress; self.reportFailure = reportFailure
 	}
 
-	func finish() { executionGate.finish() }
+	func finish() {
+		if let effect = outstandingEffect {
+			journal(.lifecycle, "Effect-capable actor request still outstanding at turn closure: \(effect.name). Outcome not observed by this turn; cancellation does not establish that no effect occurred.", effect.exchange)
+			outstandingEffect = nil
+		}
+		executionGate.finish()
+	}
 	func checkActive() throws { try executionGate.checkActive() }
 
 	/// Apple can call one tool repeatedly or different tools concurrently.
@@ -232,20 +244,34 @@ final class SBJBridgeTurn<Root> {
 	/// atomic transformations must still arrive as one ordered request.
 	/// https://developer.apple.com/documentation/foundationmodels/tool/call(arguments:)
 	func execute(_ call: SBJAIToolCall) async throws -> SBJPathResponse {
-		try checkActive()
-		guard calls < policy.limits.maximumToolCalls, callIDs.insert(call.id).inserted else { throw SBJAIError.communicationLimit }
+		let exchange = UUID()
+		func reject(_ reason: String) {
+			journal(.toolRejection, "Tool: \(call.name)\nCall ID: \(call.id)\nStage: admission\nReason: \(reason)", exchange)
+		}
+		do { try checkActive() }
+		catch { reject("Inactive before admission: \(String(reflecting: error))"); throw error }
+		guard calls < policy.limits.maximumToolCalls else {
+			reject("Tool call limit reached (\(calls)/\(policy.limits.maximumToolCalls)).")
+			throw SBJAIError.communicationLimit
+		}
+		guard callIDs.insert(call.id).inserted else {
+			reject("Duplicate call ID.")
+			throw SBJAIError.communicationLimit
+		}
 		calls += 1
 		let argumentBytes = max(call.argumentDescription.utf8.count, String(reflecting: call.request).utf8.count)
 		guard argumentBytes <= policy.limits.maximumArgumentBytes, argumentBytes <= remainingArgumentBytes else {
+			reject("Argument byte limit: attempted \(argumentBytes), per-call limit \(policy.limits.maximumArgumentBytes), remaining turn bytes \(remainingArgumentBytes).")
 			throw SBJAIError.communicationLimit
 		}
 		remainingArgumentBytes -= argumentBytes
-		try await executionGate.acquire()
+		do { try await executionGate.acquire() }
+		catch { reject("Execution gate acquisition failed: \(String(reflecting: error))"); throw error }
 		defer { executionGate.release() }
 		// Cancellation can race with the handoff; release the acquired slot
 		// even if this check throws, without dispatching to the actor.
-		try checkActive()
-		let exchange = UUID()
+		do { try checkActive() }
+		catch { reject("Inactive at execution gate handoff: \(String(reflecting: error))"); throw error }
 		journal(.toolRequest, "Tool: \(call.name)\nCall ID: \(call.id)\nArguments:\n\(call.argumentDescription)", exchange)
 		return try await executePath(call, exchange: exchange)
 	}
@@ -269,8 +295,12 @@ final class SBJBridgeTurn<Root> {
 			try tool.validate(call.request)
 			let request = call.request
 			journal(.actorRequest, String(reflecting: request), exchange)
+			if [.write, .transform, .invoke].contains(tool) {
+				outstandingEffect = (call.name, exchange)
+			}
 			response = await bridge.respond(toPath: request, runtimeSelection: capabilities.contains(.runtimeSelection),
 													discloseCommands: capabilities.contains(.commands))
+			outstandingEffect = nil
 			journal(.actorResponse, String(reflecting: response), exchange)
 		} catch SBJSchemaFailure.unauthorized {
 			journal(.toolRejection, "Tool not available in the active tool scope.", exchange)
@@ -285,32 +315,40 @@ final class SBJBridgeTurn<Root> {
 			journal(.toolRejection, "Invalid path tool arguments: \(String(reflecting: error))", exchange)
 			response = .failure(.init(path: nil, reason: .invalidPath))
 		}
-		try checkActive()
-		reportProgress(.returningEvidence)
 		let receipt: Bool
 		switch response {
 		case .transform, .write, .invoke:
 			receipt = true
 			journal(.execution, String(reflecting: response), exchange)
-		case .failure(let failure):
-			receipt = false
+		default: receipt = false
+		}
+		// Record an observed receipt before testing whether evidence can still
+		// be delivered. Neither cancellation nor delivery failure undoes it.
+		do { try checkActive() }
+		catch {
+			journal(.lifecycle, "Evidence delivery interrupted after dispatch or validation: \(String(reflecting: error))", exchange)
+			throw error
+		}
+		reportProgress(.returningEvidence)
+		if case .failure(let failure) = response {
 			switch failure.reason {
 			case .unauthorized: reportFailure(.unauthorized)
 			case .resourceLimit: reportFailure(.resourceLimit)
 			default: reportFailure(.unsupportedOperation)
 			}
-		default: receipt = false
 		}
 		// Account for canonical evidence independently of the inference provider.
 		// The native adapter constructs GeneratedContent only for the final response.
 		var payload = response.encodingNode.flow
 		let evidenceBudget = min(policy.limits.maximumEvidenceBytes, remainingBytes)
 		if payload.utf8.count > evidenceBudget {
+			journal(.lifecycle, "Evidence byte limit: attempted \(payload.utf8.count), per-call limit \(policy.limits.maximumEvidenceBytes), remaining turn bytes \(remainingBytes). " + (receipt ? "Execution receipt retained in audit; no evidence returned." : "Replacing response with resource-limit evidence."), exchange)
 			if receipt { throw SBJAIError.executionEvidenceLimit }
 			response = .failure(.init(path: nil, reason: .resourceLimit))
 			payload = response.encodingNode.flow
 		}
 		guard payload.utf8.count <= policy.limits.maximumEvidenceBytes, payload.utf8.count <= remainingBytes else {
+			journal(.lifecycle, "Final evidence exceeds remaining budget (\(payload.utf8.count)/\(evidenceBudget) bytes); no evidence returned.", exchange)
 			throw receipt ? SBJAIError.executionEvidenceLimit : SBJAIError.communicationLimit
 		}
 		remainingBytes -= payload.utf8.count
@@ -329,7 +367,10 @@ final class SBJBridgeTurn<Root> {
 		let count = previous?.response == response ? (previous?.count ?? 0) + 1 : 1
 		if let index { repeated[index] = (call.name, call.request, response, count) }
 		else { repeated.append((call.name, call.request, response, count)) }
-		guard count <= policy.limits.maximumRepeatedExchanges else { throw SBJAIError.communicationLimit }
+		guard count <= policy.limits.maximumRepeatedExchanges else {
+			journal(.lifecycle, "Repeated evidence limit exceeded (\(count)/\(policy.limits.maximumRepeatedExchanges)) after dispatch or validation; no evidence returned.", exchange)
+			throw SBJAIError.communicationLimit
+		}
 		let needsReviewOrUncertainEffect: Bool
 		switch response {
 		case .write(let result):

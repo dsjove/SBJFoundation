@@ -1,4 +1,5 @@
 import Foundation
+import SBJStructure
 
 /// A bounded structural search over the shared navigator. It visits actual
 /// dependent branches, not a Cartesian product. Equivalent collection paths
@@ -29,10 +30,16 @@ public struct SBJPathResolution {
 
 	private let navigation: SBJPathNavigation
 	private let limits: Limits
+	private let traversalOrder: SBJTraversalOrder
 
-	public init(navigation: SBJPathNavigation, limits: Limits) {
+	public init(
+		navigation: SBJPathNavigation,
+		limits: Limits,
+		traversalOrder: SBJTraversalOrder = .ownershipFirst
+	) {
 		self.navigation = navigation
 		self.limits = limits
+		self.traversalOrder = traversalOrder
 	}
 
 	/// Fixed structural keys are never alternatives. Only actual collection
@@ -40,6 +47,34 @@ public struct SBJPathResolution {
 	private enum Slot: Hashable {
 		case key(String)
 		case member
+	}
+
+	/// Source-specific semantic ownership context, independent of scheduling.
+	private struct Path {
+		var keys: [String] = []
+		var shape: [Slot] = []
+		var memberKeys: [String] = []
+
+		func appending(_ child: SBJPathNavigation.Child) -> Self {
+			var result = self
+			result.keys.append(child.key)
+			result.shape.append(child.isCollectionMember ? .member : .key(child.key))
+			if child.isCollectionMember { result.memberKeys.append(child.key) }
+			return result
+		}
+	}
+
+	private struct PendingChild {
+		let child: SBJPathNavigation.Child
+		let parent: SBJPathNavigation.Node
+		let parentPath: Path
+		let resolved: Bool
+		let branchComplete: Bool
+	}
+
+	private enum Work {
+		case root
+		case child(PendingChild)
 	}
 
 	private struct GroupKey: Hashable {
@@ -98,19 +133,15 @@ public struct SBJPathResolution {
 		// Stable traversal order for equal-ranking candidates. No depth or
 		// proximity score, case bonus, or collection-expansion penalty.
 		var orderedGroups: [Group] = []
-		var remainingNodes = limits.visitedNodes
 		var remainingMatching = limits.matchingWork
-		var complete = true
-		var stopped = false
-		var path: [String] = []
-		var shape: [Slot] = []
-		var memberKeys: [String] = []
+
 		func record(
 			_ match: SBJPathMatch,
+			path: Path,
 			resolved: Bool,
 			branchComplete: Bool
 		) {
-			let groupKey = GroupKey(shape: shape, match: match, resolved: resolved)
+			let groupKey = GroupKey(shape: path.shape, match: match, resolved: resolved)
 			let group: Group
 			if let existing = groups[groupKey] { group = existing; group.complete = group.complete && branchComplete }
 			else {
@@ -118,83 +149,92 @@ public struct SBJPathResolution {
 				groups[groupKey] = group
 				orderedGroups.append(group)
 			}
-			group.members.insert(memberKeys)
+			group.members.insert(path.memberKeys)
 		}
-		func visit(
-			_ node: SBJPathNavigation.Node,
-			resolved: Bool,
-			branchComplete: Bool,
-			member: Bool
-		) {
-			guard !stopped else { return }
-			guard remainingNodes > 0 else { stopped = true; complete = false; return }
-			remainingNodes -= 1
-			let matchesEndpoint = path.last.map { requested.contains(SBJPathMatcher.comparisonKey($0)) } ?? false
-			if matchesEndpoint, let key = path.last { recognized.insert(SBJPathMatcher.comparisonKey(key)) }
-			// End at a supplied key. An expanded member is also a useful
-			// partial candidate when an ancestor matched but a key did not.
-			// Do not generate every unrelated descendant of a matching node.
-			if matchesEndpoint || member {
-				guard let match = matcher.match(path: path, remainingWork: &remainingMatching) else {
-					stopped = true; complete = false; return
-				}
-				if match.matchedCount > 0 && (matchesEndpoint || (member && !match.unmatchedIndices.isEmpty)) {
-					record(match, resolved: resolved, branchComplete: branchComplete)
+
+		// Structure owns order, the pending frontier and the node budget.
+		// The resolver supplies only semantic navigation and match evidence.
+		let traversal = SBJStructuralTraversal.traverse(
+			from: Work.root, order: traversalOrder, maximumNodes: limits.visitedNodes
+		) { work in
+			let node: SBJPathNavigation.Node
+			let path: Path
+			let resolved: Bool
+			let branchComplete: Bool
+			let member: Bool
+			switch work {
+			case .root:
+				node = root
+				path = .init()
+				resolved = true
+				branchComplete = true
+				member = false
+			case .child(let reference):
+				path = reference.parentPath.appending(reference.child)
+				resolved = reference.resolved
+				branchComplete = reference.branchComplete
+				member = reference.child.isCollectionMember
+				// Collect known keys even if the value is currently missing.
+				let folded = SBJPathMatcher.comparisonKey(reference.child.key)
+				if requested.contains(folded) { recognized.insert(folded) }
+				do {
+					node = try navigation.descendForNavigation(to: reference.child, from: reference.parent)
+				} catch {
+					// An inaccessible branch does not establish absence or
+					// an executable address. Retain a structural hint.
+					if requested.contains(folded) {
+						guard let match = matcher.match(path: path.keys, remainingWork: &remainingMatching),
+							  match.matchedCount > 0 else { return .stop }
+						record(match, path: path, resolved: false, branchComplete: false)
+					}
+					return .children([], complete: false)
 				}
 			}
+
+			let matchesEndpoint = path.keys.last.map { requested.contains(SBJPathMatcher.comparisonKey($0)) } ?? false
+			if matchesEndpoint, let key = path.keys.last { recognized.insert(SBJPathMatcher.comparisonKey(key)) }
+			// End at a supplied key. Expanded members can be useful partial
+			// evidence; do not generate every unrelated descendant.
+			if matchesEndpoint || member {
+				guard let match = matcher.match(path: path.keys, remainingWork: &remainingMatching) else { return .stop }
+				if match.matchedCount > 0 && (matchesEndpoint || (member && !match.unmatchedIndices.isEmpty)) {
+					record(match, path: path, resolved: resolved, branchComplete: branchComplete)
+				}
+			}
+
 			let children: SBJPathNavigation.Children
 			do { children = try navigation.children(of: node) }
-			catch { complete = false; return }
-			if !children.complete { complete = false }
+			catch { return .children([], complete: false) }
 			let counts = Dictionary(grouping: children.entries, by: \.key).mapValues(\.count)
-			for child in children.entries.sorted(by: { $0.key < $1.key }) {
-				guard !stopped else { return }
-				guard remainingNodes > 0 else { stopped = true; complete = false; return }
-				// Collect known keys even if the value is currently missing.
-				let folded = SBJPathMatcher.comparisonKey(child.key)
-				if requested.contains(folded) { recognized.insert(folded) }
-				path.append(child.key)
-				shape.append(child.isCollectionMember ? .member : .key(child.key))
-				if child.isCollectionMember { memberKeys.append(child.key) }
-				let childResolved = resolved && children.complete && counts[child.key] == 1
-				let childComplete = branchComplete && children.complete
-				do {
-					let next = try navigation.descendForNavigation(to: child, from: node)
-					visit(next, resolved: childResolved, branchComplete: childComplete, member: child.isCollectionMember)
-				} catch {
-					// An inaccessible branch does not establish absence or a
-					// concrete executable address. Retain a structural hint.
-					remainingNodes -= 1
-					complete = false
-					if requested.contains(folded) {
-						if let match = matcher.match(path: path, remainingWork: &remainingMatching), match.matchedCount > 0 {
-							record(match, resolved: false, branchComplete: false)
-						} else { stopped = true }
-					}
-				}
-				if child.isCollectionMember { memberKeys.removeLast() }
-				shape.removeLast()
-				path.removeLast()
+			let references = children.entries.sorted(by: { $0.key < $1.key }).map { child in
+				Work.child(.init(child: child, parent: node, parentPath: path,
+								 resolved: resolved && children.complete && counts[child.key] == 1,
+								 branchComplete: branchComplete && children.complete))
 			}
+			return .children(references, complete: children.complete)
 		}
-		visit(root, resolved: true, branchComplete: true, member: false)
-		// Coverage precedes weight, so even a completely reversed full match
-		// outranks a partial match. A deterministic tie retains traversal order.
-		let ranked = orderedGroups.enumerated().sorted { lhs, rhs in
+
+		// Select the complete-coverage tier before applying the candidate
+		// limit. Deliberate omission of partial matches is not truncation.
+		// When no full match was observed, retain the ranked partial evidence.
+		let full = orderedGroups.filter { $0.key.match.unmatchedIndices.isEmpty }
+		let selected = full.isEmpty ? orderedGroups : full
+		// Coverage precedes weight; equal rankings retain traversal order.
+		let ranked = selected.enumerated().sorted { lhs, rhs in
 			let a = lhs.element.key.match, b = rhs.element.key.match
 			if a.matchedCount != b.matchedCount { return a.matchedCount > b.matchedCount }
 			if a.weight != b.weight { return a.weight > b.weight }
 			if lhs.element.key.resolved != rhs.element.key.resolved { return lhs.element.key.resolved }
 			return lhs.offset < rhs.offset
 		}
-		if ranked.count > limits.candidates { complete = false }
+		var selectionComplete = ranked.count <= limits.candidates
 		var candidates: [SBJResolutionCandidate] = []
 		for item in ranked.prefix(limits.candidates) {
 			let group = item.element
 			var memberBudget = limits.memberKeysPerCandidate
-			var groupComplete = group.complete && !stopped
+			var groupComplete = group.complete && traversal.termination == .exhausted
 			guard let components = project(group.key.shape[...], members: group.members, remaining: &memberBudget, complete: &groupComplete) else {
-				complete = false; continue
+				selectionComplete = false; continue
 			}
 			let match = group.key.match
 			let weight = (match.weight * 1000).rounded() / 1000
@@ -203,7 +243,8 @@ public struct SBJPathResolution {
 			candidates.append(candidate)
 		}
 		let unknown = keys.filter { !recognized.contains(SBJPathMatcher.comparisonKey($0)) }
-		return .init(candidates: candidates, unrecognizedKeys: unknown, searchComplete: complete)
+		return .init(candidates: candidates, unrecognizedKeys: unknown,
+					 searchComplete: traversal.complete && selectionComplete)
 	}
 
 	/// Project the real member trie, factoring identical suffixes. A dependent

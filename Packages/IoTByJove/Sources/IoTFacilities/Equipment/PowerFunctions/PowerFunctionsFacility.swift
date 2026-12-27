@@ -78,6 +78,14 @@ public enum PFSubmission: Sendable, Equatable { case submitted, interrupted }
 public final class PowerFunctionsFacility: StoppableFacility, FacilityOperationalReporting, FacilityStatusProviding {
 	public let id: UUID
 	public let names: DeviceNames
+	public var connectionState: ConnectionState { connection.state }
+	private static var connectionStateNomenclature: SBJNomenclature {
+		.init(title: "Connection state", summary: "Current observed connection state, not a connection request.")
+	}
+	public var canOperate: Bool { connectionState == .connected }
+	private static var canOperateNomenclature: SBJNomenclature {
+		.init(title: "Can operate", summary: "Connection readiness; individual controls may have additional availability requirements.")
+	}
 	public var name: String { names.displayName }
 	@SBJExclude public var icon: FacilityIcon { .powerFunctions }
 	@SBJExclude public let connection: FacilityConnection

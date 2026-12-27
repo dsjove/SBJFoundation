@@ -494,7 +494,9 @@ struct SBJRuntimeSchemaActorTests {
 		#expect(calculation.value == .signed(60))
 		guard case .execution(.calculation(let none)) = await invoke([.signed(0), .bool(true)]) else { throw Failure.unexpectedResponse }
 		#expect(none.value == .null)
-		guard case .failure(.invalidArgument(let index, _, _)) = await invoke([.text("3"), .bool(false)]) else { throw Failure.unexpectedResponse }
+		guard case .execution(.calculation(let literal)) = await invoke([.text("3"), .bool(false)]) else { throw Failure.unexpectedResponse }
+		#expect(literal.value == calculation.value)
+		guard case .failure(.invalidArgument(let index, _, _)) = await invoke([.text("three"), .bool(false)]) else { throw Failure.unexpectedResponse }
 		#expect(index == 0)
 		guard case .failure(.invalidArgument) = await invoke([.signed(3)]) else { throw Failure.unexpectedResponse }
 		document.permitsCalculations = false

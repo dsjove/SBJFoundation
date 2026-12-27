@@ -89,18 +89,23 @@ public enum SBJStructuralTraversal {
 		return []
 	}
 
-	/// All reachable declared types in depth-first declaration order. Each type
-	/// appears once, including container wrappers and scalar leaves. Repeated
-	/// references and recursive definitions terminate by metatype identity.
-	public static func reachableTypes(from root: Any.Type, options: SBJTraversalOptions = .definition) -> [Any.Type] {
+	/// All reachable declared types in the selected traversal order. Each
+	/// type appears once, including container wrappers and scalar leaves.
+	/// Repeated references and recursive definitions terminate by metatype identity.
+	public static func reachableTypes(
+		from root: Any.Type,
+		options: SBJTraversalOptions = .definition,
+		order: SBJTraversalOrder = .ownershipFirst
+	) -> [Any.Type] {
 		var visited = Set<ObjectIdentifier>()
 		var result: [Any.Type] = []
-		func visit(_ type: Any.Type) {
-			guard visited.insert(ObjectIdentifier(type)).inserted else { return }
+		_ = traverse(from: root, order: order, maximumNodes: .max) { type in
+			guard visited.insert(ObjectIdentifier(type)).inserted else {
+				return .children([], complete: true)
+			}
 			result.append(type)
-			for child in childTypes(of: type, options: options) { visit(child) }
+			return .children(childTypes(of: type, options: options), complete: true)
 		}
-		visit(root)
 		return result
 	}
 
@@ -108,9 +113,10 @@ public enum SBJStructuralTraversal {
 	public static func visitTypes(
 		from root: Any.Type,
 		options: SBJTraversalOptions = .definition,
+		order: SBJTraversalOrder = .ownershipFirst,
 		_ visit: (Any.Type) throws -> Void
 	) rethrows {
-		for type in reachableTypes(from: root, options: options) { try visit(type) }
+		for type in reachableTypes(from: root, options: options, order: order) { try visit(type) }
 	}
 
 	private static func propertyTypes<Root: SBJStructured>(of type: Root.Type, options: SBJTraversalOptions) -> [Any.Type] {

@@ -17,6 +17,61 @@ struct SBJPathDispatchTests {
 		}
 	}
 
+	@Test func publicTraversalConfigurationReachesLiveResolution() async throws {
+		#expect(SBJAIConfiguration().traversalOrder == .ownershipFirst)
+		let catalog = SBJStructuralSemanticCatalog(type: SBJStructureSampleModel.self)
+		let substitutions = try #require(catalog.declaration(at: [.property("substitutions")])).primaryName
+		let tags = try #require(catalog.declaration(at: [.property("tags")])).primaryName
+		let deep = SBJResolvedKeyPath(keys: [substitutions, tags])
+		let shallow = SBJResolvedKeyPath(keys: [tags])
+		for order in [SBJTraversalOrder.ownershipFirst, .siblingFirst] {
+			let document = Document()
+			document.content.substitutions = [tags: "replacement"]
+			let provider = ControlledProvider()
+			provider.structuralToolsEnabled = true
+			provider.measuredRegistrationTokens = 500
+			provider.measuredTextTokens = 20
+			let expected = try SBJPathResolution(
+				navigation: .init(catalog: catalog, source: .snapshot(document.content), limit: 10_000),
+				limits: .standard,
+				traversalOrder: order
+			).resolve([tags])
+			provider.callbackScript = { _, execute in
+				let result = try await execute(.init(id: "resolve-tags", name: "resolve", request: .resolve(keys: [tags])))
+				guard case .resolve(let evidence) = result else {
+					Issue.record("Expected resolution evidence"); return .text("Unavailable")
+				}
+				#expect(evidence.result == expected)
+				#expect(evidence.candidates.contains { $0.containsResolvedPath(deep) })
+				#expect(evidence.candidates.contains { $0.containsResolvedPath(shallow) })
+				let first = try #require(evidence.candidates.first)
+				#expect(first.containsResolvedPath(order == .ownershipFirst ? deep : shallow))
+				// The actor consumes the full-match tier from Semantics rather
+				// than suppressing partials or selecting an address itself.
+				let full = try await execute(.init(id: "resolve-member", name: "resolve", request: .resolve(keys: [substitutions, tags])))
+				guard case .resolve(let member) = full else {
+					Issue.record("Expected full match"); return .text("Unavailable")
+				}
+				#expect(member.candidates.contains { $0.containsResolvedPath(deep) })
+				#expect(member.candidates.allSatisfy { $0.unmatchedKeys.isEmpty })
+				return .text("Resolved")
+			}
+			let assistant = SBJAssistant(
+				host: SBJAIHost(read: { document.read() }),
+				configuration: SBJAIConfiguration(
+					model: .provider(provider),
+					knowledgeIntegration: .init(initialDisclosure: .discovery),
+					traversalOrder: order
+				)
+			)
+			try await assistant.send("Resolve the tags")
+			#expect(provider.configurations.first?.tools.map(\.name) == ["resolve", "describe"])
+			#expect(assistant.audit().events.contains { $0.payload.contains("Traversal order: \(order)") })
+			#expect(document.commits == 0)
+			#expect(assistant.pendingReview == nil)
+		}
+	}
+
 	@Test func registeredConsolidatedToolStagesAndCommitsThroughHostReview() async throws {
 		let provider = ControlledProvider()
 		provider.structuralToolsEnabled = true
@@ -422,6 +477,11 @@ struct SBJPathDispatchTests {
 				model: .provider(provider), resourceLimits: .testFixture(maximumToolCalls: 1)))
 			await #expect(throws: SBJAIError.communicationLimit) { try await assistant.send("Resolve") }
 			#expect(assistant.audit().events.filter { $0.kind == .actorResponse }.count == 1)
+			let events = assistant.audit().events
+			let rejection = try #require(events.first { $0.kind == .toolRejection && $0.payload.contains("Tool call limit reached") })
+			#expect(rejection.payload.contains("Call ID: two"))
+			#expect(rejection.exchangeID != nil)
+			#expect(!events.contains { $0.exchangeID == rejection.exchangeID && $0.kind == .actorRequest })
 		}
 	}
 
@@ -438,7 +498,61 @@ struct SBJPathDispatchTests {
 		let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self), configuration: .testFixture(
 			model: .provider(provider), resourceLimits: .testFixture(maximumArgumentBytes: 4)))
 		await #expect(throws: SBJAIError.communicationLimit) { try await assistant.send("Resolve") }
-		#expect(assistant.audit().events.filter { $0.kind == .actorRequest }.isEmpty)
+		let events = assistant.audit().events
+		#expect(events.filter { $0.kind == .actorRequest }.isEmpty)
+		let rejection = try #require(events.first { $0.kind == .toolRejection })
+		#expect(rejection.payload.contains("Argument byte limit"))
+		#expect(rejection.payload.contains("Call ID: large"))
+		#expect(rejection.exchangeID != nil)
+	}
+
+	@Test func duplicateCallIsAuditedWithoutRedispatch() async throws {
+		let provider = ControlledProvider()
+		provider.structuralToolsEnabled = true
+		provider.measuredRegistrationTokens = 500
+		provider.measuredTextTokens = 30
+		provider.callbackScript = { _, execute in
+			let call = SBJAIToolCall(id: "duplicate", name: "resolve", request: .resolve(keys: ["Servings"]))
+			_ = try await execute(call)
+			_ = try await execute(call)
+			return .text("Unexpected")
+		}
+		let assistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self), configuration: .testFixture(
+			model: .provider(provider), knowledgeIntegration: .init(initialDisclosure: .discovery)))
+		await #expect(throws: SBJAIError.communicationLimit) { try await assistant.send("Resolve") }
+		let events = assistant.audit().events
+		#expect(events.filter { $0.kind == .actorRequest }.count == 1)
+		let rejection = try #require(events.first { $0.kind == .toolRejection })
+		#expect(rejection.payload.contains("Duplicate call ID"))
+		#expect(!events.contains { $0.exchangeID == rejection.exchangeID && $0.kind == .actorRequest })
+	}
+
+	@Test func receiptRetainedWhenEvidenceCannotBeDelivered() async throws {
+		let provider = ControlledProvider()
+		provider.structuralToolsEnabled = true
+		provider.measuredRegistrationTokens = 500
+		provider.measuredTextTokens = 30
+		let document = Document()
+		let source = SBJSchemaActor(type: SBJStructureSampleModel.self, options: .all, maximumDepth: 64)
+		let title = try #require(source.catalog.declarations.first { $0.path == [.property("servings")] }).primaryName
+		provider.callbackScript = { _, execute in
+			_ = try await execute(.init(id: "write", name: "write", request: .write(path: .init(keys: [title]), value: .signed(6))))
+			return .text("Unexpected")
+		}
+		let host = SBJAIHost(read: { document.read() }, commit: { candidate, _ in
+			document.content = candidate; document.revision += 1; document.commits += 1
+		}, authorizeMethod: { _, _ in false }, commands: nil, mutationAuthorization: { _ in .review })
+		let assistant = SBJAssistant(host: host, configuration: .testFixture(model: .provider(provider),
+			knowledgeIntegration: .init(initialDisclosure: .discovery), toolScope: .full,
+			resourceLimits: .testFixture(maximumEvidenceBytes: 1)))
+		await #expect(throws: SBJAIError.executionEvidenceLimit) { try await assistant.send("Set servings to six") }
+		let events = assistant.audit().events
+		let receipt = try #require(events.first { $0.kind == .execution })
+		#expect(receipt.exchangeID != nil)
+		#expect(events.contains { $0.exchangeID == receipt.exchangeID && $0.kind == .lifecycle && $0.payload.contains("Execution receipt retained in audit") })
+		#expect(!events.contains { $0.exchangeID == receipt.exchangeID && $0.kind == .encodedEvidence })
+		#expect(document.commits == 0)
+		#expect(assistant.pendingReview == nil)
 	}
 
 	@Test func resolutionScopeRejectsUnregisteredReadEvenWithLiveEditableHost() async throws {

@@ -45,27 +45,16 @@ struct SBJNativePathSchema {
 				object("OrdinalComponent", [property("ordinal", ordinal, description: "One-based position")])
 			]))
 		}
-		// The native operand is intentionally nonrecursive. The semantic
-		// value model can represent composites internally, but registering its
-		// entire grammar exhausts the on-device context before inference.
+		// Register only native primitive value kinds, never the union of Swift
+		// destination types or the typed read-evidence grammar. A literal
+		// string retains exact numeric precision; the declared destination
+		// determines its interpretation after address admission.
 		if [.write, .transform, .invoke].contains(tool) {
-			func variant(_ kind: String, _ value: D, description: String? = nil) -> D {
-				object("Operand_" + kind, [property("kind", literal(kind)), property("value", value, description: description)])
-			}
-			dependencies.append(choice("ScalarOperand", [
-				variant("null", .null), variant("bool", .init(type: Bool.self)),
-				// Exact scalar literals preserve full integer/decimal precision.
-				variant("signed", text, description: "Exact integer literal"), variant("unsigned", text, description: "Exact nonnegative integer literal"),
-				variant("number", number), variant("decimal", text, description: "Exact decimal literal"),
-				variant("text", text), variant("date", number, description: "Seconds since Unix epoch"),
-				variant("url", text), variant("data", text, description: "Base64 bytes"),
-				variant("enumCase", text, description: "Exact declared case name"),
-				variant("measurement", object("MeasurementOperand", [
-					property("amount", text), property("unit", text)
-				]))
+			dependencies.append(choice("ScalarValue", [
+				text, .init(type: Bool.self), number, .null
 			]))
 		}
-		let value = D(referenceTo: "ScalarOperand")
+		let value = D(referenceTo: "ScalarValue")
 		func destination(_ insertion: Bool) -> D {
 			let prefix = insertion ? "Insertion" : "Movement"
 			let names = insertion ? ["first", "last"] : ["first", "last", "up", "down"]
@@ -76,7 +65,7 @@ struct SBJNativePathSchema {
 		func fields(_ operation: SBJNativeTransformationKind) -> [P] {
 			var fields = [property("path", path, description: "Exact resolved key path")]
 			switch operation {
-			case .write: fields.append(property("value", value))
+			case .write: fields.append(property("value", value, description: "Value for the declared type; use an exact string for precise literals"))
 			case .remove: fields.append(property("member", component, optional: true, description: "Immediate member; omit to clear collection or optional"))
 			case .insert:
 				fields += [property("destination", destination(true)), property("value", value, optional: true, description: "Omit for declared default")]
@@ -225,46 +214,20 @@ enum SBJNativePathArguments {
 			case .last: destination = .last
 			default: throw SBJAIError.unsupportedModelInput
 			}
-			let value = try f["value"].flatMap { $0.kind == .null ? nil : try operand($0) }
+			let value = try f["value"].map(operand)
 			return .insert(collection: target, destination: destination, value: value)
 		case .move:
 			return .move(collection: target, member: try member(required(f, "member")), destination: try destination(required(f, "destination")))
 		}
 	}
-	// Measurements and decimal operands share the exact decimal literal contract.
-	private static func decimal(_ text: String) throws -> Decimal {
-		guard text.range(of: #"^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"#, options: .regularExpression) != nil,
-			  let n = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")), !n.isNaN else { throw SBJAIError.unsupportedModelInput }
-		return n
-	}
+	/// Preserve the native primitive, without interpreting text, inferring
+	/// the destination type or duplicating Structure construction here.
 	private static func operand(_ content: GeneratedContent) throws -> SBJSchemaValue {
-		let f = try fields(content)
-		guard f.count == 2 else { throw SBJAIError.unsupportedModelInput }
-		let kind = try string(required(f, "kind")), value = try required(f, "value")
-		func number() throws -> Double {
-			guard case .number(let n) = value.kind, n.isFinite else { throw SBJAIError.unsupportedModelInput }
-			return n
-		}
-		func literal() throws -> String { try string(value) }
-		switch kind {
-		case "null": guard case .null = value.kind else { throw SBJAIError.unsupportedModelInput }; return .null
-		case "bool": guard case .bool(let b) = value.kind else { throw SBJAIError.unsupportedModelInput }; return .bool(b)
-		case "signed": guard let n = Int64(try literal()) else { throw SBJAIError.unsupportedModelInput }; return .signed(n)
-		case "unsigned": guard let n = UInt64(try literal()) else { throw SBJAIError.unsupportedModelInput }; return .unsigned(n)
-		case "decimal": return .decimal(try decimal(literal()))
-		case "measurement":
-			let measurement = try fields(value)
-			try shape(measurement, required: ["amount", "unit"])
-			return .measurement(amount: try decimal(string(required(measurement, "amount"))), unit: try string(required(measurement, "unit")))
-		case "number": return .number(try number())
-		case "text": return .text(try literal())
-		case "date": return .date(Date(timeIntervalSince1970: try number()))
-		case "url": guard let url = URL(string: try literal()), url.scheme != nil else { throw SBJAIError.unsupportedModelInput }; return .url(url)
-		case "data": guard let data = Data(base64Encoded: try literal()) else { throw SBJAIError.unsupportedModelInput }; return .data(data)
-		case "enumCase":
-			let name = try literal()
-			guard !name.isEmpty else { throw SBJAIError.unsupportedModelInput }
-			return .enumeration(caseName: name, payload: [:])
+		switch content.kind {
+		case .null: return .null
+		case .bool(let value): return .bool(value)
+		case .string(let value): return .text(value)
+		case .number(let value) where value.isFinite: return .number(value)
 		default: throw SBJAIError.unsupportedModelInput
 		}
 	}
@@ -299,6 +262,7 @@ struct SBJNativePathTool: Tool {
 	/// ID to the profile lifecycle hooks, not Tool.call(arguments:).
 	func dispatch(arguments: GeneratedContent, turn: SBJNativeTurnContext) async throws -> GeneratedContent {
 		try await turn.checkActive()
+		let callbackID = UUID()
 		let request: SBJPathRequest
 		// Only argument decoding failures are recoverable here. Never catch
 		// execution errors or cancellation as if they were malformed arguments.
@@ -306,13 +270,19 @@ struct SBJNativePathTool: Tool {
 			request = try SBJNativePathArguments.request(operation, arguments)
 		} catch SBJAIError.unsupportedModelInput {
 			try await turn.checkActive()
-			return SBJEncodingNode.object(["status": .string("failure"), "reason": .string("invalidArguments")]).nativeContent
+			let evidence = SBJEncodingNode.object(["status": .string("failure"), "reason": .string("invalidArguments")])
+			await turn.observe(.rejectedToolCall(id: callbackID, name: name, argumentBytes: arguments.jsonString.utf8.count,
+											   reason: "Invalid native arguments", evidence: evidence.flow))
+			return evidence.nativeContent
 		} catch SBJSchemaFailure.resourceLimit {
 			try await turn.checkActive()
-			return SBJPathResponse.failure(.init(path: nil, reason: .resourceLimit)).encodingNode.nativeContent
+			let evidence = SBJPathResponse.failure(.init(path: nil, reason: .resourceLimit)).encodingNode
+			await turn.observe(.rejectedToolCall(id: callbackID, name: name, argumentBytes: arguments.jsonString.utf8.count,
+											   reason: "Native argument resource limit", evidence: evidence.flow))
+			return evidence.nativeContent
 		}
 		let response = try await turn.execute(.init(
-			id: UUID().uuidString, name: name, request: request, argumentDescription: arguments.jsonString
+			id: callbackID.uuidString, name: name, request: request, argumentDescription: arguments.jsonString
 		))
 		return response.encodingNode.nativeContent
 	}

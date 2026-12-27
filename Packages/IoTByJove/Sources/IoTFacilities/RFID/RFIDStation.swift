@@ -3,6 +3,7 @@ import Foundation
 import Observation
 import IoTByJove
 import SBJStructure
+import SBJLocalization
 
 /// Reader and display components share one physical session.
 @MainActor
@@ -22,6 +23,15 @@ public final class RFIDStation: BLEFacility, RFIDConsumer, FacilityOperationalRe
 	private let locations: RFIDLocations
 	public var id: UUID { device.id }
 	@SBJExclude public let icon: FacilityIcon
+	public var connectionState: ConnectionState { device.connectionState }
+	private static var connectionStateNomenclature: SBJNomenclature {
+		.init(title: "Connection state", summary: "Current observed connection state, not a connection request.")
+	}
+	public var canOperate: Bool { connectionState == .connected }
+	private static var canOperateNomenclature: SBJNomenclature {
+		.init(title: "Can operate", summary: "Connection readiness; individual controls may have additional availability requirements.")
+	}
+	public var name: String { names.displayName }
 	public var autoConnects: Bool { false }
 	public var components: RFIDStationComponents? { session.components }
 	private var reader: BLERFIDProducer? { components?.reader }

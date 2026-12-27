@@ -13,6 +13,9 @@ struct StationComponents {
 	let rfid: BLERFIDProducer
 	let powerFunctions: PFBLETransmitter?
 	let docking: DockingFeedback
+	private static let matrixNomenclature = SBJNomenclature(title: "Display", summary: "Live LED matrix.")
+	private static let rfidNomenclature = SBJNomenclature(title: "RFID reader", summary: "Current reader observations, not connection evidence.")
+	private static let dockingNomenclature = SBJNomenclature(title: "Docking", summary: "Observed docking sensor state.")
 	@SBJExclude var displayAndReader: DisplayAndReader { .init(matrix: matrix, rfid: rfid) }
 	@SBJExclude var powerAndDocking: PowerAndDocking { .init(powerFunctions: powerFunctions, docking: docking) }
 }

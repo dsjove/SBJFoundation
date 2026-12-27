@@ -113,3 +113,33 @@ import SBJLocalization
 	#expect(declaration.valueCapabilities(options: .all).hasValue)
 	#expect(occurrence.valueCapabilities(options: .all).hasChildren)
 }
+
+
+@Test func constructedOverlayOperandUsesExistingProspectiveValidation() throws {
+	let oven = SBJStructureSampleLiveCooking().ovenTemperature
+	let overlay = SBJStructureSampleOvenTemperature.propertyOverlay
+	let revision = SBJStructuralDocumentRevision(documentID: "oven", revision: 1)
+	let transaction = try overlay.transaction(
+		owner: oven, valueType: Double.self,
+		revision: { revision }, authorize: { _ in .automatic }
+	)
+	let invalid = try #require(try SBJRuntimeConstruction.constructValue(
+		overlay.valueType, fromLiteral: "300"
+	) as? Double)
+	#expect(throws: SBJValidationError.self) { try transaction.stage(invalid, expected: revision) }
+	let proposed = try #require(try SBJRuntimeConstruction.constructValue(
+		overlay.valueType, fromLiteral: "220"
+	) as? Double)
+	#expect(oven.requestCount == 0)
+	#expect(oven.targetTemperature == 180)
+	guard case .applied = try transaction.stage(proposed, expected: revision) else {
+		Issue.record("Expected assignment")
+		return
+	}
+	#expect(oven.targetTemperature == 220)
+	#expect(oven.requestCount == 1)
+	guard case .unavailable = try oven.readOverlay() else {
+		Issue.record("Assignment is not feedback")
+		return
+	}
+}

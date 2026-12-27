@@ -10,11 +10,11 @@ Supply structured keys, values, source and limits explicitly. Only basic lexical
 
 ## Resolution is not execution
 
-Resolution can explore partially specified and reordered keys. Rank coverage before relative order and endpoint match. Missing intermediate ownership levels, absolute depth and collection expansion do not constitute inferior matches. A score describes structural correspondence, not the likelihood of intended meaning. Group equivalent alternatives without inventing combinations across owners. Preserve duplicates, uncertainty and truncation. Exact navigation validates a concrete address against its supplied source and never selects an arbitrary ambiguous member.
+Resolution can explore partially specified and reordered keys. Rank coverage before relative order and endpoint match. Missing intermediate ownership levels, absolute depth and collection expansion do not constitute inferior matches. A score describes structural correspondence, not the likelihood of intended meaning. Group equivalent alternatives without inventing combinations across owners. Prefer the full-coverage result tier when it exists; partial matches are fallback evidence. Preserve duplicates, uncertainty and truncation. Exact navigation validates a concrete address against its supplied source and never selects an arbitrary ambiguous member.
 
 ## Bounded, adaptable structural work
 
-The caller supplies traversal and projection bounds, vocabulary disclosure options and source. Exhaustion and omission are explicit rather than hidden. Existing matching and traversal behavior must remain deterministic under the same inputs and options. Programmer-defined structural priority, ownership-first versus sibling-first ranking, and additional ownership reference strategies require explicit design and tests; they are not implicit in the current weight formula.
+The caller supplies traversal order and bounds, projection bounds, vocabulary disclosure options and source. Exhaustion and omission are explicit rather than hidden. SBJStructure exclusively owns traversal scheduling and node budgets; the semantic catalog and resolver consume its walker. Matching and traversal remain deterministic under the same inputs and options. Ownership-first and sibling-first control exploration and tie order, not weight. Intentional selection of the full-match tier is distinct from incomplete exploration or truncation within that tier. See [Semantic paths](SemanticPaths.md); additional programmer-defined structural priorities and ownership reference strategies remain design work.
 
 ## Reuse established structure
 

@@ -59,14 +59,14 @@ extension CircuitCubeNameTests {
 	func testVendorNameIsSharedAndRetainedAcrossAdapterInstances() async {
 		let device = BLEDevice(name: "Advertised", deviceID: UUID(), service: CircuitCube.Service,
 			hardwareName: "Hardware") { _ in }
-		let first = CircuitCube(device: device, powerDelivery: .paced)
+		let first = CircuitCube(device: device)
 		device.names.setAPI(read: { "Vendor" })
 		let read = await first.names.readAPIName()
 		XCTAssertEqual(read, "Vendor")
 		XCTAssertEqual(device.name, "Vendor")
 		XCTAssertNil(device.reportedName)
 		device.reportedName = "Layout label"
-		let second = CircuitCube(device: device, powerDelivery: .paced)
+		let second = CircuitCube(device: device)
 		XCTAssertTrue(second.names === first.names)
 		XCTAssertTrue(second.names === device.names)
 		XCTAssertEqual(second.names.hardware, "Hardware")
@@ -151,7 +151,7 @@ private final class CubeNamePeripheral: BLECharacteristicAccess {
 extension CircuitCubeNameTests {
 	func testSharedAPIEditorRouteWritesAndVerifiesCubeName() async {
 		let device = CubeNamePeripheral()
-		let cube = CircuitCube(device: device.peripheral, broadcaster: device, powerDelivery: .paced)
+		let cube = CircuitCube(device: device.peripheral, broadcaster: device)
 		cube.connect()
 		device.updatePreviewConnection(.connected)
 		defer {
@@ -185,7 +185,7 @@ extension CircuitCubeNameTests {
 extension CircuitCubeNameTests {
 	func testRenameReadbackDoesNotInterleaveAutomaticReads() async throws {
 		let device = CubeNamePeripheral()
-		let cube = CircuitCube(device: device.peripheral, broadcaster: device, powerDelivery: .paced)
+		let cube = CircuitCube(device: device.peripheral, broadcaster: device)
 		cube.connect()
 		device.updatePreviewConnection(.connected)
 		defer {
@@ -221,7 +221,7 @@ extension CircuitCubeNameTests {
 extension CircuitCubeNameTests {
 	func testEditorRoutePreservesWriteErrorUnlessReadbackVerifies() async {
 		let device = CubeNamePeripheral()
-		let cube = CircuitCube(device: device.peripheral, broadcaster: device, powerDelivery: .paced)
+		let cube = CircuitCube(device: device.peripheral, broadcaster: device)
 		cube.connect()
 		device.updatePreviewConnection(.connected)
 		defer {
@@ -252,7 +252,7 @@ extension CircuitCubeNameTests {
 		for packet in [Data([0, 13, 10]), Data("0\r\n".utf8), Data("unexpected\r\n".utf8)] {
 			let device = CubeNamePeripheral()
 			device.renameReply = packet
-			let cube = CircuitCube(device: device.peripheral, broadcaster: device, powerDelivery: .paced)
+			let cube = CircuitCube(device: device.peripheral, broadcaster: device)
 			cube.connect()
 			device.updatePreviewConnection(.connected)
 			let result = await cube.names.writeAPIName("ddd")
@@ -270,7 +270,7 @@ extension CircuitCubeNameTests {
 		let device = CubeNamePeripheral()
 		device.renameReply = nil
 		device.appliesRename = false
-		let cube = CircuitCube(device: device.peripheral, broadcaster: device, powerDelivery: .paced)
+		let cube = CircuitCube(device: device.peripheral, broadcaster: device)
 		cube.connect()
 		device.updatePreviewConnection(.connected)
 		defer { cube.disconnect() }
@@ -285,7 +285,7 @@ extension CircuitCubeNameTests {
 	func testSilentRenameCanStillBeVerifiedWithoutReissuingWrite() async {
 		let device = CubeNamePeripheral()
 		device.renameReply = nil
-		let cube = CircuitCube(device: device.peripheral, broadcaster: device, powerDelivery: .paced)
+		let cube = CircuitCube(device: device.peripheral, broadcaster: device)
 		cube.connect()
 		device.updatePreviewConnection(.connected)
 		defer { cube.disconnect() }
@@ -303,7 +303,7 @@ extension CircuitCubeNameTests {
 		let device = CubeNamePeripheral()
 		device.renameReply = Data([1, 13, 10])
 		device.appliesRename = false
-		let cube = CircuitCube(device: device.peripheral, broadcaster: device, powerDelivery: .paced)
+		let cube = CircuitCube(device: device.peripheral, broadcaster: device)
 		cube.connect()
 		device.updatePreviewConnection(.connected)
 		defer { cube.disconnect() }

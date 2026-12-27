@@ -6,7 +6,7 @@ A requested level, a completed write and a measured level answer three different
 
 1. The app selects a [wiring declaration](../../IoTExplorer/Equipment/CircuitCubeRegistration.swift) in Swift. Its repository registers the Cube service once. Discovery builds a [CircuitCubeFacility](../../Sources/IoTFacilities/Equipment/CircuitCube/CircuitCubeFacility.swift) with manual activation.
 2. Selecting an entry opens a fresh CircuitCubeSession. The session owns a vendor adapter, one [PowerChannel](../../Sources/IoTFacilities/Power/PowerChannel.swift) per logical control and a [BatteryMonitor](../../Sources/IoTFacilities/Power/BatteryMonitor.swift).
-3. The scrub control, Crown and step buttons write percentages to the same channel. A motor accepts signed percentages. Lighting accepts zero through 100. Finite requests clip to the appropriate range. Unavailable channels and nonfinite requests are rejected before changing state.
+3. The scrub control, Crown and step buttons write percentages to the same channel. A motor accepts signed percentages. Lighting accepts zero through 100. Manual finite requests clip to the appropriate range. Prospective structural assignments validate the role-specific range before running the setter. Unavailable channels and nonfinite requests are rejected before changing state.
 4. The selected threshold maps small motor requests to zero. The gauge retains the requested percentage and shows Idle. At the threshold the output is active. The vendor adapter owns wire encoding.
 5. Each logical output sends one dictionary of physical ports with one stable replacement key. Different outputs have independent keys. A late reply for an older request cannot overwrite the current delivery result.
 
@@ -23,13 +23,13 @@ A requested level, a completed write and a measured level answer three different
 | reportedFeedback | The received value when available. A device report may be an echo. Its physical meaning depends on the device. |
 | delivery | The latest request is idle, pending or completed with a transport-specific result. Inspect the result for failure, replacement, timeout, acknowledgement or response. |
 
-The first valid incoming sample still seeds control when no encoded command exists. Later feedback preserves independent requested state. Identical encoded controls remain suppressed by TransformedProperty. A capability can read a measured value with a feedback closure. The Cube wiring leaves this absent. A UART response never becomes a synthetic measurement.
+The first valid incoming sample still seeds control when no encoded command exists. Later feedback preserves independent requested state. Identical encoded controls remain suppressed by TransformedProperty. A capability can read a measured value with a feedback closure. The Cube wiring leaves this absent. A UART response never becomes a synthetic measurement. The PowerChannel overlay reads optional feedback and writes via control (Double); requested power remains a separate readable component. A successful prospective precheck does not establish physical confirmation.
 
 ## Select the hardware before building
 
 Edit the wiring declaration in ExplorerConfiguration and rebuild. There is no runtime configuration editor. The [wiring initializer](../../Sources/IoTFacilities/Equipment/CircuitCube/CircuitCubeWiring.swift) checks key uniqueness, calibration, port ownership and inversion when the app constructs the browser, before it starts discovery. Invalid static application configuration fails at startup. Other consumers can catch the thrown validation error.
 
-The sample configuration declares its installed motor and lighting outputs. Different physical mappings can use independent or coordinated output definitions.
+The sample configuration declares its installed motor and lighting outputs. Different physical mappings can use independent or coordinated output definitions. The configured title is the logical output name used by the UI and structural collection navigation (for example, Motor or Lights). Physical port labels belong to the descriptive nomenclature and wiring, not the title. If multiple outputs require differentiation, give them distinct logical titles in the application configuration. PowerRole case names identify the classification (Motor role or Lighting role), rather than another installed output. Both the logical output and its role remain independently inspectable.
 
 Omit a port to leave it out of ordinary commands. An empty output list permits a monitoring-only profile. The legacy device-wide stop remains device-wide. The names, keys and roles are application choices. IoTFacilities composes the vendor adapters with the shared control and session APIs.
 
@@ -49,4 +49,4 @@ Cube motors expose an adjustable threshold for this connection. Adjust it indepe
 
 ## Coordinated All Off
 
-FacilitySystem checks the entire reviewed report still matches before issuing ordinary zeros. Each device may respond independently. The separate disconnect path retains the Cube shutdown exchange. The [assistant](../IoTAI/AI.md) currently has read-only access and cannot issue All Off.
+FacilitySystem checks the entire reviewed report still matches before issuing ordinary zeros. Each device may respond independently. The separate disconnect path retains the Cube shutdown exchange. The [assistant](../IoTAI/AI.md) can set admitted power properties through the shared write tool; it does not expose a separate All Off method route.

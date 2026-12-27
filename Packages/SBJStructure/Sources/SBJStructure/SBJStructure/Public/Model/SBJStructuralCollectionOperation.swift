@@ -120,20 +120,23 @@ public enum SBJStructuralCollectionOperationError: Error, LocalizedError, Equata
 /// element and key types. No reflection, registration, or model reconstruction.
 public enum SBJCollectionScalarRole: Sendable { case element, key }
 
-/// Strict conversion from conversational text to a known Swift primitive type.
-/// Complex elements require an application-specific constructor; never fabricate
-/// a model value from an untyped language-model string.
+/// Collection-input compatibility entry point. All literal construction uses
+/// the selected element/key type's public protocol, not a list of primitives.
+/// Preserve whitespace in accepted literals, with a trimmed retry for
+/// interactive collection input. Named JSON object construction remains a
+/// separate, explicitly structured collection-input format.
 public enum SBJCollectionScalar {
 	public static func parse<T>(_ text: String, as type: T.Type) throws -> Any {
 		let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-		if T.self == String.self { return text }
-		if T.self == Int.self, let value = Int(trimmed) { return value }
-		if T.self == Int64.self, let value = Int64(trimmed) { return value }
-		if T.self == Double.self, let value = Double(trimmed), value.isFinite { return value }
-		if T.self == Float.self, let value = Float(trimmed), value.isFinite { return value }
-		if T.self == Bool.self, let value = Bool(trimmed.lowercased()) { return value }
+		if let value = try? SBJRuntimeConstruction.constructValue(type, fromLiteral: text) {
+			return value
+		}
+		if trimmed != text,
+		   let value = try? SBJRuntimeConstruction.constructValue(type, fromLiteral: trimmed) {
+			return value
+		}
 		if trimmed.first == "{",
-		   let structured = T.self as? any SBJStructured.Type,
+		   let structured = type as? any SBJStructured.Type,
 		   let data = trimmed.data(using: .utf8) {
 			return try structured.sbjConstructRuntime(fromJSON: data)
 		}

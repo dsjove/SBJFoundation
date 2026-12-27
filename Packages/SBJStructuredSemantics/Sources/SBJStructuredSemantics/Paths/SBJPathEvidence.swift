@@ -114,7 +114,9 @@ public struct SBJResolutionResult: Sendable, Equatable {
 	/// Occurrences not recognized in the explored search space. Definitive
 	/// absence is established only when complete is true.
 	public let unrecognizedKeys: [String]
-	/// Whether traversal and candidate selection exhausted the search space.
+	/// Whether traversal and disclosure of the selected match tier were
+	/// exhaustive. Omitting partial matches when full matches are available
+	/// is intentional selection, not an incomplete search.
 	public let searchComplete: Bool
 	/// Whether all disclosed candidate expansions are complete.
 	public var expansionsComplete: Bool { candidates.allSatisfy(\.complete) }

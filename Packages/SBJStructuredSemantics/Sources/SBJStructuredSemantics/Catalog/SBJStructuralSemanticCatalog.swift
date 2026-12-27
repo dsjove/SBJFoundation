@@ -97,8 +97,7 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 		self.branch = branch
 		var builder = Builder(options: options, maximumDepth: max(0, maximumDepth), branch: branch)
 		let info = SBJNomenclatureResolver.resolve(nil, for: type)
-		builder.visit(type, path: [], title: SBJStructuralType.primaryName(of: type),
-					  info: info, inherited: [], ancestors: [], attributes: .root)
+		builder.build(type, title: SBJStructuralType.primaryName(of: type), info: info)
 		declarations = builder.declarations
 		methods = SBJStructuralSemanticMethod.collect(from: builder.declarations, options: options)
 		branchTruncated = builder.branchTruncated
@@ -168,10 +167,33 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 		var declarations: [SBJStructuralSemanticDeclaration] = []
 		var branchTruncated = false
 
-		mutating func visit(_ declared: Any.Type, path: [SBJStructuralSemanticStep], title: String,
-							info: SBJNomenclature?, inherited: [String], ancestors: Set<ObjectIdentifier>, attributes: Attributes) {
+		/// Declaration context for one occurrence, not a global visited-type set.
+		private struct Work {
+			let declared: Any.Type
+			let path: [SBJStructuralSemanticStep]
+			let title: String
+			let info: SBJNomenclature?
+			let inherited: [String]
+			let ancestors: Set<ObjectIdentifier>
+			let attributes: Attributes
+		}
+
+		mutating func build(_ type: Any.Type, title: String, info: SBJNomenclature?) {
+			let root = Work(declared: type, path: [], title: title, info: info,
+							inherited: [], ancestors: [], attributes: .root)
+			// Declaration order is canonical ownership-first. The existing
+			// depth and per-branch cycle policy bounds declaration expansion;
+			// no new global occurrence limit is introduced here.
+			_ = SBJStructuralTraversal.traverse(from: root, order: .ownershipFirst, maximumNodes: .max) { work in
+				visit(work)
+			}
+		}
+
+		private mutating func visit(_ work: Work) -> SBJTraversalStep<Work> {
+			let (declared, path, title, info) = (work.declared, work.path, work.title, work.info)
+			let (inherited, ancestors, attributes) = (work.inherited, work.ancestors, work.attributes)
 			let comparisonPath = branch.contains(.optionalMember) ? path : path.filter { $0 != .optionalMember }
-			guard comparisonPath.starts(with: branch) || branch.starts(with: comparisonPath) else { return }
+			guard comparisonPath.starts(with: branch) || branch.starts(with: comparisonPath) else { return .children([], complete: true) }
 			let type = declared
 			var unwrapped = declared
 			var optionalDepth = 0
@@ -218,7 +240,7 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 					typeName: String(describing: declared), vocabulary: vocabulary, truncated: truncated))
 			}
 			if truncated && !comparisonPath.starts(with: branch) { branchTruncated = true }
-			guard !truncated else { return }
+			guard !truncated else { return .children([], complete: false) }
 			let projection = SBJConstraintProjection(attributes.constraints)
 			var next = ancestors
 			next.insert(identity)
@@ -226,19 +248,30 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 			case .optional(let wrapped)?:
 				let innerHints = attributes.hints.filter { if case .optionalElementName = $0 { return false }; return true }
 				let innerConstraints = attributes.constraints.filter { if case .optionalRules = $0 { return false }; return true }
-				visit(wrapped, path: path + [.optionalMember], title: title, info: metadata, inherited: vocabulary, ancestors: next,
-					  attributes: .init(constraints: innerConstraints, hints: innerHints, propertyKind: nil, storage: nil, visibility: nil, access: attributes.access, writable: attributes.writable))
+				return .children([.init(declared: wrapped, path: path + [.optionalMember], title: title,
+					info: metadata, inherited: vocabulary, ancestors: next,
+					attributes: .init(constraints: innerConstraints, hints: innerHints, propertyKind: nil,
+						storage: nil, visibility: nil, access: attributes.access, writable: attributes.writable))], complete: true)
 			case .array(let element)?, .set(let element)?:
-				visit(element, path: path + [.member], title: "Element", info: nil, inherited: vocabulary, ancestors: next, attributes: attributes.member(constraints: projection.collectionElement.constraints, writable: true, collectionElement: true))
+				return .children([.init(declared: element, path: path + [.member], title: "Element", info: nil,
+					inherited: vocabulary, ancestors: next,
+					attributes: attributes.member(constraints: projection.collectionElement.constraints, writable: true, collectionElement: true))], complete: true)
 			case .dictionary(let key, let value)?:
-				visit(key, path: path + [.member, .dictionaryKey], title: "Key", info: nil, inherited: vocabulary, ancestors: next, attributes: attributes.member(constraints: projection.dictionaryKey.constraints, writable: false))
-				visit(value, path: path + [.member, .dictionaryValue], title: "Value", info: nil, inherited: vocabulary, ancestors: next, attributes: attributes.member(constraints: projection.dictionaryValue.constraints, writable: true, collectionElement: true))
+				return .children([
+					.init(declared: key, path: path + [.member, .dictionaryKey], title: "Key", info: nil,
+						inherited: vocabulary, ancestors: next,
+						attributes: attributes.member(constraints: projection.dictionaryKey.constraints, writable: false)),
+					.init(declared: value, path: path + [.member, .dictionaryValue], title: "Value", info: nil,
+						inherited: vocabulary, ancestors: next,
+						attributes: attributes.member(constraints: projection.dictionaryValue.constraints, writable: true, collectionElement: true))
+				], complete: true)
 			default:
 				if let enumeration = type as? any SBJStructuredEnum.Type {
-					payloads(enumeration, path: path, vocabulary: vocabulary, ancestors: next, attributes: attributes)
+					return .children(payloadChildren(enumeration, path: path, vocabulary: vocabulary, ancestors: next, attributes: attributes), complete: true)
 				} else if let structure = type as? any SBJStructured.Type {
-					properties(structure, path: path, vocabulary: vocabulary, ancestors: next, attributes: attributes)
+					return .children(propertyChildren(structure, path: path, vocabulary: vocabulary, ancestors: next, attributes: attributes), complete: true)
 				}
+				return .children([], complete: true)
 			}
 		}
 
@@ -251,24 +284,36 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 			return terms.filter { !$0.isEmpty && seen.insert($0).inserted }
 		}
 
-		mutating func properties<Root: SBJStructured>(_ type: Root.Type, path: [SBJStructuralSemanticStep], vocabulary: [String], ancestors: Set<ObjectIdentifier>, attributes: Attributes) {
-			for property in SBJStructuralTraversal.definition(of: type, options: options) {
-				visit(property.valueType, path: path + [.property(property.sourceName)], title: property.primaryName,
-					  info: property.info, inherited: vocabulary, ancestors: ancestors,
-					  attributes: .init(constraints: property.constraints, hints: property.hints,
+		private func propertyChildren<Root: SBJStructured>(
+			_ type: Root.Type,
+			path: [SBJStructuralSemanticStep],
+			vocabulary: [String],
+			ancestors: Set<ObjectIdentifier>,
+			attributes: Attributes
+		) -> [Work] {
+			SBJStructuralTraversal.definition(of: type, options: options).map { property in
+				.init(declared: property.valueType, path: path + [.property(property.sourceName)], title: property.primaryName,
+					info: property.info, inherited: vocabulary, ancestors: ancestors,
+					attributes: .init(constraints: property.constraints, hints: property.hints,
 						propertyKind: property.kind, storage: property.metadata.storage,
 						visibility: property.metadata.visibility, access: property.metadata.access,
 						writable: attributes.writable && type is any SBJMutableStructure.Type && property.metadata.mutableProperty() != nil))
 			}
 		}
 
-		mutating func payloads<Root: SBJStructuredEnum>(_ type: Root.Type, path: [SBJStructuralSemanticStep], vocabulary: [String], ancestors: Set<ObjectIdentifier>, attributes: Attributes) {
-			for item in type.sbjAssociatedCases {
+		private func payloadChildren<Root: SBJStructuredEnum>(
+			_ type: Root.Type,
+			path: [SBJStructuralSemanticStep],
+			vocabulary: [String],
+			ancestors: Set<ObjectIdentifier>,
+			attributes: Attributes
+		) -> [Work] {
+			type.sbjAssociatedCases.flatMap { item in
 				let info = type.sbjCaseNomenclature(for: item.sourceName)
 				let terms = vocabulary + [item.sourceName, info?.title ?? "", info?.summary ?? "", info?.details ?? ""] + (info?.aliases ?? [])
-				for value in item.associatedValues {
-					visit(value.valueType, path: path + [.enumPayload(caseName: item.sourceName, name: value.name)], title: value.primaryName,
-						  info: value.nomenclature, inherited: terms, ancestors: ancestors, attributes: attributes.member(constraints: [], writable: true))
+				return item.associatedValues.map { value in
+					Work(declared: value.valueType, path: path + [.enumPayload(caseName: item.sourceName, name: value.name)], title: value.primaryName,
+						info: value.nomenclature, inherited: terms, ancestors: ancestors, attributes: attributes.member(constraints: [], writable: true))
 				}
 			}
 		}

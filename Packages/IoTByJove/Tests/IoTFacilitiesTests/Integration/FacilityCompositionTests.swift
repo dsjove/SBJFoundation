@@ -28,7 +28,7 @@ final class FacilityCompositionTests: XCTestCase {
 		let wiring = try CircuitCubeWiring([
 			.init("motor", title: "Motor", role: .motor(idlePercent: 10), ports: [.a])
 		])
-		let model = CircuitCubeFacility(device: device, wiring: wiring, locations: nil, delivery: .paced)
+		let model = CircuitCubeFacility(device: device, wiring: wiring, locations: nil)
 		var rendered: CircuitCubeFacility?
 		func controls(_ facility: CircuitCubeFacility) -> Text {
 			rendered = facility
@@ -189,7 +189,7 @@ final class FacilityCompositionTests: XCTestCase {
 		let wiring = try CircuitCubeWiring([
 			.init("motor", title: "Motor", role: .motor(idlePercent: 10), ports: [.a])
 		])
-		let model = CircuitCubeFacility(device: device, wiring: wiring, locations: nil, delivery: .paced)
+		let model = CircuitCubeFacility(device: device, wiring: wiring, locations: nil)
 		repository.addScanner(scanner) { _ in model }
 		let entry = try XCTUnwrap(repository.facilities.first)
 		entry.connect()
@@ -391,7 +391,7 @@ final class FacilityCompositionTests: XCTestCase {
 			.init("motor", title: "Motor", role: .motor(idlePercent: 10), ports: [.a])
 		])
 		repository.addScanner(scanner, presentFacilities: false) {
-			CircuitCubeFacility(device: $0, wiring: wiring, locations: nil, delivery: .paced)
+			CircuitCubeFacility(device: $0, wiring: wiring, locations: nil)
 		}
 		let id = UUID()
 		repository.addComposition(id: id, resolve: { $0.require(CircuitCubeFacility.self, device: device.id) }) { cube, link in

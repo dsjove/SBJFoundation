@@ -10,6 +10,15 @@ public enum PowerRole: Equatable, Sendable {
 	case motor(idlePercent: Double)
 	case lighting
 
+	// These cases classify an output's control behavior; they are not the
+	// logical names of the installed outputs themselves.
+	private static let motorNomenclature = SBJNomenclature(
+		title: "Motor role", summary: "Signed power with an idle threshold."
+	)
+	private static let lightingNomenclature = SBJNomenclature(
+		title: "Lighting role", summary: "Nonnegative brightness from zero to 100 percent."
+	)
+
 	public var range: ClosedRange<Double> {
 		switch self {
 		case .motor: -100...100

@@ -7,11 +7,11 @@ IoTByJove separates communication from vendor protocols, configured equipment an
 | IoTByJove | Transport, discovery, binary serialization, structural value definitions and observable control/feedback contracts |
 | IoTVendors | Vendor protocol interpretation using the base transport |
 | IoTFacilities | Typed scanner registration, typed component composition, shared connection ownership, structural reports and equipment controls |
-| IoTAI | Read-only installation information source and optional assistant presentation |
+| IoTAI | Live installation information source and optional assistant presentation |
 
 The [manifest](../Package.swift) owns the dependency graph and platform settings. The compiler plugin generates device-property factories and configuration output collections. The base and vendor targets do not depend on facility presentation or model inference. IoTByJove introduces SBJLocalization and SBJStructure for nomenclature, typed metadata and explicit value validation. IoTVendors uses the same dependencies for its protocol values and live adapter metadata. IoTFacilities composes those values and integrates SBJGauge; IoTAI integrates SBJStructuredAI on supported platforms. SwiftPM resolves dependencies at package scope.
 
-The application chooses services, facility composition, access permissions, persistence and connection lifetime. A discovery does not establish readiness or authorize a command. A transport completion is distinct from observed feedback and physical results. Diagnostic reports contain detached values; the read-only assistant source observes the actual structured installation and supplies no command handler. Facility adapters contribute cached operational observations and route eligibility through the facility reporting contract; the system report does not need vendor-specific branches.
+The application chooses services, facility composition, access permissions, persistence and connection lifetime. A discovery does not establish readiness or authorize a command. A transport completion is distinct from observed feedback and physical results. Diagnostic reports contain detached values; the assistant source observes the actual structured installation and permits prospectively validated live assignments without a detached document or device-specific command handler. Facility adapters contribute cached operational observations and route eligibility through the facility reporting contract; the system report does not need vendor-specific branches.
 
 Read [transport architecture](IoTByJove/Architecture.md), [facility ownership](IoTFacilities/Facilities.md) and [assistant integration](IoTAI/AI.md) for the corresponding boundaries.
 

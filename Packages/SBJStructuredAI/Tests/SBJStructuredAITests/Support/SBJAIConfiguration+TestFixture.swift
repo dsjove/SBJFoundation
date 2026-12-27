@@ -1,4 +1,5 @@
 import SBJStructuredSemantics
+import SBJStructure
 @testable import SBJStructuredAI
 
 // Test-owned policies: do not derive these values from the public initializers'
@@ -10,6 +11,7 @@ extension SBJAIResourceLimits {
 		automaticStructuralReserveTokens: Int = 2_048,
 		maximumToolCalls: Int = 16,
 		maximumArgumentBytes: Int = 16_384,
+		maximumEvidenceBytes: Int = 12_288,
 		maximumUnmeasuredExchanges: Int = 12,
 		maximumResponseTokens: Int = 768,
 		turnTimeoutSeconds: Int = 120
@@ -18,7 +20,7 @@ extension SBJAIResourceLimits {
 			maximumStaticEncodingBytes: 131_072,
 			maximumUnmeasuredInitialContextBytes: maximumUnmeasuredInitialContextBytes,
 			automaticStructuralReserveTokens: automaticStructuralReserveTokens,
-			maximumEvidenceBytes: 12_288,
+			maximumEvidenceBytes: maximumEvidenceBytes,
 			maximumTurnEvidenceBytes: 32_768,
 			maximumToolCalls: maximumToolCalls,
 			maximumArgumentBytes: maximumArgumentBytes,
@@ -55,6 +57,7 @@ extension SBJAIConfiguration {
 		enablesNaturalConversation: Bool = true,
 		verbosity: SBJAIVerbosity = .concise,
 		toolScope: SBJAIToolScope = .resolution,
+		traversalOrder: SBJTraversalOrder = .ownershipFirst,
 		automaticVocabularyReserveTokens: Int = 384,
 		responseReserveTokens: Int = 128,
 		resourceLimits: SBJAIResourceLimits = .testFixture()
@@ -68,6 +71,7 @@ extension SBJAIConfiguration {
 			enablesNaturalConversation: enablesNaturalConversation,
 			verbosity: verbosity,
 			toolScope: toolScope,
+			traversalOrder: traversalOrder,
 			automaticVocabularyReserveTokens: automaticVocabularyReserveTokens,
 			responseReserveTokens: responseReserveTokens,
 			resourceLimits: resourceLimits

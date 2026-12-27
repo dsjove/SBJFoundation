@@ -9,42 +9,84 @@ import Testing
 @Suite("Native typed operand transport")
 struct SBJNativeOperandTests {
 	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-	private func roundTrip(_ value: SBJSchemaValue) throws -> SBJSchemaValue {
-		let content = GeneratedContent(properties: ["path": GeneratedContent(kind: .array([])), "value": value.toolValueNode.nativeContent])
+	private func writeValue(_ value: SBJEncodingNode) throws -> SBJSchemaValue {
+		let content = SBJEncodingNode.object(["path": .array([]), "value": value]).nativeContent
 		let request = try SBJNativePathArguments.request(.write, content)
 		guard case .write(_, let result) = request else { throw SBJAIError.unexpectedModelOutput }
 		return result
 	}
+
 	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-	@Test func precisionPreservingScalarsAndNoRecursiveOperands() throws {
-		for value in [SBJSchemaValue.unsigned(UInt64.max), .signed(Int64.min),
-					  .decimal(Decimal(string: "1234567890.123456789")!), .text("007"), .bool(true), .null] {
-			#expect(try roundTrip(value) == value)
-		}
+	@Test func nativeValuesPreservePrimitivesWithoutTypeDiscriminators() throws {
+		#expect(try writeValue(.boolean(true)) == .bool(true))
+		#expect(try writeValue(.number("100")) == .number(100))
+		#expect(try writeValue(.string("007")) == .text("007"))
+		#expect(try writeValue(.string("null")) == .text("null"))
+		#expect(try writeValue(.null) == .null)
+		let missing = SBJEncodingNode.object(["path": .array([])]).nativeContent
+		#expect(throws: SBJAIError.unsupportedModelInput) { try SBJNativePathArguments.request(.write, missing) }
 		let dictionary: SBJSchemaValue = .dictionary([.init(key: .text("*"), value: .unsigned(UInt64.max)), .init(key: .text("0"), value: .unsigned(0))])
-		#expect(throws: SBJAIError.unsupportedModelInput) { try roundTrip(dictionary) }
-		#expect(throws: SBJAIError.unsupportedModelInput) { try roundTrip(.array([.signed(7), .null])) }
-		#expect(throws: SBJAIError.unsupportedModelInput) { try roundTrip(.object(["name": .text("Unsupported native construction")])) }
-		// Internal typed values continue to support bounded composites.
+		for composite in [dictionary, .array([.signed(7), .null]), .object(["name": .text("Unsupported native construction")])] {
+			#expect(throws: SBJAIError.unsupportedModelInput) { try writeValue(composite.toolValueNode) }
+		}
+		#expect(throws: SBJAIError.unsupportedModelInput) { try writeValue(.array([.null])) }
 		#expect(dictionary.swiftOperand(as: [String: UInt64].self) as? [String: UInt64] == ["*": UInt64.max, "0": 0])
 	}
+
 	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-	@Test func incompatibleValuesFailClosed() throws {
+	@MainActor
+	@Test func rejectedNativeArgumentsAreObservedWithoutDispatch() async throws {
+		var dispatched = false
+		var observations: [SBJAIProviderObservation] = []
+		let turn = SBJNativeTurnContext(execute: { _ in
+			dispatched = true
+			throw SBJAIError.unexpectedModelOutput
+		}, observe: { observations.append($0) })
+		let tool = try SBJNativePathTool(operation: .write)
+		let malformed = SBJEncodingNode.object(["path": .array([])]).nativeContent
+		let output = try await tool.dispatch(arguments: malformed, turn: turn)
+		#expect(!dispatched)
+		#expect(observations.count == 1)
+		let event = try #require(observations.first)
+		guard case .rejectedToolCall(_, let name, let bytes, let reason, let evidence) = event else {
+			Issue.record("Expected native argument rejection"); return
+		}
+		#expect(name == "write")
+		#expect(bytes == malformed.jsonString.utf8.count)
+		#expect(reason == "Invalid native arguments")
+		#expect(evidence.contains("invalidArguments"))
+		#expect(output.jsonString.contains("invalidArguments"))
+	}
+
+	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+	@Test func exactLiteralsUseDestinationTypeWithoutRounding() throws {
+		let maximum = try writeValue(.string(String(UInt64.max)))
+		#expect(maximum.swiftOperand(as: UInt64.self) as? UInt64 == UInt64.max)
+		let minimum = try writeValue(.string(String(Int64.min)))
+		#expect(minimum.swiftOperand(as: Int64.self) as? Int64 == Int64.min)
+		let decimal = "1234567890.123456789"
+		let exact = try writeValue(.string(decimal))
+		#expect(exact.swiftOperand(as: Decimal.self) as? Decimal == Decimal(string: decimal, locale: Locale(identifier: "en_US_POSIX")))
+		#expect(exact.swiftOperand(as: String.self) as? String == decimal)
+		#expect(try writeValue(.string("256")).swiftOperand(as: UInt8.self) == nil)
+		#expect(try writeValue(.number("1.5")).swiftOperand(as: Int.self) == nil)
+		#expect(try writeValue(.boolean(true)).swiftOperand(as: Int.self) == nil)
+		#expect(try writeValue(.string("nan")).swiftOperand(as: Double.self) == nil)
 		let duplicates: SBJSchemaValue = .dictionary([.init(key: .text("a"), value: .signed(1)), .init(key: .text("a"), value: .signed(2))])
 		#expect(duplicates.swiftOperand(as: [String: Int].self) == nil)
-		#expect(try roundTrip(.signed(256)).swiftOperand(as: UInt8.self) == nil)
-		#expect(try roundTrip(.number(1.5)).swiftOperand(as: Int.self) == nil)
 	}
+
 	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-	@Test func measurementEvidenceIsReusable() throws {
+	@Test func measurementRemainsTypedReadEvidenceNotAWriteGrammar() throws {
 		let value: SBJSchemaValue = .measurement(amount: Decimal(string: "12.345")!, unit: "kg")
-		#expect(try roundTrip(value) == value)
+		#expect(value.toolValueNode == .object(["kind": .string("measurement"), "value": .object(["amount": .string("12.345"), "unit": .string("kg")])]))
+		#expect(throws: SBJAIError.unsupportedModelInput) { try writeValue(value.toolValueNode) }
 	}
 	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 	@Test func nativeBatchPreservesOperationOrderAndRejectsExtraFields() throws {
 		let path = SBJEncodingNode.array([.object(["key": .string("Servings")])])
-		let value = SBJSchemaValue.signed(6)
-		let write: [String: SBJEncodingNode] = ["operation": .string("write"), "path": path, "value": value.toolValueNode]
+		let value = SBJSchemaValue.text("6")
+		let write: [String: SBJEncodingNode] = ["operation": .string("write"), "path": path, "value": .string("6")]
 		let remove: SBJEncodingNode = .object(["operation": .string("remove"), "path": path])
 		func arguments(_ fields: [String: SBJEncodingNode]) -> GeneratedContent {
 			SBJEncodingNode.object(["operations": .array([.object(fields), remove])]).nativeContent
@@ -60,7 +102,8 @@ struct SBJNativeOperandTests {
 		for tool in [SBJPathTool.write, .transform, .invoke] {
 			let schema = try SBJNativePathSchema.parameters(for: tool)
 			let json = String(decoding: try JSONEncoder().encode(schema), as: UTF8.self)
-			#expect(json.contains("ScalarOperand"))
+			#expect(json.contains("ScalarValue"))
+			#expect(!json.contains("ScalarOperand") && !json.contains("Operand_") && !json.contains("MeasurementOperand"))
 			#expect(!json.contains("Value_0") && !json.contains("Value_12"))
 			#expect(!json.contains("Field_0") && !json.contains("Entry_0"))
 		}
@@ -78,7 +121,7 @@ struct SBJNativeOperandTests {
 		#expect(try SBJNativePathArguments.request(.transform, arguments(base)) ==
 				.transform([.insert(collection: target, destination: .last, value: nil)]))
 		var explicit = base
-		explicit["value"] = SBJSchemaValue.null.toolValueNode
+		explicit["value"] = .null
 		#expect(try SBJNativePathArguments.request(.transform, arguments(explicit)) ==
 				.transform([.insert(collection: target, destination: .last, value: .some(.null))]))
 	}
@@ -90,6 +133,10 @@ struct SBJNativeOperandTests {
 			"method": .string("Connect() -> ()"), "arguments": .array([])]).nativeContent
 		#expect(try SBJNativePathArguments.request(.invoke, content) ==
 			.invoke(path: path, method: "Connect() -> ()", arguments: []))
+		let scalar = SBJEncodingNode.object(["path": .array([.object(["key": .string("Device")])]),
+			"method": .string("Set value"), "arguments": .array([.string("42"), .boolean(false), .null])]).nativeContent
+		#expect(try SBJNativePathArguments.request(.invoke, scalar) ==
+			.invoke(path: path, method: "Set value", arguments: [.text("42"), .bool(false), .null]))
 		let malformed = SBJEncodingNode.object(["path": .array([]), "method": .string("Connect() -> ()")]).nativeContent
 		#expect(throws: SBJAIError.unsupportedModelInput) { try SBJNativePathArguments.request(.invoke, malformed) }
 	}

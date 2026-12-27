@@ -154,7 +154,7 @@ final class SBJRuntimeSchemaActor<Root> {
 		do {
 			switch request {
 			case .resolve(let keys):
-				let result = try SBJPathResolution(navigation: navigation, limits: .standard).resolve(keys)
+				let result = try source.resolve(keys, navigation: navigation)
 				disclosedCandidates.append(contentsOf: result.candidates.filter(\.resolved))
 				disclosedCandidates = Array(disclosedCandidates.suffix(256))
 				return .resolve(.init(result, navigation: navigation))
@@ -182,7 +182,8 @@ final class SBJRuntimeSchemaActor<Root> {
 				var budget = SBJRuntimeEvidenceBudget(nodes: resolutionLimit, bytes: evidenceByteLimit)
                 let evidence = try occurrence.read(declaration: node.declaration, options: source.catalog.options, budget: &budget)
                 let content: SBJScopedPathReadResult.Content
-                if evidence.isAtomic || evidence.value == .null {
+                // Logical value capability is independent of atomic presentation.
+                if evidence.hasValue || evidence.value == .null {
                     content = evidence.value.map(SBJScopedPathReadResult.Content.value) ?? .scoped
                 } else if evidence.collectionCount == 0, node.declaration.kind == .array {
                     content = .value(.array([]))

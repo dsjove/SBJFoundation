@@ -36,11 +36,12 @@ Use the same terms in session guidance, tool descriptions, argument guides and c
 | Ordinal (`ordinal`) | One-based array position, not a persistent identity. |
 | Member (`member`) | Immediate collection element, selected by a unique key or supported ordinal. |
 | Destination (`destination`) | Position for insertion or movement, expressed by its kind and, when applicable, an ordinal. |
-| Typed value (`value`) | Explicit kind and value carrier; native mutation exposure must be a bounded subset of the canonical typed values. |
+| Value (`value`) | Native scalar for mutation, interpreted using the declared destination type; read evidence retains its typed representation. |
 | Unmatched key | Supplied occurrence not matched in a candidate. |
 | Unrecognized key | Supplied key not found in the explored structure; incomplete search does not prove absence. |
 | Weight | Structural correspondence, not probability of intent. |
-| Resolved / complete | Addressability and enumeration completeness are independent; neither establishes User intent or permission. |
+| Full / partial / no match | Observed key coverage. A full match covers every requested key occurrence; partial matches are returned only as fallback. |
+| Addressability / complete | Candidate address shape and aggregate completeness are independent of match coverage; neither establishes User intent or permission. |
 
 Tool descriptions state the operation's purpose. Argument guides state necessary parameter semantics, not implementation details. Session guidance covers selection, refinement, interpretation of returned evidence, freshness and host authority. Do not repeat a schema's list of legal discriminators in prose. The typed value carrier and grouped-path representation need guidance because their semantics are not fully expressed by native argument types. Include DataDefinition guidance only when the vocabulary was actually disclosed. Keep read and mutation guidance conditional on the selected scope, actual registered operations and host mode. Do not advertise unsupported operand construction or methods. Instructions cannot replace destination type validation, transaction precheck, authorization or review.
 

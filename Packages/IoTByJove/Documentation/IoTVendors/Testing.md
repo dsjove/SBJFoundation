@@ -6,7 +6,7 @@ The vendor tests cover Circuit Cube wire bytes, name validation/readback, power 
 
 Use the [vendor reference](Circuit%20Cubes.pdf). With unloaded motors, verify discovery, UART endpoints, battery reading, individual port commands, stop and reconnect. Read and record the original name. Confirm editing alone sends no request; apply a short valid name, one at the supported length limit and an invalid input. Verify readback and advertising independently, including after power cycle; restore the original name. Exercise rejection, delayed persistence, failed acknowledgments, stale packets and overlapping battery/name requests, and confirm no uncertain write is automatically retried.
 
-Repeat with the optional write-only power mode configured by the sample. Compare firmware behavior, pacing, delayed packets and physical stop. Retain normal paced mode when unsolicited status packets can interfere with other exchanges. Trace flags in the vendor and transport source can aid diagnosis; opt-in traces can contain raw device data.
+Use the field-tested feedback-paced power exchange for every Cube request. Verify delayed packets, subsequent battery/name traffic and physical stop. A successful transport send must not be treated as a completed feedback exchange or a measured output. The alternative Cube delivery mode and production launch-argument traces have been removed. Generic UART clients can still explicitly use the transport’s write-only contract when their protocols require it.
 
 ## Other adapters
 

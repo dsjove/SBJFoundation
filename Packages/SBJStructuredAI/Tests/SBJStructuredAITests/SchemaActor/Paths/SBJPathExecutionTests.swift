@@ -206,7 +206,7 @@ struct SBJPathExecutionTests {
 		#expect(document.content.servings == initial && document.commits == 0)
 		#expect(await actor.resolvePathReview(first.id, decision: .reject) == .write(.init(path: path, outcome: .rejected)))
 		#expect(actor.pendingReview == nil && document.commits == 0)
-		#expect(await actor.respond(toPath: .write(path: path, value: .signed(6))) == .write(.init(path: path, outcome: .awaitingReview)))
+		#expect(await actor.respond(toPath: .write(path: path, value: .text("6"))) == .write(.init(path: path, outcome: .awaitingReview)))
 		let review = try #require(actor.pendingReview)
 		let committed = await actor.resolvePathReview(review.id, decision: .approve)
 		guard case .write(let result) = committed, case .committed(let value) = result.outcome else { throw TestFailure.unexpectedResponse }
@@ -234,7 +234,7 @@ struct SBJPathExecutionTests {
 	@Test func incompatibleValuesInvalidInvariantsAndAmbiguousNamesCannotStage() async throws {
 		let actor = makeActor(editable: true, evidenceBytes: 256 * 1024)
 		let path = SBJResolvedKeyPath(keys: [try title([.property("servings")])])
-		guard case .failure(let invalid) = await actor.respond(toPath: .write(path: path, value: .text("6"))), case .invalidValue = invalid.reason else { throw TestFailure.unexpectedResponse }
+		guard case .failure(let invalid) = await actor.respond(toPath: .write(path: path, value: .text("six"))), case .invalidValue = invalid.reason else { throw TestFailure.unexpectedResponse }
 		guard case .failure(let outsideRange) = await actor.respond(toPath: .write(path: path, value: .signed(0))), case .validationFailed = outsideRange.reason else { throw TestFailure.unexpectedResponse }
 		#expect(document.content.servings == 4 && document.commits == 0 && actor.pendingReview == nil)
 		document.content.ingredients[1].name = document.content.ingredients[0].name

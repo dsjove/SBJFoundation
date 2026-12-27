@@ -19,6 +19,11 @@ final class ExplorerConfiguration: BLEFacilityConfiguration {
 	let controllers: BLEFacilityGroup<JoveControllerFacility>
 	let inspectors: BLEFacilityGroup<InspectionFacility>
 
+	private static let cubesNomenclature = SBJNomenclature(title: "Cubes", summary: "Discovered Circuit Cube equipment.")
+	private static let stationsNomenclature = SBJNomenclature(title: "Stations", summary: "Discovered display, RFID and docking stations.")
+	private static let controllersNomenclature = SBJNomenclature(title: "Controllers", summary: "Discovered Jove controllers and their live outputs.")
+	private static let inspectorsNomenclature = SBJNomenclature(title: "Inspectors", summary: "Discovered equipment available for Bluetooth inspection.")
+
 	var scanning: Bool { repository.scanning }
 	var radioState: BLERadioState { client.radioState }
 	private static let scanningNomenclature = IoTNomenclature.iotScanningRequested

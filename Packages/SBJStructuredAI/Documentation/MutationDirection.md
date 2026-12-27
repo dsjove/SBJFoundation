@@ -7,7 +7,7 @@ Resolve, describe and read are the established foundation. Their semantic contra
 - Annotate the existing domain once. Do not create an AI-specific business model, per-property tools, parallel resolver, transaction coordinator or application-specific adapter to compensate for a framework gap.
 - Preserve the provider-neutral typed request/result boundary. Use native typed tool arguments and results. YAML is for static vocabulary only; no generated JSON strings, expression evaluation, flattened serialization of arbitrary trees, or simulated invocation. The canonical bounded composite value model is useful for internal execution and read evidence; it is not a requirement to make every possible operand generatable in every native call.
 - Register only connected capabilities, use concise purpose/parameter descriptions, keep a small tool inventory and disclose static and runtime details progressively. Never register a universal recursive operand schema, even a finite depth-unrolled version with named references. Do not retain it as a fallback. The registration budget must leave room for useful exchanges, not merely pass admission.
-- Semantic destination metadata determines admissible operation and operand type. A model-provided discriminator describes the operand, not the destination. Exact current address, ambiguity, compatibility, constraints, authorization, isolation, revision, review and receipts are independently enforced. No inferred selectors, permission, unit conversion or default construction outside the existing declared contract.
+- Semantic destination metadata determines admissible operation and operand type. A native operand supplies a primitive value, not a model-selected discriminator or destination type. Exact current address, ambiguity, compatibility, constraints, authorization, isolation, revision, review and receipts are independently enforced. No inferred selectors, permission, unit conversion or default construction outside the existing declared contract.
 - Keep one semantic mutation language and one execution boundary. A native action need not correspond one-to-one to an internal operation enum. Keep selection autonomous; no mandatory resolve/describe/read sequence if current exact evidence is already sufficient. Do not read a value merely to learn its declared type.
 
 ## Semantic contract
@@ -32,7 +32,7 @@ The Character consumer retains detached invariant validation and exact host revi
 
 ## Native tool inventory and progression
 
-The implementation retains the three stable tools `resolve`, `describe`, `read`. Native write, transform and invoke share a nonrecursive typed scalar carrier, with precision-preserving integer/decimal literals and explicit tagged null. No depth-unrolled references to operands remain. Registration depends on actual connected capabilities:
+The implementation retains the three stable tools `resolve`, `describe`, `read`. Native write, transform and invoke share native primitive scalar values, without a kind discriminator or a union of declared Swift types. Exact literal strings preserve numerical precision; explicit native null represents absence. The declaration and its public construction contract determine compatibility. No depth-unrolled references to operands remain. Registration depends on actual connected capabilities:
 
 | Connected full-scope authority | Additional tools |
 | --- | --- |
@@ -44,8 +44,8 @@ The implementation retains the three stable tools `resolve`, `describe`, `read`.
 
 This preserves a maximum of five tools without silently dropping native single-property assignment. No tool count alone proves feasibility.
 
-1. **Scalar/overlay set and supported clear:** implemented; use the owning semantic conversion, exact path and selected transaction mode. Optional built-in scalars support explicit null through the prospective wrapper.
-2. **Ownership operations:** structural transform exposes remove, move, and insertion through a declared default or a scalar operand. An explicitly tagged null is not an omitted operand.
+1. **Scalar/overlay set and supported clear:** implemented; use the owning semantic conversion, exact path and selected transaction mode. Optional registered operands support explicit null through the prospective wrapper. A successful construction is not evidence of prospective assignment capability; the existing typed dispatch limitation remains in Semantics.
+2. **Ownership operations:** structural transform exposes remove, move, and insertion through a declared default or a scalar operand. An explicit native null is not an omitted operand.
 3. **Destination-specific typed composite operands:** deferred. Only after selection reveals the declared target, investigate bounded generation of the particular construction/element type. Do not assume automatic in-call schema replacement. Canonical internal composite values remain supported.
 4. **Declared external methods:** describe may disclose a host-permitted external command at an exact receiver. Invoke uses its literal signature and explicit ordered scalar arguments, followed by the existing host command lifecycle. Calculations and local methods remain outside native exposure. The audited IoT host's connection control is a writable Connected property; no command handler is necessary for that property.
 5. **Compound operations:** structural transform stages supported ordered edits in one isolated candidate, reviews and commits once; prospective mode does not imply batch atomicity.

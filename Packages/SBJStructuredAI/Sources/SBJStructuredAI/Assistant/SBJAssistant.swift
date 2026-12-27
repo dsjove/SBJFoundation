@@ -77,28 +77,47 @@ public final class SBJAssistant<Root> {
 			refreshActivity()
 			publishAvailability()
 		}
-		try await model.prepare()
+		let conversation = conversationID
+		do { try await model.prepare() }
+		catch {
+			if conversationID == conversation { record(.lifecycle, "Model preparation failed: \(String(reflecting: error))", turn: nil) }
+			throw error
+		}
 	}
 
 	/// Measure provider resources; nil means the measurement is unsupported.
 	public func contextCapacity() async throws -> Int? {
 		let conversation = conversationID
-		let value = try await model.contextCapacity()
-		recordMeasurement("contextCapacity", value: value, conversation: conversation)
-		return value
+		do {
+			let value = try await model.contextCapacity()
+			recordMeasurement("contextCapacity", value: value, conversation: conversation)
+			return value
+		} catch {
+			if conversationID == conversation { record(.lifecycle, "Context capacity measurement failed: \(String(reflecting: error))", turn: nil) }
+			throw error
+		}
 	}
 
 	public func tokenCount(for content: String) async throws -> Int? {
 		let conversation = conversationID
-		let value = try await model.tokenCount(for: content)
-		recordMeasurement("tokenCount", value: value, conversation: conversation)
-		return value
+		do {
+			let value = try await model.tokenCount(for: content)
+			recordMeasurement("tokenCount", value: value, conversation: conversation)
+			return value
+		} catch {
+			if conversationID == conversation { record(.lifecycle, "Token measurement failed: \(String(reflecting: error))", turn: nil) }
+			throw error
+		}
 	}
 
 	/// Continue the conversation; structural access is capability-gated and on demand.
 	public func send(_ expression: String) async throws {
-		try Task.checkCancellation()
-		guard operation == nil, pendingReview == nil else { throw SBJAIError.operationInProgress }
+		do { try Task.checkCancellation() }
+		catch { record(.lifecycle, "Send cancelled before admission.", turn: nil); throw error }
+		guard operation == nil, pendingReview == nil else {
+			record(.lifecycle, "Send rejected before admission: operation or review in progress.", turn: nil)
+			throw SBJAIError.operationInProgress
+		}
 		let id = UUID()
 		operation = id
 		progress = .preparingModel
@@ -157,14 +176,14 @@ public final class SBJAssistant<Root> {
 			if operation == id {
 				bridge?.discardProposal()
 				session.invalidate()
-				record(.lifecycle, String(describing: error), turn: id)
+				record(.lifecycle, "Turn failed at \(String(describing: progress)): \(String(reflecting: error))", turn: id)
 				let code: SBJAssistantDiagnosticEvent.Code
 				if error is CancellationError { code = .requestCancelled }
 				else if error as? SBJAIError == .contextLimit { code = .contextLimited }
 				else if error as? SBJAIError == .communicationLimit { code = .communicationLimited }
 				else { code = .requestFailed }
 				diagnostics.record(code, turnID: id)
-				if !Task.isCancelled { appendError(error) }
+				if !Task.isCancelled { presentError(error) }
 			}
 			throw error
 		}
@@ -368,6 +387,7 @@ public final class SBJAssistant<Root> {
 		} catch {
 			try checkCurrent(id)
 			if error is CancellationError { throw error }
+			record(.lifecycle, "Session occupancy measurement failed: \(String(reflecting: error))", turn: id)
 			return nil
 		}
 	}
@@ -459,13 +479,21 @@ public final class SBJAssistant<Root> {
 				guard self.provisionalText != next else { return }
 				self.provisionalText = next
 				self.recordContent(.providerProvisionalOutput, "", contents: [.init(name: "", text: text)], turn: id, exchange: exchange)
+			case .rejectedToolCall(let callbackID, let name, let argumentBytes, let reason, let evidence):
+				self.record(.toolRejection, "Tool: \(name)\nAdapter callback ID: \(callbackID)\nStage: native argument decoding\nArgument bytes: \(argumentBytes)\nReason: \(reason)", turn: id, exchange: callbackID)
+				self.record(.encodedEvidence, evidence, turn: id, exchange: callbackID)
 			case .resourceMeasurement(let name, let value): exchangeAudit.metric(name, value)
 			}
 		}, observeLifecycle: { [weak self] payload in
 			guard let self, self.operation == id else { return }
 			self.record(.lifecycle, payload, turn: id, exchange: exchange)
-		}, executeTool: { call in
-			guard let bridgeTurn else { throw SBJAIError.unsupportedModelInput }
+		}, executeTool: { [weak self] call in
+			guard let bridgeTurn else {
+				if let self, self.operation == id {
+					self.record(.toolRejection, "Tool: \(call.name)\nCall ID: \(call.id)\nStage: admission\nReason: No active structural bridge.", turn: id, exchange: UUID())
+				}
+				throw SBJAIError.unsupportedModelInput
+			}
 			return try await bridgeTurn.execute(call)
 		})
 		try checkCurrent(id)
@@ -477,8 +505,12 @@ public final class SBJAssistant<Root> {
 	}
 
 	public func review(_ id: UUID, decision: SBJAIReviewDecision) async throws {
-		try Task.checkCancellation()
-		guard operation == nil, pendingReview?.id == id, let bridge else { throw SBJAIError.operationInProgress }
+		do { try Task.checkCancellation() }
+		catch { record(.review, "Review \(id) cancelled before admission.", turn: nil); throw error }
+		guard operation == nil, pendingReview?.id == id, let bridge else {
+			record(.review, "Review \(id) rejected before admission: operation in progress or review unavailable.", turn: nil)
+			throw SBJAIError.operationInProgress
+		}
 		defer { pendingReview = nil; refreshActivity(); session.invalidate() }
 		record(.review, "Review \(id): \(decision)", turn: nil)
 		do {
@@ -503,7 +535,7 @@ public final class SBJAssistant<Root> {
 			record(.execution, String(reflecting: error), turn: nil)
 			diagnostics.record(.reviewFailed, turnID: nil)
 			publish(.reviewResolved(id, .failed(String(describing: error))))
-			appendError(error)
+			presentError(error)
 			throw error
 		}
 	}
@@ -543,7 +575,7 @@ public final class SBJAssistant<Root> {
 		progress = nil
 		let completion = turnCompletion
 		turnCompletion = nil
-		if timedOut { appendError(error) }
+		if timedOut { presentError(error) }
 		refreshActivity()
 		publishAvailability()
 		completion?.finish(.failure(error))
@@ -552,7 +584,10 @@ public final class SBJAssistant<Root> {
 	/// Cancel inference and invalidate uncertain session history.
 	public func cancel() {
 		if let id = operation { abortTurn(id, error: CancellationError()) }
-		if pendingReview != nil { diagnostics.record(.proposalInvalidated, turnID: nil) }
+		if let pendingReview {
+			record(.review, "Review \(pendingReview.id) invalidated by cancellation.", turn: nil)
+			diagnostics.record(.proposalInvalidated, turnID: nil)
+		}
 		bridge?.discardProposal()
 		pendingReview = nil
 		model.cancelPreparation()
@@ -607,6 +642,12 @@ public final class SBJAssistant<Root> {
 	/// Report deferred host failures here; throw synchronous commit failures instead.
 	/// Errors do not enter provider history or change a completed transaction outcome.
 	public func appendError(_ error: Error) {
+		guard !(error is CancellationError) else { return }
+		record(.lifecycle, "Host or presentation failure: \(String(reflecting: error))", turn: nil)
+		presentError(error)
+	}
+
+	private func presentError(_ error: Error) {
 		guard !(error is CancellationError) else { return }
 		appendMessage(role: .error, text: error.localizedDescription)
 	}

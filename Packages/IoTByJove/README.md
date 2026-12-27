@@ -7,7 +7,7 @@ Discover, communicate with and operate connected equipment. Use the layer that m
 | 1. `IoTByJove` | Devices, discovery, addresses, transport, requested values and feedback | [Transport interfaces](Documentation/IoTByJove/PublicInterfaces.md) |
 | 2. `IoTVendors` | A particular product's protocol and typed operations | [Vendor adapters](Documentation/IoTVendors/VendorAdapters.md) |
 | 3. `IoTFacilities` | Your installed equipment, component groups, shared connections and views | [Facilities](Documentation/IoTFacilities/Facilities.md) |
-| 4. `IoTAI` | Optional structural discovery and read-only assistant integration | [Assistant integration](Documentation/IoTAI/AI.md) |
+| 4. `IoTAI` | Optional structural discovery and live assistant integration | [Assistant integration](Documentation/IoTAI/AI.md) |
 
 Higher layers depend on lower layers; none of the first three requires an assistant. Select the appropriate products in [Package.swift](Package.swift). The following examples run on the main actor.
 
@@ -44,7 +44,7 @@ import IoTVendors
 let client = BLEClient(services: [CircuitCube.Service])
 client.scanning = true
 // After discovery, with the selected device:
-let cube = CircuitCube(device: device, powerDelivery: .paced)
+let cube = CircuitCube(device: device)
 cube.connect()
 // After observing the connected state:
 cube.requestPower([.a: 100])
@@ -153,7 +153,7 @@ A docking sensor can be a standalone `DockingFacility` or a member of a larger s
 
 ## 4. Add AI only if you need it
 
-Select `IoTAI` for an assistant. A structured installation configuration supplies its actual facilities to SBJStructuredAI using `host.informationSource()`. Typed `FacilityGroup` declarations retain structural vocabulary independently of discovery. The current integration supports resolution, description and read-only access; model-facing hardware commands are not enabled. See the [AI guide](Documentation/IoTAI/AI.md). Neither discovery nor presentation requires AI.
+Select `IoTAI` for an assistant. A structured installation configuration supplies its actual facilities to SBJStructuredAI using `host.informationSource()`. Typed `FacilityGroup` declarations retain structural vocabulary independently of discovery. The integration supports resolution, description, reading and prospectively validated live property assignment through shared tools. The application selects tool scope and traversal order; the host admits each live change. See the [AI guide](Documentation/IoTAI/AI.md). Neither discovery nor presentation requires AI.
 
 ## Find the implementation
 

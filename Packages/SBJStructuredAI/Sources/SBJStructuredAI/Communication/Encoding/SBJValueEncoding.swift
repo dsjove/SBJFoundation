@@ -46,7 +46,7 @@ extension SBJSchemaValue {
 	}
 }
 
-/// The same typed value shape as the native mutation argument schema.
+/// Typed read and receipt evidence, independent of the native argument schema.
 /// Exact integral/decimal literals remain strings to avoid Double rounding.
 extension SBJSchemaValue {
 	var toolValueNode: SBJEncodingNode {

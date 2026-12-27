@@ -49,6 +49,25 @@ struct SBJStructuralSemanticCatalogTests {
 		#expect(!empty.truncated)
 	}
 
+	@Test func catalogPreservesCanonicalOwnershipOrderAndBranchProjection() {
+		let type = SBJStructureSampleModel.self
+		let catalog = SBJStructuralSemanticCatalog(type: type)
+		let properties = SBJStructuralTraversal.definition(of: type, options: .all)
+		let rootPaths: [SBJDeclarationPath] = properties.map { [.property($0.sourceName)] }
+		let paths = catalog.declarations.map(\.path)
+		#expect(paths.filter { $0.count == 1 } == rootPaths)
+		// An owner's declarations remain contiguous before its next sibling.
+		let expected: [SBJDeclarationPath] = [[]] + rootPaths.flatMap { prefix in
+			paths.filter { $0.starts(with: prefix) }
+		}
+		#expect(paths == expected)
+
+		let prefix: SBJDeclarationPath = [.property("garnish")]
+		let branch = SBJStructuralSemanticCatalog(type: type, branch: prefix)
+		#expect(branch.declarations.map(\.path) == paths.filter { $0.starts(with: prefix) })
+		#expect(!branch.branchTruncated)
+	}
+
 	@Test func depthLimitIsExplicit() {
 		let catalog = SBJStructuralSemanticCatalog(type: SBJStructureSampleModel.self, maximumDepth: 0)
 		#expect(catalog.declarations.count == 1)

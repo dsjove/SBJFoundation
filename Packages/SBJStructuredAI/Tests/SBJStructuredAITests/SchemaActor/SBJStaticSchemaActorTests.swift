@@ -94,9 +94,16 @@ struct SBJStaticSchemaActorTests {
 		#expect(ObjectIdentifier(deepValue.declaration.declaredType) == ObjectIdentifier(Int.self))
 		let atomic = try inspect(.path([.property("panDepth"), .optionalMember]), facets: [.structure])
 		#expect(atomic.declaration.isAtomic)
+		#expect(atomic.declaration.hasValue)
+		#expect(atomic.declaration.hasChildren)
 		let descendants = try declarations(actor.respond(to: .discovery(.descendants(.identifier(atomic.id), page: all))))
-		#expect(descendants.elements.isEmpty)
-		guard case .complete = descendants.continuation else { Issue.record("Atomic leaf was truncated"); return }
+		let expected: Set<SBJDeclarationPath> = [
+			atomic.declaration.path + [.property("value")],
+			atomic.declaration.path + [.property("unit")]
+		]
+		#expect(descendants.elements.count == expected.count)
+		#expect(Set(descendants.elements.map(\.declaration.path)) == expected)
+		guard case .complete = descendants.continuation else { Issue.record("Atomic components were truncated"); return }
 	}
 
 	@Test func filtersAndMethodsRespectStaticDeclarations() throws {

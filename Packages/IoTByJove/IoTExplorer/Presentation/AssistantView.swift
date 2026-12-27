@@ -76,8 +76,9 @@ private struct AssistantAIView: View {
 			host: host,
 			session: session,
 			configuration: .init(
-				domainInstructions: "You assist the user with the installed IoT equipment. Requested power is not measured feedback. RFID sightings do not establish connectivity. Set the Connected property to true or false to request connection or disconnection. Read connection state before operating outputs. A successful write is not physical confirmation.",
-				toolScope: .full
+				domainInstructions: "You assist the user with the installed IoT equipment. Requested power is not measured feedback. RFID sightings do not establish connectivity. Set Connected to true or false to request connection or disconnection.",
+				toolScope: .full,
+				traversalOrder: .siblingFirst
 			)
 		)
 	}

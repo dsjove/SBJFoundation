@@ -38,8 +38,7 @@ private extension SBJResolutionCandidate {
 		}
 		let addressKind = !resolved ? "notAddressable" : grouped ? "groupedAddresses" : "exactAddress"
 		var fields: [String: N] = ["path": .array(path.map(\.encodingNode)), "addressKind": .string(addressKind)]
-		fields["matchKind"] = .string(unmatchedKeys.isEmpty ? "allKeysMatched" : "partialMatch")
-		fields["unmatchedKeys"] = .list(unmatchedKeys, N.string)
+		if !unmatchedKeys.isEmpty { fields["unmatchedKeys"] = .list(unmatchedKeys, N.string) }
 		fields["complete"] = .boolean(complete)
 		if let declaration {
 			fields["declaredType"] = .string(declaration.typeName)
@@ -59,32 +58,20 @@ extension SBJPathResponse {
 	/// not silently alter semantic evidence or invent a final model answer.
 	var encodingNode: SBJEncodingNode {
 		switch self {
-		case .resolve(let result):
-			var fields: [String: N] = ["candidates": .array(result.candidates.enumerated().map { $0.element.encodingNode(declaration: result.declarations[$0.offset]) }), "complete": .boolean(result.complete)]
-            let full = result.result.matchingCandidates
-            let usable = result.result.addressableMatchingCandidates
-            let grouped = usable.contains { $0.path.contains { component in
-                switch component { case .key: false; case .alternatives, .branches: true }
-            } }
-            let multiple = grouped || usable.count > 1
-            let status: String
-            if result.candidates.isEmpty {
-                status = result.complete ? "noMatch" : "incompleteSearch"
-            } else if full.isEmpty {
-                status = "partialMatchesOnly"
-            } else if usable.isEmpty {
-                status = "noExecutableAddress"
-            } else if multiple {
-                status = "multipleAddressChoices"
-            } else {
-                status = "singleObservedMatchingAddress"
-            }
-            fields["status"] = .string(status)
-            fields["searchComplete"] = .boolean(result.result.searchComplete)
-            fields["expansionsComplete"] = .boolean(result.result.expansionsComplete)
-            fields["multipleAddressChoices"] = .boolean(multiple)
-			fields["unrecognizedKeys"] = .list(result.unrecognizedKeys, N.string)
-			return .object(fields)
+		case .resolve(let evidence):
+			// Semantics has already selected the full-match or partial tier.
+			// Status describes observed key coverage only. Addressability is
+			// conveyed by each candidate; completeness never proves intent.
+			let status = evidence.candidates.isEmpty ? "noMatch" :
+				evidence.result.matchingCandidates.isEmpty ? "partialMatch" : "fullMatch"
+			return .object([
+				"status": .string(status),
+				"complete": .boolean(evidence.complete),
+				"candidates": .array(evidence.candidates.enumerated().map {
+					$0.element.encodingNode(declaration: evidence.declarations[$0.offset])
+				}),
+				"unrecognizedKeys": .list(evidence.unrecognizedKeys, N.string)
+			])
 		case .describe(let result):
 			let counts = Dictionary(grouping: result.children, by: { $0 }).mapValues(\.count)
 			var fields: [String: N] = ["path": result.path.encodingNode, "nomenclature": encodeNomenclature(result.nomenclature),

@@ -87,6 +87,19 @@ struct SBJSemanticTransactionTests {
 		#expect(store.commits == 1)
 	}
 
+	@Test func literalAssignmentUsesResolvedDeclaredType() async throws {
+		let store = Store()
+		store.authorization = .automatic
+		let transaction = store.coordinator()
+		let target = try path("preparationMinutes")
+		let result = try await write(transaction, store: store, path: target,
+			value: .text("30"), expected: store.version, limit: 10_000, bytes: 1_000)
+		guard case .receipt(let receipt) = result else { Issue.record("Expected receipt"); return }
+		#expect(receipt.disposition == .committed(store.version))
+		#expect(store.recipe.preparationMinutes == 30)
+		#expect(store.commits == 1)
+	}
+
 	@Test func duplicateMemberAndInexactNameNeverStage() async throws {
 		let store = Store(), transaction = store.coordinator()
 		let target = try ingredientQuantity(store.recipe)

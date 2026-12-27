@@ -128,12 +128,13 @@ public struct SBJMethodDefinition: Sendable {
 			throw SBJMethodInvocationError.argumentCount(expected: parameters.count, actual: array.count)
 		}
 		return try zip(parameters.indices, array).map { index, element in
-			guard let type = parameters[index].valueType as? any Decodable.Type else {
+			let type = parameters[index].valueType
+			guard type is any Decodable.Type else {
 				throw SBJMethodInvocationError.argumentNotDecodable(index: index)
 			}
 			do {
 				let encoded = try JSONSerialization.data(withJSONObject: element, options: [.fragmentsAllowed])
-				return try JSONDecoder().decode(type, from: encoded) as Any
+				return try SBJRuntimeConstruction.constructValue(type, fromJSON: encoded)
 			} catch {
 				throw SBJMethodInvocationError.invalidArgument(index: index)
 			}

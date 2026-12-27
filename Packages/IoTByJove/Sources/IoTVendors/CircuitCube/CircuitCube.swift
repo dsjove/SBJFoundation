@@ -37,7 +37,6 @@ public final class CircuitCube {
 	private var renameGeneration: UUID?
 	private var renaming: Bool { renameGeneration != nil }
 	private var readWaiters: [CheckedContinuation<Void, Never>] = []
-	private let traceNames = ProcessInfo.processInfo.arguments.contains("-CubeNameTrace")
 	// Name storage and readback are slower operations than ordinary power traffic.
 	private static let nameTimeout = 500
 	public var names: DeviceNames { device.names }
@@ -48,7 +47,6 @@ public final class CircuitCube {
 	public nonisolated static var nomenclature: SBJNomenclature { CircuitCubeNomenclature.cubeDevice }
 	private static let namesNomenclature = DeviceNames.nomenclature
 	private static let connectionStateNomenclature = IoTNomenclature.iotConnection
-	private static let powerDeliveryNomenclature = #SBJAutoNomenclature(summary: "Configured UART exchange strategy, not measured output.")
 
 	private static let connectNomenclature = IoTNomenclature.iotConnect
 	private static let disconnectNomenclature = IoTNomenclature.iotDisconnect
@@ -60,17 +58,15 @@ public final class CircuitCube {
 		}
 	}
 
-	public convenience init(device: BLEDevice, powerDelivery: PowerDelivery = .paced) {
-		self.init(device: device, broadcaster: device, powerDelivery: powerDelivery)
+	public convenience init(device: BLEDevice) {
+		self.init(device: device, broadcaster: device)
 	}
 
 	init(
 		device: BLEDevice,
-		broadcaster: any BLECharacteristicAccess,
-		powerDelivery: PowerDelivery
+		broadcaster: any BLECharacteristicAccess
 	) {
 		self.device = device
-		self.powerDelivery = powerDelivery
 		let command = Self.Service.baseAddress.apply(channel: UARTChannel.tx)
 		let response = Self.Service.baseAddress.apply(channel: UARTChannel.rx)
 		device.registerCharacteristicNomenclature(CircuitCubeNomenclature.cubeUARTCommand, for: command)
@@ -84,7 +80,7 @@ public final class CircuitCube {
 		resumeReadWaiters()
 		names.setAPI(read: { [weak self] in
 			guard let self, await self.waitForNameWrite() else { return nil }
-			let value = await self.readName(trace: false)
+			let value = await self.readName()
 			return self.device.connectionState == .connected ? value : nil
 		}, write: { [weak self] value in
 			guard let self else { return .unverified(observed: nil, writeError: "Device unavailable.") }
@@ -102,18 +98,6 @@ public final class CircuitCube {
 		uart.disconnect()
 		device.disconnect()
 	}
-
-	/// Keep the field-tested response window unless the caller opts into R3 §1.
-	@SBJStructure
-	public enum PowerDelivery: Sendable {
-		case paced
-		case writeOnly
-
-		private static let pacedNomenclature = #SBJAutoNomenclature(summary: "Wait for feedback through the UART exchange.")
-		private static let writeOnlyNomenclature = #SBJAutoNomenclature(summary: "Use the transport write completion without waiting for feedback.")
-	}
-
-	public let powerDelivery: PowerDelivery
 
 	nonisolated static func voltage(_ bytes: Data) -> Double? {
 		guard let text = String(data: bytes, encoding: .ascii) else { return nil }
@@ -158,10 +142,8 @@ public final class CircuitCube {
 		return value
 	}
 
-	private func readName(trace: Bool) async -> String? {
-		if trace { traceName("TX 6E 3F") }
+	private func readName() async -> String? {
 		let result = await uart.exchange(Data("n?".utf8), timeout: Self.nameTimeout, expectation: .matching { Self.decodedName($0) != nil }, submissionTimeout: 1_000)
-		if trace { traceReply(result) }
 		guard case .response(let bytes) = result, !Task.isCancelled else { return nil }
 		return Self.decodedName(bytes)
 	}
@@ -201,18 +183,6 @@ public final class CircuitCube {
 		for waiter in pending { waiter.resume() }
 	}
 
-	private func traceName(_ message: String) {
-		if traceNames { print("[CircuitCube name] \(message)") }
-	}
-
-	private func traceReply(_ result: BLEUARTOutcome) {
-		if case .response(let bytes) = result {
-			traceName("RX " + bytes.map { String(format: "%02X", $0) }.joined(separator: " "))
-		} else {
-			traceName("RX \(result)")
-		}
-	}
-
 	private func renameWire(_ name: String) async -> RenameResult {
 		guard let name = Self.makeNameValid(name) else { return .invalidName }
 		guard device.connectionState == .connected, !renaming, !Task.isCancelled else {
@@ -227,24 +197,19 @@ public final class CircuitCube {
 				resumeReadWaiters()
 			}
 		}
-		traceName("TX " + command.map { String(format: "%02X", $0) }.joined(separator: " "))
 		// Restore the earliest corrected rename path: retain the complete reply,
 		// even when its format is unexpected. Only readback establishes success.
 		let result = await uart.exchange(command, timeout: Self.nameTimeout, expectation: .feedback, submissionTimeout: 1_000)
-		traceReply(result)
 		guard !Task.isCancelled, generation == sessionGeneration, device.connectionState == .connected else {
 			return .unverified(observed: nil, writeError: Self.renameWriteError(result))
 		}
 		let verification = await Self.verifyRename(name, after: result, intervals: [.zero, .milliseconds(200), .milliseconds(400), .milliseconds(800)]) {
 			guard generation == self.sessionGeneration, self.device.connectionState == .connected, !Task.isCancelled else { return nil }
-			let stored = await self.readName(trace: true)
-			self.traceName("Readback: \(stored ?? "<no valid name>")")
-			return stored
+			return await self.readName()
 		}
 		guard generation == sessionGeneration, device.connectionState == .connected, !Task.isCancelled else {
 			return .unverified(observed: nil, writeError: Self.renameWriteError(result))
 		}
-		traceName("Result: \(verification)")
 		return verification
 	}
 
@@ -350,8 +315,8 @@ public final class CircuitCube {
 		dropKey: String?,
 		completion: (@MainActor (BLEUARTOutcome) -> Void)?
 	) {
-		let expectation: BLEUARTExpectation = powerDelivery == .writeOnly ? .writeOnly : .feedback
-		uart.submit(Self.powerCommand(values), dropKey: dropKey, expectation: expectation, completion: completion)
+		// Use the field-tested UART response window for every Cube power request.
+		uart.submit(Self.powerCommand(values), dropKey: dropKey, expectation: .feedback, completion: completion)
 	}
 
 	/// Accepted encoded motor command range before the UART format is applied.

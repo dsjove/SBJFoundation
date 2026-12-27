@@ -12,6 +12,14 @@ public final class ESPCameraFacility: FacilityStatusProviding {
 	public let device: MDNSDevice
 	public let camera: ESPCamera
 	public var id: UUID { device.id }
+	public var connectionState: ConnectionState { connection.state }
+	private static var connectionStateNomenclature: SBJNomenclature {
+		.init(title: "Connection state", summary: "Current observed connection state, not a connection request.")
+	}
+	public var canOperate: Bool { connectionState == .connected }
+	private static var canOperateNomenclature: SBJNomenclature {
+		.init(title: "Can operate", summary: "Connection readiness; individual controls may have additional availability requirements.")
+	}
 	public var name: String { names.displayName }
 	public var names: DeviceNames { device.names }
 	@SBJExclude public var icon: FacilityIcon { .esp }

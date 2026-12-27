@@ -15,13 +15,11 @@ extension FacilityRegistration where Service == BLEServiceIdentity, Device == BL
 				.init("lighting", title: "Lights", role: .lighting, ports: [.b, .c])
 			])
 		} catch { preconditionFailure("Invalid Cube wiring: \(error)") }
-		let writeOnly = ProcessInfo.processInfo.arguments.contains("-CubeWriteOnlyPower")
 		return BLEFacilityRegistration(CircuitCube.Service, hardwareName: "Circuit Cube") { device in
 			CircuitCubeFacility(
 				device: device,
 				wiring: wiring,
-				locations: storage.locations,
-				delivery: writeOnly ? .writeOnly : .paced
+				locations: storage.locations
 			)
 			.presented(controls: CircuitCubeControls.init) { facility, _ in
 				RFIDLocationView(deviceID: facility.id, locations: storage.locations, didChange: storage.saveTags)

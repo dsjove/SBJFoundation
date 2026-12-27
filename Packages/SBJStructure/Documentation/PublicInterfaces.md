@@ -51,9 +51,25 @@ The package depends on the current `SBJLocalization` package and the SwiftSyntax
 - `Codables` utility models do not require a client to adopt `SBJStructured`.
 - Validation errors and paths come from `SBJLocalization`; structural validation adds configured property and collection context.
 
+## Ordered traversal
+
+Use the shared `SBJStructuralTraversal` methods rather than writing a recursive consumer-specific traversal. For example, the reachable-type traversal accepts an explicit order and retains the existing ownership-first default:
+
+```swift
+let types = SBJStructuralTraversal.reachableTypes(
+	from: Note.self,
+	options: .definition,
+	order: .siblingFirst
+)
+```
+
+For a bounded traversal over projected nodes or lazy child references, call `SBJStructuralTraversal.traverse(from:order:maximumNodes:visit:)`. The visitor receives one admitted node and returns its immediate child references in canonical source order. A visitor can return an empty complete child enumeration to end that branch, an incomplete enumeration to preserve observed children without claiming absence, or request a stop. Each visitor invocation counts against the node budget; simply scheduling a reference does not read its value. The result distinguishes exhausted work, a reached node limit and an explicit stop, with independent child-enumeration completeness.
+
+The existing descendant projection and reference-aware structural operations preserve their established semantics. The ordered walker is for sources that require independent, bounded discovery; it does not convert an eager descendant list into a lazy source. See the [traversal ownership contract](Architecture.md#traversal-ownership).
+
 ## Typed value operations
 
-See [Documentation/ValueOperations.md](ValueOperations.md) for executable scalar operations, and safety rules. Collection and optional operations remain in the existing collection mutation engine.
+See [Value operations](ValueOperations.md) for destination-directed construction using standard Swift protocol conformance, executable scalar operations and safety rules. Collection and optional operations remain in the existing collection mutation engine.
 
 ### Dictionary insertion and presentation exclusion
 
