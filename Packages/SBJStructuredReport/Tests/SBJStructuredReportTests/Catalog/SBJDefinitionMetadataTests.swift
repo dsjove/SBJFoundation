@@ -8,6 +8,7 @@ import SBJStructure
  let root = try #require(catalog.types.first { $0.swiftType == SBJStructureSampleLiveCooking.self })
  guard case .structure(let fields) = root.content else { Issue.record("Expected structure"); return }
  let field = try #require(fields.first { $0.swiftIdentifier == "ovenTemperature" })
+ #expect(field.assignment == .readOnly)
  let overlay = try #require(field.propertyOverlay)
  #expect(ObjectIdentifier(overlay.valueType) == ObjectIdentifier(Double.self))
  #expect(overlay.readSource == "observedTemperature")
@@ -22,7 +23,7 @@ import SBJStructure
 	#expect(ObjectIdentifier(projectedType) == ObjectIdentifier(Double.self))
  guard case .structure(let members) = oven.content else { Issue.record("Expected canonical structure"); return }
  #expect(members.contains { $0.swiftIdentifier == "observedTemperature" })
- #expect(members.contains { $0.swiftIdentifier == "targetTemperature" })
+ #expect(members.first { $0.swiftIdentifier == "targetTemperature" }?.assignment == .referenceWritable)
 }
 
 @Test func reportRetainsMetadataExcludedFromEditors() throws {

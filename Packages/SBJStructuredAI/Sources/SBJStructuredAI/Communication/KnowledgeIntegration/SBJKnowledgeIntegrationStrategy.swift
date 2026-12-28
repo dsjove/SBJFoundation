@@ -20,8 +20,8 @@ struct SBJKnowledgeIntegrationStrategy {
 	}
 
 	func definitionContribution(_ definition: SBJProjectedDataDefinition, encoded: SBJEncodedEvidence) -> String {
-		let shape = definition.options.structural ? "Declared hierarchy only." : "Primary names and selected nomenclature; no implied relationships."
-		let completeness = definition.isCatalogTruncated ? " Incomplete catalog; discover omitted declarations." : ""
+		let shape = definition.options.structural ? "Declared hierarchy, not live data." : "Names and selected meanings, not a hierarchy."
+		let completeness = definition.isCatalogTruncated ? " More names may exist." : ""
 		return "DataDefinition (static vocabulary): \(shape)\(completeness)\n" + encoded.text
 	}
 
@@ -35,17 +35,18 @@ struct SBJKnowledgeIntegrationStrategy {
 		var lines: [String] = []
 		if let rootName {
 			lines.append(capabilities.contains(.runtimeSelection)
-				? "The current \(rootName) document is the implicit root."
-				: "The \(rootName) declaration is the implicit root; no live values.")
+				? "The root is the current \(rootName) document."
+				: "The root is the \(rootName) declaration. No live values.")
 		}
 		if hasDataDefinition {
 			if configuration.vocabularyOptions?.aliases == true {
-				lines.append("DataDefinition provides primary names and aliases. Use aliases to interpret concepts. Runtime member names are also keys.")
-			} else {
-				lines.append("DataDefinition provides declared primary names, not instance membership. Runtime member names are also keys.")
+				lines.append("Use DataDefinition aliases to find primary names.")
 			}
+			lines.append(capabilities.contains(.runtimeSelection)
+				? "Include target names from the user in resolve, even when absent from DataDefinition. They may be live member names."
+				: "Include target names from the user in resolve, even when absent from DataDefinition. They may be omitted declarations.")
 		} else {
-			lines.append("Use semantic names discovered by tools as keys.")
+			lines.append("Use target names from the user and tools.")
 		}
 		return lines.joined(separator: "\n")
 	}

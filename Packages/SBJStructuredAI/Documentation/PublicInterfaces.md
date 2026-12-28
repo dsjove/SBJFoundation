@@ -32,7 +32,7 @@ Use the assistant directly or the [presentation](Presentation.md) manager/sessio
 
 Domain guidance can define perspective; for example, a character-sheet application may instruct the model that “my” refers to the active character. This belongs to application instructions, not structural matching.
 
-Retain the assistant or presentation session at the application lifetime boundary, not on each view refresh. Synchronize after independent document changes. Acquisition and preparation are independent of document access. See [Presentation](Presentation.md) for integration examples and recovery behavior.
+Retain the assistant or presentation session at the application lifetime boundary, not on each view refresh. Synchronize after independent document changes. Acquisition and default model preparation are independent of document access; optional early registration checks the host capability envelope without traversing live content. See [Presentation](Presentation.md) for integration examples and recovery behavior.
 
 Provider session registration carries effective settings explicitly from the assistant configuration. It does not have its own communication or response generation defaults.
 
@@ -40,3 +40,5 @@ Phase 6C removes `SBJAIProvider.toolEvidenceDescription`: evidence accounting is
 
 
 Knowledge integration supports `.vocabulary(options:)`, `.vocabularyPreferred(options:)` and `.discovery`. Use DataDefinition inclusion options for aliases, summary, description, structural hierarchy and enum values. The former outline, catalog and complete initial policies are removed.
+
+For an assistant that is expected to be used soon after initialization, configure `prewarmsSession: true`. The existing preparation lifecycle then prepares the static registration and requests warming of the compatible session before submission. Other consumers retain the model-only default. No inference or tool call is issued during preparation. Actual capability, prompt budget and session identity are rechecked on submission.

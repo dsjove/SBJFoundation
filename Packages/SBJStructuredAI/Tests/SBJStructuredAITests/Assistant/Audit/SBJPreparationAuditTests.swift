@@ -26,7 +26,7 @@ struct SBJPreparationAuditTests {
 		#expect(events.contains { $0.1.contains("unsupported: unknown") })
 		#expect(events.contains { $0.1.contains("invalid: unknown") })
 		#expect(events.contains { $0.1.contains("unavailable: unknown") })
-		#expect(events.contains { $0.0 == .lifecycle && $0.1.contains("Preparation measurement unavailable unavailable:") })
+		#expect(events.contains { $0.0 == .failure && $0.1.contains("Preparation measurement unavailable unavailable:") })
 	}
 
 	@Test func stageFlushIsScopedAndDoesNotDuplicateMeasurements() {

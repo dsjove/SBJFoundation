@@ -133,12 +133,10 @@ public extension SBJStructured {
 		options: SBJTraversalOptions = .all
 	) -> [SBJStructuralValueOccurrence] {
 		SBJReferenceTraversal.visit(self, operation: .descendants, onCycle: []) {
-			let writableNames: Set<String> = {
-				guard let mutable = Self.self as? any SBJMutableStructure.Type else { return [] }
-				return mutable._sbjWritableSourceNames()
-			}()
+			let mutable = Self.self is any SBJMutableStructure.Type
 			return Self.sbjProperties.enumerated().flatMap { ordinal, property -> [SBJStructuralValueOccurrence] in
 				guard options.includes(property) else { return [] }
+				let writable = mutable && property.assignment.canAssign(ownerWritable: ancestorsWritable)
 				let value = self[keyPath: property.keyPath]
 				let identity = identityPath + ["property:\(property.sourceName)"]
 				let location = locationPath + ["field:\(ordinal)"]
@@ -147,13 +145,13 @@ public extension SBJStructured {
 					identityPath: identity, locationPath: location, displayPath: display,
 					value: value, valueType: type(of: property.keyPath).valueType, info: property.info,
 					hints: property.hints, constraints: property.constraints,
-					isWritableProperty: ancestorsWritable && writableNames.contains(property.sourceName),
+					isWritableProperty: writable,
 					isPositional: isPositional
 				)
 				return [entry] + SBJStructuralValueWalker.children(
 					of: value, identityPath: identity, locationPath: location,
 					displayPath: display, isPositional: isPositional,
-					ancestorsWritable: ancestorsWritable && writableNames.contains(property.sourceName),
+					ancestorsWritable: writable,
 					itemTitleKey: SBJStructuralCollectionKeys.title(in: property.hints),
 					identityKeyPath: SBJStructuralCollectionKeys.identityKeyPath(in: property.hints),
 					optionalTitleKey: SBJStructuralCollectionKeys.optionalTitle(in: property.hints),
@@ -167,7 +165,7 @@ public extension SBJStructured {
 
 public extension SBJMutableStructure {
 	static func _sbjWritableSourceNames() -> Set<String> {
-		Set(Self.sbjProperties.filter { $0.access == .readWrite }.map(\.sourceName))
+		Set(Self.sbjProperties.filter { $0.assignment.canAssign(ownerWritable: true) }.map(\.sourceName))
 	}
 }
 

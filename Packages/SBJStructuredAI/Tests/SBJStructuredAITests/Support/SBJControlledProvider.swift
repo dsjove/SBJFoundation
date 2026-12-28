@@ -9,6 +9,7 @@ final class ControlledProvider: SBJAIProvider {
 	var supportsStructuralTools: Bool { structuralToolsEnabled }
 	var responseScript: (@MainActor (Int, Int, SBJAIModelInput) throws -> SBJAIModelOutput)?
 	var callbackScript: (@MainActor (SBJAIModelInput, SBJAIExecuteTool) async throws -> SBJAIModelOutput)?
+	var diagnosticObservations: [SBJAIProviderObservation] = []
 	var suspendAfterCallback = false
 	var supportsHistoryReset = false
 	var measuredRegistrationTokens: Int?
@@ -45,6 +46,7 @@ final class ControlledProvider: SBJAIProvider {
 		let session = ControlledSession(instructions: configuration.instructions, streamsResponses: configuration.streamsResponses)
 		configureScript(session)
 		session.callbackScript = callbackScript
+		session.diagnosticObservations = diagnosticObservations
 		session.suspendAfterCallback = suspendAfterCallback
 		session.supportsHistoryReset = supportsHistoryReset
 		configurations.append(configuration)
@@ -77,6 +79,7 @@ final class ControlledSession: SBJAIProviderSession {
 	private(set) var inputs: [SBJAIModelInput] = []
 	var provisionalSnapshot: String?
 	var callbackScript: (@MainActor (SBJAIModelInput, SBJAIExecuteTool) async throws -> SBJAIModelOutput)?
+	var diagnosticObservations: [SBJAIProviderObservation] = []
 	var suspendAfterCallback = false
 	var suspendResponse = false
 	var failResponse = false
@@ -96,6 +99,7 @@ final class ControlledSession: SBJAIProviderSession {
 		if streamsResponses, let provisionalSnapshot { observe(.provisionalText(provisionalSnapshot)) }
 		observe(.submittedPayload("Controlled adapter: \(String(reflecting: input.messages))"))
 		observe(.resourceMeasurement(name: "controlledBeforeResponse", value: 123))
+		for observation in diagnosticObservations { observe(observation) }
 		let output: SBJAIModelOutput
 		if suspendResponse { await withCheckedContinuation { responseWaiter = $0 } }
 		if failResponse { throw ControlledProvider.Failure.response }

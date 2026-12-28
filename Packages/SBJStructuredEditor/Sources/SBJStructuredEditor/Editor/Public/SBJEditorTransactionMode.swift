@@ -103,7 +103,8 @@ struct SBJEditorAssignment<Value> {
 		context: SBJEditTraversalContext
 	) -> Self {
 		let read: @MainActor () -> Value = { root.wrappedValue[keyPath: keyPath] }
-		guard Root.propertyMetadata(for: keyPath)?.access != .readOnly,
+		guard let metadata = Root.propertyMetadata(for: keyPath),
+			  metadata.assignment.canAssign(ownerWritable: true),
 			  let writable = keyPath as? WritableKeyPath<Root, Value> else {
 			return .init(read: read, assign: nil, identity: nil)
 		}
@@ -123,7 +124,10 @@ struct SBJEditorAssignment<Value> {
 
 		// An immutable link cannot replace a value. A reference-writable
 		// property can still be changed on the actual detached candidate.
-		if context.branch.readOnlyInspection {
+		guard metadata.assignment.canAssign(ownerWritable: context.branch.canReplaceValue) else {
+			return .init(read: read, assign: nil, identity: nil)
+		}
+		if !context.branch.canReplaceValue {
 			guard let reference = writable as? ReferenceWritableKeyPath<Root, Value> else {
 				return .init(read: read, assign: nil, identity: nil)
 			}
@@ -172,7 +176,7 @@ extension SBJProspectiveInvariantCheckable {
 		guard let operand = Value.self as? any SBJEditorProspectiveOperand.Type else { return nil }
 		func setter<Operand: SBJEditorProspectiveOperand>(_: Operand.Type) -> (@MainActor (Value) throws -> Void)? {
 			guard let property = keyPath as? ReferenceWritableKeyPath<Self, Operand>,
-				  Self.propertyMetadata(for: property)?.access == .readWrite else { return nil }
+				  Self.propertyMetadata(for: property)?.assignment == .referenceWritable else { return nil }
 			return { value in
 				guard let operand = value as? Operand else { throw SBJProspectiveTransactionError.invalidValueType }
 				try access.apply(owner: self, property: property, value: operand)

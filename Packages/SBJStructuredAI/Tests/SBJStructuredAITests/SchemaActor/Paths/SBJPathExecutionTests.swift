@@ -66,20 +66,20 @@ struct SBJPathExecutionTests {
 		.failure(.init(path: path, reason: reason))
 	}
 
-	@Test func scopedRootReadDoesNotProjectPossessions() async throws {
+	@Test func rootReadReturnsOnlyImmediateNames() async throws {
 		let actor = makeActor(editable: false, evidenceBytes: 256 * 1024)
-		guard case .read(let result) = await actor.respond(toPath: .read(path: .init(keys: []))) else { throw TestFailure.unexpectedResponse }
+		let path = SBJResolvedKeyPath(keys: [])
+		guard case .read(let result) = await actor.respond(toPath: .read(path: path)),
+			  case .describe(let description) = await actor.respond(toPath: .describe(path: path)) else { throw TestFailure.unexpectedResponse }
 		#expect(result.content == .scoped)
-		let evidence = try #require(result.evidence)
-		#expect(evidence.possessions[try title([.property("ingredients")])] != nil)
-		guard case .object(let fields)? = evidence.value else { throw TestFailure.unexpectedResponse }
-		#expect(fields[try title([.property("ingredients")])] == nil)
-		#expect(fields[try title([.property("servings")])] == .signed(Int64(document.content.servings)))
-		guard case .object(let encoded) = SBJPathResponse.read(result).encodingNode else { throw TestFailure.unexpectedResponse }
-		#expect(encoded["value"] == nil)
-		#expect(encoded["atomicFields"] != nil)
-		#expect(encoded["members"] != nil)
-		#expect(encoded["summary"] != nil)
+		#expect(result.members == description.children)
+		#expect(result.membersComplete == true)
+		#expect(!result.ordered)
+		#expect(SBJPathResponse.read(result).encodingNode == .object([
+			"path": .array([]),
+			"members": .array(description.children.map(SBJEncodingNode.string)),
+			"complete": .boolean(true)
+		]))
 	}
 
 	@Test func compoundOwnershipAndWriteCommitAsOneReviewedCandidate() async throws {
@@ -133,12 +133,13 @@ struct SBJPathExecutionTests {
 		#expect(await actor.respond(toPath: .read(path: target)) == failure(target, .stalePath))
 		_ = await actor.respond(toPath: .resolve(keys: collection.keys))
 		guard case .read(let collectionRead) = await actor.respond(toPath: .read(path: collection)) else { throw TestFailure.unexpectedResponse }
-        #expect(collectionRead.content == .scoped)
-        #expect(collectionRead.evidence?.collectionCount == document.content.ingredients.count)
-        #expect(collectionRead.evidence?.memberSummaries.first?.relativePath == .init(components: [.ordinal(1)]))
-        #expect(collectionRead.projectedMembers?.first?.path == member)
-        guard case .object(let encoded) = SBJPathResponse.read(collectionRead).encodingNode, case .array(let members)? = encoded["members"], case .object(let first)? = members.first else { throw TestFailure.unexpectedResponse }
-        #expect(first["path"] == .array([.object(["key": .string(collection.keys[0])]), .object(["ordinal": .number("1")])]))
+		#expect(collectionRead.content == .scoped)
+		#expect(collectionRead.members == document.content.ingredients.map(\.name))
+		#expect(collectionRead.membersComplete == true && collectionRead.ordered)
+		guard case .object(let encoded) = SBJPathResponse.read(collectionRead).encodingNode else { throw TestFailure.unexpectedResponse }
+		#expect(encoded["members"] == .array(document.content.ingredients.map { .string($0.name) }))
+		#expect(encoded["ordered"] == .boolean(true))
+		#expect(encoded["complete"] == .boolean(true))
 		guard case .describe = await actor.respond(toPath: .describe(path: member)) else { throw TestFailure.unexpectedResponse }
 		#expect(try await read(target, actor: actor) == .decimal(document.content.ingredients[0].quantity))
 	}
@@ -152,7 +153,12 @@ struct SBJPathExecutionTests {
 		let index = try #require(resolution.candidates.firstIndex { $0.containsResolvedPath(path) })
 		let declaration = try #require(resolution.declarations[index])
 		#expect(declaration.optionalDepth == 0)
-		#expect(!declaration.typeName.isEmpty)
+		#expect(declaration.hasValue)
+		#expect(!declaration.hasChildren)
+		#expect(declaration.valueType == String(describing: Int.self))
+		#expect(declaration.valueWritable)
+		let metadata = try #require(source.catalog.declarations.first { $0.sourceName == "servings" })
+		#expect(declaration.valueSummary == metadata.nomenclature?.summary)
 		#expect(resolution.candidates.contains { $0.containsResolvedPath(path) })
 		#expect(try await read(path, actor: actor) == .signed(Int64(document.content.servings)))
 		#expect(document.reads == 2)
@@ -170,11 +176,41 @@ struct SBJPathExecutionTests {
 		#expect(try await read(note, actor: actor) == .null)
 		let batch = SBJResolvedKeyPath(keys: [try title([.property("optionalIngredientBatch")])])
 		guard case .read(let batchRead) = await actor.respond(toPath: .read(path: batch)) else { throw TestFailure.unexpectedResponse }
-        #expect(batchRead.evidence?.collectionCount == 0)
+		#expect(batchRead.content == .scoped)
+		#expect(batchRead.members == [])
+		#expect(batchRead.membersComplete == true)
+		document.content.optionalIngredientBatch = nil
+		document.revision += 1
+		_ = await actor.respond(toPath: .resolve(keys: batch.keys))
+		guard case .read(let absentBatch) = await actor.respond(toPath: .read(path: batch)) else { throw TestFailure.unexpectedResponse }
+		#expect(absentBatch.content == .state(.unset))
+		#expect(absentBatch.members == [])
+		#expect(absentBatch.membersComplete == true)
 		let readsBeforeDenied = document.reads
 		#expect(await actor.respond(toPath: .write(path: path, value: .signed(6))) == failure(path, .unauthorized))
 		#expect(document.reads == readsBeforeDenied && document.commits == 0)
 		#expect(actor.pendingReview == nil)
+	}
+
+	@Test func collectionOwnerDoesNotClaimALogicalValue() throws {
+		let name = try title([.property("ingredients")])
+		let path = SBJResolvedKeyPath(keys: [name])
+		let response = source.respond(toPath: .resolve(keys: [name]))
+		guard case .resolve(let resolution) = response else { throw TestFailure.unexpectedResponse }
+		let index = try #require(resolution.candidates.firstIndex { $0.containsResolvedPath(path) })
+		let facts = try #require(resolution.declarations[index])
+		#expect(!facts.hasValue)
+		#expect(facts.hasChildren)
+		#expect(!facts.valueWritable)
+		#expect(facts.valueType == nil)
+		#expect(facts.valueSummary == nil)
+		guard case .object(let fields) = response.encodingNode,
+			  case .array(let candidates)? = fields["candidates"],
+			  case .object(let candidate) = candidates[index] else { throw TestFailure.unexpectedResponse }
+		#expect(candidate["hasValue"] == .boolean(false))
+		#expect(candidate["hasChildren"] == nil)
+		#expect(candidate["valueWritable"] == .boolean(false))
+		#expect(candidate["valueType"] == nil)
 	}
 
 	@Test func boundedReadAndOperandRejectWithoutReturningPartialValues() async throws {

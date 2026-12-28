@@ -8,7 +8,7 @@ public enum SBJAssistantActivity: Sendable, Equatable {
 }
 
 /// Observable execution stage of an active turn, not model reasoning or a completion estimate.
-public enum SBJAssistantProgress: Sendable, Equatable {
+public enum SBJAssistantProgress: String, Codable, Sendable, Equatable {
 	case preparingModel
 	case preparingContext
 	case preparingSession

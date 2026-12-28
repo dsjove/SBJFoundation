@@ -44,6 +44,8 @@ public struct SBJDefinitionProperty {
 	public let declarationIndex: Int
 	public let storage: SBJPropertyStorage
 	public let access: SBJPropertyAccess
+	/// Local declaration capability, independent of an occurrence's ancestors.
+	public let assignment: SBJPropertyAssignment
 	public let visibility: SBJPropertyVisibility
 	/// Explicit field-presentation exclusion; traversal options determine inclusion.
 	public let isPresentationExcluded: Bool
@@ -190,7 +192,7 @@ public struct SBJDefinitionCatalog {
 					declaredType: field.valueType, kind: field.kind,
 					info: field.info, constraints: field.constraints, hints: field.hints,
 					declarationIndex: field.ordinal, storage: field.metadata.storage,
-					access: field.metadata.access, visibility: field.metadata.visibility, isPresentationExcluded: field.metadata.isPresentationExcluded, traversalOptions: traversalOptions)
+					access: field.metadata.access, assignment: field.metadata.assignment, visibility: field.metadata.visibility, isPresentationExcluded: field.metadata.isPresentationExcluded, traversalOptions: traversalOptions)
 			}
 			if options.propertySort == .alphabetical {
 				fields.sort { Self.comesFirst($0.swiftIdentifier, $0.declarationIndex,

@@ -129,7 +129,7 @@ public final class SBJSemanticProspectiveTransaction {
         }
         guard ObjectIdentifier(node.declaration.projectedValueType) == ObjectIdentifier(valueType),
               let operand = value.swiftOperand(as: valueType) as? Value else {
-            throw SBJPathFailure(path: path, reason: .invalidValue(expectedType: node.declaration.primaryName))
+            throw SBJPathFailure(path: path, reason: .invalidValue(expectedType: String(describing: node.declaration.projectedValueType)))
         }
         if node.declaration.propertyOverlay != nil {
             guard node.declaration.supportsProjectedAssignment,
@@ -140,6 +140,9 @@ public final class SBJSemanticProspectiveTransaction {
         }
         guard let name = node.declaration.sourceName, !path.components.isEmpty else {
             throw SBJPathFailure(path: path, reason: .unsupportedOperation)
+        }
+        guard node.declaration.supportsProjectedAssignment, occurrence.locationPath != nil else {
+            throw SBJPathFailure(path: path, reason: .unauthorized)
         }
         let parentPath = SBJResolvedKeyPath(components: Array(path.components.dropLast()))
         let parent = try locate(parentPath, in: navigation)
@@ -174,7 +177,7 @@ public final class SBJSemanticProspectiveTransaction {
         _ owner: Owner, name: String, path: SBJResolvedKeyPath, schema: SBJSchemaValue, operand: Value,
         expected: SBJStructuralDocumentRevision) throws -> SBJSemanticProspectiveResult {
         guard let metadata = Owner.sbjProperties.first(where: { $0.sourceName == name }),
-              metadata.access == .readWrite,
+              metadata.assignment == .referenceWritable,
               let key = metadata.keyPath as? ReferenceWritableKeyPath<Owner, Value> else {
             throw SBJPathFailure(path: path, reason: .unauthorized)
         }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Communication bounds, independent of the provider's measured context capacity.
-struct SBJAIResourceLimits: Sendable, Equatable {
+struct SBJAIResourceLimits: Sendable, Equatable, CustomStringConvertible {
 	let maximumStaticEncodingBytes: Int
 	let maximumUnmeasuredInitialContextBytes: Int
 	let automaticStructuralReserveTokens: Int
@@ -47,5 +47,26 @@ struct SBJAIResourceLimits: Sendable, Equatable {
 		self.maximumRepeatedExchanges = max(1, maximumRepeatedExchanges)
 		self.turnTimeoutSeconds = max(1, turnTimeoutSeconds)
 		self.maximumResponseTokens = max(1, maximumResponseTokens)
+	}
+}
+
+extension SBJAIResourceLimits {
+	var description: String {
+		[
+			"maximumStaticEncodingBytes: \(maximumStaticEncodingBytes)",
+			"maximumUnmeasuredInitialContextBytes: \(maximumUnmeasuredInitialContextBytes)",
+			"automaticStructuralReserveTokens: \(automaticStructuralReserveTokens)",
+			"maximumEvidenceBytes: \(maximumEvidenceBytes)",
+			"maximumTurnEvidenceBytes: \(maximumTurnEvidenceBytes)",
+			"maximumToolCalls: \(maximumToolCalls)",
+			"maximumArgumentBytes: \(maximumArgumentBytes)",
+			"maximumTurnArgumentBytes: \(maximumTurnArgumentBytes)",
+			"maximumUnmeasuredExchanges: \(maximumUnmeasuredExchanges)",
+			"maximumHistoryBytes: \(maximumHistoryBytes)",
+			"maximumHistoryTurns: \(maximumHistoryTurns)",
+			"maximumRepeatedExchanges: \(maximumRepeatedExchanges)",
+			"turnTimeoutSeconds: \(turnTimeoutSeconds)",
+			"maximumResponseTokens: \(maximumResponseTokens)"
+		].joined(separator: "\n")
 	}
 }

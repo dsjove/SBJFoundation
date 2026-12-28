@@ -85,3 +85,36 @@ resolution/read/write semantics solely to clear these native errors. Perform
 real app user acceptance next using the scenarios in [Testing](Testing.md).
 Retain the probes for purposeful provider investigations; no further native
 fixture run is required merely to obtain a green report before testing the app.
+
+## IoTExplorer application acceptance — December 28, 2026 (32/22/14)
+
+The supplied technical audit of `set hello motor to 100` recorded four
+calls, then context exhaustion with no write and no completed response.
+The initial registration occupied 1,853 tokens, with 2,106 tokens of initial
+headroom under the 4,096-token context capacity. The first resolution included
+the operation value as a target key; the refinement resolved an exact writable
+Double motor address.
+
+| Interaction | Canonical evidence bytes |
+| --- | ---: |
+| resolve (motor, hello, 100) | 1,973 |
+| resolve (motor) | 331 |
+| describe (exact motor path) | 2,168 |
+| read (exact motor path) | 2,413 |
+| Total | 6,885 |
+
+Canonical evidence bytes are not native transcript token measurements. The
+provider reported 4,202 retained tokens against its 4,096-token capacity.
+The trace does not disclose the model's reason for selecting describe or read.
+Neither was necessary for this absolute assignment once the target and its
+declared writable type were known. Resolution refinement remains legitimate.
+
+Revision 33/23/15 addresses this observation by sharing the compact
+string/integer exact path representation between native arguments and evidence,
+clarifying selection of describe/read only when needed, and recording
+SDK-disclosed native tool metadata and current-turn reasoning entries when
+available. There is no change to traversal, resolution matching, transaction
+authority, tool availability, context limits, or native probe assertions.
+No new token measurement, completion rate or native behavior improvement has
+yet been established. Repeat the application acceptance scenario on supported
+hardware and compare its actual audit.

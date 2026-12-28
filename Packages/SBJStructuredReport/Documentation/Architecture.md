@@ -12,7 +12,7 @@ Report headings use SBJStructure's resolved primary names. Swift declarations ar
 
 ## Structural transactions
 
-Reports communicate declared definitions and supported constraints. They do not grant authorization or establish that a proposed mutation committed. Revision-bound transaction coordination and verified outcomes belong to [SBJStructure](../../SBJStructure/Documentation/StructuralTransactions.md); authorization policy and persistence remain application-owned.
+Reports communicate declared definitions and supported constraints. Each definition property retains Structure's local `SBJPropertyAssignment` alongside declared access; it does not compute effective permissions for a particular object graph. An immutable reference slot and a writable property of its referenced type are different declarations. They do not grant authorization or establish that a proposed mutation committed. Revision-bound transaction coordination and verified outcomes belong to [SBJStructure](../../SBJStructure/Documentation/StructuralTransactions.md); authorization policy and persistence remain application-owned.
 
 ## Review as a release activity
 

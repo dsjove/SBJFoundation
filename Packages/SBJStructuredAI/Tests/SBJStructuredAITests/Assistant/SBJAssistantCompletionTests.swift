@@ -121,7 +121,7 @@ struct SBJAssistantCompletionTests {
 		let events = assistant.audit().events
 		var conversations: Set<UUID> = []
 		for rating in ratings {
-			let index = try #require(events.firstIndex { $0.kind == .lifecycle && $0.payload == "Completed assistant message ID: \(rating.messageID)" })
+			let index = try #require(events.firstIndex { $0.kind == .assistantOutput && $0.payload.hasPrefix("Completed assistant message ID: \(rating.messageID)") })
 			let link = events[index]
 			let turn = try #require(link.turnID)
 			conversations.insert(link.conversationID)
@@ -129,7 +129,7 @@ struct SBJAssistantCompletionTests {
 			#expect(events.contains { $0.kind == .modelOutput && $0.turnID == turn && $0.conversationID == link.conversationID })
 			let registration = try #require(events[..<index].last { $0.kind == .sessionConfiguration && $0.conversationID == link.conversationID })
 			let preparation = try #require(events[..<index].last {
-				$0.kind == .lifecycle && $0.conversationID == link.conversationID &&
+				$0.kind == .registrationCandidate && $0.conversationID == link.conversationID &&
 				$0.payload.hasPrefix("Prepared registration candidate") && registration.payload.contains($0.id.uuidString)
 			})
 			#expect(preparation.turnID != nil)

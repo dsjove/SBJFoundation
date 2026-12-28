@@ -11,8 +11,17 @@ struct SBJAuditContentIndex {
 	private struct Reference {
 		let eventID: UUID
 		let name: String
+		let location: Int
+		let length: Int
 	}
 	private var references: [String: Reference] = [:]
+
+	func chatReferences(for contents: [SBJAuditContent]) -> [SBJAIAudit.ChatContentReference] {
+		contents.compactMap { content in
+			guard let reference = references[content.text] else { return nil }
+			return .init(eventID: reference.eventID, location: reference.location, length: reference.length)
+		}
+	}
 
 	mutating func render(
 		_ summary: String,
@@ -27,7 +36,9 @@ struct SBJAuditContentIndex {
 				sections.append(heading + "See audit event \(reference.eventID.uuidString)" + name)
 			} else {
 				if !content.text.isEmpty {
-					references[content.text] = .init(eventID: eventID, name: content.name)
+					let prefixLength = sections.reduce(0) { $0 + $1.utf16.count + 2 } + heading.utf16.count
+					references[content.text] = .init(eventID: eventID, name: content.name,
+													location: prefixLength, length: content.text.utf16.count)
 				}
 				sections.append(heading + content.text)
 			}

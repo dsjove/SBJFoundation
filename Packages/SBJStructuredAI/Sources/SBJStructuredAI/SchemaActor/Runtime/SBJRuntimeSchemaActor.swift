@@ -176,28 +176,23 @@ final class SBJRuntimeSchemaActor<Root> {
 				return .describe(description)
 			case .read(let path):
 				guard pathIsCurrent(path) else { throw SBJPathFailure.Reason.stalePath }
-				let node = try navigation.locate(path)
-				guard node.enumCase == nil else { throw SBJPathFailure.Reason.unsupportedOperation }
-				guard let occurrence = node.occurrence else { throw SBJPathFailure.Reason.unavailable }
 				var budget = SBJRuntimeEvidenceBudget(nodes: resolutionLimit, bytes: evidenceByteLimit)
-                let evidence = try occurrence.read(declaration: node.declaration, options: source.catalog.options, budget: &budget)
-                let content: SBJScopedPathReadResult.Content
-                // Logical value capability is independent of atomic presentation.
-                if evidence.hasValue || evidence.value == .null {
-                    content = evidence.value.map(SBJScopedPathReadResult.Content.value) ?? .scoped
-                } else if evidence.collectionCount == 0, node.declaration.kind == .array {
-                    content = .value(.array([]))
-                } else {
-                    content = .scoped
-                }
-                // Use navigation's semantic projection for member disclosure and address claims.
-                // Legacy scoped value evidence remains available during migration.
-                let projection = try navigation.project(path, information: [.summary, .possessions], maximumDepth: 1, budget: &budget)
-                let members: [SBJScopedPathReadResult.Member] = (projection.possessions ?? []).map {
-                    .init(name: $0.name, summary: $0.summary, path: $0.address)
-                }
-                rememberRead(path, members: members)
-                return .read(.init(path: path, content: content, evidence: evidence, projectedMembers: members))
+				let projection = try navigation.project(path, information: [.value, .possessions],
+					maximumDepth: 1, descendantInformation: [], budget: &budget)
+				guard projection.enumCase == nil else { throw SBJPathFailure.Reason.unsupportedOperation }
+				let content: SBJScopedPathReadResult.Content
+				switch projection.value {
+				case .value(let value): content = .value(value)
+				case .unavailable: content = .unavailable
+				case .notApplicable: content = projection.runtimeState.map(SBJScopedPathReadResult.Content.state) ?? .scoped
+				case .notRequested: throw SBJPathFailure.Reason.unavailable
+				}
+				let names = projection.possessions?.map(\.name) ?? []
+				let members = projection.hasChildren || !names.isEmpty || projection.possessionsComplete == false ? names : nil
+				let result = SBJScopedPathReadResult(path: path, content: content, members: members,
+					membersComplete: projection.possessionsComplete, ordered: projection.declaration.kind == .array)
+				remember(path, members: result.members ?? [], complete: result.membersComplete == true, ordered: result.ordered)
+				return .read(result)
 			case .write(let path, let value):
 				guard pathIsCurrent(path) else { throw SBJPathFailure.Reason.stalePath }
 				guard host.allowsAssignment(document) else { throw SBJPathFailure.Reason.unauthorized }
@@ -271,23 +266,28 @@ final class SBJRuntimeSchemaActor<Root> {
 	}
 
 	private func remember(_ description: SBJPathDescription) {
-		if disclosedPaths.count >= resolutionLimit { disclosedPaths.removeAll() }
-		disclosedPaths.insert(description.path)
-		guard description.complete else { return }
-		let counts = Dictionary(grouping: description.children, by: { $0 }).mapValues(\.count)
-		for key in description.children where counts[key] == 1 {
-			guard disclosedPaths.count < resolutionLimit else { break }
-			disclosedPaths.insert(.init(components: description.path.components + [.key(key)]))
-		}
+		remember(description.path, members: description.children, complete: description.complete)
 	}
 
-	/// Remember only addresses actually disclosed by this read, not descendants.
-	private func rememberRead(_ path: SBJResolvedKeyPath, members: [SBJScopedPathReadResult.Member]) {
-		if disclosedPaths.count < resolutionLimit { disclosedPaths.insert(path) }
-		for member in members {
+	/// Only keys in a complete listing and positions in a disclosed ordered list.
+	private func remember(
+		_ path: SBJResolvedKeyPath,
+		members: [String],
+		complete: Bool,
+		ordered: Bool = false
+	) {
+		if disclosedPaths.count >= resolutionLimit { disclosedPaths.removeAll() }
+		disclosedPaths.insert(path)
+		guard complete else { return }
+		let counts = Dictionary(grouping: members, by: { $0 }).mapValues(\.count)
+		for (index, key) in members.enumerated() {
+			if ordered && disclosedPaths.count < resolutionLimit {
+				disclosedPaths.insert(.init(components: path.components + [.ordinal(index + 1)]))
+			}
+			if counts[key] == 1 && disclosedPaths.count < resolutionLimit {
+				disclosedPaths.insert(.init(components: path.components + [.key(key)]))
+			}
 			guard disclosedPaths.count < resolutionLimit else { break }
-			guard let address = member.path else { continue }
-			disclosedPaths.insert(address)
 		}
 	}
 

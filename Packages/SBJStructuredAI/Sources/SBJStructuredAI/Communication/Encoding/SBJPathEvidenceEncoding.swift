@@ -3,14 +3,14 @@ import Foundation
 
 private typealias N = SBJEncodingNode
 
-// Concrete path components use the native argument shapes exactly.
+// Concrete path components use the native primitive argument shapes exactly.
 // Grouped alternatives remain discovery evidence, not executable addresses.
 private extension SBJResolvedKeyPath {
 	var encodingNode: N {
 		.array(components.map { component in
 			switch component {
-			case .key(let key): .object(["key": .string(key)])
-			case .ordinal(let index): .object(["ordinal": .number(String(index))])
+			case .key(let key): .string(key)
+			case .ordinal(let index): .integer(index)
 			}
 		})
 	}
@@ -19,7 +19,7 @@ private extension SBJResolvedKeyPath {
 private extension SBJResolutionComponent {
 	var encodingNode: N {
 		switch self {
-		case .key(let key): .object(["key": .string(key)])
+		case .key(let key): .string(key)
 		case .alternatives(let keys): .object(["alternatives": .list(keys, N.string)])
 		case .branches(let branches): .object(["branches": .object(branches.mapValues { .array($0.map(\.encodingNode)) })])
 		}
@@ -41,9 +41,11 @@ private extension SBJResolutionCandidate {
 		if !unmatchedKeys.isEmpty { fields["unmatchedKeys"] = .list(unmatchedKeys, N.string) }
 		fields["complete"] = .boolean(complete)
 		if let declaration {
-			fields["declaredType"] = .string(declaration.typeName)
+			fields["hasValue"] = .boolean(declaration.hasValue)
+			fields["valueWritable"] = .boolean(declaration.valueWritable)
 			fields["optionalDepth"] = .integer(declaration.optionalDepth)
-			fields["declaredWritable"] = .boolean(declaration.isWritable)
+			if let type = declaration.valueType { fields["valueType"] = .string(type) }
+			if let summary = declaration.valueSummary, !summary.isEmpty { fields["valueSummary"] = .string(summary) }
 		}
 		return .object(fields)
 	}
@@ -73,17 +75,11 @@ extension SBJPathResponse {
 				"unrecognizedKeys": .list(evidence.unrecognizedKeys, N.string)
 			])
 		case .describe(let result):
-			let counts = Dictionary(grouping: result.children, by: { $0 }).mapValues(\.count)
+			// The parent path and literal keys are sufficient. Preserve duplicate
+			// occurrences and enumeration completeness; only a unique key in a
+			// complete listing establishes a child address.
 			var fields: [String: N] = ["path": result.path.encodingNode, "nomenclature": encodeNomenclature(result.nomenclature),
-				"members": .list(result.children) { key in
-					var member: [String: N] = ["name": .string(key)]
-					if result.complete && counts[key] == 1 {
-						member["path"] = SBJResolvedKeyPath(components: result.path.components + [.key(key)]).encodingNode
-					} else {
-						member["addressKind"] = .string("notAddressable")
-					}
-					return .object(member)
-				}, "complete": .boolean(result.complete)]
+				"members": .list(result.children, N.string), "complete": .boolean(result.complete)]
 			if !result.methods.isEmpty {
 				fields["methods"] = .list(result.methods) { method in
 					var evidence: [String: N] = ["name": .string(method.name), "signature": .string(method.signature),
@@ -98,40 +94,14 @@ extension SBJPathResponse {
 			switch result.content {
 			case .value(let value): fields["value"] = value.toolValueNode
 			case .state(let state): fields["state"] = .string(state.rawValue)
-            case .scoped:
-                if result.evidence?.projectionUnavailable == true {
-                    fields["projectionUnavailable"] = .boolean(true)
-                } else {
-                    fields["scope"] = .string("atomicInteraction")
-                    if let value = result.evidence?.value { fields["atomicFields"] = value.toolValueNode }
-                }
-            }
-            if let evidence = result.evidence {
-                fields["summary"] = .string(evidence.summary)
-                if let members = result.projectedMembers {
-                    if !members.isEmpty {
-                        fields["members"] = .list(members) { member in
-                            var entry: [String: N] = ["name": .string(member.name)]
-                            if let summary = member.summary { entry["summary"] = .string(summary) }
-                            if let path = member.path { entry["path"] = path.encodingNode }
-                            else { entry["addressKind"] = .string("notAddressable") }
-                            return .object(entry)
-                        }
-                    }
-                } else if !evidence.memberSummaries.isEmpty {
-                    fields["members"] = .list(evidence.memberSummaries) { member in
-                        var entry: [String: N] = ["name": .string(member.name), "summary": .string(member.summary)]
-                        if let relative = member.relativePath {
-                            entry["path"] = SBJResolvedKeyPath(components: result.path.components + relative.components).encodingNode
-                        } else {
-                            entry["addressKind"] = .string("notAddressable")
-                        }
-                        return .object(entry)
-                    }
-                }
-                if !evidence.unprojectedFields.isEmpty { fields["unprojectedFields"] = .object(evidence.unprojectedFields.mapValues { .string($0) }) }
-                if let count = evidence.collectionCount { fields["collectionCount"] = .integer(count) }
-            }
+			case .unavailable: fields["projectionUnavailable"] = .boolean(true)
+			case .scoped: break
+			}
+			if let members = result.members {
+				fields["members"] = .list(members, N.string)
+				fields["complete"] = .boolean(result.membersComplete == true)
+				if result.ordered { fields["ordered"] = .boolean(true) }
+			}
 			return .object(fields)
 		case .write(let result):
 			var fields = ["path": result.path.encodingNode]

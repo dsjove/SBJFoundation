@@ -86,7 +86,7 @@ public final class SBJProspectiveTransaction<Root: SBJProspectiveInvariantChecka
 		guard actual == proposal.basedOn else {
 			throw SBJStructuralTransactionError.staleRevision(expected: proposal.basedOn, actual: actual)
 		}
-		guard let metadata = Root.propertyMetadata(for: property), metadata.access == .readWrite else {
+		guard let metadata = Root.propertyMetadata(for: property), metadata.assignment == .referenceWritable else {
 			throw SBJProspectiveTransactionError.unavailableProperty
 		}
 		try metadata.precheck(proposal.proposedValue)

@@ -96,6 +96,7 @@ import SBJLocalization
 	let overlay = try #require(oven.propertyOverlay)
 	#expect(overlay.readSource == "observedTemperature")
 	#expect(overlay.writeSource == "targetTemperature")
+	#expect(overlay.writeAssignment == .referenceWritable)
 	let atomic = SBJStructuralType.valueCapabilities(of: UnitValue<LengthUnit>.self, options: .all)
 	#expect(atomic.hasValue && atomic.hasChildren && atomic.isAtomic && atomic.propertyOverlay == nil)
 	let scalar = SBJStructuralType.valueCapabilities(of: String.self, options: .all)
@@ -133,4 +134,67 @@ import SBJLocalization
 	#expect(editor.contains(["property:available"]))
 	#expect(type.propertyOverlay.writeMetadata?.keyPath == target.keyPath)
 	#expect(SBJCollectionItemIdentification.declaredName(for: oven) == oven.name)
+}
+
+@Test func immutableReferenceDoesNotMakeItsPropertiesImmutable() throws {
+	let model = SBJStructureSampleReferenceAccess()
+	let fields = SBJStructuralTraversal.descendants(in: model, options: .all)
+	let reference = try #require(fields.first { $0.identityPath == ["property:reference"] })
+	let list = try #require(fields.first { $0.identityPath == ["property:references"] })
+	let fixed = try #require(fields.first { $0.identityPath == ["property:fixed", "property:rank"] })
+	#expect(!reference.isWritableProperty && !list.isWritableProperty && !fixed.isWritableProperty)
+	let metadata = try #require(SBJStructureSampleReferenceIngredient.propertyMetadata(for: \.quantity))
+	#expect(metadata.assignment == .referenceWritable)
+	let rank = try #require(SBJStructureSampleEdgeItem.propertyMetadata(for: \.rank))
+	#expect(rank.assignment == .valueWritable)
+	let slot = try #require(SBJStructureSampleReferenceAccess.propertyMetadata(for: \.reference))
+	#expect(slot.assignment == .readOnly)
+	for path in [
+		["property:reference", "property:quantity"],
+		["property:optionalReference", "property:quantity"],
+		["property:references", "item:slot:0", "property:quantity"],
+		["property:mapping", "key:\"reserve\"", "property:quantity"]
+	] {
+		let field = try #require(fields.first { $0.identityPath == path })
+		#expect(field.isWritableProperty)
+		let updated = try SBJStructuralMutation.replacing(model, at: field.locationPath[...], with: 8)
+		#expect(updated.reference === model.reference)
+		let actual = try #require(SBJStructuralTraversal.descendants(in: updated).first { $0.identityPath == path })
+		#expect(actual.value as? Int == 8)
+	}
+	#expect(model.reference.quantity == 8)
+	#expect(model.optionalReference?.quantity == 8)
+	#expect(model.mapping["reserve"]?.quantity == 8)
+	#expect(throws: SBJStructuralMutationError.immutableProperty) {
+		try SBJStructuralMutation.replacing(model, at: fixed.locationPath[...], with: 12)
+	}
+	#expect(throws: SBJStructuralMutationError.immutableProperty) {
+		try SBJStructuralMutation.replacing(model, at: reference.locationPath[...], with: SBJStructureSampleReferenceIngredient())
+	}
+	#expect(model.fixed.rank == 3)
+	let nested = try #require(fields.first { $0.identityPath == ["property:replaceableReference", "property:quantity"] })
+	let changed = try SBJStructuralMutation.replacing(model, at: nested.locationPath[...], with: 10)
+	#expect(changed.replaceableReference.quantity == 10)
+	#expect(changed.replacementCount == 0)
+	let replaceable = try #require(fields.first { $0.identityPath == ["property:replaceableReference"] })
+	let replacement = SBJStructureSampleReferenceIngredient(quantity: 12)
+	let replaced = try SBJStructuralMutation.replacing(model, at: replaceable.locationPath[...], with: replacement)
+	#expect(replaced.replaceableReference === replacement)
+	#expect(replaced.replacementCount == 1)
+	#expect(model.replaceableReference !== replacement)
+}
+
+@Test func referenceSetterDoesNotRequireReplacingAnImmutableOwner() throws {
+	let cooking = SBJStructureSampleLiveCooking()
+	let oven = cooking.ovenTemperature
+	let fields = SBJStructuralTraversal.descendants(in: cooking, options: .all)
+	let target = try #require(fields.first { $0.identityPath == ["property:ovenTemperature", "property:targetTemperature"] })
+	let count = try #require(fields.first { $0.identityPath == ["property:ovenTemperature", "property:requestCount"] })
+	#expect(target.isWritableProperty && !count.isWritableProperty)
+	// This is the low-level local mutation operation; transaction validation and
+	// isolation remain the caller's responsibility.
+	let result = try SBJStructuralMutation.replacing(cooking, at: target.locationPath[...], with: 220.0)
+	#expect(result === cooking)
+	#expect(result.ovenTemperature === oven)
+	#expect(oven.targetTemperature == 220 && oven.requestCount == 1)
 }

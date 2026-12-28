@@ -179,6 +179,22 @@ public enum SBJPropertyVisibility: Sendable, Equatable { case publicAccess, pack
 public enum SBJPropertyStorage: Sendable, Equatable { case stored, computed }
 public enum SBJPropertyAccess: Sendable, Equatable { case readOnly, readWrite }
 
+/// Assignment capability of the declared Swift key path, after structural access
+/// restrictions. A reference-writable key path does not need to replace its owner.
+public enum SBJPropertyAssignment: Sendable, Equatable {
+	case readOnly
+	case valueWritable
+	case referenceWritable
+
+	public func canAssign(ownerWritable: Bool) -> Bool {
+		switch self {
+		case .readOnly: false
+		case .valueWritable: ownerWritable
+		case .referenceWritable: true
+		}
+	}
+}
+
 public protocol SBJTypedPropertyVisitor<Root>: AnyObject {
 	associatedtype Root: SBJStructured
 	func visit<Value>(_ keyPath: KeyPath<Root, Value>, metadata: SBJPropertyMetadata<Root>)
@@ -200,6 +216,7 @@ public struct SBJPropertyMetadata<Root: SBJStructured> {
 	public let visibility: SBJPropertyVisibility
 	public let storage: SBJPropertyStorage
 	public let access: SBJPropertyAccess
+	public let assignment: SBJPropertyAssignment
 	public var valueType: Any.Type { type(of: keyPath).valueType }
 	public var isPresentationExcluded: Bool { SBJUsagePolicy.isPresentationExcluded(hints) }
 	private let typedVisit: (any SBJTypedPropertyVisitor<Root>, Self) -> Void
@@ -239,9 +256,18 @@ public struct SBJPropertyMetadata<Root: SBJStructured> {
 		self.storage = storage
 		self.visibility = visibility
 		self.access = access
+		if access != .readWrite {
+			self.assignment = .readOnly
+		} else if keyPath is ReferenceWritableKeyPath<Root, Value> {
+			self.assignment = .referenceWritable
+		} else if keyPath is WritableKeyPath<Root, Value> {
+			self.assignment = .valueWritable
+		} else {
+			self.assignment = .readOnly
+		}
 		self.typedVisit = { visitor, metadata in visitor.visit(keyPath, metadata: metadata) }
 		self.makeMutable = { metadata in
-			guard access == .readWrite,
+			guard metadata.assignment.canAssign(ownerWritable: true),
 				  let writable = keyPath as? WritableKeyPath<Root, Value> else { return nil }
 			return SBJMutableProperty(metadata: metadata, keyPath: writable)
 		}

@@ -55,6 +55,36 @@ struct SBJNativePathToolTests {
 	}
 
 	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+	@Test func nativePathRegistrationUsesOnlyStringAndIntegerComponents() throws {
+		for tool in [SBJPathTool.describe, .read, .write, .transform, .invoke] {
+			let schema = try SBJNativePathSchema.parameters(for: tool)
+			let data = try JSONEncoder().encode(schema)
+			let json = try JSONSerialization.jsonObject(with: data)
+			let raw = try #require(json as? [String: Any])
+			let definitions = try #require(raw["$defs"] as? [String: Any])
+			let component = try #require(definitions["PathComponent"] as? [String: Any])
+			let options = try #require(component["anyOf"] as? [[String: Any]])
+			#expect(options.count == 2)
+			#expect(Set(options.compactMap { $0["type"] as? String }) == Set(["string", "integer"]))
+			#expect(definitions["KeyComponent"] == nil && definitions["OrdinalComponent"] == nil)
+		}
+	}
+
+	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+	@Test func nativeResolveGuideDistinguishesNamesFromAssignedValues() throws {
+		let schema = try SBJNativePathSchema.parameters(for: .resolve)
+		let encoded = String(decoding: try JSONEncoder().encode(schema), as: UTF8.self)
+		#expect(encoded.contains("Names of the target and its owners"))
+		#expect(encoded.contains("Include names given by the user"))
+		#expect(encoded.contains("Exclude the value to set"))
+		let keys = ["Olive oil", "Quantity", "3"]
+		let request = try SBJNativePathArguments.request(.resolve, GeneratedContent(properties: ["keys": keys]))
+		// The guide helps the model select keys; decoding preserves every
+		// literal key, including numeric-looking names.
+		#expect(request == .resolve(keys: keys))
+	}
+
+	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 	@Test func nativeDispatchProducesCanonicalRequest() async throws {
 		let response = SBJPathResponse.failure(.init(path: nil, reason: .unavailable))
 		var calls = 0
@@ -116,10 +146,61 @@ struct SBJNativePathToolTests {
 	}
 
 	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-	@Test func malformedNativeComponentsFailClosed() {
-		let ambiguous = GeneratedContent(properties: ["key": "3", "ordinal": 3])
-		let arguments = GeneratedContent(properties: ["path": [ambiguous]])
-		#expect(throws: SBJAIError.unsupportedModelInput) { try SBJNativePathArguments.request(.read, arguments) }
+	@Test func nativeDecisionAuditUsesOnlyObservedCurrentTurnEvidence() {
+		var events: [String] = []
+		var categories: [SBJAIProviderObservation.DiagnosticKind] = []
+		let turn = SBJNativeTurnContext(execute: { _ in
+			throw SBJAIError.unexpectedModelOutput
+		}, observe: {
+			if case .diagnostic(let kind, let message, _) = $0 {
+				categories.append(kind)
+				events.append(message)
+			}
+		})
+		func prompt(_ id: String) -> Transcript.Entry {
+			.prompt(.init(id: id, metadata: [:], segments: [.text(.init(content: "Inspect"))],
+				options: GenerationOptions(), responseFormat: nil,
+				contextOptions: ContextOptions(includeSchemaInPrompt: nil, reasoningLevel: nil)))
+		}
+		func reasoning(_ id: String) -> Transcript.Entry {
+			.reasoning(.init(id: id, metadata: [:], segments: [.text(.init(content: "Synthetic diagnostic"))], signature: nil))
+		}
+		let history = [prompt("old-prompt"), reasoning("old-reason"), prompt("current-prompt"), reasoning("current-reason")]
+		let observed = Transcript.ToolCall(id: "native-1", metadata: ["purpose": "synthetic"], toolName: "describe",
+			arguments: GeneratedContent(properties: ["path": ["Items"]]))
+		turn.observeToolDecision(observed, history: history)
+		turn.observeReasoning(in: history)
+		let empty = Transcript.ToolCall(id: "native-2", toolName: "read", arguments: GeneratedContent(properties: ["path": ["Items"]]))
+		turn.observeToolDecision(empty, history: history)
+		#expect(events.filter { $0.hasPrefix("Native reasoning entry: current-reason") }.count == 1)
+		#expect(!events.contains { $0.contains("old-reason") })
+		#expect(events.contains { $0.hasPrefix("Native tool metadata: describe; native call ID: native-1") && $0.contains("purpose") && $0.contains("synthetic") })
+		#expect(events.contains { $0.hasPrefix("Native tool metadata: read; native call ID: native-2") && $0.contains("Not provided by model.") })
+		#expect(categories == [.reasoning, .toolCall, .toolMetadata, .toolCall, .toolMetadata])
+		let count = events.count
+		turn.finish()
+		turn.observeToolDecision(observed, history: history)
+		#expect(events.count == count)
+	}
+
+	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+	@Test func malformedNativeComponentsFailClosed() throws {
+		let invalid: [SBJEncodingNode] = [
+			.object(["key": .string("3"), "ordinal": .number("3")]),
+			.object(["key": .string("3")]),
+			.object(["alternatives": .array([.string("1"), .string("2")])]),
+			.object(["branches": .object(["A": .array([.string("Name")])])]),
+			.number("0"), .number("-1"), .number("1.5"), .boolean(true), .null, .array([])
+		]
+		for component in invalid {
+			let arguments = SBJEncodingNode.object(["path": .array([component])]).nativeContent
+			#expect(throws: SBJAIError.unsupportedModelInput) { try SBJNativePathArguments.request(.read, arguments) }
+		}
+		let exact = SBJEncodingNode.object(["path": .array([.string("Items"), .number("3"), .string("3")])]).nativeContent
+		#expect(try SBJNativePathArguments.request(.describe, exact) ==
+				.describe(path: .init(components: [.key("Items"), .ordinal(3), .key("3")])))
+		let root = SBJEncodingNode.object(["path": .array([])]).nativeContent
+		#expect(try SBJNativePathArguments.request(.read, root) == .read(path: .init(keys: [])))
 	}
 }
 #endif

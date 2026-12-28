@@ -1,4 +1,6 @@
 import SBJStructuredSemantics
+import SBJStructure
+import SBJLocalization
 
 /// Only resolve accepts approximate keys. No provider arguments, encodings,
 /// inference, or internal declaration/selector identifiers enter this language.
@@ -71,12 +73,38 @@ public struct SBJPathCommandResult: Sendable, Equatable {
 	public let outcome: Outcome
 }
 
-/// Compact declaration facts for a concrete resolved address, not runtime authority.
+/// Compact logical value and child capabilities for a concrete resolved
+/// address, not current feedback, operand compatibility or runtime authority.
 public struct SBJResolvedDeclaration: Sendable, Equatable {
-	public let typeName: String
+	public let valueType: String?
+	public var hasValue: Bool { valueType != nil }
+	public let hasChildren: Bool
+	public let valueWritable: Bool
 	public let optionalDepth: Int
-	public let isWritable: Bool
-	public let isAtomic: Bool
+	public let valueSummary: String?
+}
+
+private extension SBJResolvedDeclaration {
+	init(node: SBJPathNavigation.Node) {
+		let declaration = node.declaration
+		let overlay = declaration.propertyOverlay
+		let valueType = declaration.logicalValueType.map { String(describing: $0) }
+		// A writable overlay's assignment meaning may differ from its
+		// feedback meaning. Do not substitute the feedback summary for it.
+		let summary: String?
+		if let overlay {
+			summary = declaration.supportsProjectedAssignment ? overlay.writeNomenclature?.summary : overlay.readNomenclature?.summary
+		} else {
+			summary = declaration.nomenclature?.summary
+		}
+		self.init(
+			valueType: valueType,
+			hasChildren: node.hasChildren,
+			valueWritable: node.hasValue && declaration.supportsProjectedAssignment,
+			optionalDepth: overlay == nil ? declaration.optionalDepth : 0,
+			valueSummary: node.hasValue ? summary : nil
+		)
+	}
 }
 
 /// Preserve the semantic resolver result and attach actor-derived declaration facts.
@@ -104,8 +132,7 @@ extension SBJPathResolutionEvidence {
 			}
 			guard keys.count == candidate.path.count,
 				  let node = try? navigation.locate(.init(keys: keys)), node.enumCase == nil else { continue }
-			let declaration = node.declaration
-			declarations[index] = .init(typeName: declaration.propertyOverlay == nil ? declaration.typeName : String(describing: declaration.projectedValueType), optionalDepth: declaration.propertyOverlay == nil ? declaration.optionalDepth : 0, isWritable: declaration.supportsProjectedAssignment, isAtomic: declaration.isAtomic)
+			declarations[index] = .init(node: node)
 		}
 		self.init(result, declarations: declarations)
 	}
@@ -123,23 +150,31 @@ public enum SBJPathResponse: Sendable, Equatable {
 	case failure(SBJPathFailure)
 }
 
-/// Provider-independent read receipt. A scoped value is not a full structural projection.
+/// Independent logical value and immediate membership evidence.
 public struct SBJScopedPathReadResult: Sendable, Equatable {
- public enum Content: Sendable, Equatable {
-  case value(SBJSchemaValue)
-  case state(SBJRuntimeState)
-  case scoped
- }
- public let path: SBJResolvedKeyPath
- public let content: Content
- public struct Member: Sendable, Equatable {
-  public let name: String
-  public let summary: String?
-  public let path: SBJResolvedKeyPath?
- }
- public let evidence: SBJSemanticReadEvidence?
- public let projectedMembers: [Member]?
- public init(path: SBJResolvedKeyPath, content: Content, evidence: SBJSemanticReadEvidence? = nil, projectedMembers: [Member]? = nil) {
-  self.path = path; self.content = content; self.evidence = evidence; self.projectedMembers = projectedMembers
- }
+	public enum Content: Sendable, Equatable {
+		case value(SBJSchemaValue)
+		case state(SBJRuntimeState)
+		case unavailable
+		case scoped
+	}
+	public let path: SBJResolvedKeyPath
+	public let content: Content
+	public let members: [String]?
+	public let membersComplete: Bool?
+	public let ordered: Bool
+
+	public init(
+		path: SBJResolvedKeyPath,
+		content: Content,
+		members: [String]? = nil,
+		membersComplete: Bool? = nil,
+		ordered: Bool = false
+	) {
+		self.path = path
+		self.content = content
+		self.members = members
+		self.membersComplete = members.map { _ in membersComplete ?? false }
+		self.ordered = members != nil && ordered
+	}
 }

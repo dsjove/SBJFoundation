@@ -12,9 +12,61 @@ struct SBJPathDispatchTests {
 		var content = SBJStructureSampleModel()
 		var revision = 1
 		var commits = 0
+		var connected = true
 		func read() -> SBJStructuralDocument<SBJStructureSampleModel> {
 			.init(id: "path-dispatch", revision: revision, content: content, isolation: .valueSemantic, allowsEditing: true)
 		}
+	}
+
+	@Test func initialLiveRegistrationIsWarmedWithoutDisclosingValuesAndReused() async throws {
+		let document = Document()
+		document.content.substitutions = ["user-specific-name": "private-live-value"]
+		let provider = ControlledProvider()
+		provider.structuralToolsEnabled = true
+		provider.measuredRegistrationTokens = 500
+		provider.measuredTextTokens = 20
+		let assistant = SBJAssistant(host: SBJAIHost(read: { document.read() }, transactionMode: .prospectiveAutomatic),
+			configuration: .init(model: .provider(provider), prewarmsSession: true, toolScope: .full))
+		try await assistant.prepare()
+		let session = try #require(provider.sessions.first)
+		let registration = try #require(provider.configurations.first)
+		#expect(registration.tools.map(\.name) == ["resolve", "describe", "read", "write"])
+		#expect(!registration.instructions.contains("private-live-value"))
+		#expect(!registration.instructions.contains("user-specific-name"))
+		#expect(session.inputs.isEmpty && document.commits == 0)
+		#expect(!assistant.audit().events.contains { $0.kind == .toolRequest || $0.kind == .actorRequest })
+		try await assistant.send("First prompt")
+		#expect(provider.registrationMeasurements == 1)
+		#expect(provider.sessions.count == 1 && session.prewarms == 1 && session.exchanges == 1)
+	}
+
+	@Test func initialWarmDoesNotAuthorizeAChangedHostOrOversizedPrompt() async throws {
+		let document = Document()
+		let provider = ControlledProvider()
+		provider.structuralToolsEnabled = true
+		provider.measuredRegistrationTokens = 500
+		provider.measuredTextTokens = 20
+		let assistant = SBJAssistant(host: SBJAIHost(read: { document.connected ? document.read() : nil }, transactionMode: .prospectiveAutomatic),
+			configuration: .init(model: .provider(provider), prewarmsSession: true, toolScope: .full))
+		try await assistant.prepare()
+		let warm = try #require(provider.sessions.first)
+		document.connected = false
+		try await assistant.send("Host no longer connected")
+		#expect(warm.inputs.isEmpty)
+		#expect(provider.sessions.count == 2)
+		#expect(provider.configurations.last?.tools.map(\.name) == ["resolve", "describe"])
+
+		let budgetProvider = ControlledProvider()
+		budgetProvider.structuralToolsEnabled = true
+		budgetProvider.measuredRegistrationTokens = 500
+		budgetProvider.measuredTextTokens = 20
+		let budgetAssistant = SBJAssistant(host: SBJAIHost(type: SBJStructureSampleModel.self),
+			configuration: .init(model: .provider(budgetProvider), prewarmsSession: true))
+		try await budgetAssistant.prepare()
+		budgetProvider.measuredTextTokens = 4_000
+		await #expect(throws: SBJAIError.contextLimit) { try await budgetAssistant.send("Oversized measured prompt") }
+		#expect(budgetProvider.sessions.count == 1)
+		#expect(budgetProvider.sessions.first?.inputs.isEmpty == true)
 	}
 
 	@Test func publicTraversalConfigurationReachesLiveResolution() async throws {
@@ -213,9 +265,11 @@ struct SBJPathDispatchTests {
 				#expect(description.complete)
 				#expect(Set(entry.1).isSubset(of: Set(description.children)))
 				guard case .object(let fields) = response.encodingNode, case .array(let members)? = fields["members"] else { throw SBJAIError.unexpectedModelOutput }
+				#expect(fields["path"] == .array(entry.0.map { .string($0) }))
+				#expect(fields["complete"] == .boolean(true))
+				#expect(members == description.children.map { .string($0) })
 				for name in entry.1 {
-					let path = SBJEncodingNode.array((entry.0 + [name]).map { .object(["key": .string($0)]) })
-					#expect(members.contains(.object(["name": .string(name), "path": path])))
+					#expect(members.contains(.string(name)))
 				}
 			}
 			return .text("Members discovered")
@@ -336,9 +390,14 @@ struct SBJPathDispatchTests {
 			if case .activityChanged(.idle) = event, communicated { break }
 		}
 		#expect(phases.suffix(3).elementsEqual([.resolving, .returningEvidence, .waitingForModel]))
+		let progressEvents = assistant.audit().events.filter { $0.kind == .progress }
+		#expect(progressEvents.compactMap(\.progress) == phases)
+		#expect(progressEvents.allSatisfy { $0.turnID != nil })
+		let lastProgress = try #require(progressEvents.last)
+		#expect(manager.vocabulary.auditPayload(lastProgress) == manager.vocabulary.waitingForModel.title)
 		#expect(assistant.audit().events.contains { $0.kind == .encodedEvidence })
-		#expect(assistant.audit().events.contains { $0.kind == .lifecycle && $0.payload == "Controlled tool callback entered." })
-		#expect(assistant.audit().events.contains { $0.kind == .lifecycle && $0.payload == "Controlled tool callback returned." })
+		#expect(assistant.audit().events.contains { $0.kind == .providerLifecycle && $0.payload == "Controlled tool callback entered." })
+		#expect(assistant.audit().events.contains { $0.kind == .providerLifecycle && $0.payload == "Controlled tool callback returned." })
 		provider.callbackScript = nil
 		provider.suspendAfterCallback = false
 		try await assistant.send("Replacement")
@@ -549,7 +608,7 @@ struct SBJPathDispatchTests {
 		let events = assistant.audit().events
 		let receipt = try #require(events.first { $0.kind == .execution })
 		#expect(receipt.exchangeID != nil)
-		#expect(events.contains { $0.exchangeID == receipt.exchangeID && $0.kind == .lifecycle && $0.payload.contains("Execution receipt retained in audit") })
+		#expect(events.contains { $0.exchangeID == receipt.exchangeID && $0.kind == .resourceLimit && $0.payload.contains("Execution receipt retained in audit") })
 		#expect(!events.contains { $0.exchangeID == receipt.exchangeID && $0.kind == .encodedEvidence })
 		#expect(document.commits == 0)
 		#expect(assistant.pendingReview == nil)

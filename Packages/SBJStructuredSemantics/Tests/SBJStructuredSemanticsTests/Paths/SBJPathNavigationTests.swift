@@ -46,6 +46,21 @@ struct SBJPathNavigationTests {
 		#expect(try live.locate(rankPath).occurrence?.value as? Int == 9)
 	}
 
+	@Test func memberNamesDoNotMaterializeChildValuesOrSummaries() throws {
+		let live = SBJPathNavigation(catalog: edgeCatalog, source: .snapshot(SBJStructureSampleEdgeModel()), limit: 10_000)
+		let path = SBJResolvedKeyPath(keys: [])
+		var budget = SBJRuntimeEvidenceBudget(nodes: 1000, bytes: 100000)
+		// The sample's computed property traps if materialized.
+		let projection = try live.project(path, information: [.value, .possessions],
+			maximumDepth: 1, descendantInformation: [], budget: &budget)
+		let members = try #require(projection.possessions)
+		#expect(projection.value == .notApplicable)
+		#expect(projection.summary == nil)
+		#expect(projection.possessionsComplete == true)
+		#expect(members.map(\.name) == (try live.describe(path)).children)
+		#expect(members.allSatisfy { $0.value == .notRequested && $0.summary == nil && $0.possessions == nil })
+	}
+
 	@Test func methodDescriptionIsOptInAndUsesDeclaredParameters() throws {
 		let navigation = navigation(SBJStructureSampleModel())
 		let root = SBJResolvedKeyPath(keys: [])

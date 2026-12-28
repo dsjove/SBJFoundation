@@ -77,7 +77,13 @@ public protocol SBJAIProviderSession {
 }
 
 public enum SBJAIProviderObservation: Sendable {
+	/// Classify observed events at their source, without parsing diagnostic prose.
+	public enum DiagnosticKind: Sendable, Equatable {
+		case measurement, inference, toolCall, toolMetadata, toolOutput, reasoning, failure
+	}
+
 	case lifecycle(String)
+	case diagnostic(kind: DiagnosticKind, message: String, toolName: String? = nil)
 	case submittedPayload(String)
 	/// Native prompt fragments, concatenated verbatim in order. These are prompt text, not registration schema.
 	case submittedPrompt(parts: [String])
@@ -132,10 +138,14 @@ public struct SBJAIToolCall: Sendable {
  public let name: String
  public let request: SBJPathRequest
  public let argumentDescription: String
+ // Preserve the original admission metric; the display fallback is separate.
+ private let hasSuppliedArgumentDescription: Bool
+ var auditArgumentDescription: String { hasSuppliedArgumentDescription ? argumentDescription : request.auditDescription }
  public init(id: String, name: String, request: SBJPathRequest, argumentDescription: String? = nil) {
   self.id = id
   self.name = name
   self.request = request
   self.argumentDescription = argumentDescription ?? String(reflecting: request)
+  self.hasSuppliedArgumentDescription = argumentDescription != nil
  }
 }

@@ -54,7 +54,7 @@ final class SBJPreparationAudit {
 			try Task.checkCancellation()
 			if error is CancellationError { throw error }
 			metric(name, nil)
-			record(.lifecycle, "Preparation measurement \(name) unavailable: \(String(reflecting: error))")
+			record(.failure, "Preparation measurement \(name) unavailable: \(String(describing: error))")
 			return nil
 		}
 	}
@@ -69,7 +69,7 @@ final class SBJPreparationAudit {
 		if let initialContext, !initialContext.isEmpty { contents.append(.init(name: "Prepared initial context (not submitted)", text: initialContext)) }
 		metric("declaredToolCount", configuration.tools.count)
 		let summary = "Prepared registration candidate (not a created session):\n" + configuration.auditRegistrationDescription
-		let id = recordSections(summary: summary, contents: contents, baseline: firstRegistration)
+		let id = recordSections(kind: .registrationCandidate, summary: summary, contents: contents, baseline: firstRegistration)
 		if firstRegistration == nil, let id { firstRegistration = .init(eventID: id, contents: contents) }
 		return id
 	}
@@ -78,11 +78,12 @@ final class SBJPreparationAudit {
 	/// under one baseline reference and emit only the actual differences.
 	/// Numbered positions disambiguate repeated labels and preserve ordering.
 	private func recordSections(
+		kind: SBJAIAudit.Event.Kind,
 		summary: String,
 		contents: [SBJAuditContent],
 		baseline: RecordedSections?
 	) -> UUID? {
-		guard let baseline else { return sink(.lifecycle, summary, contents) }
+		guard let baseline else { return sink(kind, summary, contents) }
 		var shared: [String] = []
 		var changes: [SBJAuditContent] = []
 		var positions: [String] = []
@@ -96,10 +97,10 @@ final class SBJPreparationAudit {
 			}
 		}
 		if contents == baseline.contents {
-			return sink(.lifecycle, summary + "\nUnchanged sections: See audit event \(baseline.eventID.uuidString)", [])
+			return sink(kind, summary + "\nUnchanged sections: See audit event \(baseline.eventID.uuidString)", [])
 		}
 		let reference = shared.isEmpty ? "" : "\nShared sections (candidate→baseline): \(shared.joined(separator: ", ")); See audit event \(baseline.eventID.uuidString)"
-		return sink(.lifecycle, summary + "\nSection order: \(positions.joined(separator: "; "))" + reference, changes)
+		return sink(kind, summary + "\nSection order: \(positions.joined(separator: "; "))" + reference, changes)
 	}
 
 	func measureRegistration(_ configuration: SBJAIProviderSessionConfiguration, model: SBJModelLifecycle) async throws -> Int? {
@@ -110,7 +111,7 @@ final class SBJPreparationAudit {
 				case .preparedPayload(let text): pendingNativeContents.append(.init(name: "", text: text))
 				case .preparedContent(let name, let text): pendingNativeContents.append(.init(name: name, text: text))
 				case .resourceMeasurement(let name, let value): metric(name, value.flatMap { $0 >= 0 ? $0 : nil })
-				case .measurementFailure(let name, let reason): record(.lifecycle, "Preparation measurement \(name) unavailable: \(reason)")
+				case .measurementFailure(let name, let reason): record(.failure, "Preparation measurement \(name) unavailable: \(reason)")
 				}
 			})
 		}
@@ -120,7 +121,7 @@ final class SBJPreparationAudit {
 		guard !pendingNativeContents.isEmpty else { return }
 		let contents = pendingNativeContents
 		pendingNativeContents.removeAll(keepingCapacity: true)
-		let id = recordSections(summary: "Observed prepared native registration (not a created session)", contents: contents, baseline: firstNativeRegistration)
+		let id = recordSections(kind: .nativeRegistrationCandidate, summary: "Observed prepared native registration (not a created session)", contents: contents, baseline: firstNativeRegistration)
 		if firstNativeRegistration == nil, let id { firstNativeRegistration = .init(eventID: id, contents: contents) }
 	}
 

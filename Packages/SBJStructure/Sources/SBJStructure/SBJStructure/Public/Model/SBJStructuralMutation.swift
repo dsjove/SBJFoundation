@@ -1,11 +1,29 @@
 import SBJLocalization
 import Foundation
 
+/// Local assignment either replaces the current value or has already mutated a
+/// reference reachable from it. Only the former requires ancestor writeback.
+public enum SBJStructuralMutationApplication {
+	case replacement(Any)
+	case referenceMutation
+}
+
 /// An implementation detail shared by structured models and supported containers.
 /// This is a local value operation, not a rollback guarantee. Reference members
 /// and side-effecting setters require an explicit isolation contract.
 public protocol SBJStructuralMutationNode {
 	func sbjReplacingStructuralValue(at location: ArraySlice<String>, with replacement: Any) throws -> Any
+	func sbjApplyingStructuralValue(at location: ArraySlice<String>, with replacement: Any,
+									ownerWritable: Bool) throws -> SBJStructuralMutationApplication
+}
+
+public extension SBJStructuralMutationNode {
+	/// Existing custom nodes retain their replacement-only contract.
+	func sbjApplyingStructuralValue(at location: ArraySlice<String>, with replacement: Any,
+									ownerWritable: Bool) throws -> SBJStructuralMutationApplication {
+		guard ownerWritable else { throw SBJStructuralMutationError.immutableProperty }
+		return .replacement(try sbjReplacingStructuralValue(at: location, with: replacement))
+	}
 }
 
 public enum SBJStructuralMutationError: Error, Equatable {
@@ -24,90 +42,154 @@ public enum SBJStructuralMutation {
 		at location: ArraySlice<String>,
 		with replacement: Any
 	) throws -> Value {
-		if location.isEmpty {
-			guard let typed = replacement as? Value else { throw SBJStructuralMutationError.typeMismatch }
+		switch try applying(current, at: location, with: replacement, ownerWritable: true) {
+		case .referenceMutation:
+			return current
+		case .replacement(let next):
+			guard let typed = next as? Value else { throw SBJStructuralMutationError.typeMismatch }
 			return typed
+		}
+	}
+
+	fileprivate static func applying<Value>(
+		_ current: Value, at location: ArraySlice<String>, with replacement: Any, ownerWritable: Bool
+	) throws -> SBJStructuralMutationApplication {
+		if location.isEmpty {
+			guard ownerWritable else { throw SBJStructuralMutationError.immutableProperty }
+			guard let typed = replacement as? Value else { throw SBJStructuralMutationError.typeMismatch }
+			return .replacement(typed as Any)
 		}
 		guard let node = current as? any SBJStructuralMutationNode else {
 			throw SBJStructuralMutationError.unsupportedContainer
 		}
-		guard let value = try node.sbjReplacingStructuralValue(at: location, with: replacement) as? Value else {
-			throw SBJStructuralMutationError.typeMismatch
-		}
-		return value
+		return try node.sbjApplyingStructuralValue(at: location, with: replacement, ownerWritable: ownerWritable)
 	}
 }
 
 public extension SBJMutableStructure {
 	func sbjReplacingStructuralValue(at location: ArraySlice<String>, with replacement: Any) throws -> Any {
+		try SBJStructuralMutation.replacing(self, at: location, with: replacement)
+	}
+
+	func sbjApplyingStructuralValue(at location: ArraySlice<String>, with replacement: Any,
+									ownerWritable: Bool) throws -> SBJStructuralMutationApplication {
 		guard let head = location.first, head.hasPrefix("field:"),
 			  let ordinal = Int(head.dropFirst("field:".count)),
 			  Self.sbjProperties.indices.contains(ordinal) else {
 			throw SBJStructuralMutationError.invalidLocation
 		}
-		let name = Self.sbjProperties[ordinal].sourceName
-		let writable = Self._sbjWritableSourceNames()
-		guard writable.contains(name),
-			  let property = Self.sbjMutableProperties.first(where: {
-				  ($0.structuralMetadata.sourceName) == name
-			  }) else {
-			throw SBJStructuralMutationError.immutableProperty
+		let metadata = Self.sbjProperties[ordinal]
+		let writable = metadata.assignment.canAssign(ownerWritable: ownerWritable)
+		if location.count == 1 && !writable { throw SBJStructuralMutationError.immutableProperty }
+		let old = metadata.value(in: self)
+		switch try SBJStructuralMutation.applying(old, at: location.dropFirst(), with: replacement, ownerWritable: writable) {
+		case .referenceMutation:
+			return .referenceMutation
+		case .replacement(let next):
+			guard writable, let property = metadata.mutableProperty() else {
+				throw SBJStructuralMutationError.immutableProperty
+			}
+			var copy = self
+			guard property.setValue(next, in: &copy) else { throw SBJStructuralMutationError.typeMismatch }
+			return metadata.assignment == .referenceWritable ? .referenceMutation : .replacement(copy)
 		}
-		let old = property.value(in: self)
-		let next = try SBJStructuralMutation.replacing(old, at: location.dropFirst(), with: replacement)
-		var copy = self
-		guard property.setValue(next, in: &copy) else { throw SBJStructuralMutationError.typeMismatch }
-		return copy
 	}
 }
 
 extension Optional: SBJStructuralMutationNode {
 	public func sbjReplacingStructuralValue(at location: ArraySlice<String>, with replacement: Any) throws -> Any {
+		try SBJStructuralMutation.replacing(self, at: location, with: replacement) as Any
+	}
+
+	public func sbjApplyingStructuralValue(at location: ArraySlice<String>, with replacement: Any,
+										   ownerWritable: Bool) throws -> SBJStructuralMutationApplication {
 		guard let wrapped = self else { throw SBJStructuralMutationError.invalidLocation }
 		let remaining = location.first == "optional:member" ? location.dropFirst() : location
-		let next: Wrapped = try SBJStructuralMutation.replacing(wrapped, at: remaining, with: replacement)
-		return Optional.some(next) as Any
+		switch try SBJStructuralMutation.applying(wrapped, at: remaining, with: replacement, ownerWritable: ownerWritable) {
+		case .referenceMutation:
+			return .referenceMutation
+		case .replacement(let next):
+			guard let typed = next as? Wrapped else { throw SBJStructuralMutationError.typeMismatch }
+			return .replacement(Optional.some(typed) as Any)
+		}
 	}
 }
 
 extension Array: SBJStructuralMutationNode {
 	public func sbjReplacingStructuralValue(at location: ArraySlice<String>, with replacement: Any) throws -> Any {
+		try SBJStructuralMutation.replacing(self, at: location, with: replacement)
+	}
+
+	public func sbjApplyingStructuralValue(at location: ArraySlice<String>, with replacement: Any,
+										   ownerWritable: Bool) throws -> SBJStructuralMutationApplication {
 		guard let head = location.first, head.hasPrefix("index:"),
 			  let index = Int(head.dropFirst("index:".count)), indices.contains(index) else {
 			throw SBJStructuralMutationError.invalidLocation
 		}
-		var copy = self
-		copy[index] = try SBJStructuralMutation.replacing(copy[index], at: location.dropFirst(), with: replacement)
-		return copy
+		switch try SBJStructuralMutation.applying(self[index], at: location.dropFirst(), with: replacement, ownerWritable: ownerWritable) {
+		case .referenceMutation:
+			return .referenceMutation
+		case .replacement(let next):
+			guard let typed = next as? Element else { throw SBJStructuralMutationError.typeMismatch }
+			var copy = self
+			copy[index] = typed
+			return .replacement(copy)
+		}
 	}
 }
 
 extension Dictionary: SBJStructuralMutationNode {
 	public func sbjReplacingStructuralValue(at location: ArraySlice<String>, with replacement: Any) throws -> Any {
+		try SBJStructuralMutation.replacing(self, at: location, with: replacement)
+	}
+
+	public func sbjApplyingStructuralValue(at location: ArraySlice<String>, with replacement: Any,
+										   ownerWritable: Bool) throws -> SBJStructuralMutationApplication {
 		guard let head = location.first,
 			  let key = keys.first(where: { "key:\(String(reflecting: $0))" == head }),
 			  let current = self[key] else { throw SBJStructuralMutationError.invalidLocation }
-		var copy = self
-		copy[key] = try SBJStructuralMutation.replacing(current, at: location.dropFirst(), with: replacement)
-		return copy
+		switch try SBJStructuralMutation.applying(current, at: location.dropFirst(), with: replacement, ownerWritable: ownerWritable) {
+		case .referenceMutation:
+			return .referenceMutation
+		case .replacement(let next):
+			guard let typed = next as? Value else { throw SBJStructuralMutationError.typeMismatch }
+			var copy = self
+			copy[key] = typed
+			return .replacement(copy)
+		}
 	}
 }
 
 extension Set: SBJStructuralMutationNode {
 	public func sbjReplacingStructuralValue(at location: ArraySlice<String>, with replacement: Any) throws -> Any {
+		try SBJStructuralMutation.replacing(self, at: location, with: replacement)
+	}
+
+	public func sbjApplyingStructuralValue(at location: ArraySlice<String>, with replacement: Any,
+										   ownerWritable: Bool) throws -> SBJStructuralMutationApplication {
 		guard let head = location.first,
 			  let current = first(where: {
 				  "item:\(String(reflecting: type(of: $0))):\(String(reflecting: $0))" == head
 			  }) else { throw SBJStructuralMutationError.invalidLocation }
-		let updated: Element = try SBJStructuralMutation.replacing(current, at: location.dropFirst(), with: replacement)
-		var copy = self
-		guard copy.sbjReplace(current, with: updated) else { throw SBJStructuralMutationError.collectionCollision }
-		return copy
+		switch try SBJStructuralMutation.applying(current, at: location.dropFirst(), with: replacement, ownerWritable: ownerWritable) {
+		case .referenceMutation:
+			return .referenceMutation
+		case .replacement(let next):
+			guard let typed = next as? Element else { throw SBJStructuralMutationError.typeMismatch }
+			var copy = self
+			guard copy.sbjReplace(current, with: typed) else { throw SBJStructuralMutationError.collectionCollision }
+			return .replacement(copy)
+		}
 	}
 }
 
 public extension SBJStructuredEnum {
 	func sbjReplacingStructuralValue(at location: ArraySlice<String>, with replacement: Any) throws -> Any {
+		try SBJStructuralMutation.replacing(self, at: location, with: replacement)
+	}
+
+	func sbjApplyingStructuralValue(at location: ArraySlice<String>, with replacement: Any,
+									ownerWritable: Bool) throws -> SBJStructuralMutationApplication {
 		guard let active = Self.sbjAssociatedCases.first(where: { $0.matches(self) }),
 			  location.first == "case:\(active.sourceName)",
 			  let component = location.dropFirst().first, component.hasPrefix("associated:"),
@@ -115,7 +197,8 @@ public extension SBJStructuredEnum {
 			  active.associatedValues.indices.contains(ordinal) else {
 			throw SBJStructuralMutationError.invalidLocation
 		}
-		let visitor = SBJAssociatedMutationVisitor(root: self, location: location.dropFirst(2), replacement: replacement)
+		let visitor = SBJAssociatedMutationVisitor(root: self, location: location.dropFirst(2),
+												  replacement: replacement, ownerWritable: ownerWritable)
 		active.associatedValues[ordinal].visit(visitor)
 		return try visitor.result.get()
 	}
@@ -125,16 +208,14 @@ private final class SBJAssociatedMutationVisitor<Root>: SBJTypedAssociatedValueV
 	let root: Root
 	let location: ArraySlice<String>
 	let replacement: Any
-	var result: Result<Root, Error> = .failure(SBJStructuralMutationError.invalidLocation)
+	let ownerWritable: Bool
+	var result: Result<SBJStructuralMutationApplication, Error> = .failure(SBJStructuralMutationError.invalidLocation)
 
-	init(
-		root: Root,
-		location: ArraySlice<String>,
-		replacement: Any
-	) {
+	init(root: Root, location: ArraySlice<String>, replacement: Any, ownerWritable: Bool) {
 		self.root = root
 		self.location = location
 		self.replacement = replacement
+		self.ownerWritable = ownerWritable
 	}
 
 	func visit<Value>(
@@ -143,10 +224,15 @@ private final class SBJAssociatedMutationVisitor<Root>: SBJTypedAssociatedValueV
 		set: @escaping (inout Root, Value) -> Void
 	) {
 		result = Result {
-			let next = try SBJStructuralMutation.replacing(get(root), at: location, with: replacement)
-			var copy = root
-			set(&copy, next)
-			return copy
+			switch try SBJStructuralMutation.applying(get(root), at: location, with: replacement, ownerWritable: ownerWritable) {
+			case .referenceMutation:
+				return .referenceMutation
+			case .replacement(let next):
+				guard let typed = next as? Value else { throw SBJStructuralMutationError.typeMismatch }
+				var copy = root
+				set(&copy, typed)
+				return .replacement(copy)
+			}
 		}
 	}
 }

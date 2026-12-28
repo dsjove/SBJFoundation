@@ -49,7 +49,7 @@ public struct SBJPropertyOverlay<Root: SBJStructured> {
 
     public var writeMetadata: SBJPropertyMetadata<Root>? {
         guard let writeKeyPath else { return nil }
-        return Root.sbjProperties.first { $0.keyPath == writeKeyPath && $0.access == .readWrite }
+        return Root.sbjProperties.first { $0.keyPath == writeKeyPath && $0.assignment.canAssign(ownerWritable: true) }
     }
 
     public func read(in root: Root) throws -> SBJPropertyOverlayRead {

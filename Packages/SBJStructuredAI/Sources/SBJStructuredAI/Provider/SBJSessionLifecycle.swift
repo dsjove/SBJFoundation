@@ -67,30 +67,9 @@ final class SBJSessionLifecycle {
 		defer { if operation == id { operation = nil } }
 		var stage = "session acquisition"
 		do {
-			let current: any SBJAIProviderSession
-			let restoresHistory: Bool
-			if let session, identity == requested {
-				current = session
-				restoresHistory = needsHistoryRestoration
-			} else {
-				session = nil
-				identity = nil
-				completedExchanges = 0
-				needsHistoryRestoration = false
-				observeProvider(.progress(.preparingSession))
-				stage = "session creation"
-				observeLifecycle("Creating provider session.")
-				current = try await model.makeSession(configuration: requested.configuration)
-				try checkCurrent(id)
-				stage = "session prewarm"
-				observeLifecycle("Provider session created; prewarming.")
-				try await current.prewarm()
-				try checkCurrent(id)
-				observeLifecycle("Provider session ready for inference.")
-				session = current
-				identity = requested
-				restoresHistory = true
-			}
+			let current = try await acquire(requested, operation: id, observeLifecycle: observeLifecycle,
+				observeStage: { stage = $0 }, preparing: { observeProvider(.progress(.preparingSession)) })
+			let restoresHistory = needsHistoryRestoration
 			stage = "model availability"
 			guard model.availability == .ready else {
 				throw SBJAIError.modelUnavailable(model.availability)
@@ -106,7 +85,7 @@ final class SBJSessionLifecycle {
 			return output
 		} catch {
 			if operation == id {
-				observeLifecycle("Failure during \(stage): \(String(reflecting: error))")
+				observeLifecycle("Failure during \(stage): \(String(describing: error))")
 				// Only read-only inference can reuse native rollback and clear history.
 				// Cancellation, other failures and effect-capable turns fail closed.
 				if stage == "provider inference", error as? SBJAIError == .contextLimit,
@@ -121,6 +100,56 @@ final class SBJSessionLifecycle {
 			}
 			throw error
 		}
+	}
+
+	/// Warm the very session used by respond, without sending a prompt or
+	/// installing an active tool dispatch context.
+	func prepare(
+		identity requested: SBJSessionIdentity,
+		observeLifecycle: @MainActor (String) -> Void
+	) async throws {
+		guard operation == nil else { throw SBJAIError.operationInProgress }
+		let id = UUID()
+		operation = id
+		defer { if operation == id { operation = nil } }
+		do {
+			_ = try await acquire(requested, operation: id, observeLifecycle: observeLifecycle,
+								  observeStage: { _ in }, preparing: {})
+		} catch {
+			if operation == id { invalidate() }
+			throw error
+		}
+	}
+
+	private func acquire(
+		_ requested: SBJSessionIdentity,
+		operation id: UUID,
+		observeLifecycle: @MainActor (String) -> Void,
+		observeStage: (String) -> Void,
+		preparing: () -> Void
+	) async throws -> any SBJAIProviderSession {
+		try checkCurrent(id)
+		if let session, identity == requested { return session }
+		session = nil
+		identity = nil
+		completedExchanges = 0
+		needsHistoryRestoration = false
+		preparing()
+		observeStage("session creation")
+		observeLifecycle("Creating provider session.")
+		let current = try await model.makeSession(configuration: requested.configuration)
+		try checkCurrent(id)
+		observeStage("session prewarm")
+		observeLifecycle("Provider session created; prewarming.")
+		try await current.prewarm()
+		try checkCurrent(id)
+		observeLifecycle("Provider session prewarm requested.")
+		session = current
+		identity = requested
+		// Prewarming never restores history or submits an input. Defer
+		// restoration until the actual response, even on a compatible reuse.
+		needsHistoryRestoration = true
+		return current
 	}
 
 	func invalidate() {

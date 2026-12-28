@@ -9,7 +9,7 @@ struct SBJPathEvidenceEncodingTests {
 		let response = SBJPathResponse.resolve(.init(candidates: [candidate], unrecognizedKeys: [], searchComplete: true))
 		guard case .object(let fields) = response.encodingNode, case .array(let candidates)? = fields["candidates"],
 			  case .object(let first)? = candidates.first else { throw SBJAIError.unexpectedModelOutput }
-		#expect(first["path"] == .array([.object(["key": .string("Items")]), .object(["alternatives": .array(["0", "*", "null", "a/b~c"].map { .string($0) })]), .object(["key": .string("Name")])]))
+		#expect(first["path"] == .array([.string("Items"), .object(["alternatives": .array(["0", "*", "null", "a/b~c"].map { .string($0) })]), .string("Name")]))
 		#expect(first["addressKind"] == .string("groupedAddresses"))
 		#expect(fields["status"] == .string("fullMatch"))
 		#expect(first["matchKind"] == nil)
@@ -60,7 +60,7 @@ struct SBJPathEvidenceEncodingTests {
 			"complete": .boolean(true),
 			"candidates": .array(["A", "B"].map { owner in
 				.object([
-					"path": .array([.object(["key": .string(owner)]), .object(["key": .string("Name")])]),
+					"path": .array([.string(owner), .string("Name")]),
 					"addressKind": .string("exactAddress"),
 					"complete": .boolean(true)
 				])
@@ -68,6 +68,53 @@ struct SBJPathEvidenceEncodingTests {
 			"unrecognizedKeys": .array([])
 		])
 		#expect(SBJPathResponse.resolve(evidence).encodingNode == expected)
+	}
+
+	@Test func concreteValueFactsAreEncodedWithoutOverlayImplementation() throws {
+		let candidate = try SBJResolutionCandidate(path: [.key("Temperature")], weight: 1, unmatchedKeys: [], resolved: true, complete: true)
+		let evidence = SBJPathResolutionEvidence(
+			.init(candidates: [candidate], unrecognizedKeys: [], searchComplete: true),
+			declarations: [0: .init(valueType: "Double", hasChildren: true, valueWritable: true, optionalDepth: 0, valueSummary: "Requested temperature")]
+		)
+		#expect(SBJPathResponse.resolve(evidence).encodingNode == .object([
+			"status": .string("fullMatch"),
+			"complete": .boolean(true),
+			"unrecognizedKeys": .array([]),
+			"candidates": .array([.object([
+				"path": .array([.string("Temperature")]),
+				"addressKind": .string("exactAddress"),
+				"complete": .boolean(true),
+				"hasValue": .boolean(true),
+				"valueWritable": .boolean(true),
+				"valueType": .string("Double"),
+				"optionalDepth": .integer(0),
+				"valueSummary": .string("Requested temperature")
+			])])
+		]))
+	}
+
+	@Test func readEvidenceContainsOnlyRequestedValueAndMemberNames() {
+		let path = SBJResolvedKeyPath(keys: ["Temperature"])
+		let names = ["Observed", "Target"]
+		let observed = SBJPathResponse.read(.init(path: path, content: .value(.signed(160)),
+			members: names, membersComplete: true))
+		#expect(observed.encodingNode == .object([
+			"path": .array([.string("Temperature")]),
+			"value": .object(["kind": .string("signed"), "value": .string("160")]),
+			"members": .array(names.map(SBJEncodingNode.string)),
+			"complete": .boolean(true)
+		]))
+		let scalar = SBJPathResponse.read(.init(path: path, content: .value(.null)))
+		#expect(scalar.encodingNode == .object(["path": .array([.string("Temperature")]), "value": .object(["kind": .string("null"), "value": .null])]))
+		let unavailable = SBJPathResponse.read(.init(path: path, content: .unavailable))
+		#expect(unavailable.encodingNode == .object(["path": .array([.string("Temperature")]), "projectionUnavailable": .boolean(true)]))
+		let incomplete = SBJPathResponse.read(.init(path: path, content: .scoped,
+			members: ["Same", "Same"], membersComplete: false))
+		#expect(incomplete.encodingNode == .object([
+			"path": .array([.string("Temperature")]),
+			"members": .array([.string("Same"), .string("Same")]),
+			"complete": .boolean(false)
+		]))
 	}
 
 	@Test func unavailableRuntimeBranchHasTypedFailureEvidence() throws {

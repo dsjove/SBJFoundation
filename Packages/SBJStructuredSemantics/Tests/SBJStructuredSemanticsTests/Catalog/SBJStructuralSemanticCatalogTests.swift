@@ -168,6 +168,37 @@ struct SBJStructuralSemanticCatalogTests {
 		#expect(catalog.resolve(in: recipe, path: garnish + [.optionalMember]).occurrences.isEmpty)
 	}
 
+	@Test func immutableLinksPreserveReferenceAssignment() throws {
+		let model = SBJStructureSampleReferenceAccess()
+		let catalog = SBJStructuralSemanticCatalog(type: SBJStructureSampleReferenceAccess.self)
+		let immutablePaths: [SBJDeclarationPath] = [
+			[.property("reference")],
+			[.property("optionalReference")],
+			[.property("references")],
+			[.property("references"), .member],
+			[.property("fixed"), .property("rank")]
+		]
+		for path in immutablePaths {
+			let declaration = try #require(catalog.declaration(at: path))
+			#expect(!declaration.isWritable)
+		}
+		let paths: [SBJDeclarationPath] = [
+			[.property("reference"), .property("quantity")],
+			[.property("optionalReference"), .optionalMember, .property("quantity")],
+			[.property("references"), .member, .property("quantity")],
+			[.property("mapping"), .member, .dictionaryValue, .property("quantity")]
+		]
+		for path in paths {
+			let declaration = try #require(catalog.declaration(at: path))
+			#expect(declaration.isWritable && declaration.supportsProjectedAssignment)
+			let occurrence = try #require(catalog.resolve(in: model, path: path).occurrences.first)
+			#expect(occurrence.isWritable)
+			let location = try #require(occurrence.locationPath)
+			let updated = try SBJStructuralMutation.replacing(model, at: location[...], with: 9)
+			#expect(catalog.resolve(in: updated, path: path).occurrences.first?.value as? Int == 9)
+		}
+	}
+
 	@Test func nestedCollectionCounts() {
 		var recipe = SBJStructureSampleModel()
 		let catalog = SBJStructuralSemanticCatalog(type: SBJStructureSampleModel.self)

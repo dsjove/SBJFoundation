@@ -221,3 +221,39 @@ in the lowest owning layer when evidence requires a framework change; add a
 deterministic regression for that defect. Do not add application-specific AI
 tools, special type behavior, recursive schemas or mandatory tool trajectories
 to compensate for one inference result.
+
+## Compact paths and tool decision observations
+
+The deterministic plan also checks that resolved value and child capabilities are independent, that value-only metadata is absent for compound owners without logical values, and that a live overlay can be assigned from resolution alone even when feedback is unavailable. The deterministic plan checks literal strings vs integer ordinals, root and
+mixed paths, reuse of result paths without conversion, compact describe
+member key arrays preserving duplicate keys and completeness, rejection of
+grouped or malformed operands, shared member selectors, and the compact native
+registration schema. Uniquely disclosed child keys can extend a complete
+description path without another discovery call; incomplete or duplicate
+keys must not establish child addressability. It checks scope-specific instructions and synthetic SDK
+metadata/reasoning observations without running a model.
+
+For small-model instruction reviews, inspect the actual registered instruction contributions,
+native tool descriptions and argument guides before comparing runs. Confirm that the
+knowledge contribution still teaches target names outside the disclosed vocabulary and that
+write guidance still assigns validation and permission checks to the operation. Use the
+same app configuration, model and prompt for repeated fresh-session comparisons; cover
+absolute assignments, relative changes, ambiguous names, and requests for descriptions.
+Record model-facing registration tokens, call count, evidence bytes or measured tokens,
+elapsed time, completed answer and host outcome. A reduced text length is not a measured
+token saving, and one success or failure does not establish prompt effectiveness.
+
+In IoTExplorer, try an absolute scalar assignment with an explicitly named
+device and motor, then a relative change that needs a current value. Compare
+the actual registered tokens, per-call evidence, final outcome and device
+effect. A direct absolute write after sufficient resolution is the expected efficient
+trajectory. For a clear one-target absolute assignment, the user acceptance
+efficiency objective is resolve followed by write, with zero describe or read
+calls. Count extra calls even when the requested assignment succeeds; record
+their evidence and elapsed time. Record unnecessary describe or read calls as
+model tool-selection deviations, not deterministic transaction failures. This is not an enforced
+native sequence; discovery or read justified by missing task evidence remains valid. Review provider-disclosed metadata when present, and
+do not infer a reason from its absence. Repeat an absolute assignment in the
+Character app and verify the existing host review remains in effect. Native
+fixture tests remain diagnostic; do not make their exact call counts an
+application-readiness gate.

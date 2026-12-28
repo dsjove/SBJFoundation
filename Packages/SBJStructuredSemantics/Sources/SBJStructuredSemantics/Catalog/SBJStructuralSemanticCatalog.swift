@@ -51,7 +51,10 @@ public struct SBJStructuralSemanticDeclaration: Sendable {
 	/// Existing assignment type; full structural replacement remains distinct.
 	public var projectedValueType: Any.Type { logicalValueType ?? declaredType }
 	public var projectedConstraints: [SBJPropertyConstraint] { propertyOverlay?.constraints ?? constraints }
-	public var supportsProjectedAssignment: Bool { propertyOverlay?.isWritable ?? isWritable }
+	public var supportsProjectedAssignment: Bool {
+		!path.contains(.dictionaryKey) &&
+			(propertyOverlay?.writeAssignment.canAssign(ownerWritable: isWritable) ?? isWritable)
+	}
 
 	public let path: [SBJStructuralSemanticStep]
 	public let title: String
@@ -297,7 +300,8 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 					attributes: .init(constraints: property.constraints, hints: property.hints,
 						propertyKind: property.kind, storage: property.metadata.storage,
 						visibility: property.metadata.visibility, access: property.metadata.access,
-						writable: attributes.writable && type is any SBJMutableStructure.Type && property.metadata.mutableProperty() != nil))
+						writable: !path.contains(.dictionaryKey) && type is any SBJMutableStructure.Type &&
+							property.metadata.assignment.canAssign(ownerWritable: attributes.writable)))
 			}
 		}
 

@@ -76,24 +76,12 @@ struct SBJSemanticTransactionTests {
 		#expect(store.commits == 1)
 	}
 
-	@Test func automaticAssignmentUsesSameCoordinator() async throws {
+	@Test(arguments: [SBJSchemaValue.signed(30), .text("30")])
+	func automaticAssignmentUsesSameCoordinator(_ value: SBJSchemaValue) async throws {
 		let store = Store(); store.authorization = .automatic
 		let transaction = store.coordinator()
-		let result = try await write(transaction, store: store, path: path("preparationMinutes"), value: .signed(30),
+		let result = try await write(transaction, store: store, path: path("preparationMinutes"), value: value,
 							   expected: store.version, limit: 10_000, bytes: 1_000)
-		guard case .receipt(let receipt) = result else { Issue.record("Expected receipt"); return }
-		#expect(receipt.disposition == .committed(store.version))
-		#expect(store.recipe.preparationMinutes == 30)
-		#expect(store.commits == 1)
-	}
-
-	@Test func literalAssignmentUsesResolvedDeclaredType() async throws {
-		let store = Store()
-		store.authorization = .automatic
-		let transaction = store.coordinator()
-		let target = try path("preparationMinutes")
-		let result = try await write(transaction, store: store, path: target,
-			value: .text("30"), expected: store.version, limit: 10_000, bytes: 1_000)
 		guard case .receipt(let receipt) = result else { Issue.record("Expected receipt"); return }
 		#expect(receipt.disposition == .committed(store.version))
 		#expect(store.recipe.preparationMinutes == 30)
@@ -143,7 +131,7 @@ struct SBJSemanticTransactionTests {
 			_ = try await write(transaction, store: store, path: target, value: .bool(true), expected: store.version, limit: 10_000, bytes: 1_000)
 			Issue.record("Expected operation to throw")
 		} catch {
-			#expect((error as? SBJPathFailure) == SBJPathFailure(path: target, reason: .invalidValue(expectedType: declaration.nomenclature?.semanticType ?? declaration.primaryName)))
+			#expect((error as? SBJPathFailure) == SBJPathFailure(path: target, reason: .invalidValue(expectedType: String(describing: declaration.declaredType))))
 		}
 		let computed = try path("totalCalories")
 		do {

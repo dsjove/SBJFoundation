@@ -51,6 +51,21 @@ public final class SBJStructureSampleReferenceIngredient {
 	}
 }
 
+/// Immutable links whose reference members retain their own Swift setters.
+@SBJStructure
+public struct SBJStructureSampleReferenceAccess {
+	public init() {}
+	public let reference = SBJStructureSampleReferenceIngredient()
+	public let optionalReference: SBJStructureSampleReferenceIngredient? = .init()
+	public var references: [SBJStructureSampleReferenceIngredient] { [reference] }
+	public let mapping: [String: SBJStructureSampleReferenceIngredient] = ["reserve": .init()]
+	public let fixed = SBJStructureSampleEdgeItem()
+	public var replaceableReference = SBJStructureSampleReferenceIngredient() {
+		didSet { replacementCount += 1 }
+	}
+	public private(set) var replacementCount = 0
+}
+
 /// Observation and actor isolation are independent of the structural contract.
 @MainActor
 @Observable

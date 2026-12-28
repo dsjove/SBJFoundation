@@ -75,8 +75,9 @@ public extension SBJStructuralTransaction {
 			}
 			do { _ = try value.bounded(using: &budget) }
 			catch { throw SBJPathFailure(path: path, reason: .resourceLimit) }
-			guard let replacement = value.swiftOperand(as: node.declaration.projectedValueType) else {
-				throw SBJPathFailure(path: path, reason: .invalidValue(expectedType: node.declaration.nomenclature?.semanticType ?? node.declaration.primaryName))
+			let valueType = type(of: occurrence.value)
+			guard let replacement = value.swiftOperand(as: valueType) else {
+				throw SBJPathFailure(path: path, reason: .invalidValue(expectedType: String(describing: valueType)))
 			}
 			return try SBJStructuralMutation.replacing(candidate, at: location[...], with: replacement)
 		case .removeMember(let path, let member):
@@ -109,7 +110,7 @@ public extension SBJStructuralTransaction {
 					operand = (occurrence.value as? any SBJStructuralCollectionNode)?.sbjCreateCollectionElement()
 				}
 				guard let operand else {
-					throw SBJPathFailure(path: path, reason: .invalidValue(expectedType: SBJStructuralType.primaryName(of: elementType)))
+					throw SBJPathFailure(path: path, reason: .invalidValue(expectedType: String(describing: elementType)))
 				}
 				return .insert(operand, at: index)
 			}

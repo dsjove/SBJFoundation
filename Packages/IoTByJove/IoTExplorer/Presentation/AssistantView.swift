@@ -76,7 +76,8 @@ private struct AssistantAIView: View {
 			host: host,
 			session: session,
 			configuration: .init(
-				domainInstructions: "You assist the user with the installed IoT equipment. Requested power is not measured feedback. RFID sightings do not establish connectivity. Set Connected to true or false to request connection or disconnection.",
+				prewarmsSession: true,
+				domainInstructions: "The conversation concerns the discovery, monitoring and control of Internet of Things (IoT) devices and their facilities.",
 				toolScope: .full,
 				traversalOrder: .siblingFirst
 			)

@@ -13,6 +13,7 @@ final class SBJNativeTurnContext {
 	private let handler: SBJAIExecuteTool
 	private let observer: @MainActor (SBJAIProviderObservation) -> Void
 	private var active = true
+	private var observedReasoningIDs: Set<String> = []
 
 	init(execute: @escaping SBJAIExecuteTool, observe: @escaping @MainActor (SBJAIProviderObservation) -> Void) {
 		handler = execute
@@ -31,6 +32,34 @@ final class SBJNativeTurnContext {
 		let result = try await handler(call)
 		try checkActive()
 		return result
+	}
+
+	/// Native metadata is diagnostic evidence, not an explanation we infer or
+	/// an input to authorization. Observe it before execution/possible rollback.
+	func observeToolDecision(_ call: Transcript.ToolCall, history: [Transcript.Entry]) {
+		guard active, !Task.isCancelled else { return }
+		observeReasoning(in: history)
+		observe(.diagnostic(kind: .toolCall, message: "Native tool call: \(call.toolName); native call ID: \(call.id)", toolName: call.toolName))
+		let fields = call.metadata.keys.sorted().compactMap { key in
+			call.metadata[key].map { "\(key): \($0.jsonString)" }
+		}
+		let metadata = fields.isEmpty ? "Not provided by model." : fields.joined(separator: "\n")
+		observe(.diagnostic(kind: .toolMetadata, message: "Native tool metadata: \(call.toolName); native call ID: \(call.id)\n\(metadata)", toolName: call.toolName))
+	}
+
+	/// Only current-turn reasoning explicitly exposed by the native SDK is
+	/// recorded, once per entry. Reasoning is optional and not causal proof.
+	func observeReasoning(in history: [Transcript.Entry]) {
+		guard active, !Task.isCancelled,
+			  let prompt = history.lastIndex(where: { entry in
+				  if case .prompt = entry { return true }
+				  return false
+			  }) else { return }
+		for entry in history.suffix(from: history.index(after: prompt)) {
+			guard case .reasoning(let reasoning) = entry,
+				  observedReasoningIDs.insert(reasoning.id).inserted else { continue }
+			observe(.diagnostic(kind: .reasoning, message: "Native reasoning entry: \(reasoning.id)\n\(reasoning.description)"))
+		}
 	}
 
 	func observe(_ observation: SBJAIProviderObservation) {
@@ -80,6 +109,8 @@ struct SBJAppleSessionProfile: LanguageModelSession.DynamicProfile {
 	private var turn
 	@SessionProperty(\.sbjSynthesisOnly)
 	private var synthesisOnly
+	@SessionProperty(\.history)
+	private var history
 
 	init(model: any LanguageModel, instructions: SBJAppleSessionInstructions, maximumResponseTokens: Int) {
 		self.model = model
@@ -104,15 +135,17 @@ struct SBJAppleSessionProfile: LanguageModelSession.DynamicProfile {
 			// call identity, not the actor's independent exchange identifier.
 			guard let turn else { throw CancellationError() }
 			try await turn.checkActive()
-			await turn.observe(.lifecycle("Native tool call: \(call.toolName); native call ID: \(call.id)"))
+			await turn.observeToolDecision(call, history: Array(history))
 		}
 		.onToolOutput { call, _ in
 			// Native receipt of output is different from a successful actor
 			// operation; neither implies that inference has completed.
-			await turn?.observe(.lifecycle("Native tool output: \(call.toolName); native call ID: \(call.id)"))
+			await turn?.observeReasoning(in: Array(history))
+			await turn?.observe(.diagnostic(kind: .toolOutput, message: "Native tool output: \(call.toolName); native call ID: \(call.id)", toolName: call.toolName))
 		}
 		.onResponse {
-			await turn?.observe(.lifecycle("Native profile produced a response."))
+			await turn?.observeReasoning(in: Array(history))
+			await turn?.observe(.diagnostic(kind: .inference, message: "Native profile produced a response."))
 		}
 	}
 }

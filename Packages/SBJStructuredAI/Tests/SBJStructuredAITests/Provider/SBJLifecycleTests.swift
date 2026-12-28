@@ -36,6 +36,50 @@ struct SBJLifecycleTests {
 		#expect(assistant.messages.last?.text == "Response 1")
 	}
 
+	@Test func toolMetadataRecordingIsOptInAndDoesNotSuppressExecutionObservations() async throws {
+		#expect(!SBJAIConfiguration().recordsToolMetadata)
+		for recordsMetadata in [false, true] {
+			let provider = ControlledProvider()
+			provider.diagnosticObservations = [
+				.diagnostic(kind: .toolCall, message: "Observed call"),
+				.diagnostic(kind: .toolMetadata, message: "Observed metadata"),
+				.diagnostic(kind: .toolOutput, message: "Observed output")
+			]
+			let assistant = SBJAssistant(host: SBJAIHost<String>(read: { nil }),
+				configuration: .testFixture(model: .provider(provider), recordsToolMetadata: recordsMetadata))
+			try await assistant.send("Hello")
+			let events = assistant.audit().events
+			#expect(events.contains { $0.kind == .providerToolCall })
+			#expect(events.contains { $0.kind == .providerToolMetadata } == recordsMetadata)
+			#expect(events.contains { $0.kind == .providerToolOutput })
+			#expect(events.contains { $0.kind == .requestedConfiguration && $0.payload.contains("Records tool metadata: \(recordsMetadata)") })
+			#expect(assistant.messages.last?.text == "Response 1")
+		}
+	}
+
+	@Test func explicitEarlyPreparationWarmsTheRetainedTextSessionWithoutInference() async throws {
+		let provider = ControlledProvider()
+		provider.measuredRegistrationTokens = 300
+		provider.measuredTextTokens = 20
+		let assistant = SBJAssistant(host: SBJAIHost<String>(read: {
+			Issue.record("Text-only early preparation accessed host")
+			return nil
+		}), configuration: .init(model: .provider(provider), prewarmsSession: true))
+		try await assistant.prepare()
+		try await assistant.prepare()
+		let session = try #require(provider.sessions.first)
+		#expect(provider.sessions.count == 1)
+		#expect(provider.preparations == 1 && session.prewarms == 1)
+		#expect(session.inputs.isEmpty && assistant.messages.isEmpty)
+		#expect(provider.registrationMeasurements == 1)
+		#expect(assistant.audit().events.contains { $0.kind == .sessionConfiguration && $0.turnID == nil })
+		try await assistant.send("First actual prompt")
+		try await assistant.send("Continue")
+		#expect(provider.sessions.count == 1 && session.prewarms == 1 && session.exchanges == 2)
+		#expect(provider.registrationMeasurements == 1)
+		#expect(session.inputs.first?.messages.count == 1)
+	}
+
 	@Test func conversationPublishesObservationChanges() async throws {
 		let provider = ControlledProvider()
 		let assistant = makeAssistant(provider)

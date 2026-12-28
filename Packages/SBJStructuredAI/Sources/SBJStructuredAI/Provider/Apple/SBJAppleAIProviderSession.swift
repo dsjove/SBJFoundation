@@ -48,7 +48,7 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
 		executeTool: @escaping SBJAIExecuteTool
 	) async throws -> SBJAIModelOutput {
 		guard !input.messages.isEmpty else {
-			observe(.lifecycle("Native input rejected: no messages."))
+			observe(.diagnostic(kind: .failure, message: "Native input rejected: no messages."))
 			throw SBJAIError.unsupportedModelInput
 		}
 		try Task.checkCancellation()
@@ -58,13 +58,13 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
 		// Protect the host dispatch context from accidental overwrite before
 		// the native session itself can reject a concurrent respond request.
 		guard native.properties.sbjActiveTurn == nil, !native.isResponding else {
-			observe(.lifecycle("Native input rejected: session already responding."))
+			observe(.diagnostic(kind: .failure, message: "Native input rejected: session already responding."))
 			throw SBJAIError.operationInProgress
 		}
 		let rendered: ([String], [Transcript.Entry])
 		do { rendered = try Self.render(input.messages) }
 		catch {
-			observe(.lifecycle("Native input rendering failed: \(String(reflecting: error))"))
+			observe(.diagnostic(kind: .failure, message: "Native input rendering failed: \(String(describing: error))"))
 			throw error
 		}
 		let (promptParts, history) = rendered
@@ -74,7 +74,7 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
 		// https://developer.apple.com/documentation/foundationmodels/transcript/history
 		if !history.isEmpty {
 			guard native.properties.history.isEmpty else {
-				observe(.lifecycle("Native history restoration rejected: existing history is not empty."))
+				observe(.diagnostic(kind: .failure, message: "Native history restoration rejected: existing history is not empty."))
 				throw SBJAIError.unsupportedModelInput
 			}
 			native.properties.history.append(contentsOf: history)
@@ -94,19 +94,19 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
 			observe(.progress(.thinking))
 			let response: LanguageModelSession.Response<String>
 			if streamsResponses {
-				observe(.lifecycle("Starting native autonomous streaming inference."))
+				observe(.diagnostic(kind: .inference, message: "Starting native autonomous streaming inference."))
 				let stream = native.streamResponse(to: prompt)
 				var receivedSnapshot = false
 				for try await snapshot in stream {
-					if !receivedSnapshot { observe(.lifecycle("First native autonomous snapshot.")); receivedSnapshot = true }
+					if !receivedSnapshot { observe(.diagnostic(kind: .inference, message: "First native autonomous snapshot.")); receivedSnapshot = true }
 					try Task.checkCancellation()
 					observe(.provisionalText(snapshot.content))
 				}
 				observe(.progress(.finishingResponse))
-				observe(.lifecycle("Native autonomous stream ended; collecting response."))
+				observe(.diagnostic(kind: .inference, message: "Native autonomous stream ended; collecting response."))
 				response = try await stream.collect()
 			} else {
-				observe(.lifecycle("Starting native autonomous non-streaming inference."))
+				observe(.diagnostic(kind: .inference, message: "Starting native autonomous non-streaming inference."))
 				response = try await native.respond(to: prompt)
 				observe(.progress(.finishingResponse))
 			}
@@ -114,7 +114,7 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
 			// different observations. For diagnosis compare Apple's transcript
 			// call/output/response entries; errors may roll back their history.
 			// https://developer.apple.com/documentation/foundationmodels/inspecting-session-transcripts-and-reporting-model-feedback
-			observe(.lifecycle("Native response collected."))
+			observe(.diagnostic(kind: .inference, message: "Native response collected."))
 			observe(.receivedPayload(response.content))
 			observe(.resourceMeasurement(name: "nativeInputTokens", value: response.usage.input.totalTokenCount))
 			observe(.resourceMeasurement(name: "nativeOutputTokens", value: response.usage.output.totalTokenCount))
@@ -124,10 +124,10 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
 		// diagnostic string. Transcript rollback does not undo host effects.
 		// https://developer.apple.com/documentation/foundationmodels/languagemodelsession/toolcallerror
 		} catch let error as LanguageModelSession.ToolCallError {
-			observe(.lifecycle("Native tool callback failed: \(String(reflecting: error))"))
+			observe(.diagnostic(kind: .failure, message: "Native tool callback failed: \(String(describing: error))"))
 			throw error.underlyingError
 		} catch let error as LanguageModelError {
-			observe(.lifecycle("Native language model error: \(String(reflecting: error))"))
+			observe(.diagnostic(kind: .failure, message: "Native language model error: \(String(describing: error))"))
 			if case .contextSizeExceeded = error {
 				// The native error does not distinguish prompt, tool result, or
 				// output exhaustion. Preserve actual known transcript occupancy.
@@ -142,11 +142,11 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
 
 	private func recordInputResources(_ prompt: String, observe: @MainActor (SBJAIProviderObservation) -> Void) async throws {
 		observe(.progress(.preparingContext))
-		observe(.lifecycle("Measuring native rendered prompt."))
+		observe(.diagnostic(kind: .measurement, message: "Measuring native rendered prompt."))
 		try await measure("nativeRenderedPromptTokens", observe: observe) {
 			try await model.measuredTokens(for: prompt)
 		}
-		observe(.lifecycle("Measuring native transcript before inference."))
+		observe(.diagnostic(kind: .measurement, message: "Measuring native transcript before inference."))
 		try await measure("nativeTranscriptTokensBeforeInference", observe: observe) {
 			try await contextTokens()
 		}
@@ -160,7 +160,7 @@ final class SBJAppleAIProviderSession: SBJAIProviderSession {
 		do { count = try await operation() }
 		catch {
 			count = nil
-			observe(.lifecycle("Native measurement \(name) failed: \(String(reflecting: error))"))
+			observe(.diagnostic(kind: .failure, message: "Native measurement \(name) failed: \(String(describing: error))"))
 		}
 		try Task.checkCancellation()
 		observe(.resourceMeasurement(name: name, value: count))

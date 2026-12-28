@@ -71,7 +71,7 @@ struct SBJAppleAIProvider: SBJAIProvider {
 		let nativeTools: [any Tool]
 		do { nativeTools = try SBJNativeTools(definitions: configuration.tools) }
 		catch {
-			observe(.measurementFailure(name: "native tool schema construction", reason: String(reflecting: error)))
+			observe(.measurementFailure(name: "native tool schema construction", reason: String(describing: error)))
 			throw error
 		}
 		let encoder = JSONEncoder()
@@ -83,7 +83,7 @@ struct SBJAppleAIProvider: SBJAIProvider {
 			let parameters: String
 			do { parameters = String(decoding: try encoder.encode(schema), as: UTF8.self) }
 			catch {
-				observe(.measurementFailure(name: "native tool \(tool.name) schema diagnostic encoding", reason: String(reflecting: error)))
+				observe(.measurementFailure(name: "native tool \(tool.name) schema diagnostic encoding", reason: String(describing: error)))
 				parameters = schema.debugDescription
 			}
 			observe(.preparedContent(name: "Apple native tool \(tool.name) description", text: tool.description))
@@ -101,7 +101,7 @@ struct SBJAppleAIProvider: SBJAIProvider {
 				try Task.checkCancellation()
 				if error is CancellationError { throw error }
 				observe(.resourceMeasurement(name: name, value: nil))
-				observe(.measurementFailure(name: name, reason: String(reflecting: error)))
+				observe(.measurementFailure(name: name, reason: String(describing: error)))
 				return nil
 			}
 		}

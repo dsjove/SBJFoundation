@@ -116,13 +116,15 @@ public struct SBJStructuralOverlayMetadata: Sendable {
 	public let readNomenclature: SBJNomenclature?
 	public let writeNomenclature: SBJNomenclature?
 	public let constraints: [SBJPropertyConstraint]
-	public var isWritable: Bool { writeSource != nil }
+	public let writeAssignment: SBJPropertyAssignment
+	public var isWritable: Bool { writeAssignment.canAssign(ownerWritable: true) }
 
 	fileprivate init<Root: SBJStructuralPropertyOverlay>(_ type: Root.Type) {
 		let overlay = type.propertyOverlay
 		valueType = overlay.valueType
 		readSource = overlay.readMetadata?.sourceName
 		writeSource = overlay.writeMetadata?.sourceName
+		writeAssignment = overlay.writeMetadata?.assignment ?? .readOnly
 		readNomenclature = overlay.readMetadata?.info
 		writeNomenclature = overlay.writeMetadata?.info
 		constraints = overlay.writeMetadata?.constraints ?? []

@@ -129,7 +129,7 @@ public final class SBJAssistantViewModel<Root> {
 	@ObservationIgnored private var preparation: Task<Void, Never>?
 	public private(set) var preparationFailed = false
 
-	/// Prepare the model if necessary. Failure is recoverable without replacing
+	/// Prepare model resources and an opted-in initial session if necessary. Failure is recoverable without replacing
 	/// the assistant. A concurrent prewarm and presentation share the same work.
 	public func prepare() async {
 		refreshAvailability()
@@ -140,7 +140,7 @@ public final class SBJAssistantViewModel<Root> {
 		guard !Task.isCancelled, availability == .ready,
 			  activity == .idle || activity == .preparing else { return }
 		clearPreparationFailure()
-		guard !assistant.isModelPrepared else { return }
+		guard !assistant.isPresentationPrepared else { return }
 		let id = UUID()
 		preparationID = id
 		let task = Task { @MainActor [weak self, assistant] in
@@ -182,7 +182,7 @@ public final class SBJAssistantViewModel<Root> {
 	public func monitorAvailability() async {
 		while !Task.isCancelled {
 			refreshAvailability()
-			if availability == .ready && !preparationFailed && !assistant.isModelPrepared && activity == .idle {
+			if availability == .ready && !preparationFailed && !assistant.isPresentationPrepared && activity == .idle {
 				await prepare()
 			}
 			do { try await Task.sleep(for: .seconds(1)) } catch { return }
@@ -201,7 +201,7 @@ public final class SBJAssistantViewModel<Root> {
 		if sampledAvailability != next {
 			sampledAvailability = next
 			clearPreparationFailure()
-		} else if assistant.isModelPrepared {
+		} else if assistant.isPresentationPrepared {
 			clearPreparationFailure()
 		}
 	}

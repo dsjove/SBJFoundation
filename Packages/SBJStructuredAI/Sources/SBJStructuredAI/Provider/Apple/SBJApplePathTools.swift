@@ -4,8 +4,8 @@ import FoundationModels
 import SBJStructuredSemantics
 
 /// Native dynamic schemas use GeneratedContent directly. No JSON Schema or
-/// model-produced JSON strings are needed. An exact component is one of two
-/// disjoint object shapes; the same shapes occur in native tool results.
+/// model-produced JSON strings are needed. An exact component is a literal
+/// string key or positive integer ordinal; native results use the same primitives.
 /// https://developer.apple.com/documentation/foundationmodels/dynamicgenerationschema
 @available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 private enum SBJNativeTransformationKind: String, CaseIterable {
@@ -40,10 +40,7 @@ struct SBJNativePathSchema {
 	static func parameters(for tool: SBJPathTool) throws -> GenerationSchema {
 		var dependencies: [D] = []
 		if tool != .resolve {
-			dependencies.append(choice("PathComponent", [
-				object("KeyComponent", [property("key", text, description: "Literal key, even if numeric")]),
-				object("OrdinalComponent", [property("ordinal", ordinal, description: "One-based position")])
-			]))
+			dependencies.append(.init(name: "PathComponent", description: "String key or integer position starting at 1", anyOf: [text, ordinal]))
 		}
 		// Register only native primitive value kinds, never the union of Swift
 		// destination types or the typed read-evidence grammar. A literal
@@ -63,12 +60,12 @@ struct SBJNativePathSchema {
 			] + names.map { object(prefix + $0, [property("kind", literal($0))]) })
 		}
 		func fields(_ operation: SBJNativeTransformationKind) -> [P] {
-			var fields = [property("path", path, description: "Exact resolved key path")]
+			var fields = [property("path", path, description: "Exact path to the target")]
 			switch operation {
-			case .write: fields.append(property("value", value, description: "Value for the declared type; use an exact string for precise literals"))
-			case .remove: fields.append(property("member", component, optional: true, description: "Immediate member; omit to clear collection or optional"))
+			case .write: fields.append(property("value", value, description: "New value; use a number for numeric values, a string for exact precision"))
+			case .remove: fields.append(property("member", component, optional: true, description: "Child key or position; omit to clear collection or optional"))
 			case .insert:
-				fields += [property("destination", destination(true)), property("value", value, optional: true, description: "Omit for declared default")]
+				fields += [property("destination", destination(true)), property("value", value, optional: true, description: "Omit for the declared default")]
 			case .move:
 				fields += [property("member", component), property("destination", destination(false))]
 			}
@@ -77,7 +74,7 @@ struct SBJNativePathSchema {
 		let root: D
 		switch tool {
 		case .resolve:
-			root = object("ResolveArguments", [property("keys", array(text), description: "Approximate keys in ownership order")])
+			root = object("ResolveArguments", [property("keys", array(text), description: "Names of the target and its owners. Include names given by the user. Exclude the value to set.")])
 		case .transform:
 			let operations = SBJNativeTransformationKind.allCases
 			let alternatives = operations.map { operation in
@@ -87,11 +84,11 @@ struct SBJNativePathSchema {
 		case .write: root = object("writeArguments", fields(.write))
 		case .invoke:
 			root = object("InvokeArguments", [
-				property("path", path, description: "Exact receiver path"),
-				property("method", text, description: "Exact method signature from describe"),
-				property("arguments", array(value, maximum: 32), description: "Ordered explicit arguments")
+				property("path", path, description: "Exact path to the receiver"),
+				property("method", text, description: "Exact signature from describe"),
+				property("arguments", array(value, maximum: 32), description: "Arguments in signature order")
 			])
-		case .read, .describe: root = object(tool.rawValue + "Arguments", [property("path", path, description: "Exact path to one target, not sibling paths")])
+		case .read, .describe: root = object(tool.rawValue + "Arguments", [property("path", path, description: "Exact path to one target")])
 		}
 		return try GenerationSchema(root: root, dependencies: dependencies)
 	}
@@ -122,19 +119,14 @@ enum SBJNativePathArguments {
 		return integer
 	}
 	private static func member(_ content: GeneratedContent) throws -> SBJSemanticMemberReference {
-		let f = try fields(content)
-		guard f.count == 1 else { throw SBJAIError.unsupportedModelInput }
-		if let key = f["key"] { return .key(try string(key)) }
-		if let position = f["ordinal"] { return .ordinal(try ordinal(position)) }
-		throw SBJAIError.unsupportedModelInput
+		switch content.kind {
+		case .string(let key): return .key(key)
+		case .number: return .ordinal(try ordinal(content))
+		default: throw SBJAIError.unsupportedModelInput
+		}
 	}
 	private static func path(_ content: GeneratedContent) throws -> SBJResolvedKeyPath {
-		try .init(components: array(content).map {
-			switch try member($0) {
-			case .key(let key): return .key(key)
-			case .ordinal(let n): return .ordinal(n)
-			}
-		})
+		try .init(components: array(content).map(member))
 	}
 	private static func destination(_ content: GeneratedContent) throws -> SBJSemanticMoveDestination {
 		let f = try fields(content), kind = try string(required(f, "kind"))

@@ -2,7 +2,7 @@ import Foundation
 import SBJStructuredSemantics
 
 enum SBJPathTool: String, CaseIterable, Sendable {
-	static let revision = 22
+	static let revision = 29
 	case resolve, describe, read, write, transform, invoke
 
 	var capability: SBJAIInstructions.Capabilities {
@@ -31,12 +31,12 @@ enum SBJPathTool: String, CaseIterable, Sendable {
 	/// https://developer.apple.com/videos/play/wwdc2025/301/
 	var explanation: String {
 		switch self {
-		case .resolve: "Find application addresses matching supplied semantic keys."
-		case .describe: "Discover meaning and immediate member names and addresses at one exact path."
-		case .read: "Read current values and summaries at one exact path."
-		case .write: "Assign a value at an exact path."
-		case .transform: "Apply one or more ordered assignments and ownership edits as one transaction."
-		case .invoke: "Invoke a declared external command on an exact receiver."
+		case .resolve: "Find target paths and their value types and writability."
+		case .describe: "Explain a target or list its child keys."
+		case .read: "Get current values needed to answer or calculate."
+		case .write: "Assign a supplied value at a resolved writable path."
+		case .transform: "Make ordered edits as one change."
+		case .invoke: "Call a declared command on a specific receiver."
 		}
 	}
 	// The native adapter owns its GenerationSchema; only one operation

@@ -7,12 +7,13 @@ import Testing
 @Suite("Ordered-path actor language")
 struct SBJPathExchangeTests {
 	@Test func ordinalEvidenceDoesNotCollideWithLiteralKeyAndBatchHasOneOutcome() {
-		let literal = SBJResolvedKeyPath(keys: ["Items", "[ordinal: 1]"])
+		let literal = SBJResolvedKeyPath(keys: ["Items", "1"])
 		let ordinal = SBJResolvedKeyPath(components: [.key("Items"), .ordinal(1)])
 		let left = SBJPathResponse.read(.init(path: literal, content: .value(.null)))
 		let right = SBJPathResponse.read(.init(path: ordinal, content: .value(.null)))
 		#expect(left.encodingNode != right.encodingNode)
-		#expect(right.encodingNode == .object(["path": .array([.object(["key": .string("Items")]), .object(["ordinal": .number("1")])]), "value": .object(["kind": .string("null"), "value": .null])]))
+		#expect(left.encodingNode == .object(["path": .array([.string("Items"), .string("1")]), "value": .object(["kind": .string("null"), "value": .null])]))
+		#expect(right.encodingNode == .object(["path": .array([.string("Items"), .number("1")]), "value": .object(["kind": .string("null"), "value": .null])]))
 		let request = SBJPathRequest.transform([.write(path: ordinal, value: .null), .remove(path: literal)])
 		#expect(request.exactPaths == [ordinal, literal])
 		#expect(request.exactPath == nil)
@@ -51,26 +52,26 @@ struct SBJPathExchangeTests {
 			  case .object(let encoded) = try #require(candidates.first) else {
 			Issue.record("Expected grouped response"); return
 		}
-		// The explicit discriminators keep branch evidence distinct from concrete
-		// address components, while preserving ownership-dependent alternatives.
+		// Objects identify grouped evidence, not executable primitive components.
+		// Preserve ownership-dependent alternatives without a cross product.
 		let expectedPath: SBJEncodingNode = .array([
-			.object(["key": .string("Owners")]),
+			.string("Owners"),
 			.object(["branches": .object([
 				"A": .array([
-					.object(["key": .string("Items")]),
+					.string("Items"),
 					.object(["alternatives": .array([.string("Red"), .string("Blue")])])
 				]),
 				"B": .array([
-					.object(["key": .string("Items")]),
+					.string("Items"),
 					.object(["branches": .object([
 						"Green": .array([
-							.object(["key": .string("Parts")]),
+							.string("Parts"),
 							.object(["alternatives": .array([.string("X"), .string("Y")])])
 						])
 					])])
 				])
 			])]),
-			.object(["key": .string("Weight")])
+			.string("Weight")
 		])
 		#expect(encoded["path"] == expectedPath)
 		#expect(encoded["weight"] == nil)
@@ -128,29 +129,30 @@ struct SBJPathExchangeTests {
 		let result = SBJPathDescription(path: .init(keys: ["Details"]), nomenclature: .init(title: "Details", summary: "Meaning", details: "More meaning", aliases: ["Info"], children: ["name": .init(title: "Name", details: "Not disclosed")]), children: ["Name", "0", "*"], complete: false)
 		#expect(result.nomenclature.children.isEmpty)
 		#expect(SBJPathResponse.describe(result).encodingNode == .object([
-			"path": .array([.object(["key": .string("Details")])]),
+			"path": .array([.string("Details")]),
 			"nomenclature": .object(["title": .string("Details"), "summary": .string("Meaning"), "details": .string("More meaning"), "aliases": .array([.string("Info")])]),
-			"members": .array(["Name", "0", "*"].map { .object(["name": .string($0), "addressKind": .string("notAddressable")]) }), "complete": .boolean(false)
+			"members": .array([.string("Name"), .string("0"), .string("*")]), "complete": .boolean(false)
 		]))
 	}
 
-	@Test func descriptionAddressesOnlyUniqueCompleteMembers() {
+	@Test func compactDescriptionPreservesDuplicateLiteralKeysAndCompleteness() {
 		let result = SBJPathDescription(path: .init(keys: ["Items"]), nomenclature: .init(title: "Items"), children: ["A", "A", "0"], complete: true)
 		guard case .object(let fields) = SBJPathResponse.describe(result).encodingNode else { Issue.record("Expected description"); return }
-		let ambiguous: SBJEncodingNode = .object(["name": .string("A"), "addressKind": .string("notAddressable")])
-		#expect(fields["members"] == .array([ambiguous, ambiguous, .object(["name": .string("0"), "path": .array([.object(["key": .string("Items")]), .object(["key": .string("0")])])])]))
+		#expect(fields["path"] == .array([.string("Items")]))
+		#expect(fields["members"] == .array([.string("A"), .string("A"), .string("0")]))
+		#expect(fields["complete"] == .boolean(true))
 	}
 
 	@Test func readDistinguishesTypedNullFromAbsentState() {
 		let path = SBJResolvedKeyPath(keys: ["Optional"])
 		let null = SBJPathResponse.read(.init(path: path, content: .value(.null)))
 		let unset = SBJPathResponse.read(.init(path: path, content: .state(.unset)))
-		#expect(null.encodingNode == .object(["path": .array([.object(["key": .string("Optional")])]), "value": .object(["kind": .string("null"), "value": .null])]))
-		#expect(unset.encodingNode == .object(["path": .array([.object(["key": .string("Optional")])]), "state": .string("unset")]))
+		#expect(null.encodingNode == .object(["path": .array([.string("Optional")]), "value": .object(["kind": .string("null"), "value": .null])]))
+		#expect(unset.encodingNode == .object(["path": .array([.string("Optional")]), "state": .string("unset")]))
 		#expect(null != unset)
 		let literal = SBJPathResponse.read(.init(path: path, content: .value(.unsigned(UInt64.max))))
 		#expect(literal.encodingNode == .object([
-			"path": .array([.object(["key": .string("Optional")])]),
+			"path": .array([.string("Optional")]),
 			"value": .object(["kind": .string("unsigned"), "value": .string(String(UInt64.max))])
 		]))
 	}
@@ -163,7 +165,7 @@ struct SBJPathExchangeTests {
 		let nullReadback = SBJPathResponse.write(.init(path: path, outcome: .committed(value: .null)))
 		let denied = SBJPathResponse.failure(.init(path: path, reason: .unauthorized))
 		let uncertain = SBJPathResponse.write(.init(path: path, outcome: .indeterminate))
-		let address: SBJEncodingNode = .array([.object(["key": .string("Quantity")])])
+		let address: SBJEncodingNode = .array([.string("Quantity")])
 		#expect(pending.encodingNode == .object(["path": address, "status": .string("awaitingReview")]))
 		#expect(committed.encodingNode == .object(["path": address, "status": .string("committed"), "value": .object(["kind": .string("signed"), "value": .string("5")])]))
 		#expect(noReadback.encodingNode == .object(["path": address, "status": .string("committed")]))

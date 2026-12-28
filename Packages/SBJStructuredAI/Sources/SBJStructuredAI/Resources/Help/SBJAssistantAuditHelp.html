@@ -1,0 +1,82 @@
+<section class="sbj-assistant-audit-help">
+<h2>Communication audit</h2>
+<p>The audit is a chronological account of observed communications and local activity, for successful requests as well as failures. It is not a second conversation or a transcript of private model reasoning.</p>
+<p>Tool names appear in <strong>bold</strong> in the relevant headings. <em>Italic text</em> identifies recorded chat bodies and chat progress. An italic response may appear in an earlier provider or framework row: exact repeated bodies are recorded once, and later rows refer to the original event by GUID. References and technical headings are not chat text.</p>
+<p>Every row has a local 24-hour timestamp, an event GUID and, when correlation permits, an elapsed interval. A plus sign indicates a gap in the record. Missing timing is unknown, not zero; time spent between turns is not tool execution time.</p>
+<p>Indented bullets mark the first line of nested observations. Direction and indent show the communication boundary and correlation known to the framework, not semantic path depth. Independently identified native and callback observations do not by themselves establish a one-to-one mapping.</p>
+<h3>What to expect</h3>
+<ul>
+<li>A simple request to change a known value normally needs resolve, write and a final answer. An information request uses resolve and read as needed. Describe supplies additional context or requested details; it is not a required prelude to read or write. Transform groups an atomic sequence and invoke calls an exposed method when available.</li>
+<li>A resolved path identifies a destination; it is not authority to mutate it. A document change may require host review; a live assignment can instead pass prospective validation and apply immediately. Follow execution receipts, not merely the assistant's wording. An external command or requested power is not confirmed hardware feedback.</li>
+<li>Tool calls consume time and context. Native inference is nondeterministic: extra calls, repeated calls, an incomplete response or a timeout can occur. The audit shows observed choices and limits; it cannot establish the private reason for a tool choice. Evaluate the actual user task and host outcome.</li>
+<li>Do not automatically retry an indeterminate or interrupted effect. Check the execution receipt, host state or feedback first.</li>
+</ul>
+<h3>Toolbar</h3>
+NOM_searchAudit\
+NOM_firstAuditEvent\
+NOM_lastAuditEvent\
+NOM_copyAuditPayload\
+NOM_shareAudit\
+NOM_newSession\
+NOM_done\
+<h3>Communication direction</h3>
+NOM_audit.endpoint.user\
+NOM_audit.endpoint.assistant\
+NOM_audit.endpoint.framework\
+NOM_audit.endpoint.model\
+NOM_audit.endpoint.actor\
+NOM_audit.endpoint.host\
+NOM_audit.direction\
+NOM_audit.outlineBullet\
+<h3>Conversation and progress</h3>
+NOM_audit.userInput\
+NOM_audit.assistantOutput\
+NOM_audit.progress\
+NOM_audit.providerProvisionalOutput\
+NOM_audit.history\
+NOM_audit.turnLifecycle\
+<h3>Preparation and registration</h3>
+NOM_audit.requestedConfiguration\
+NOM_audit.modelPreparation\
+NOM_audit.registrationCandidate\
+NOM_audit.nativeRegistrationCandidate\
+NOM_audit.sessionConfiguration\
+NOM_audit.disclosurePolicy\
+NOM_audit.sessionLifecycle\
+NOM_audit.providerLifecycle\
+NOM_audit.hostLifecycle\
+NOM_audit.lifecycle\
+<h3>Model communication</h3>
+NOM_audit.modelInput\
+NOM_audit.providerInput\
+NOM_audit.providerInference\
+NOM_audit.providerOutput\
+NOM_audit.modelOutput\
+NOM_audit.providerReasoning\
+<h3>Tools and information sources</h3>
+NOM_audit.providerToolCall\
+NOM_audit.providerToolMetadata\
+NOM_audit.toolRequest\
+NOM_audit.actorRequest\
+NOM_audit.actorResponse\
+NOM_audit.execution\
+NOM_audit.encodedEvidence\
+NOM_audit.evidenceDelivery\
+NOM_audit.providerToolOutput\
+NOM_audit.toolRejection\
+NOM_audit.review\
+<h3>Resources and failure</h3>
+NOM_audit.resourceMeasurement\
+NOM_audit.providerMeasurement\
+NOM_audit.resourceLimit\
+NOM_audit.failure\
+<h3>Elapsed time</h3>
+NOM_audit.timing.eventGap\
+NOM_audit.timing.actor\
+NOM_audit.timing.tool\
+NOM_audit.timing.provider\
+NOM_audit.timing.framework\
+NOM_audit.timing.turn\
+<h3>Privacy</h3>
+<p>Prompts, runtime values, proposed changes, and diagnostic information may be private. Review before sharing. Searching or closing the audit does not remove observations.</p>
+</section>

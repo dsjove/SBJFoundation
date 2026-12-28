@@ -23,6 +23,7 @@ public struct SBJSemanticProjection: Sendable {
 	public let enumCase: SBJStructuralSemanticCase?
 	public let summary: String?
 	public let value: SBJSemanticProjectedValue
+	public let runtimeState: SBJRuntimeState?
 	public let possessions: [SBJSemanticProjection]?
 	public let possessionsComplete: Bool?
 	public let supportedOwnershipOperations: Set<SBJCollectionOperationKind>?
@@ -36,21 +37,27 @@ public struct SBJSemanticProjection: Sendable {
 
 public extension SBJPathNavigation {
 	/// Project a selected node and, when requested, bounded semantic descendants.
-	/// A depth of zero does not enumerate possessions. Structural values retain
-	/// their representation even when the occurrence is semantically atomic.
-	func project(_ path: SBJResolvedKeyPath, information: SBJSemanticProjectionOptions = .overview,
-				 maximumDepth: Int = 1, budget: inout SBJRuntimeEvidenceBudget) throws -> SBJSemanticProjection {
+	/// A depth of zero does not enumerate possessions. Descendants normally
+	/// inherit the requested information; an empty descendant selection
+	/// retrieves names and addresses without materializing their values.
+	func project(
+		_ path: SBJResolvedKeyPath,
+		information: SBJSemanticProjectionOptions = .overview,
+		maximumDepth: Int = 1,
+		descendantInformation: SBJSemanticProjectionOptions? = nil,
+		budget: inout SBJRuntimeEvidenceBudget
+	) throws -> SBJSemanticProjection {
 		let node = try locate(path)
 		let name: String
 		if case .key(let key)? = path.components.last { name = key }
 		else { name = node.occurrence?.members.last?.title ?? node.declaration.primaryName }
 		return try projectNode(node, name: name, address: path, information: information,
-			depth: max(0, min(64, maximumDepth)), budget: &budget)
+			descendantInformation: descendantInformation, depth: max(0, min(64, maximumDepth)), budget: &budget)
 	}
 
 	private func projectNode(_ node: Node, name: String, address: SBJResolvedKeyPath?,
-		information: SBJSemanticProjectionOptions, depth: Int,
-		budget: inout SBJRuntimeEvidenceBudget) throws -> SBJSemanticProjection {
+		information: SBJSemanticProjectionOptions, descendantInformation: SBJSemanticProjectionOptions?,
+		depth: Int, budget: inout SBJRuntimeEvidenceBudget) throws -> SBJSemanticProjection {
 		let overlayRead = try node.occurrence.flatMap { occurrence in
             try semanticOverlayRead(occurrence.value, enabled: node.declaration.propertyOverlay != nil && !information.intersection([.summary, .value]).isEmpty)
         }
@@ -74,6 +81,12 @@ public extension SBJPathNavigation {
 			let projected = try SBJSchemaValue.readBounded(occurrence.value, options: projectionTraversalOptions, budget: &budget) {
 			value = .value(projected)
 		} else { value = .unavailable }
+		// An absent non-value owner is distinct from an existing empty owner.
+		let runtimeState: SBJRuntimeState?
+		if value == .notApplicable, node.declaration.kind == .optional, let occurrence = node.occurrence,
+		   SBJStructuralType.optionalPresence(of: occurrence.value) == .notSet {
+			runtimeState = .unset
+		} else { runtimeState = nil }
 		var possessions: [SBJSemanticProjection]? = nil
 		var complete: Bool? = nil
 		if information.contains(.possessions), depth > 0 {
@@ -83,13 +96,20 @@ public extension SBJPathNavigation {
 			for (index, child) in children.entries.enumerated() {
 				let component = projectionComponent(for: child, index: index, siblings: children, parent: node)
 				let childAddress = address.flatMap { parent in component.map { SBJResolvedKeyPath(components: parent.components + [$0]) } }
-				let selected = try descend(to: child, from: node)
+				let childInformation = descendantInformation ?? information
+				let selected: Node
+				if childInformation.isEmpty {
+					selected = .init(declaration: child.declaration, occurrence: nil, enumCase: child.enumCase)
+				} else {
+					selected = try descend(to: child, from: node)
+				}
 				possessions?.append(try projectNode(selected, name: child.key, address: childAddress,
-					information: information, depth: depth - 1, budget: &budget))
+					information: childInformation, descendantInformation: descendantInformation,
+					depth: depth - 1, budget: &budget))
 			}
 		}
 		return .init(name: name, address: address, declaration: node.declaration, enumCase: node.enumCase,
-			summary: summary, value: value, possessions: possessions, possessionsComplete: complete,
+			summary: summary, value: value, runtimeState: runtimeState, possessions: possessions, possessionsComplete: complete,
 			supportedOwnershipOperations: information.contains(.capabilities) ? node.supportedOwnershipOperations : nil)
 	}
 }

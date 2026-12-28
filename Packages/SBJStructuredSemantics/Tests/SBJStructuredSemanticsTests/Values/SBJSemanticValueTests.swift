@@ -20,50 +20,28 @@ struct SBJSemanticValueTests {
 		#expect(SBJSchemaValue.bool(true).swiftOperand(as: Int.self) == nil)
 	}
 
-	// Ordinary public Swift protocols, independent of structural model metadata.
-	private struct LiteralCode: LosslessStringConvertible, Equatable {
-		let description: String
-		init?(_ description: String) {
-			guard description.hasPrefix("code:") else { return nil }
-			self.description = description
-		}
-	}
-
-	private struct DecodedCode: Decodable, Equatable {
-		let code: String
-		init(from decoder: any Decoder) throws {
-			code = try decoder.singleValueContainer().decode(String.self)
-		}
-	}
-
-	@Test func scalarOperandsUseDeclaredConstructionProtocols() {
-		#expect(SBJSchemaValue.text("42").swiftOperand(as: Int.self) as? Int == 42)
-		#expect(SBJSchemaValue.text(" 42").swiftOperand(as: Int.self) == nil)
+	@Test func numericLiteralsUseTheDestinationType() {
+		let integer = SBJSchemaValue.text(String(UInt64.max))
+		#expect(integer.swiftOperand(as: UInt64.self) as? UInt64 == UInt64.max)
+		#expect(SBJSchemaValue.text(String(Int64.min)).swiftOperand(as: Int64.self) as? Int64 == Int64.min)
+		#expect(SBJSchemaValue.text("75").swiftOperand(as: Double.self) as? Double == 75)
+		#expect(SBJSchemaValue.text("-7.5e1").swiftOperand(as: Float.self) as? Float == -75)
+		#expect(SBJSchemaValue.text("007").swiftOperand(as: String.self) as? String == "007")
+		#expect(SBJSchemaValue.text("256").swiftOperand(as: UInt8.self) == nil)
 		#expect(SBJSchemaValue.text("1.5").swiftOperand(as: Int.self) == nil)
-		#expect(SBJSchemaValue.text("nan").swiftOperand(as: Double.self) == nil)
-		#expect(SBJSchemaValue.text("true").swiftOperand(as: Bool.self) as? Bool == true)
-		#expect(SBJSchemaValue.text("code:A").swiftOperand(as: LiteralCode.self) as? LiteralCode == LiteralCode("code:A"))
-		#expect(SBJSchemaValue.text("A").swiftOperand(as: LiteralCode.self) == nil)
-		#expect((SBJSchemaValue.text("B").swiftOperand(as: DecodedCode.self) as? DecodedCode)?.code == "B")
-		#expect(SBJSchemaValue.bool(true).swiftOperand(as: DecodedCode.self) == nil)
-		#expect(SBJSchemaValue.unsigned(UInt64.max).swiftOperand(as: Decimal.self) as? Decimal == Decimal(UInt64.max))
-		let uuid = UUID()
-		#expect(SBJSchemaValue.text(uuid.uuidString).swiftOperand(as: UUID.self) as? UUID == uuid)
-		let date = Date(timeIntervalSince1970: 123)
-		#expect(SBJSchemaValue.date(date).swiftOperand(as: Date.self) as? Date == date)
-		#expect(SBJSchemaValue.date(date).swiftOperand(as: Double.self) == nil)
-	}
-
-	@Test func exactNumericLiteralUsesNumericDecodableContract() {
-		let literal = "1234567890.123456789"
-		let expected = Decimal(string: literal, locale: Locale(identifier: "en_US_POSIX"))
-		#expect(expected != nil)
-		#expect(SBJSchemaValue.text(literal).swiftOperand(as: Decimal.self) as? Decimal == expected)
-		#expect(SBJSchemaValue.text(literal).swiftOperand(as: String.self) as? String == literal)
-		#expect(SBJSchemaValue.text(" 1").swiftOperand(as: Decimal.self) == nil)
-		#expect(SBJSchemaValue.text("1.2x").swiftOperand(as: Decimal.self) == nil)
-		#expect(SBJSchemaValue.text("[1]").swiftOperand(as: Decimal.self) == nil)
-		#expect(SBJSchemaValue.text("true").swiftOperand(as: Decimal.self) == nil)
+		#expect(SBJSchemaValue.text("true").swiftOperand(as: Bool.self) == nil)
+		let precise = "1234567890.123456789"
+		#expect(SBJSchemaValue.text(precise).swiftOperand(as: Decimal.self) as? Decimal ==
+			Decimal(string: precise, locale: Locale(identifier: "en_US_POSIX")))
+		for invalid in ["75%", "75 rpm", "75.2.1", " 75", "75\n", "nan", "inf", "0x1p2", "1,000", "1+2", ""] {
+			#expect(SBJSchemaValue.text(invalid).swiftOperand(as: Double.self) == nil)
+			#expect(SBJSchemaValue.text(invalid).swiftOperand(as: Decimal.self) == nil)
+			#expect(SBJSchemaValue.text(invalid).swiftOperand(as: Int.self) == nil)
+		}
+		#expect(SBJSchemaValue.text("1e400").swiftOperand(as: Double.self) == nil)
+		let optionalValues = SBJSchemaValue.array([.text("75"), .null])
+		#expect(optionalValues.swiftOperand(as: [Double?].self) as? [Double?] == [75, nil])
+		#expect(SBJSchemaValue.number(75).swiftOperand(as: Decimal.self) as? Decimal == Decimal(75))
 	}
 
 	@Test func valueBoundsNeverReturnPartialEvidence() throws {
@@ -80,12 +58,6 @@ struct SBJSemanticValueTests {
 		#expect(SBJSchemaValue.read(Optional<Int>.none as Any, options: .all) == .null)
 	}
 	#if DEBUG
-	@Test func literalCaseIdentityUsesDeclaredEnumeration() {
-		let course = SBJStructureSampleCourse.breakfast
-		#expect(SBJSchemaValue.text(course.sbjCaseName).swiftOperand(as: SBJStructureSampleCourse.self) as? SBJStructureSampleCourse == course)
-		#expect(SBJSchemaValue.text("unknown").swiftOperand(as: SBJStructureSampleCourse.self) == nil)
-	}
-
 	@Test func constructsDeclaredWritableSampleAndEnforcesConstraints() throws {
 		let value = SBJSchemaValue.object(["caloriesPerServing": .signed(500)])
 		let nutrition = try #require(value.swiftOperand(as: SBJStructureSampleNutrition.self) as? SBJStructureSampleNutrition)

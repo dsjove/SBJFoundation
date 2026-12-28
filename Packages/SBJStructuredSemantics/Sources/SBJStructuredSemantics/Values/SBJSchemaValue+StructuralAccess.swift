@@ -119,69 +119,30 @@ public extension SBJSchemaValue {
 		return .object(properties)
 	}
 
-	/// Interpret the supplied operand using the actual declared destination.
-	/// Structure owns construction through public Swift protocols. Semantic
-	/// containers, case identity and named structural fields retain their
-	/// existing meaning; none of these operations authorizes assignment.
+	/// Interpret literal operands against the destination type. Numeric text
+	/// preserves precision without a Double round trip. No expressions,
+	/// Boolean-to-number coercion or interpretation of literal text values.
 	func swiftOperand(as type: Any.Type) -> Any? {
 		if let container = type as? any SBJSchemaOperandContainer.Type { return container.operand(from: self) }
-		if let enumeration = type as? any CaseIterable.Type { return enumOperand(enumeration) }
-		if case .object = self, let structure = type as? any SBJMutableStructure.Type {
-			return structuredOperand(structure)
-		}
-		// Text is an exact literal, not a type inference or an expression.
-		// A failed public literal initializer is not a reason to try another
-		// interpretation of the same text.
-		if case .text(let literal) = self {
-			if type is any LosslessStringConvertible.Type {
-				return try? SBJRuntimeConstruction.constructValue(type, fromLiteral: literal)
-			}
-			if type is any Numeric.Type {
-				// Numeric Codable destinations without a lossless String
-				// initializer receive the exact numeric token, not a Double
-				// intermediate or a JSON string. The decoder owns syntax,
-				// precision and destination-specific representability.
-				guard !literal.isEmpty, literal.utf8.allSatisfy({ byte in
-					switch byte {
-					case 43, 45, 46, 48...57, 69, 101: true
-					default: false
-					}
-				}) else { return nil }
-				return try? SBJRuntimeConstruction.constructValue(type, fromJSON: Data(literal.utf8))
-			}
-			return scalarOperand(literal, as: type)
-		}
-		// Preserve the existing exact integral and finite floating-point rules
-		// independently of the destination's concrete numerical type.
 		if let integer = type as? any FixedWidthInteger.Type { return integerOperand(integer) }
 		if let floating = type as? any BinaryFloatingPoint.Type { return floatingOperand(floating) }
 		switch self {
-		case .bool(let value): return scalarOperand(value, as: type)
-		case .signed(let value): return scalarOperand(value, as: type)
-		case .unsigned(let value): return scalarOperand(value, as: type)
-		case .number(let value) where value.isFinite: return scalarOperand(value, as: type)
-		case .decimal(let value) where !value.isNaN: return scalarOperand(value, as: type)
-		// These are already typed semantic values, not alternative scalar
-		// spellings. Preserve their identity without recoding their storage.
-		case .date(let value) where value.timeIntervalSince1970.isFinite: return exactOperand(value, as: type)
-		case .url(let value): return exactOperand(value, as: type)
-		case .data(let value): return exactOperand(value, as: type)
-		default: return nil
+		case .bool(let value) where type == Bool.self: return value
+		case .text(let value) where type == String.self: return value
+		case .text(let value) where type == UUID.self: return UUID(uuidString: value)
+		case .date(let value) where type == Date.self: return value.timeIntervalSince1970.isFinite ? value : nil
+		case .url(let value) where type == URL.self: return value
+		case .data(let value) where type == Data.self: return value
+		case .decimal(let value) where type == Decimal.self: return value.isNaN ? nil : value
+		case .signed(let value) where type == Decimal.self: return Decimal(value)
+		case .unsigned(let value) where type == Decimal.self: return Decimal(value)
+		case .number(let value) where type == Decimal.self && value.isFinite: return Self.decimalOperand(String(value))
+		case .text(let value) where type == Decimal.self: return Self.decimalOperand(value)
+		default: break
 		}
-	}
-
-	private func exactOperand<Value>(_ value: Value, as type: Any.Type) -> Any? {
-		type == Value.self ? value as Any : nil
-	}
-
-	private func scalarOperand<Value: Encodable>(_ value: Value, as type: Any.Type) -> Any? {
-		if let exact = exactOperand(value, as: type) { return exact }
-		// Use the destination's Codable contract for a complete scalar.
-		// This is an internal protocol bridge, not a model-generated JSON
-		// representation or an inferred encoding of arbitrary source objects.
-		guard type is any Decodable.Type,
-			  let encoded = try? JSONEncoder().encode(value) else { return nil }
-		return try? SBJRuntimeConstruction.constructValue(type, fromJSON: encoded)
+		if let enumeration = type as? any CaseIterable.Type { return enumOperand(enumeration) }
+		if let structure = type as? any SBJMutableStructure.Type { return structuredOperand(structure) }
+		return nil
 	}
 
 	private func structuredOperand<Value: SBJMutableStructure>(_ type: Value.Type) -> Any? {
@@ -206,6 +167,7 @@ public extension SBJSchemaValue {
 		case .signed(let value): return Value(exactly: value)
 		case .unsigned(let value): return Value(exactly: value)
 		case .number(let value) where value.isFinite: return Value(exactly: value)
+		case .text(let value): return Value(value, radix: 10)
 		default: return nil
 		}
 	}
@@ -216,23 +178,34 @@ public extension SBJSchemaValue {
 		case .signed(let value): result = Value(value)
 		case .unsigned(let value): result = Value(value)
 		case .number(let value) where value.isFinite: result = Value(value)
+		case .text(let value):
+			guard Self.isDecimalLiteral(value),
+				  let literalType = type as? any LosslessStringConvertible.Type else { return nil }
+			result = literalType.init(value) as? Value
 		default: result = nil
 		}
 		guard let result, result.isFinite else { return nil }
 		return result
 	}
 
+	private static func decimalOperand(_ value: String) -> Decimal? {
+		guard isDecimalLiteral(value),
+			  let decimal = Decimal(string: value, locale: Locale(identifier: "en_US_POSIX")),
+			  !decimal.isNaN else { return nil }
+		return decimal
+	}
+
+	/// Foundation's Decimal initializer may accept a numeric prefix. Admit
+	/// only a complete locale-independent decimal or scientific literal.
+	private static func isDecimalLiteral(_ value: String) -> Bool {
+		value.range(of: #"\A[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?\z"#,
+			options: .regularExpression) != nil
+	}
+
 	private func enumOperand<Value: CaseIterable>(_ type: Value.Type) -> Any? {
 		let matches = Value.allCases.filter { candidate in
-			if let named = candidate as? any SBJEnumCaseIdentifiable {
-				switch self {
-				case .enumeration(let name, let payload):
-					return payload.isEmpty && name == named.sbjCaseName
-				case .text(let literal):
-					if literal == named.sbjCaseName { return true }
-				default: break
-				}
-			}
+			if case .enumeration(let name, let payload) = self,
+			   payload.isEmpty, let named = candidate as? any SBJEnumCaseIdentifiable { return name == named.sbjCaseName }
 			if let raw = candidate as? any RawRepresentable {
 				return Self.read(raw.rawValue, options: .all) == self
 			}

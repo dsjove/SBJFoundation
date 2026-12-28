@@ -82,8 +82,9 @@ public final class SBJAssistantSession<Root> {
 		acquire(factory)
 	}
 
-	/// Prewarm without presenting a view or reading host content. Acquisition is
-	/// shared with the presentation; preparation failure retains the manager.
+	/// Prewarm without presenting a view. Acquisition is shared with the
+	/// presentation. The assistant configuration determines whether to also
+	/// prepare the compatible native session and check host capabilities.
 	public func prewarm(_ factory: @escaping Acquire) {
 		acquire(factory)
 		prewarmRequested = true

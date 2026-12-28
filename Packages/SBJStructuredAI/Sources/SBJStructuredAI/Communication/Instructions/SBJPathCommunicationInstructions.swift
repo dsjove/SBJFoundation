@@ -13,7 +13,7 @@
 /// turn discovery into a mandatory fixed workflow.
 /// https://developer.apple.com/documentation/technotes/tn3193-managing-the-on-device-foundation-model-s-context-window
 struct SBJPathCommunicationInstructions {
-	static let revision = 32
+	static let revision = 42
 	struct Context {
 		let capabilities: SBJAIInstructions.Capabilities
 		let domainInstructions: String
@@ -31,42 +31,60 @@ struct SBJPathCommunicationInstructions {
 
 	var instructions: SBJAIInstructions {
 		let capabilities = context.capabilities.intersection([.staticDiscovery, .runtimeSelection, .runtimeReads, .mutations, .commands])
+		// Keep the next-tool decision together, before the result glossary.
+		let tools = SBJPathTool.available(capabilities: capabilities, prospective: context.prospectiveAutomatic)
 		var guidance: [String] = []
+		if tools.contains(.resolve) {
+			guidance.append("Use resolve for target names, not values to set. Refine unmatched or unrecognized names. Try a single key if needed.")
+		}
+		if tools.contains(.write) {
+			guidance.append("To set a supplied value, use write at the intended exactAddress with valueWritable=true. Resolve the target if needed. Write validates the assignment.")
+			if tools.contains(.describe) && tools.contains(.read) {
+				guidance.append("Go straight from resolve to write for this assignment. Skip describe and read.")
+			}
+		}
+		if tools.contains(.describe) {
+			guidance.append("Use describe for missing meaning or child names, not to confirm a resolved path.")
+		}
+		if tools.contains(.read) {
+			guidance.append("Use read only for a needed current value, such as a question or relative change. Read also returns immediate member names.")
+		}
 		if capabilities.contains(.staticDiscovery) {
-			let vocabulary = context.dataDefinition == nil ? "" : ", DataDefinition"
-			guidance.append("For application targets, interpret terms using inherent knowledge\(vocabulary); tool evidence is authoritative for application structure and current state.")
-			guidance.append("Use resolve to find addresses and describe to discover meaning and immediate semantic members, including live collection names. Resolve can use runtime names. Refine unmatched or unrecognized keys when needed; resolve a single key when useful.")
-			guidance.append("Full matches cover every supplied key, not necessarily an addressable target. Grouped addresses represent alternatives. Refine ambiguous intent with the user; complete=false means more matches or alternatives may exist.")
-			guidance.append("Reuse exact paths from evidence. Each path addresses one thing; an empty path addresses the root. Numeric keys are not ordinals. Declared type and constraints are not current values or authorization.")
+			guidance.append("fullMatch means all supplied keys matched. complete=false means more matches may exist. If a complete result has just one candidate and it is exactAddress, there is one match at that coverage.")
+			guidance.append("Use exactAddress paths. groupedAddresses are choices, not exact paths. Ask the user if the target is unclear.")
+			guidance.append("Copy exact paths. Each path selects one thing. [] is the root. String keys are literal; integer positions start at 1.")
+			guidance.append("Append a unique key from a complete member list. Use positions only in a complete list with ordered=true.")
+			guidance.append("hasValue=true means a direct value exists. valueType and valueSummary describe it. valueWritable=true marks assignment support.")
 		}
 		if capabilities.contains(.runtimeSelection) || capabilities.contains(.runtimeReads) {
-			guidance.append("Resolve stale addresses again before using them.")
+			guidance.append("Resolve stale paths again.")
 		}
 		if capabilities.contains(.staticDiscovery) && !capabilities.contains(.runtimeReads) {
-			guidance.append("For an application resolution request, report the selected path or remaining ambiguity. Application current values and changes are unavailable; general conversation is unaffected.")
-		}
-		if capabilities.contains(.runtimeReads) {
-			guidance.append("Use read only when current values are needed, at the narrowest exact path. Member summaries are not complete values; use their explicit paths when more detail is needed.")
+			guidance.append("Report paths or unresolved choices. Current values and changes are unavailable.")
 		}
 		if capabilities.contains(.mutations) || capabilities.contains(.commands) {
-			guidance.append("Provide scalar values for the declared destination or parameter type. Use exact literal strings for precision, native null only for explicit absence. Do not copy read-value tags or encode objects as strings.")
+			guidance.append("Supply the value itself, not a read tag. Use numbers for ordinary numeric values, exact strings for precision, null for absence.")
 		}
 		if capabilities.contains(.mutations) {
 			if context.prospectiveAutomatic {
-				guidance.append("Use write for one scalar assignment to the declared destination. Applied means the setter returned, not that physical feedback confirms the requested value. Read current feedback when needed. Never retry an indeterminate outcome.")
+				guidance.append("Applied means the setter returned, not physical feedback. Acknowledge completed assignments without a verification read unless requested.")
 			} else {
-				if !capabilities.contains(.commands) {
-					guidance.append("Use write for one scalar assignment.")
-				}
-				guidance.append("Use transform for ordered scalar assignments, removal, movement or insertion with a scalar or declared default; each operation addresses the preceding operation's resulting state.")
-				guidance.append("Await required host approval. Conversation is not approval; a proposal is not a commit. Never retry an indeterminate outcome.")
+				guidance.append(capabilities.contains(.commands)
+					? "Use transform to set values or edit collections as one ordered change. Each step uses paths after earlier edits."
+					: "Use transform for collection edits or several changes together. Each step uses paths after earlier edits.")
 			}
 		}
 		if capabilities.contains(.commands) {
-			guidance.append("Use describe on the exact receiver to discover commands. Use invoke with a disclosed signature and explicit arguments. Await required host approval; dispatch is not execution acknowledgment. Never retry an indeterminate command.")
+			guidance.append("Use describe to find a command on its receiver. Use invoke with the exact signature and arguments. Dispatch does not confirm execution.")
+		}
+		if (capabilities.contains(.mutations) && !context.prospectiveAutomatic) || capabilities.contains(.commands) {
+			guidance.append("Await required host approval. A proposal is not a commit. Conversation is not approval.")
+		}
+		if capabilities.contains(.mutations) || capabilities.contains(.commands) {
+			guidance.append("Never retry an indeterminate outcome.")
 		}
 		if !capabilities.isEmpty {
-			guidance.append("Once evidence answers the request, respond to the user without another tool call. Seek additional evidence only when needed. Correct invalid arguments using the tool schema; never bypass authorization.")
+			guidance.append("Answer when you have enough evidence. Correct invalid arguments using the tool schema. Respect authorization.")
 		}
 		return SBJAIInstructions(context: .init(capabilities: capabilities,
 			domainInstructions: context.domainInstructions, enablesNaturalConversation: context.enablesNaturalConversation, verbosity: context.verbosity,

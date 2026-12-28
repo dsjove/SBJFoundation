@@ -79,8 +79,12 @@ public enum SBJAINomenclatureDisclosure: Sendable, Equatable {
 public struct SBJAIConfiguration {
 	public let model: SBJLanguageModel
 	public let isEnabled: Bool
+	/// Prepare the compatible inference session with the model before the first prompt.
+	public let prewarmsSession: Bool
 	/// Whether the provider generates provisional response snapshots.
 	public let streamsResponses: Bool
+	/// Include provider-disclosed tool metadata in the technical audit.
+	public let recordsToolMetadata: Bool
 	public let toolScope: SBJAIToolScope
 	/// Exploration order for semantic resolution. It affects bounded discovery
 	/// and tie order, not match weights, address validation or authority.
@@ -101,7 +105,9 @@ public struct SBJAIConfiguration {
 	public init(
 		model: SBJLanguageModel = .system,
 		isEnabled: Bool = true,
+		prewarmsSession: Bool = false,
 		streamsResponses: Bool = false,
+		recordsToolMetadata: Bool = false,
 		knowledgeIntegration: SBJAIKnowledgeIntegration = .init(),
 		domainInstructions: String = "",
 		enablesNaturalConversation: Bool = true,
@@ -109,13 +115,15 @@ public struct SBJAIConfiguration {
 		toolScope: SBJAIToolScope = .resolution,
 		traversalOrder: SBJTraversalOrder = .ownershipFirst
 	) {
-		self.init(model: model, isEnabled: isEnabled, streamsResponses: streamsResponses, knowledgeIntegration: knowledgeIntegration, domainInstructions: domainInstructions, enablesNaturalConversation: enablesNaturalConversation, verbosity: verbosity, toolScope: toolScope, traversalOrder: traversalOrder, automaticVocabularyReserveTokens: 384, responseReserveTokens: 128, resourceLimits: .init())
+		self.init(model: model, isEnabled: isEnabled, prewarmsSession: prewarmsSession, streamsResponses: streamsResponses, recordsToolMetadata: recordsToolMetadata, knowledgeIntegration: knowledgeIntegration, domainInstructions: domainInstructions, enablesNaturalConversation: enablesNaturalConversation, verbosity: verbosity, toolScope: toolScope, traversalOrder: traversalOrder, automaticVocabularyReserveTokens: 384, responseReserveTokens: 128, resourceLimits: .init())
 	}
 
 	init(
 		model: SBJLanguageModel = .system,
 		isEnabled: Bool = true,
+		prewarmsSession: Bool = false,
 		streamsResponses: Bool = false,
+		recordsToolMetadata: Bool = false,
 		knowledgeIntegration: SBJAIKnowledgeIntegration = .init(),
 		domainInstructions: String = "",
 		enablesNaturalConversation: Bool = true,
@@ -130,7 +138,9 @@ public struct SBJAIConfiguration {
 		self.traversalOrder = traversalOrder
 		self.model = model
 		self.isEnabled = isEnabled
+		self.prewarmsSession = prewarmsSession
 		self.streamsResponses = streamsResponses
+		self.recordsToolMetadata = recordsToolMetadata
 		self.knowledgeIntegration = knowledgeIntegration
 		self.domainInstructions = domainInstructions
 		self.enablesNaturalConversation = enablesNaturalConversation

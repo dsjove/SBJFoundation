@@ -67,6 +67,11 @@ extension SBJSemanticAtomicReadTests {
 		#expect(child.value == .value(.signed(1)))
 		let firstAddress = try #require(child.address)
 		#expect(try navigation.locate(firstAddress).occurrence?.value as? Int == 1)
+		let compact = try navigation.project(.init(keys: [pairName]), information: [.value, .possessions],
+			maximumDepth: 1, descendantInformation: [], budget: &budget)
+		#expect(compact.value == pair.value && compact.summary == nil)
+		#expect(compact.possessions?.map(\.name) == pair.possessions?.map(\.name))
+		#expect(compact.possessions?.allSatisfy { $0.value == .notRequested && $0.summary == nil } == true)
 		let numbersName = try #require(catalog.declaration(at: [.property("numbers")])).primaryName
 		let numbers = try navigation.project(.init(keys: [numbersName]), budget: &budget)
 		let members = try #require(numbers.possessions)

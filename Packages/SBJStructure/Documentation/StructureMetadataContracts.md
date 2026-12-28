@@ -8,6 +8,34 @@ The structural `@SBJStructure` declaration generates a canonical definition of a
 
 Final classes use concrete-root key paths rather than covariant class Self in invariant generic positions. Their property descriptors, comparison, validation and initializer metadata otherwise follow the same structural contracts. See [reference models](StructuralModelGuide.md#reference-models).
 
+## Property assignment and reference ownership
+
+`SBJPropertyMetadata.access` describes the declared local access restriction.
+`SBJPropertyMetadata.assignment` is the effective local Swift assignment
+capability, derived from the actual typed key path and that restriction. No
+extra annotation is required and an inaccessible setter never becomes public.
+
+| Assignment | Owner replaceable | Owner not replaceable |
+| --- | --- | --- |
+| `readOnly` (no permitted setter) | No | No |
+| `valueWritable` (`WritableKeyPath`) | Yes | No |
+| `referenceWritable` (`ReferenceWritableKeyPath`) | Yes | Yes |
+
+`SBJPropertyAssignment.canAssign(ownerWritable:)` is the shared composition
+rule. A `let` or getter-only link to a class cannot be replaced, but a permitted
+reference-writable member of the class can be assigned. Optional, collection
+and associated-value slots inherit the ability to replace the containing value;
+a later reference-writable key path can establish a separate writable location.
+The same rule applies to an overlay's designated write key path. Its type-level
+`writeAssignment` is separate from the assignment capability of the owning
+occurrence. Traversal options still control which declarations are discovered.
+
+`SBJStructuralMutation` propagates either a replacement that requires writeback
+or a completed reference mutation that does not. It never calls ancestor setters
+merely to return an already-mutated reference. Local mutation is not an isolation
+guarantee: detached transactions must still isolate every mutable reference and
+live transactions must still precheck and authorize the actual owner.
+
 ## Regression checks
 
 - Extension-provided property information appears in `propertyNomenclature(for:)` and `sbjProperties[].info`.

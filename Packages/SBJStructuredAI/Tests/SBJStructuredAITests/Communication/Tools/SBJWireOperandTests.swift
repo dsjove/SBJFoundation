@@ -84,7 +84,7 @@ struct SBJNativeOperandTests {
 	}
 	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 	@Test func nativeBatchPreservesOperationOrderAndRejectsExtraFields() throws {
-		let path = SBJEncodingNode.array([.object(["key": .string("Servings")])])
+		let path = SBJEncodingNode.array([.string("Servings")])
 		let value = SBJSchemaValue.text("6")
 		let write: [String: SBJEncodingNode] = ["operation": .string("write"), "path": path, "value": .string("6")]
 		let remove: SBJEncodingNode = .object(["operation": .string("remove"), "path": path])
@@ -96,6 +96,20 @@ struct SBJNativeOperandTests {
 		var invalid = write
 		invalid["extra"] = .boolean(true)
 		#expect(throws: SBJAIError.unsupportedModelInput) { try SBJNativePathArguments.request(.transform, arguments(invalid)) }
+	}
+	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
+	@Test func transformMemberSelectorsReusePathPrimitives() throws {
+		let target = SBJResolvedKeyPath(keys: ["Items"])
+		let path = SBJEncodingNode.array([.string("Items")])
+		let pairs: [(SBJEncodingNode, SBJSemanticMemberReference)] = [(.string("3"), .key("3")), (.number("3"), .ordinal(3))]
+		for (selector, member) in pairs {
+			let remove: SBJEncodingNode = .object(["operation": .string("remove"), "path": path, "member": selector])
+			let move: SBJEncodingNode = .object(["operation": .string("move"), "path": path, "member": selector,
+				"destination": .object(["kind": .string("first")])])
+			let arguments = SBJEncodingNode.object(["operations": .array([remove, move])]).nativeContent
+			#expect(try SBJNativePathArguments.request(.transform, arguments) ==
+					.transform([.removeMember(collection: target, member: member), .move(collection: target, member: member, destination: .first)]))
+		}
 	}
 	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 	@Test func nativeRegistrationContainsNoDepthUnrolledOperandFamily() throws {
@@ -111,7 +125,7 @@ struct SBJNativeOperandTests {
 
 	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 	@Test func explicitDefaultInsertionAndNullAreDistinct() throws {
-		let path = SBJEncodingNode.array([.object(["key": .string("Ingredients")])])
+		let path = SBJEncodingNode.array([.string("Ingredients")])
 		let destination = SBJEncodingNode.object(["kind": .string("last")])
 		let target = SBJResolvedKeyPath(keys: ["Ingredients"])
 		let base: [String: SBJEncodingNode] = ["operation": .string("insert"), "path": path, "destination": destination]
@@ -129,11 +143,11 @@ struct SBJNativeOperandTests {
 	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
 	@Test func invocationDecodesOnlyExplicitTypedArguments() throws {
 		let path = SBJResolvedKeyPath(keys: ["Device"])
-		let content = SBJEncodingNode.object(["path": .array([.object(["key": .string("Device")])]),
+		let content = SBJEncodingNode.object(["path": .array([.string("Device")]),
 			"method": .string("Connect() -> ()"), "arguments": .array([])]).nativeContent
 		#expect(try SBJNativePathArguments.request(.invoke, content) ==
 			.invoke(path: path, method: "Connect() -> ()", arguments: []))
-		let scalar = SBJEncodingNode.object(["path": .array([.object(["key": .string("Device")])]),
+		let scalar = SBJEncodingNode.object(["path": .array([.string("Device")]),
 			"method": .string("Set value"), "arguments": .array([.string("42"), .boolean(false), .null])]).nativeContent
 		#expect(try SBJNativePathArguments.request(.invoke, scalar) ==
 			.invoke(path: path, method: "Set value", arguments: [.text("42"), .bool(false), .null]))

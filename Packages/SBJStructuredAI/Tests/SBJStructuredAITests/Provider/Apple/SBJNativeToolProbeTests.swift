@@ -149,7 +149,7 @@ struct SBJNativeToolProbeTests {
 		var calls: [SBJPathRequest] = []
 		var events: [String] = []
 		let output = try await session.respond(to: .init(messages: [.user("Resolve Hit Points")]), observe: { observation in
-			if case .lifecycle(let message) = observation { events.append(message) }
+			if case .diagnostic(_, let message, _) = observation { events.append(message) }
 		}, executeTool: { call in
 			calls.append(call.request)
 			guard calls.count <= 5 else { throw NativeProbeFailure.excessiveToolCalls }

@@ -140,7 +140,7 @@ struct SBJCommunicationBridgeTests {
 			#expect(!restricted.instructions.contains("general conversation without tools"))
 			for registration in [natural, restricted] {
 				#expect(registration.instructions.contains("Finishing ingredient:"))
-				#expect(registration.instructions.contains("Call tools only when"))
+				#expect(registration.instructions.contains("Call tools only for application information or actions"))
 				#expect(registration.instructions.contains("clarify ambiguous intent"))
 			}
 		}
@@ -159,7 +159,8 @@ struct SBJCommunicationBridgeTests {
 		#expect(configuration.tools.map(\.name) == ["resolve", "describe"])
 		#expect(configuration.instructions.contains("Finishing ingredient:"))
 		#expect(configuration.instructions.contains("Finishing ingredient: [Garnish, Topping]") == aliases)
-		#expect(configuration.instructions.contains("DataDefinition provides primary names and aliases.") == aliases)
+		#expect(configuration.instructions.contains("Use DataDefinition aliases to find primary names.") == aliases)
+		#expect(configuration.instructions.contains("Include target names from the user in resolve, even when absent from DataDefinition."))
 		#expect(!configuration.instructions.contains("stock-001"))
 		let session = try #require(provider.sessions.first)
 		let input = try #require(session.inputs.first)
@@ -261,7 +262,7 @@ struct SBJCommunicationBridgeTests {
 		try await assistant.send("Follow up")
 		#expect(provider.sessions.count == 2)
 		#expect(assistant.messages.count == 4)
-		#expect(assistant.audit().events.contains { $0.kind == .lifecycle && $0.payload.contains("retrying once") })
+		#expect(assistant.audit().events.contains { $0.kind == .resourceLimit && $0.payload.contains("retrying once") })
 	}
 
 }
