@@ -194,6 +194,76 @@ public struct ArduinoR4Matrix: Equatable, Sendable, IoTSerializable {
 		for word in packedWords { word.pack(into: &data) }
 	}
 
+	/// A native-size 1-bit BMP: black means off, white means on.
+	/// BMP uses bottom-first rows padded to a four-byte boundary; the vendor
+	/// frame and its wire codec retain their existing top-first order.
+	public func exportBMP() -> Data {
+		let stride = ((columns + 31) / 32) * 4
+		let imageSize = stride * rows
+		let offset = 14 + 40 + 8 // File header, BITMAPINFOHEADER, two palette entries.
+		var data = Data([0x42, 0x4D])
+		func appendLE<T: FixedWidthInteger>(_ value: T) {
+			withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
+		}
+		appendLE(UInt32(offset + imageSize))
+		appendLE(UInt32(0))
+		appendLE(UInt32(offset))
+		appendLE(UInt32(40))
+		appendLE(Int32(columns))
+		appendLE(Int32(rows))
+		appendLE(UInt16(1)) // Color planes.
+		appendLE(UInt16(1)) // Bits per pixel.
+		appendLE(UInt32(0)) // BI_RGB, uncompressed.
+		appendLE(UInt32(imageSize))
+		appendLE(Int32(0)) // Horizontal pixels per meter, unspecified.
+		appendLE(Int32(0)) // Vertical pixels per meter, unspecified.
+		appendLE(UInt32(2))
+		appendLE(UInt32(2))
+		data.append(contentsOf: [0, 0, 0, 0, 255, 255, 255, 0])
+		for row in (0..<rows).reversed() {
+			var bytes = Array(repeating: UInt8(0), count: stride)
+			for column in 0..<columns where self[row, column] {
+				bytes[column / 8] |= UInt8(0x80 >> (column % 8))
+			}
+			data.append(contentsOf: bytes)
+		}
+		return data
+	}
+
+	/// A complete frame in display order, with one character per pixel.
+	/// The two characters must be different and neither may be a newline.
+	public func exportASCIIArt(on: Character = "#", off: Character = ".") -> String {
+		precondition(on != off && !on.isNewline && !off.isNewline)
+		return grid.map { row in String(row.map { $0 ? on : off }) }.joined(separator: "\n")
+	}
+
+	/// Imports a complete two-character frame. The supplied on character wins
+	/// if present; otherwise recognize common background characters, or choose
+	/// the first encountered character as on when neither polarity is known.
+	/// A single trailing line ending is allowed; spaces remain pixels.
+	public init(asciiArt: String, on: Character = "#") throws {
+		self.init()
+		var lines = asciiArt.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+		if lines.last?.isEmpty == true { lines.removeLast() }
+		guard lines.count == rows, lines.allSatisfy({ $0.count == columns }) else {
+			throw IoTSerializeError.invalidDataLength
+		}
+		let pixels = lines.flatMap { $0 }
+		let symbols = Set(pixels)
+		guard symbols.count <= 2, !on.isNewline else {
+			throw IoTSerializeError.invalidRawValue
+		}
+		let inferredOn: Character?
+		if symbols.contains(on) {
+			inferredOn = on
+		} else if let background = [Character("."), Character(" "), Character("0")].first(where: { symbols.contains($0) }) {
+			inferredOn = pixels.first { $0 != background }
+		} else {
+			inferredOn = pixels.first
+		}
+		grid = lines.map { row in row.map { $0 == inferredOn } }
+	}
+
 	public func exportCPP(name: String) -> String {
 		let elements = packedWords.map { "0x" + String(format: "%08xu", $0) }.joined(separator: ", ")
 		return "const std::array<uint32_t, 3> \(name) = {\(elements)};\n"

@@ -15,50 +15,25 @@ struct SBJLosslessNumericEditor<Value: FixedWidthInteger & LosslessStringConvert
 	let focusRequest: SBJEditorFocusRequest?
 	let labelIsUnknown: Bool
 	@Environment(\.locale) private var locale
-	@State private var draft = SBJParsedTextDraft()
 	@FocusState private var isFocused: Bool
 
 	var rowStatus: SBJEditorRowStatus = .init()
 
 	var body: some View {
 		SBJEditorLabeledField(label: label, labelIsUnknown: labelIsUnknown) {
-			TextField("", text: Binding(
-				get: { draft.text.isEmpty && !isFocused ? formatted(value) : draft.text },
-				set: { newValue in
-					if let parsed = draft.edit(newValue, parse: { parsedValue($0) }) {
-						value = parsed
-					}
-				}
-			))
-			.sbjSingleLineField(isFocused: $isFocused)
-				.sbjEditorAccessibleControl(label: label, status: rowStatus)
-			.sbjPreferredFieldWidth(SBJNumericFieldSizing.unboundedInteger)
-			.invalidDecoration(!draft.isValid)
+			SBJEditorDraftField(value: $value, isFocused: $isFocused,
+				parse: parsedValue, format: formatted) { text, parsed in
+				TextField("", text: text)
+					.sbjSingleLineField(isFocused: $isFocused)
+					.sbjEditorAccessibleControl(label: label, status: rowStatus)
+					.sbjPreferredFieldWidth(SBJNumericFieldSizing.unboundedInteger)
+					.invalidDecoration(rowStatus.isInvalid || parsed == nil)
 #if os(iOS)
-			.keyboardType(.numbersAndPunctuation)
+					.keyboardType(.numbersAndPunctuation)
 #endif
-		}
-		.onAppear {
-			draft.reset(to: formatted(value))
-			focusRequest?.claim($isFocused)
-		}
-		.onChange(of: value) { _, newValue in
-			// An external model update must not leave an unfocused field stale.
-			// Preserve the user's draft while the control has focus.
-			if !isFocused {
-				draft.reset(to: formatted(newValue))
 			}
 		}
-		.onChange(of: isFocused) { _, focused in
-			if !focused {
-				draft.reset(to: formatted(value))
-			}
-		}
-		.onChange(of: locale.identifier) { _, _ in
-			if !isFocused {
-				draft.reset(to: formatted(value))
-			}
-		}
+		.onAppear { focusRequest?.claim($isFocused) }
 	}
 
 	private func parsedValue(_ text: String) -> Value? {

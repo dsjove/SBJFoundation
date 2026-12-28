@@ -9,6 +9,15 @@ public enum SBJUsagePolicy {
 		}
 	}
 
+	/// Consumer-specific policy is selected by the traversal caller; canonical
+	/// metadata and legacy semantic presentation exclusion are unchanged.
+	public static func isConsumerPresentationExcluded(_ hints: [SBJPropertyHint], from consumer: SBJPresentationExclusions) -> Bool {
+		hints.contains { hint in
+			if case .fieldPresentation(let value) = hint { return value.excludeFrom?.contains(consumer) == true }
+			return false
+		}
+	}
+
 	/// Effective editor operations: intersect these with the collection node's
 	/// actual typed operations. No hint ever grants a structural capability.
 	public static func allowedCollectionOperations(

@@ -35,7 +35,7 @@ public struct SBJEditorView<Value: SBJStructuralMutationNode>: View {
 		presentationModel: SBJEditorPresentationModel,
 		registry: SBJEditorRegistry = .init(),
 		documentID: String? = nil,
-		traversalOptions: SBJTraversalOptions = .editor,
+		traversalOptions: SBJTraversalOptions = .all,
 		options: SBJEditorOptions = .init(),
 		isolation: SBJStructuralIsolation<Value> = .valueSemantic,
 		transactionMode: SBJEditorTransactionMode = .direct
@@ -52,6 +52,7 @@ public struct SBJEditorView<Value: SBJStructuralMutationNode>: View {
 	}
 
 	/// Edit a live graph without obtaining a writable binding to its root.
+	/// Read-only structural links are discovery paths, not editable value rows.
 	public init(
 		liveValue: Value,
 		presentationModel: SBJEditorPresentationModel,
@@ -64,8 +65,9 @@ public struct SBJEditorView<Value: SBJStructuralMutationNode>: View {
 			traversalOptions: traversalOptions, options: options, transactionMode: .prospectiveAutomatic(revision: revision))
 	}
 
-	/// Project only the exposed nodes; closed branches never construct child
-	/// descriptors or SwiftUI views. The host owns the scrolling container.
+	/// Project exposed rows. Editing may inspect closed branch descriptors
+	/// for reachable writable fields, but never constructs their views.
+	/// The host owns the scrolling container.
 	private func editorRows(originalValue: Value?, liveAccess: SBJEditorLiveAccess?) -> [SBJEditorTraversalNode] {
 		SBJEditorPerformanceDiagnostics.measure("Editor Row Projection") {
 			var branch = SBJEditorBranchContext(traversalOptions: traversalOptions)
@@ -159,7 +161,7 @@ public struct SBJEditorCore<Value: SBJMutableStructure>: View {
 	public init(
 		value: Binding<Value>,
 		registry: SBJEditorRegistry = .init(),
-		traversalOptions: SBJTraversalOptions = .editor,
+		traversalOptions: SBJTraversalOptions = .all,
 		options: SBJEditorOptions = .init(),
 		documentID: String? = nil,
 		isolation: SBJStructuralIsolation<Value>,
@@ -186,14 +188,14 @@ public struct SBJEditorCore<Value: SBJMutableStructure>: View {
 			options: options, isolation: .valueSemantic, transactionMode: .prospectiveAutomatic(revision: revision))
 	}
 
-	private var showsChangedFilter: Bool {
+	private var isDirectEditing: Bool {
 		if case .direct = transactionMode { return true }
 		return false
 	}
 
 	public var body: some View {
 		VStack(alignment: .leading, spacing: 8) {
-			SBJEditorSearchView(value: value, presentationModel: presentationModel, registry: registry, traversalOptions: traversalOptions, showsChangedFilter: showsChangedFilter)
+			SBJEditorSearchView(value: value, presentationModel: presentationModel, registry: registry, traversalOptions: traversalOptions, showsChangedFilter: isDirectEditing, includesInvariantValidation: isDirectEditing)
 			SBJEditorScrollView(presentationModel: presentationModel) {
 				SBJEditorView(value: $value, presentationModel: presentationModel, registry: registry, documentID: documentID, traversalOptions: traversalOptions, options: options, isolation: isolation, transactionMode: transactionMode)
 			}

@@ -395,9 +395,8 @@ enum SBJValueEditor {
 		context: SBJEditTraversalContext = .root,
 		headerOnly: Bool = false
 	) -> AnyView {
-		if Value.self is any SBJStructuralPropertyOverlay.Type,
-		   !registry.hasCustomEditor(Value.self), let projected = SBJEditorProjectedProperty.render(
-			label: label, binding: value, registry: registry, context: context, writable: true, itemActions: itemActions
+		if let projected = SBJEditorProjectedProperty.render(
+			label: label, binding: value, registry: registry, context: context, writable: context.branch.canReplaceValue, itemActions: itemActions
 		) {
 			return projected
 		}

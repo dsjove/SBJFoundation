@@ -7,14 +7,14 @@
 ## Client-facing API
 
 - `SBJEditorView` and `SBJEditorCore` provide editor compositions.
-- `SBJEditorRegistry` configures exact-type custom editors and creators, per-property line items, and binding overrides.
+- `SBJEditorRegistry` configures exact-type custom editors and creators, per-property line items, and proposal transforms.
 - `SBJEditorPresentationModel`, editor options, navigation, and search UI expose host-controlled behavior.
 
 SwiftUI view types and their initializers are public where hosting clients must construct them. Helpers located outside `Editor/Public` may still need public visibility, for example the extensions on `Encodable`, `Decodable`, and `Set`; directory placement alone is not a visibility contract.
 
 ## Property visibility
 
-`traversalOptions: .editor` is the default. Both stored and computed properties remain discoverable in Structure, but the automatic editor projects writable properties only. Pass `.all` to include read-only rows. The policy is inherited by nested objects and collection payloads, applies to text search, and does not alter structural validation or Report definitions. Host views can pass an updated options value to implement a future toggle.
+The editor compositions default to `traversalOptions: .all` for structural discovery. Immutable links may provide access to an editable reference owner. Both transaction modes show actual editing operations and navigation headings to them, not read-only leaves. Pass `.editor` to restrict discovery to writable declarations when that is desired. Discovery options do not alter structural validation or Report definitions.
 
 ## Construction precedence
 
@@ -23,13 +23,13 @@ SwiftUI view types and their initializers are public where hosting clients must 
 - For other element types, the registry uses ordinary `create(T.self)`.
 - Registration is exact-type based. It does not apply recursively to optionals or to unrelated concrete generic specializations.
 
-`registerBinding` is a property-specific override based on root type and writable key path. It is intended for cases where editing requires a transformation outside the model property itself. A binding override does not redefine the value's model metadata.
+`registerValueTransform` prepares a proposed value for one exact writable key path. It can normalize a value or stage an external resource and return the resulting value; it may throw to reject preparation. The transform must not mutate the model. The chosen transaction strategy receives the transformed proposal and remains solely responsible for assignment. Custom editors and line items receive the same assignment-aware binding; when a property overlay is present, its writable operand is the target of customization.
 
 ## Ownership and comparison
 
 The editor retains a Swift value snapshot for comparison, with no Codable requirement. Mutable shared reference state requires an application-owned independent snapshot. Generic binding erasure and parsed text drafts belong to SBJUIVocabulary; collision-safe set replacement and numeric parsing belong to SBJLocalization. Structural default construction and collection-aware creation belong to SBJStructure.
 
-Pass `traversalOptions:` independently of `SBJEditorOptions` on `SBJEditorView`, `SBJEditorSearchView` and the default editor compositions. `.editor` selects writable properties; `.all` includes read-only rows. Model invariants remain independent of traversal.
+Pass `traversalOptions:` independently of `SBJEditorOptions` on `SBJEditorView`, `SBJEditorSearchView` and the default editor compositions. `.editor` restricts discovery to writable declarations; `.all` discovers immutable links as well. Neither option changes the common editing-operation inclusion rule. Model invariants remain independent of traversal.
 
 ## Disclosure preferences are presentation state
 

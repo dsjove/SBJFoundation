@@ -92,37 +92,25 @@ extension SBJStructureUsageTests {
 	}
 }
 
-private struct TestBindingRoot {
-	var presentedValue = "original"
-	var storedValue = ""
-}
-
+#if DEBUG
 extension SBJStructureUsageTests {
 	@MainActor
-	@Test func registryCanOverrideAPropertyBinding() {
-		var root = TestBindingRoot()
-		let rootBinding = Binding(
-			get: { root },
-			set: { root = $0 }
-		)
+	@Test func registryPreparesAPropertyProposalWithoutChangingItsAddress() throws {
+		let oven = SBJStructureSampleLiveCooking().ovenTemperature
 		var registry = SBJEditorRegistry()
-		registry.registerBinding(\TestBindingRoot.presentedValue) { root in
-			Binding(
-				get: { root.wrappedValue.presentedValue },
-				set: { root.wrappedValue.storedValue = "staged:\($0)" }
-			)
-		}
-
-		let binding = registry.customBinding(
-			keyPath: \TestBindingRoot.presentedValue,
-			root: rootBinding
-		)
-		binding?.wrappedValue = "replacement"
-
-		#expect(root.presentedValue == "original")
-		#expect(root.storedValue == "staged:replacement")
+		registry.registerValueTransform(\SBJStructureSampleOvenTemperature.targetTemperature) { $0 + 5 }
+		let assignment = SBJEditorAssignment<Double>.property(
+			root: .constant(oven), keyPath: \SBJStructureSampleOvenTemperature.targetTemperature,
+			registry: registry, context: .root)
+		let set = try #require(assignment.assign)
+		#expect(oven.requestCount == 0)
+		try set(195)
+		#expect(oven.targetTemperature == 200)
+		#expect(oven.requestCount == 1)
+		#expect(oven.observedTemperature == nil)
 	}
 }
+#endif
 
 @SBJStructure
 private enum TestPlainStructuredEnum: String, Codable, CaseIterable, Hashable {

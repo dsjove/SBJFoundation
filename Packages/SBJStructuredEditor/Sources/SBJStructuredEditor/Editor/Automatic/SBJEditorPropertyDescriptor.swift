@@ -36,118 +36,46 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 			Binding<Root>, Root?, SBJEditorRegistry, String?, SBJEditorFocusRequest?, Bool,
 			SBJEditTraversalContext, Bool
 		) -> AnyView
+	private let hasControl: (Binding<Root>, SBJEditorRegistry, SBJEditTraversalContext) -> Bool
 	private let collectIssues: (Root, [String], SBJEditorRegistry, SBJTraversalOptions) -> [SBJEditorCapabilityIssue]
 	private let traverseChildren: (Root, SBJEditTraversalContext) -> [SBJEditorTraversalNode]
 	private let traverseBoundChildren: (Binding<Root>, Root?, SBJEditorRegistry, SBJEditTraversalContext) -> [SBJEditorTraversalNode]
 
 	init<Value>(
 		metadata: SBJPropertyMetadata<Root>,
-		keyPath: WritableKeyPath<Root, Value>,
+		keyPath: KeyPath<Root, Value>,
 		disclosureMode: SBJPresentationDisclosureMode = .closed
 	) {
 		let name = metadata.primaryName
 		self.name = name
+		self.metadata = metadata
 		self.traversalDisclosureMode = disclosureMode
 		self.isTraversalDisclosure = SBJEditorValueTraversal.hasChildren(Value.self, options: .all)
-		self.metadata = metadata
 		let configuration = SBJEditFieldConfiguration(metadata: metadata)
 
-		self.makeView = {
-			root, originalRoot, registry, overrideName, focusRequest, labelIsUnknown, context, headerOnly in
-			if context.branch.liveAccess != nil || context.branch.readOnlyInspection {
-				return SBJEditorProjectedProperty.liveField(
-					label: overrideName ?? name, root: root, keyPath: keyPath,
-					configuration: configuration, registry: registry,
-					context: context.withBranch(context.branch.withAtomicityOverride(configuration.atomicityOverride).withDisclosureMode(disclosureMode)),
-					allowWrite: true
-				)
+		self.hasControl = { root, registry, context in
+			let assignment = SBJEditorAssignment<Value>.property(
+				root: root, keyPath: keyPath, registry: registry, context: context)
+			// Eligibility only opens typed assignment metadata. It never runs
+			// a transform, precheck, setter, or constructs a control.
+			let binding = Binding<Value>(get: assignment.read, set: { _ in })
+			if let overlay = SBJEditorProjectedProperty.projection(
+				label: name, binding: binding, registry: registry, context: context, writable: assignment.canAssign
+			) {
+				return overlay.canAssign
 			}
-			return AnyView(
-				SBJEditField(
-					root: root,
-					originalRoot: originalRoot,
-					keyPath: keyPath,
-					label: overrideName ?? name,
-					propertyName: name,
-					registry: registry,
-					configuration: configuration,
-					focusRequest: focusRequest,
-					labelIsUnknown: labelIsUnknown,
-					context: context.withBranch(context.branch.withDisclosureMode(disclosureMode)),
-					headerOnly: headerOnly
-				)
+			return assignment.canAssign && SBJEditorValueTraversal.hasOwnControl(
+				Value.self, registry: registry, atomicityOverride: configuration.atomicityOverride,
+				collectionOperations: configuration.collectionInsertable || configuration.collectionRemovable || configuration.collectionReorderable
 			)
 		}
-		self.traverseChildren = { root, context in
-			SBJEditorValueTraversal.children(
-				of: root[keyPath: keyPath],
-				context: context.withBranch(context.branch.withAtomicityOverride(SBJStructuralType.atomicityOverride(in: metadata.hints))),
-				itemTitleKey: configuration.collectionItemTitleKey,
-				identityKeyPath: configuration.collectionIdentityKeyPath,
-				elementPresentation: configuration.collectionElementPresentation
-			)
-		}
-		self.traverseBoundChildren = { root, originalRoot, registry, context in
-			let child = context.branch.liveAccess == nil && !context.branch.readOnlyInspection ? root[dynamicMember: keyPath] :
-				Binding(get: { root.wrappedValue[keyPath: keyPath] }, set: { _ in })
-			return SBJEditorValueTraversal.boundChildren(
-				of: child,
-				originalValue: originalRoot?[keyPath: keyPath],
-				context: context.withBranch(context.branch.withAtomicityOverride(SBJStructuralType.atomicityOverride(in: metadata.hints))),
-				registry: registry,
-				itemTitleKey: configuration.collectionItemTitleKey,
-				identityKeyPath: configuration.collectionIdentityKeyPath,
-				elementPresentation: configuration.collectionElementPresentation,
-				dictionaryPresentation: configuration.dictionaryPresentation,
-				constraints: configuration.constraintProjection,
-				reorderable: configuration.collectionReorderable,
-				removable: configuration.collectionRemovable,
-				insertable: configuration.collectionInsertable
-			)
-		}
-		self.collectIssues = { root, path, registry, traversalOptions in
-			SBJValueEditor.collectIssues(
-				value: root[keyPath: keyPath],
-				path: path + [name],
-				registry: registry,
-				traversalOptions: traversalOptions,
-				collectionItemTitleKey: configuration.collectionItemTitleKey
-			)
-		}
-	}
-
-	/// Read-only properties use their canonical metadata and never create a writable binding.
-	init<Value>(metadata: SBJPropertyMetadata<Root>, readOnly keyPath: KeyPath<Root, Value>) {
-		let name = metadata.primaryName
-		self.name = name
-		self.metadata = metadata
-		self.traversalDisclosureMode = .closed
-		self.isTraversalDisclosure = SBJEditorValueTraversal.hasChildren(Value.self, options: .all)
-		let configuration = SBJEditFieldConfiguration(metadata: metadata)
-		self.makeView = { root, _, registry, overrideName, _, _, context, _ in
-			if context.branch.liveAccess != nil || context.branch.readOnlyInspection {
-				return SBJEditorProjectedProperty.liveField(
-					label: overrideName ?? name, root: root, keyPath: keyPath,
-					configuration: configuration, registry: registry,
-					context: context.withBranch(context.branch.withAtomicityOverride(configuration.atomicityOverride)),
-					allowWrite: false
-				)
-			}
-			return AnyView(
-				SBJEditorNomenclatureContainer(
-					content: AnyView(SBJEditorRow(context: context) {
-						HStack(alignment: .firstTextBaseline) {
-							Text(overrideName ?? name)
-							Spacer(minLength: 8)
-							Text(SBJEditorReadOnlyValue.text(root.wrappedValue[keyPath: keyPath], hints: metadata.hints, constraints: metadata.constraints, traversalOptions: context.branch.traversalOptions))
-								.foregroundStyle(.secondary)
-								.textSelection(.enabled)
-						}
-					}), propertyName: name, info: metadata.info,
-					caseInfo: { SBJEditorEnumCaseInformation.info(for: root.wrappedValue[keyPath: keyPath]) },
-					branch: context.branch
-				)
-			)
+		self.makeView = { root, originalRoot, registry, overrideName, focusRequest, labelIsUnknown, context, headerOnly in
+			AnyView(SBJEditField(
+				root: root, originalRoot: originalRoot, keyPath: keyPath,
+				label: overrideName ?? name, propertyName: name, registry: registry,
+				configuration: configuration, focusRequest: focusRequest,
+				labelIsUnknown: labelIsUnknown, context: context, headerOnly: headerOnly
+			))
 		}
 		self.traverseChildren = { root, context in
 			SBJEditorValueTraversal.children(of: root[keyPath: keyPath],
@@ -156,21 +84,42 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 				identityKeyPath: configuration.collectionIdentityKeyPath,
 				elementPresentation: configuration.collectionElementPresentation)
 		}
-		self.traverseBoundChildren = { root, _, registry, context in
-			let binding = Binding<Value>(get: { root.wrappedValue[keyPath: keyPath] }, set: { _ in })
+		self.traverseBoundChildren = { root, originalRoot, registry, context in
+			let assignment = SBJEditorAssignment<Value>.property(
+				root: root, keyPath: keyPath, registry: registry, context: context)
 			var branch = context.branch.withAtomicityOverride(configuration.atomicityOverride)
-			if branch.liveAccess == nil { branch.readOnlyInspection = true }
+			// Descendants address their own properties. The parent binding is
+			// writable only when replacement is available. A read-only link can
+			// still lead to a reference-owned assignment.
+			branch.readOnlyInspection = !assignment.canAssign
+			let child: Binding<Value>
+			if branch.canReplaceValue,
+			   let writable = keyPath as? WritableKeyPath<Root, Value> {
+				child = root[dynamicMember: writable]
+			} else {
+				child = Binding(get: assignment.read, set: { _ in })
+			}
 			return SBJEditorValueTraversal.boundChildren(
-				of: binding, context: context.withBranch(branch),
-				registry: registry, itemTitleKey: configuration.collectionItemTitleKey,
+				of: child, originalValue: originalRoot?[keyPath: keyPath],
+				context: context.withBranch(branch), registry: registry,
+				itemTitleKey: configuration.collectionItemTitleKey,
 				identityKeyPath: configuration.collectionIdentityKeyPath,
 				elementPresentation: configuration.collectionElementPresentation,
 				dictionaryPresentation: configuration.dictionaryPresentation,
-				constraints: configuration.constraintProjection, reorderable: false, removable: false, insertable: false
+				constraints: configuration.constraintProjection,
+				reorderable: branch.canReplaceValue && configuration.collectionReorderable,
+				removable: branch.canReplaceValue && configuration.collectionRemovable,
+				insertable: branch.canReplaceValue && configuration.collectionInsertable
 			)
 		}
-		self.collectIssues = { _, _, _, _ in [] }
+		self.collectIssues = { root, path, registry, traversalOptions in
+			guard metadata.access == .readWrite else { return [] }
+			return SBJValueEditor.collectIssues(value: root[keyPath: keyPath], path: path + [name],
+				registry: registry, traversalOptions: traversalOptions,
+				collectionItemTitleKey: configuration.collectionItemTitleKey)
+		}
 	}
+
 
 	/// A render-independent logical traversal node. The generic property's
 	/// child enumeration is deferred until the caller requests it.
@@ -208,16 +157,17 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 			isDisclosure: hasChildren,
 			valueCapabilities: SBJStructuralType.valueCapabilities(of: metadata.valueType,
 				atomicOverride: SBJStructuralType.atomicityOverride(in: metadata.hints), options: branch.traversalOptions),
+			hasEditorControl: hasControl(root, registry, context),
+			navigationInfo: metadata.info,
 			render: { [self] renderedContext in
 				view(root: root, originalRoot: originalRoot, registry: registry,
 						 context: renderedContext,
 						 applyFiltering: false, headerOnly: true)
 			},
 			isIncluded: { [self] criteria in
-				if context.branch.liveAccess != nil, criteria.showChangedOnly { return false }
 				return self.isIncluded(root: root.wrappedValue, originalRoot: originalRoot,
 												registry: registry, criteria: criteria,
-												traversalOptions: context.branch.traversalOptions)
+												traversalOptions: context.branch.traversalOptions, ownOccurrenceOnly: true)
 			},
 			children: { [traverseBoundChildren] projectedContext in
 				traverseBoundChildren(root, originalRoot, registry, projectedContext)
@@ -276,14 +226,19 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 		originalRoot: Root? = nil,
 		registry: SBJEditorRegistry,
 		criteria: SBJStructuralSearchCriteria,
-		traversalOptions: SBJTraversalOptions = .editor
+		traversalOptions: SBJTraversalOptions = .editor,
+		ownOccurrenceOnly: Bool = false
 	) -> Bool {
 		criteria.includes(
 			isChanged: hasChanged(in: root, from: originalRoot),
 			containsEmptyContent: containsEmptyContent(root: root, registry: registry),
 			matchesSearch: { query in
-				SBJEditorSearchMatcher.matches(label: name, value: searchValue(in: root), query: query,
-																			traversalOptions: traversalOptions)
+				if ownOccurrenceOnly {
+					return SBJEditorSearchMatcher.matchesOccurrence(label: name, value: searchValue(in: root),
+						query: query, traversalOptions: traversalOptions)
+				}
+				return SBJEditorSearchMatcher.matches(label: name, value: searchValue(in: root), query: query,
+					traversalOptions: traversalOptions)
 			}
 		)
 	}
@@ -312,11 +267,12 @@ public struct SBJEditorPropertyDescriptor<Root: SBJMutableStructure> {
 			invalid = metadata.validationError(in: root.wrappedValue) != nil
 				|| (rootValidationError?.keyPath.contains(property: metadata.keyPath) == true)
 		}
-		let rowContext = context.withBranch(context.branch.withStatus(
-			SBJEditorRowStatus(isChanged: changed, hasContent: contentState, isInvalid: invalid)
-		))
-		let rendered = makeView(root, originalRoot, registry, nameOverride, focusRequest, labelIsUnknown, rowContext, headerOnly)
-			.accessibilityIdentifier(context.itemIdentifier.description)
+		var branch = context.branch.withStatus(
+			SBJEditorRowStatus(isChanged: changed, hasContent: contentState, isInvalid: invalid))
+		if applyFiltering { branch.disclosureMode = traversalDisclosureMode }
+		let rowContext = context.withBranch(branch)
+		let rendered = makeView(root, originalRoot, registry, nameOverride, focusRequest, labelIsUnknown,
+			rowContext, headerOnly).accessibilityIdentifier(context.itemIdentifier.description)
 
 		if !applyFiltering {
 			return AnyView(rendered.id(context.itemIdentifier))

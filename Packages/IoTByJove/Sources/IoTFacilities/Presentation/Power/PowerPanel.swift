@@ -52,7 +52,8 @@ public struct PowerPanel<Outcome>: View {
 		idleOverrideEnabled: Bool = true
 	) {
 		self.init(
-			disconnect: context.disconnect,
+			// The facility shell owns disconnect beside its report action.
+			disconnect: nil,
 			outputs: outputs,
 			control: { context.binding($0) },
 			battery: battery,

@@ -24,6 +24,8 @@ struct SBJEditorItemActions {
 	let moveUp: (() -> Void)?
 	let moveDown: (() -> Void)?
 
+	var hasActions: Bool { remove != nil || moveUp != nil || moveDown != nil }
+
 	// Collection elements do not have their own compile-time property info.
 	// Use the shared information gutter for removal instead of a leading lane.
 	var infoLaneView: AnyView {

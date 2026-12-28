@@ -5,11 +5,6 @@ import SBJStructure
 
 @MainActor
 final class PowerChannelTests: XCTestCase {
-@MainActor
-private final class Availability {
-    var value = true
-}
-
 	func testStructuralCollectionUsesExistingOutputName() {
 		let channel = PowerChannel<BLEUARTOutcome>(
 			nomenclature: .init(title: "Motor"),
@@ -88,12 +83,12 @@ private final class Availability {
 	}
 
 	func testProspectivePowerAdmissionDoesNotDispatch() throws {
-		let available = Availability()
+		var available = true
 		var commands: [Double] = []
 		let motor = PowerChannel<Bool>(
 			nomenclature: .init(title: "Motor"),
 			role: .motor(idlePercent: 25),
-			available: { available.value }
+			available: { available }
 		) { percent, completion in
 			commands.append(percent)
 			completion(true)
@@ -101,11 +96,11 @@ private final class Availability {
 		try motor.precheck(\.control, setting: 100.0, at: .root)
 		XCTAssertThrowsError(try motor.precheck(\.control, setting: 101.0, at: .root))
 		XCTAssertThrowsError(try motor.precheck(\.control, setting: Double.nan, at: .root))
-		available.value = false
+		available = false
 		XCTAssertThrowsError(try motor.precheck(\.control, setting: 100.0, at: .root))
 		XCTAssertTrue(commands.isEmpty)
 		XCTAssertEqual(motor.requestRevision, 0)
-		available.value = true
+		available = true
 		try motor.precheck(\.control, setting: 100.0, at: .root)
 		motor.control = 100
 		XCTAssertEqual(commands, [100])
@@ -129,6 +124,14 @@ private final class Availability {
 		XCTAssertEqual(requested.access, .readOnly)
 		let control = try XCTUnwrap(properties.first { $0.sourceName == "control" })
 		XCTAssertEqual(control.access, .readWrite)
+		let feedback = try XCTUnwrap(properties.first { $0.sourceName == "feedback" })
+		for operand in [control, feedback] {
+			XCTAssertTrue(SBJUsagePolicy.isConsumerPresentationExcluded(operand.hints, from: .editor))
+			XCTAssertTrue(SBJTraversalOptions.all.includes(operand))
+			XCTAssertTrue(SBJTraversalOptions.definition.includes(operand))
+			XCTAssertFalse(SBJTraversalOptions.all.union(.editorPresentation).includes(operand))
+		}
+		XCTAssertTrue(properties.filter { SBJTraversalOptions.editor.includes($0) }.isEmpty)
 		let overlay = PowerChannel<Bool>.propertyOverlay
 		XCTAssertEqual(overlay.writeMetadata?.sourceName, "control")
 		XCTAssertEqual(overlay.readMetadata?.sourceName, "feedback")

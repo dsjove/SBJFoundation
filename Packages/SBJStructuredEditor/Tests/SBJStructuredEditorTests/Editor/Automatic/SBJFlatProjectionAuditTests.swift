@@ -34,8 +34,8 @@ struct SBJProjectedDisclosureDividerTests {
 		let outer = node("outer", depth: 0, isDisclosure: true) { _ in [middle] }
 		let rows = sbjEditorRows(roots: [outer], presentationModel: model)
 		#expect(rows.map(\.depth) == [0, 1, 2])
-		#expect(rows[2].endDividerLevels == [3, 2, 1])
-		#expect(rows[2].endDividerLevels[0] == rows[2].context.treeLevel + 1)
+		#expect(rows[2].endDividerLevels == [2, 1])
+		#expect(!rows[2].isDisclosure)
 	}
 
 	@Test("child factory receives the projected parent context at every level")
@@ -69,7 +69,7 @@ struct SBJProjectedDisclosureDividerTests {
 		)
 		#expect(rows.map(\.depth) == [0, 1, 2])
 		#expect(factoryDepths == [0, 1, 2])
-		#expect(rows[2].endDividerLevels == [3, 2, 1])
+		#expect(rows[2].endDividerLevels == [2, 1])
 	}
 
 	@Test("collapsed groups do not close with dividers")
@@ -99,7 +99,7 @@ struct SBJProjectedDisclosureDividerTests {
 		#expect(rows[2].endDividerLevels == [2, 1])
 	}
 
-	@Test("open empty disclosure still gets a closing divider")
+	@Test("a control with no children has neither disclosure nor closing divider")
 	func empty() {
 		let model = SBJEditorPresentationModel(expansionOptions: .sessionOnly)
 		model.open(.root.appending("empty"))
@@ -108,8 +108,8 @@ struct SBJProjectedDisclosureDividerTests {
 			presentationModel: model
 		)
 		#expect(rows.count == 1)
-		#expect(rows[0].endDividerLevels == [1])
-		#expect(rows[0].endDividerLevels[0] == rows[0].context.treeLevel + 1)
+		#expect(rows[0].endDividerLevels.isEmpty)
+		#expect(!rows[0].isDisclosure)
 	}
 
 	@Test("projected search state is stored in the row context")
@@ -175,13 +175,14 @@ struct SBJProjectedDisclosureDividerTests {
 				rendered = received
 				return AnyView(EmptyView())
 			},
+			children: { _ in [self.node("child", depth: 4)] }
 		)
 		let rows = sbjEditorRows(roots: [group], presentationModel: model)
-		#expect(rows.count == 1)
+		#expect(rows.count == 2)
 		_ = rows[0].renderedRow()
 		#expect(rendered?.treeLevel == 3)
-		#expect(rows[0].endDividerLevels.count == 1)
-		#expect(rows[0].endDividerLevels[0] == rendered!.descended().treeLevel)
+		#expect(rows[1].endDividerLevels.count == 1)
+		#expect(rows[1].endDividerLevels[0] == rendered!.descended().treeLevel)
 	}
 
 	@Test("a leaf cannot gain a divider from forced expansion")

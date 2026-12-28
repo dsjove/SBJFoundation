@@ -95,10 +95,12 @@ extension SBJCollectionAndUnitInteractionTests {
 			elementPresentation: SBJFieldPresentationValue(autoExpand: true)
 		)
 		#expect(visible.map(\.name) == ["", ""])
+		#expect(visible.map(\.title) == ["[0]", "[1]"])
 		#expect(visible.allSatisfy { $0.disclosureMode == .autoOpen })
 		#expect(Set(visible.map(\.id)).count == 2)
 		let bound = SBJEditorValueTraversal.boundChildren(of: Binding.constant(values), context: .root, registry: .init())
 		#expect(bound.map(\.name) == ["", ""])
+		#expect(bound.map(\.title) == visible.map(\.title))
 		#expect(bound.map(\.id) == visible.map(\.id))
 	}
 }

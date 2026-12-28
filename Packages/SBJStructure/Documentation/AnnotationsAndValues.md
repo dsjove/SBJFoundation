@@ -14,6 +14,7 @@ For structs and final classes:
 - `private` and `fileprivate` properties are not published;
 - `@SBJExclude` removes a property from that definition, not stored-state comparison;
 - `@SBJFieldPresentation(exclude: true)` hides a property from Editor and AI while preserving Report metadata;
+- `@SBJFieldPresentation(excludeFrom: .editor)` omits a separate editor occurrence only. The property remains in the canonical definition, with its existing access, constraints, and nomenclature. AI and Report can still discover it;
 - immutable and read-only properties remain discoverable but have no writable capability;
 - Codable and CodingKeys are independent of discovery.
 

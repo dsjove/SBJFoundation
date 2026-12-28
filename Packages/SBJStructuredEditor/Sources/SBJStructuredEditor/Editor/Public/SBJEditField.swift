@@ -74,6 +74,33 @@ struct SBJEditFieldConfiguration {
 		collectionItemTitleKey = metadata.map { SBJStructuralCollectionKeys.title(in: $0.hints) } ?? nil
 		collectionIdentityKeyPath = metadata.map { SBJStructuralCollectionKeys.identityKeyPath(in: $0.hints) } ?? nil
 	}
+
+	func makeView<Value>(
+		label: String,
+		value: Binding<Value>,
+		originalValue: SBJEditorOriginalValue?,
+		registry: SBJEditorRegistry,
+		context: SBJEditTraversalContext,
+		itemActions: SBJEditorItemActions?,
+		focusRequest: SBJEditorFocusRequest?,
+		labelIsUnknown: Bool,
+		headerOnly: Bool
+	) -> AnyView {
+		SBJValueEditor.makeView(
+			label: label, value: value, originalValue: originalValue, registry: registry,
+			stringPresentation: stringPresentation, constraints: constraintProjection,
+			dictionaryKeyGenerator: dictionaryKeyGenerator, textMaximumLength: textMaximumLength,
+			integerRange: integerRange, numberRange: numberRange, dateRange: dateRange,
+			durationUnits: durationUnits, colorSupportsAlpha: colorSupportsAlpha,
+			unitEditor: unitEditor, unitSystem: unitSystem,
+			collectionInsertable: collectionInsertable, collectionRemovable: collectionRemovable,
+			collectionReorderable: collectionReorderable, collectionItemTitleKey: collectionItemTitleKey,
+			collectionIdentityKeyPath: collectionIdentityKeyPath, itemActions: itemActions,
+			focusRequest: focusRequest, labelIsUnknown: labelIsUnknown, context: context,
+			headerOnly: headerOnly
+		)
+	}
+
 }
 
 /// A reusable SBJFoundation editor for one bound value.
@@ -94,7 +121,22 @@ struct SBJEditFieldConfiguration {
 /// ```
 @MainActor
 public struct SBJEditField<Value>: View {
-	private let render: () -> AnyView
+	private let assignment: SBJEditorAssignment<Value>
+	private let render: (Binding<Value>, String?) -> AnyView
+	private let feedback: (() -> String?)?
+	@State private var failure: String? = nil
+
+	/// Common field boundary for ordinary properties, overlay operands and
+	/// collection members. The binding is the only route to assignment.
+	init(
+		assignment: SBJEditorAssignment<Value>,
+		feedback: (() -> String?)? = nil,
+		render: @escaping (Binding<Value>, String?) -> AnyView
+	) {
+		self.assignment = assignment
+		self.feedback = feedback
+		self.render = render
+	}
 
 	/// Creates a standalone editor for an arbitrary binding.
 	///
@@ -115,10 +157,10 @@ public struct SBJEditField<Value>: View {
 		unitSystem: MeasurementSystem? = nil,
 		collectionReorderable: Bool = true
 	) {
-		render = {
+		self.init(assignment: .init(binding: value, writable: true)) { binding, failure in
 			SBJValueEditor.makeView(
 				label: label,
-				value: value,
+				value: binding,
 				registry: registry,
 				textStyle: textStyle,
 				textMaximumLength: textMaximumLength,
@@ -128,7 +170,8 @@ public struct SBJEditField<Value>: View {
 				colorSupportsAlpha: colorSupportsAlpha,
 				unitEditor: unitEditor,
 				unitSystem: unitSystem,
-				collectionReorderable: collectionReorderable
+				collectionReorderable: collectionReorderable,
+				context: .root.withBranch(.init(status: SBJEditorRowStatus().includingAssignmentFailure(failure)))
 			)
 		}
 	}
@@ -136,7 +179,7 @@ public struct SBJEditField<Value>: View {
 	/// Creates a model-aware editor for one structured property.
 	///
 	/// The label and presentation configuration are read from the property's
-	/// generated structural metadata. Exact-key-path bindings and whole-line
+	/// generated structural metadata. Exact-key-path proposal transforms and whole-line
 	/// replacements registered in `registry` are honored as well.
 	public init<Root: SBJMutableStructure>(
 		root: Binding<Root>,
@@ -160,10 +203,10 @@ public struct SBJEditField<Value>: View {
 		)
 	}
 
-	init<Root: SBJMutableStructure>(
+	init<Root: SBJStructured>(
 		root: Binding<Root>,
 		originalRoot: Root?,
-		keyPath: WritableKeyPath<Root, Value>,
+		keyPath: KeyPath<Root, Value>,
 		label: String,
 		propertyName: String,
 		registry: SBJEditorRegistry,
@@ -171,54 +214,48 @@ public struct SBJEditField<Value>: View {
 		focusRequest: SBJEditorFocusRequest?,
 		labelIsUnknown: Bool,
 		context: SBJEditTraversalContext,
-		headerOnly: Bool = false
+		headerOnly: Bool = false,
+		itemActions: SBJEditorItemActions? = nil,
+		feedback: (() -> String?)? = nil,
+		showsNomenclature: Bool = true
 	) {
-		render = {
-			let defaultValue = Binding<Value>(
-				get: { root.wrappedValue[keyPath: keyPath] },
-				set: { root.wrappedValue[keyPath: keyPath] = $0 }
-			)
-			let value = registry.customBinding(keyPath: keyPath, root: root) ?? defaultValue
-			let defaultContent = SBJValueEditor.makeView(
-				label: label,
-				value: value,
-				originalValue: originalRoot.map { SBJEditorOriginalValue($0[keyPath: keyPath]) },
-				registry: registry,
-				stringPresentation: configuration.stringPresentation,
-				constraints: configuration.constraintProjection,
-				dictionaryKeyGenerator: configuration.dictionaryKeyGenerator,
-				textMaximumLength: configuration.textMaximumLength,
-				integerRange: configuration.integerRange,
-				numberRange: configuration.numberRange,
-				dateRange: configuration.dateRange,
-				durationUnits: configuration.durationUnits,
-				colorSupportsAlpha: configuration.colorSupportsAlpha,
-				unitEditor: configuration.unitEditor,
-				unitSystem: configuration.unitSystem,
-				collectionInsertable: configuration.collectionInsertable,
-				collectionRemovable: configuration.collectionRemovable,
-				collectionReorderable: configuration.collectionReorderable,
-				collectionItemTitleKey: configuration.collectionItemTitleKey,
-				collectionIdentityKeyPath: configuration.collectionIdentityKeyPath,
-				focusRequest: focusRequest,
-				labelIsUnknown: labelIsUnknown,
-				context: context.withBranch(context.branch.withAtomicityOverride(configuration.atomicityOverride)),
-				headerOnly: headerOnly
-			)
-			let content =
-				registry.customLineItem(
-					keyPath: keyPath,
-					label: label,
-					binding: value,
-					defaultContent: defaultContent
+		let assignment = SBJEditorAssignment<Value>.property(
+			root: root, keyPath: keyPath, registry: registry, context: context
+		)
+		self.init(assignment: assignment, feedback: feedback) { value, failure in
+			var branch = context.branch.withAtomicityOverride(configuration.atomicityOverride)
+			branch.status = branch.status.includingAssignmentFailure(failure)
+			branch.readOnlyInspection = !assignment.canAssign
+			let valueContext = context.withBranch(branch)
+			let hasOverlay = value.wrappedValue is any SBJStructuralPropertyOverlay
+			let defaultContent: AnyView
+			if !assignment.canAssign && !hasOverlay {
+				defaultContent = AnyView(SBJEditorReadOnlyField(label: label, value: value.wrappedValue, context: valueContext))
+			} else {
+				defaultContent = configuration.makeView(
+					label: label, value: value,
+					originalValue: originalRoot.map { SBJEditorOriginalValue($0[keyPath: keyPath]) },
+					registry: registry, context: valueContext, itemActions: itemActions,
+					focusRequest: focusRequest, labelIsUnknown: labelIsUnknown, headerOnly: headerOnly
+				)
+			}
+			let content: AnyView
+			if !hasOverlay, assignment.canAssign,
+			   let writable = keyPath as? WritableKeyPath<Root, Value> {
+				content = registry.customLineItem(
+					keyPath: writable, label: label, binding: value, defaultContent: defaultContent
 				) ?? defaultContent
+			} else {
+				content = defaultContent
+			}
+			guard showsNomenclature else { return content }
 			return AnyView(
 				SBJEditorNomenclatureContainer(
-					content: AnyView(content),
+					content: content,
 					propertyName: propertyName,
 					info: configuration.propertyNomenclature,
 					caseInfo: { SBJEditorEnumCaseInformation.info(for: value.wrappedValue) },
-					branch: context.branch
+					branch: branch
 				)
 				.sbjEditorNavigationAnchor(for: context.navigationPath)
 			)
@@ -226,7 +263,20 @@ public struct SBJEditField<Value>: View {
 	}
 
 	public var body: some View {
-		render()
+		VStack(alignment: .leading, spacing: 4) {
+			render(assignment.binding(onFailure: { failure = $0 }), failure)
+			if let feedback = feedback?() {
+				Text("Feedback: " + feedback)
+					.font(.caption).foregroundStyle(.secondary)
+					.frame(maxWidth: .infinity, alignment: .trailing)
+			}
+			if let failure {
+				Text(failure).font(.caption).foregroundStyle(SBJUIAppearance.invalidColor)
+					.frame(maxWidth: .infinity, alignment: .trailing)
+			}
+		}
+		.id(assignment.identity)
+		.onChange(of: assignment.identity) { _, _ in failure = nil }
 	}
 }
 #endif

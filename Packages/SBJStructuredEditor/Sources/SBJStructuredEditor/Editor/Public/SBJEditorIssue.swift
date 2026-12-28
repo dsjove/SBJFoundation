@@ -82,7 +82,8 @@ public enum SBJEditorDiagnostics {
 	public static func issues<Value: SBJMutableStructure>(
 		for value: Value,
 		registry: SBJEditorRegistry = .init(),
-		traversalOptions: SBJTraversalOptions = .editor
+		traversalOptions: SBJTraversalOptions = .editor,
+		includesInvariantValidation: Bool = true
 	) -> [SBJEditorIssue] {
 		var collection = SBJIssueCollection<SBJEditorIssue>()
 		collection.append(contentsOf: SBJEditorCapabilityDiagnostics.issues(for: value, registry: registry, traversalOptions: traversalOptions).map { issue in
@@ -94,15 +95,17 @@ public enum SBJEditorDiagnostics {
 				message: issue.message
 			)
 		})
-		collection.append(contentsOf: SBJStructureDiagnostics.issues(for: value).map { issue in
-			SBJEditorIssue(
-				kind: .validation,
-				path: issue.path,
-				typeName: issue.typeName,
-				valueDescription: issue.valueDescription,
-				message: issue.message
-			)
-		})
+		if includesInvariantValidation {
+			collection.append(contentsOf: SBJStructureDiagnostics.issues(for: value).map { issue in
+				SBJEditorIssue(
+					kind: .validation,
+					path: issue.path,
+					typeName: issue.typeName,
+					valueDescription: issue.valueDescription,
+					message: issue.message
+				)
+			})
+		}
 		return SBJEditorIssue.removingRedundantIssues(from: collection.uniqued { $0 })
 	}
 }

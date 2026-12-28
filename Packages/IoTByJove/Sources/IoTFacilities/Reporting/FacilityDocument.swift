@@ -1,13 +1,12 @@
 import Foundation
 import IoTByJove
-import IoTFacilities
 import SBJStructure
 
 /// The live structural document uses the actual configuration.
 /// A topology revision invalidates disclosed paths when the discovery or
 /// connection ownership changes. Values are read live by the semantic actor.
 @MainActor
-final class FacilityDocument<Root: AnyObject & SBJStructured> {
+public final class FacilityDocument<Root: AnyObject & SBJStructured> {
 	private struct Member: Equatable {
 		let incarnation: UUID
 		let name: String
@@ -21,11 +20,11 @@ final class FacilityDocument<Root: AnyObject & SBJStructured> {
 	private var revision = 0
 	private var members: [Member]?
 
-	init(source: @escaping @MainActor () -> (Root, FacilityRepository)?) {
+	public init(source: @escaping @MainActor () -> (Root, FacilityRepository)?) {
 		self.source = source
 	}
 
-	func read() -> SBJStructuralDocument<Root>? {
+	public func read() -> SBJStructuralDocument<Root>? {
 		guard let (root, repository) = source() else {
 			members = nil
 			return nil
@@ -49,5 +48,18 @@ final class FacilityDocument<Root: AnyObject & SBJStructured> {
 			revision += 1
 		}
 		return .init(id: documentID, revision: revision, content: root)
+	}
+}
+
+public extension BLEFacilityHost where Configuration: SBJStructured {
+	/// Both the assistant and live editor use the same topology revision and
+	/// connection admission contract. Each retains its own document session.
+	func liveDocument() -> FacilityDocument<Configuration> {
+		FacilityDocument { [weak self] in
+			guard let self, self.isActive, !self.resettingScanner else { return nil }
+			self.bindConnectionControls()
+			let root = self.configuration
+			return (root, root.repository)
+		}
 	}
 }

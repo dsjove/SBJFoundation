@@ -70,6 +70,24 @@ struct SBJEditorReportContractTests {
 		#expect(!SBJEditorReadOnlyValue.text(EditorReportFixture()).contains("private"))
 	}
 	#if DEBUG
+	@Test func editorOnlyExclusionRemainsInDefinitionReport() throws {
+		let type = SBJStructureSampleOvenTemperature.self
+		let fields = SBJStructuralFieldProjection.fields(of: type, traversalOptions: .all)
+		#expect(!fields.contains { $0.metadata.sourceName == "targetTemperature" })
+		#expect(!fields.contains { $0.metadata.sourceName == "observedTemperature" })
+		let catalog = SBJDefinitionCatalog(type, traversalOptions: .definition)
+		let definition = try #require(catalog.types.first { $0.swiftType == type })
+		guard case .structure(let properties) = definition.content else {
+			Issue.record("Expected oven structure")
+			return
+		}
+		let target = try #require(properties.first { $0.swiftIdentifier == "targetTemperature" })
+		#expect(!target.isPresentationExcluded)
+		#expect(SBJUsagePolicy.isConsumerPresentationExcluded(target.hints, from: .editor))
+		#expect(target.access == .readWrite)
+		#expect(properties.contains { $0.swiftIdentifier == "observedTemperature" })
+	}
+
 	@Test func recipeEditorAndReportShareComputedAndCollectionMetadata() throws {
 		let fields = SBJStructuralFieldProjection.fields(of: SBJStructureSampleModel.self, traversalOptions: .all)
 		let catalog = SBJDefinitionCatalog(SBJStructureSampleModel.self, traversalOptions: .all)

@@ -12,10 +12,8 @@ struct SBJDurationEditor: View {
 	let focusRequest: SBJEditorFocusRequest?
 	let labelIsUnknown: Bool
 	var rowStatus: SBJEditorRowStatus = .init()
-	@State private var text = ""
 	@FocusState private var isFocused: Bool
 
-	private var valid: Bool { text.timeInterval(units: units) != nil }
 	private var unitsLabel: String {
 		func abbreviation(_ unit: DurationUnit) -> String {
 			switch unit {
@@ -31,31 +29,19 @@ struct SBJDurationEditor: View {
 
 	var body: some View {
 		SBJEditorLabeledField(label: unitsLabel, labelIsUnknown: labelIsUnknown) {
-			TextField("", text: $text)
-				.sbjSingleLineField(isFocused: $isFocused)
-				.sbjEditorAccessibleControl(label: unitsLabel, status: rowStatus)
-				.invalidDecoration(!text.isEmpty && !valid)
-				.onSubmit(commit)
-				.onChange(of: isFocused) { _, focused in
-					if !focused { commit() }
-				}
+			SBJEditorDraftField(value: $value, isFocused: $isFocused,
+				parse: { $0.timeInterval(units: units) },
+				format: { $0.timestampString(units: units) }) { text, parsed in
+				TextField("", text: text)
+					.sbjSingleLineField(isFocused: $isFocused)
+					.sbjEditorAccessibleControl(label: unitsLabel, status: rowStatus)
+					.invalidDecoration(rowStatus.isInvalid || parsed == nil)
 #if os(iOS)
-				.keyboardType(.numbersAndPunctuation)
+					.keyboardType(.numbersAndPunctuation)
 #endif
+			}
 		}
-		.onAppear {
-			text = value.timestampString(units: units)
-			focusRequest?.claim($isFocused)
-		}
-		.onChange(of: value) { _, newValue in
-			if !isFocused { text = newValue.timestampString(units: units) }
-		}
-	}
-
-	private func commit() {
-		guard let interval = text.timeInterval(units: units) else { return }
-		value = interval
-		text = interval.timestampString(units: units)
+		.onAppear { focusRequest?.claim($isFocused) }
 	}
 }
 #endif

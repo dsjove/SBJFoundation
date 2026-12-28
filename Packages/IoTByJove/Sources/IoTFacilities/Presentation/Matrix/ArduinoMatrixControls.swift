@@ -14,7 +14,7 @@ public struct ArduinoDisplayView: View {
 
 	public var body: some View {
 		VStack(alignment: .leading, spacing: 4) {
-			Text("Matrix display").font(.headline)
+			Text("Display").font(.headline)
 			if let frame = display.frame.reported {
 				ArduinoMatrixView(frame: frame)
 			} else {
@@ -60,33 +60,25 @@ public struct ArduinoMatrixControls: View {
 
 	public var body: some View {
 		VStack(spacing: 6) {
-			Text("Matrix display").font(.headline)
+			Text("Display").font(.headline)
 			if draft == nil, display.frame.reported == nil {
 				Text("No frame reported").font(.caption).foregroundStyle(.secondary)
 			}
-			ArduinoMatrixEditor(frame: editorFrame)
-			ViewThatFits(in: .horizontal) {
-				HStack { actions }
-				VStack { actions }
-			}
+			ArduinoMatrixEditor(
+				frame: editorFrame,
+				refresh: {
+					draft = nil
+					status = ""
+				},
+				canRefresh: display.frame.reported != nil && !applying,
+				apply: apply,
+				canApply: canWrite() && !applying
+			)
 			if !status.isEmpty {
 				Text(verbatim: status).font(.caption)
 			}
 		}
 		.frame(maxWidth: 480)
-	}
-
-	@ViewBuilder
-	private var actions: some View {
-		if display.frame.reported != nil {
-			Button("Load reported frame") {
-				draft = nil
-				status = ""
-			}
-			.disabled(applying)
-		}
-		Button("Apply") { apply() }
-			.disabled(!canWrite() || applying)
 	}
 
 	private func apply() {

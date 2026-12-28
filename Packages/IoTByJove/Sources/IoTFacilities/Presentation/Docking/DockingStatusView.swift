@@ -8,7 +8,10 @@ public struct DockingStatusView: View {
 	public init(docking: DockingFeedback) { self.docking = docking }
 
 	public var body: some View {
-		LabeledContent(DockingFeedback.stateNomenclature.title,
-			value: docking.state?.sbjCasePrimaryName ?? "Unknown")
+		LabeledContent {
+			Text(docking.state?.sbjCasePrimaryName ?? "Unknown")
+		} label: {
+			Text(DockingFeedback.stateNomenclature.title).bold()
+		}
 	}
 }

@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 @testable import SBJStructure
 
@@ -99,4 +100,16 @@ extension SBJPresentationAnnotationsTests {
 		)))
 		XCTAssertTrue(properties.allSatisfy { $0.constraints.isEmpty })
 	}
+	func testConsumerSpecificPresentationDecodesOldMetadata() throws {
+		let old = Data(#"{"autoExpand":false,"exclude":true}"#.utf8)
+		let legacy = try JSONDecoder().decode(SBJFieldPresentationValue.self, from: old)
+		XCTAssertTrue(legacy.exclude)
+		XCTAssertNil(legacy.excludeFrom)
+		let editorOnly = SBJFieldPresentationValue(excludeFrom: .editor)
+		let roundTrip = try JSONDecoder().decode(SBJFieldPresentationValue.self,
+			from: JSONEncoder().encode(editorOnly))
+		XCTAssertFalse(roundTrip.exclude)
+		XCTAssertTrue(roundTrip.isExcluded(from: .editor))
+	}
+
 }

@@ -35,6 +35,14 @@ combine restrictively. Start from `.all` and remove unwanted flags, or use
 `.editor` for writable user-facing properties. `.definition` additionally
 includes presentation-excluded declarations for definition reports.
 
+`SBJTraversalOptions.editorPresentation` is an independent, caller-selected
+filter for `@SBJFieldPresentation(excludeFrom: .editor)`; the `.editor` preset
+includes it. Neither `.all` nor `.definition` includes that filter. Editor-only
+exclusion does not change metadata, value access, validation, overlay operands,
+identity or equality. The legacy `exclude: true` flag retains its existing
+shared presentation meaning. A filtered traversal is a consumer view of the
+canonical graph, not an alternative definition.
+
 `SBJStructuralTraversal` applies options before accessing property values and
 preserves original declaration ordinals, including when recursing through
 collections and associated enum payloads. No option exposes private or

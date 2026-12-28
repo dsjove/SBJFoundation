@@ -15,12 +15,17 @@ public struct SBJTraversalOptions: OptionSet, Hashable, Sendable {
 	/// Omit this option for explicit inspection of their components.
 	/// An overlay alone does not establish an atomic boundary.
 	public static let semanticPossession = Self(rawValue: 1 << 8)
+	/// Apply editor-only presentation exclusions. This is a consumer-selected
+	/// filter, independent of structural access and semantic possession.
+	public static let editorPresentation = Self(rawValue: 1 << 9)
 	public static let all: Self = [.stored, .computed, .readOnly, .readWrite, .publicAccess, .packageAccess, .internalAccess]
-	public static let editor: Self = [.stored, .computed, .readWrite, .publicAccess, .packageAccess, .internalAccess]
+	public static let editor: Self = [.stored, .computed, .readWrite, .publicAccess, .packageAccess, .internalAccess, .editorPresentation]
 	public static let definition: Self = [.all, .presentationExcluded]
 
 	public func includes<Root: SBJStructured>(_ property: SBJPropertyMetadata<Root>) -> Bool {
 		guard !property.isPresentationExcluded || contains(.presentationExcluded) else { return false }
+		if contains(.editorPresentation),
+		   SBJUsagePolicy.isConsumerPresentationExcluded(property.hints, from: .editor) { return false }
 		let storage: Self = property.storage == .stored ? .stored : .computed
 		let access: Self = property.access == .readWrite ? .readWrite : .readOnly
 		let visibility: Self = switch property.visibility {

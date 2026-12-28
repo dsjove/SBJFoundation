@@ -15,7 +15,7 @@ public enum SBJEditorTransactionMode {
 
 @MainActor
 final class SBJEditorLiveAccess: Hashable {
-	private let expected: SBJStructuralDocumentRevision?
+	let expected: SBJStructuralDocumentRevision?
 	private let revision: @MainActor () -> SBJStructuralDocumentRevision?
 
 	init(revision: @escaping @MainActor () -> SBJStructuralDocumentRevision?) {
@@ -44,6 +44,96 @@ final class SBJEditorLiveAccess: Hashable {
 		guard case .applied = try transaction.stage(value, expected: expected) else {
 			throw SBJStructuralTransactionError.prohibited
 		}
+	}
+}
+
+/// A control's draft belongs to a particular live owner and document revision.
+struct SBJEditorAssignmentIdentity: Hashable {
+	let owner: ObjectIdentifier
+	let revision: SBJStructuralDocumentRevision?
+}
+
+/// The only boundary at which an editable value acquires a mutation strategy.
+/// Its escaping binding callbacks retain main-actor isolation, including when
+/// SwiftUI stores the getter or setter independently of the assignment.
+@MainActor
+struct SBJEditorAssignment<Value> {
+	let read: @MainActor () -> Value
+	let assign: (@MainActor (Value) throws -> Void)?
+	let identity: SBJEditorAssignmentIdentity?
+
+	var canAssign: Bool { assign != nil }
+
+	init(binding: Binding<Value>, writable: Bool) {
+		read = { @MainActor in binding.wrappedValue }
+		if writable {
+			assign = { @MainActor value in binding.wrappedValue = value }
+		} else {
+			assign = nil
+		}
+		identity = nil
+	}
+
+	init(
+		read: @escaping @MainActor () -> Value,
+		assign: (@MainActor (Value) throws -> Void)?,
+		identity: SBJEditorAssignmentIdentity?
+	) {
+		self.read = read
+		self.assign = assign
+		self.identity = identity
+	}
+
+	func binding(onFailure: @escaping @MainActor (String?) -> Void) -> Binding<Value> {
+		Binding(get: read, set: { @MainActor value in
+			do {
+				guard let assign else { throw SBJProspectiveTransactionError.unavailableProperty }
+				try assign(value)
+				onFailure(nil)
+			} catch {
+				onFailure(error.localizedDescription)
+			}
+		})
+	}
+
+	static func property<Root: SBJStructured>(
+		root: Binding<Root>,
+		keyPath: KeyPath<Root, Value>,
+		registry: SBJEditorRegistry,
+		context: SBJEditTraversalContext
+	) -> Self {
+		let read: @MainActor () -> Value = { root.wrappedValue[keyPath: keyPath] }
+		guard Root.propertyMetadata(for: keyPath)?.access != .readOnly,
+			  let writable = keyPath as? WritableKeyPath<Root, Value> else {
+			return .init(read: read, assign: nil, identity: nil)
+		}
+		let prepare = registry.valueTransform(for: writable)
+		if let access = context.branch.liveAccess {
+			guard let owner = root.wrappedValue as? any SBJProspectiveInvariantCheckable,
+				  let set = owner.sbjEditorProspectiveSetter(keyPath, valueType: Value.self, access: access) else {
+				return .init(read: read, assign: nil, identity: nil)
+			}
+			return .init(read: read, assign: { value in
+				guard let actual = root.wrappedValue as? any SBJProspectiveInvariantCheckable, actual === owner else {
+					throw SBJProspectiveTransactionError.unavailableProperty
+				}
+				try set(prepare(value))
+			}, identity: .init(owner: ObjectIdentifier(owner), revision: access.expected))
+		}
+
+		// An immutable link cannot replace a value. A reference-writable
+		// property can still be changed on the actual detached candidate.
+		if context.branch.readOnlyInspection {
+			guard let reference = writable as? ReferenceWritableKeyPath<Root, Value> else {
+				return .init(read: read, assign: nil, identity: nil)
+			}
+			return .init(read: read, assign: { value in
+				root.wrappedValue[keyPath: reference] = try prepare(value)
+			}, identity: nil)
+		}
+		return .init(read: read, assign: { value in
+			root.wrappedValue[keyPath: writable] = try prepare(value)
+		}, identity: nil)
 	}
 }
 
@@ -78,10 +168,11 @@ extension SBJProspectiveInvariantCheckable {
 		_ keyPath: AnyKeyPath,
 		valueType: Value.Type,
 		access: SBJEditorLiveAccess
-	) -> ((Value) throws -> Void)? {
+	) -> (@MainActor (Value) throws -> Void)? {
 		guard let operand = Value.self as? any SBJEditorProspectiveOperand.Type else { return nil }
-		func setter<Operand: SBJEditorProspectiveOperand>(_: Operand.Type) -> ((Value) throws -> Void)? {
-			guard let property = keyPath as? ReferenceWritableKeyPath<Self, Operand> else { return nil }
+		func setter<Operand: SBJEditorProspectiveOperand>(_: Operand.Type) -> (@MainActor (Value) throws -> Void)? {
+			guard let property = keyPath as? ReferenceWritableKeyPath<Self, Operand>,
+				  Self.propertyMetadata(for: property)?.access == .readWrite else { return nil }
 			return { value in
 				guard let operand = value as? Operand else { throw SBJProspectiveTransactionError.invalidValueType }
 				try access.apply(owner: self, property: property, value: operand)
@@ -89,5 +180,6 @@ extension SBJProspectiveInvariantCheckable {
 		}
 		return setter(operand)
 	}
+
 }
 #endif

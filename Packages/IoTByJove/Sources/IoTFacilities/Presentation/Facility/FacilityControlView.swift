@@ -6,6 +6,7 @@ import SBJLocalization
 public struct FacilityControlView: View {
 	private let context: FacilityViewContext
 	private let closing: Bool
+	private let showsInlineDisconnect: Bool
 	private let saveReportedName: (String?) -> Void
 	private var entry: FacilityEntry { context.entry }
 	private var disconnect: () -> Void { context.disconnect }
@@ -13,10 +14,12 @@ public struct FacilityControlView: View {
 	public init(
 		context: FacilityViewContext,
 		closing: Bool,
-		saveReportedName: @escaping (String?) -> Void
+		saveReportedName: @escaping (String?) -> Void,
+		showsInlineDisconnect: Bool = true
 	) {
 		self.context = context
 		self.closing = closing
+		self.showsInlineDisconnect = showsInlineDisconnect
 		self.saveReportedName = saveReportedName
 	}
 
@@ -36,7 +39,7 @@ public struct FacilityControlView: View {
 		.buttonStyle(.bordered)
 		#endif
 		.disabled(closing)
-		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: entry.connectionState == .connected ? .top : .center)
 		#if os(watchOS)
 		.navigationTitle(entry.name)
 		.toolbar {
@@ -101,10 +104,13 @@ public struct FacilityControlView: View {
 
 	private var controlPane: some View {
 		VStack(spacing: 6) {
+			if showsInlineDisconnect {
+				Button(IoTNomenclature.iotDisconnect.title, action: disconnect)
+					.accessibility(IoTNomenclature.iotDisconnect)
+			}
 			if let presentation = entry.presentation {
 				presentation.controls(context)
 			} else {
-				Button("Disconnect", action: disconnect)
 				entry.facility.icon.image.resizable().scaledToFit().frame(width: 96)
 				Text("No configured controls").foregroundStyle(.secondary)
 			}

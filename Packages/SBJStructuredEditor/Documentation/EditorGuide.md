@@ -111,18 +111,15 @@ registry.registerLineItem(\MealRecipe.name) { label, value, defaultContent, _ in
 }
 ```
 
-### Override one property's binding
+### Prepare one property's proposed value
 
 ```swift
-registry.registerBinding(\MealRecipe.recipeCardTint) { recipe in
-    Binding(
-        get: { recipe.wrappedValue.recipeCardTint },
-        set: { color in
-            recipe.wrappedValue.recipeCardTint = normalizeBrandColor(color)
-        }
-    )
+registry.registerValueTransform(\MealRecipe.recipeCardTint) { color in
+	normalizeBrandColor(color)
 }
 ```
+
+The transform returns a value for the declared property without assigning it. Direct or prospective assignment applies the returned proposal through the same field binding. Throwing rejects preparation.
 
 ### Register a creator
 

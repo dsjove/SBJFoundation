@@ -35,6 +35,13 @@ extension SBJMutableStructure {
 		context: SBJEditTraversalContext
 	) -> [SBJEditorTraversalNode] {
 		let root: Binding<Self> = binding.binding(as: Self.self)
+		var context = context
+		if Self.self is AnyObject.Type {
+			var branch = context.branch
+			let identity = ObjectIdentifier(root.wrappedValue as AnyObject)
+			guard branch.referenceAncestors.insert(identity).inserted else { return [] }
+			context = context.withBranch(branch)
+		}
 		let original = originalValue as? Self
 		let fields = structuralFields(traversalOptions: context.branch.traversalOptions)
 		let locations = SBJEditorStructuralLocations.resolve(fields, of: Self.self)

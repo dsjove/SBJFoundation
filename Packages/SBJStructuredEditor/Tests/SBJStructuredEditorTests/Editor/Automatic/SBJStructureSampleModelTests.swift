@@ -45,6 +45,19 @@ struct SBJRecipeEditorProjectionTests {
 				#expect(recipe.totalMinutes == 0)
 		}
 
+	@MainActor
+	@Test func invariantDiagnosticsAreASeparateSessionPolicy() {
+		var recipe = SBJStructureSampleModel()
+		recipe.servings = 0
+		let direct = SBJEditorDiagnostics.issues(for: recipe, registry: .init(),
+			traversalOptions: .all, includesInvariantValidation: true)
+		let prospective = SBJEditorDiagnostics.issues(for: recipe, registry: .init(),
+			traversalOptions: .all, includesInvariantValidation: false)
+		#expect(direct.contains { $0.kind == .validation })
+		#expect(!prospective.contains { $0.kind == .validation })
+		#expect(prospective == direct.filter { $0.kind != .validation })
+	}
+
 		@MainActor
 		@Test func recipeBaselineIsStableAcrossEdits() throws {
 				var recipe = SBJStructureSampleModel()

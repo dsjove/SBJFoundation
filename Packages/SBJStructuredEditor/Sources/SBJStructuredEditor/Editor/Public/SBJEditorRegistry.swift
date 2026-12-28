@@ -10,7 +10,7 @@ import SwiftUI
 public struct SBJEditorRegistry {
 	private var editors: [ObjectIdentifier: Any] = [:]
 	private var lineItems: [SBJEditorLineItemKey: Any] = [:]
-	private var bindings: [SBJEditorLineItemKey: Any] = [:]
+	private var transforms: [SBJEditorLineItemKey: Any] = [:]
 	private var creators: [ObjectIdentifier: Any] = [:]
 
 	public init() {}
@@ -52,19 +52,16 @@ public struct SBJEditorRegistry {
 		}
 	}
 
-	/// Overrides the binding used to edit one exact property.
-	///
-	/// Use this when assigning the presented value requires application work
-	/// before a different value can be stored in the model. For example, an app
-	/// can stage a selected image file and store the resulting URL while the
-	/// editor continues to present an image binding.
+	/// Prepares a proposed property value before the selected assignment
+	/// strategy receives it. The transform must not mutate the model.
+	/// Throw to reject preparation, for example when staging a resource fails.
 	@MainActor
-	public mutating func registerBinding<Root, Value>(
+	public mutating func registerValueTransform<Root, Value>(
 		_ keyPath: WritableKeyPath<Root, Value>,
-		binding: @escaping @MainActor (_ root: Binding<Root>) -> Binding<Value>
+		transform: @escaping @MainActor (Value) throws -> Value
 	) {
 		let key = SBJEditorLineItemKey(root: Root.self, keyPath: keyPath)
-		bindings[key] = SBJEditorBindingRegistration<Root, Value>(makeBinding: binding)
+		transforms[key] = SBJEditorValueTransform<Value>(prepare: transform)
 	}
 
 	/// Registers a factory used by collection `+` controls and nil optionals.
@@ -109,15 +106,12 @@ public struct SBJEditorRegistry {
 	}
 
 	@MainActor
-	func customBinding<Root, Value>(
-		keyPath: WritableKeyPath<Root, Value>,
-		root: Binding<Root>
-	) -> Binding<Value>? {
+	func valueTransform<Root, Value>(for keyPath: WritableKeyPath<Root, Value>) -> @MainActor (Value) throws -> Value {
 		let key = SBJEditorLineItemKey(root: Root.self, keyPath: keyPath)
-		guard let registration = bindings[key] as? SBJEditorBindingRegistration<Root, Value> else {
-			return nil
+		if let registration = transforms[key] as? SBJEditorValueTransform<Value> {
+			return registration.prepare
 		}
-		return registration.makeBinding(root)
+		return { @MainActor value in value }
 	}
 
 	func createArrayElement<Value>(
@@ -205,8 +199,8 @@ private struct SBJEditorLineItemRegistration<Root, Value> {
 	let makeView: @MainActor (String, Binding<Value>, AnyView, SBJEditorRegistry) -> AnyView
 }
 
-private struct SBJEditorBindingRegistration<Root, Value> {
-	let makeBinding: @MainActor (Binding<Root>) -> Binding<Value>
+private struct SBJEditorValueTransform<Value> {
+	let prepare: @MainActor (Value) throws -> Value
 }
 
 private struct SBJCreatorRegistration<Value> {

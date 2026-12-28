@@ -16,14 +16,18 @@ struct SBJDoubleEditor: View {
 
 	var body: some View {
 		SBJEditorLabeledField(label: label, labelIsUnknown: labelIsUnknown) {
-			TextField("", value: $value, format: .number)
-				.sbjSingleLineField(isFocused: $isFocused)
-				.sbjEditorAccessibleControl(label: label, status: rowStatus)
-				.sbjPreferredFieldWidth(SBJNumericFieldSizing.number(range: range, locale: locale))
-				.invalidDecoration(range.map { !$0.contains(value) } ?? false)
+			SBJEditorDraftField(value: $value, isFocused: $isFocused,
+				parse: { try? FloatingPointFormatStyle<Double>.number.locale(locale).parseStrategy.parse($0) },
+				format: { $0.formatted(.number.locale(locale)) }) { text, parsed in
+				TextField("", text: text)
+					.sbjSingleLineField(isFocused: $isFocused)
+					.sbjEditorAccessibleControl(label: label, status: rowStatus)
+					.sbjPreferredFieldWidth(SBJNumericFieldSizing.number(range: range, locale: locale))
+					.invalidDecoration(rowStatus.isInvalid || parsed == nil || (range.map { !$0.contains(parsed ?? value) } ?? false))
 #if os(iOS)
-				.keyboardType(.decimalPad)
+					.keyboardType(.decimalPad)
 #endif
+			}
 		}
 		.onAppear(perform: claimFocus)
 	}

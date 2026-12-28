@@ -11,52 +11,25 @@ struct SBJDecimalEditor: View {
 	let focusRequest: SBJEditorFocusRequest?
 	let labelIsUnknown: Bool
 	@Environment(\.locale) private var locale
-	@State private var draft = SBJParsedTextDraft()
 	@FocusState private var isFocused: Bool
 
 	var rowStatus: SBJEditorRowStatus = .init()
 
 	var body: some View {
 		SBJEditorLabeledField(label: label, labelIsUnknown: labelIsUnknown) {
-			TextField("", text: Binding(
-				get: { draft.text },
-				set: { newValue in
-					if let parsed = draft.edit(newValue, parse: { parsedDecimal($0) }) {
-						value = parsed
-					}
-				}
-			))
-			.sbjSingleLineField(isFocused: $isFocused)
-				.sbjEditorAccessibleControl(label: label, status: rowStatus)
-			.sbjPreferredFieldWidth(SBJNumericFieldSizing.number(range: range, locale: locale))
-			.invalidDecoration(
-				!draft.isValid || (range.map { !$0.contains(NSDecimalNumber(decimal: value).doubleValue) } ?? false)
-			)
+			SBJEditorDraftField(value: $value, isFocused: $isFocused,
+				parse: parsedDecimal, format: formattedDecimal) { text, parsed in
+				TextField("", text: text)
+					.sbjSingleLineField(isFocused: $isFocused)
+					.sbjEditorAccessibleControl(label: label, status: rowStatus)
+					.sbjPreferredFieldWidth(SBJNumericFieldSizing.number(range: range, locale: locale))
+					.invalidDecoration(rowStatus.isInvalid || parsed == nil || (range.map { !$0.contains(NSDecimalNumber(decimal: parsed ?? value).doubleValue) } ?? false))
 #if os(iOS)
-			.keyboardType(.decimalPad)
+					.keyboardType(.decimalPad)
 #endif
-		}
-		.onAppear {
-			draft.reset(to: formattedDecimal(value))
-			focusRequest?.claim($isFocused)
-		}
-		.onChange(of: value) { _, newValue in
-			// An external model update must not leave an unfocused field stale.
-			// Preserve the user's draft while the control has focus.
-			if !isFocused {
-				draft.reset(to: formattedDecimal(newValue))
 			}
 		}
-		.onChange(of: isFocused) { _, focused in
-			if !focused {
-				draft.reset(to: formattedDecimal(value))
-			}
-		}
-		.onChange(of: locale.identifier) { _, _ in
-			if !isFocused {
-				draft.reset(to: formattedDecimal(value))
-			}
-		}
+		.onAppear { focusRequest?.claim($isFocused) }
 	}
 
 	private func parsedDecimal(_ text: String) -> Decimal? {

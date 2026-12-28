@@ -21,6 +21,7 @@ public struct SBJEditorSearchView<Value: SBJMutableStructure>: View {
 	private let registry: SBJEditorRegistry
 	private let traversalOptions: SBJTraversalOptions
 	private let showsChangedFilter: Bool
+	private let includesInvariantValidation: Bool
 	@State private var draftSearchText: String
 	// Distinguishes our debounced commits from programmatic model updates.
 	@State private var lastCommittedSearchText: String
@@ -29,20 +30,23 @@ public struct SBJEditorSearchView<Value: SBJMutableStructure>: View {
 		value: Value,
 		presentationModel: SBJEditorPresentationModel,
 		registry: SBJEditorRegistry = .init(),
-		traversalOptions: SBJTraversalOptions = .editor,
-		showsChangedFilter: Bool = true
+		traversalOptions: SBJTraversalOptions = .all,
+		showsChangedFilter: Bool = true,
+		includesInvariantValidation: Bool = true
 	) {
 		self.value = value
 		self.presentationModel = presentationModel
 		self.registry = registry
 		self.traversalOptions = traversalOptions
 		self.showsChangedFilter = showsChangedFilter
+		self.includesInvariantValidation = includesInvariantValidation
 		self._draftSearchText = State(initialValue: presentationModel.searchCriteria.searchQuery)
 		self._lastCommittedSearchText = State(initialValue: presentationModel.searchCriteria.searchQuery)
 	}
 
 	private func refreshIssues() {
-		let issues = SBJEditorDiagnostics.issues(for: value, registry: registry, traversalOptions: traversalOptions)
+		let issues = SBJEditorDiagnostics.issues(for: value, registry: registry, traversalOptions: traversalOptions.union(.editorPresentation),
+			includesInvariantValidation: includesInvariantValidation)
 		presentationModel.replaceIssues(issues)
 	}
 
@@ -70,7 +74,7 @@ public struct SBJEditorSearchView<Value: SBJMutableStructure>: View {
 		.sheet(isPresented: $model.isShowingStructure) {
 			NavigationStack {
 				SBJDefinitionReportView(
-					catalog: SBJDefinitionCatalog(Value.self, traversalOptions: traversalOptions)
+					catalog: SBJDefinitionCatalog(Value.self, traversalOptions: traversalOptions.subtracting(.editorPresentation))
 				)
 				.sbjInlineNavigationTitle()
 				.toolbar {

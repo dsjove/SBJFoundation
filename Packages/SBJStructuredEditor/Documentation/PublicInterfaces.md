@@ -38,11 +38,11 @@ SBJEditorCore(
 )
 ```
 
-The equivalent `SBJEditorView(liveValue:presentationModel:revision:...)` lets a host place the search and scroll views independently. The live convenience initializers include read-only graph links by default. Binding-based initializers also accept `transactionMode: .prospectiveAutomatic(revision: ...)`; pass `.all` traversal when those links are needed. Existing initializers continue to use `.direct` by default.
+The equivalent `SBJEditorView(liveValue:presentationModel:revision:...)` lets a host place the search and scroll views independently. Both editor compositions discover read-only graph links by default and use the same row projection. Binding-based initializers also accept `transactionMode: .prospectiveAutomatic(revision: ...)`. Direct assignment remains the default.
 
 The revision closure returns a current `SBJStructuralDocumentRevision?` on the main actor; return nil when the graph is unavailable. The host must advance the revision for changes affecting address/owner continuity or authorization. A command applies to its actual live owner, after prospective checks, without a separate host-review step. A failure leaves the model unassigned. Setter completion does not establish physical delivery or feedback.
 
-The live editor supports standard value-semantic scalar operands (Boolean, text, integer and floating point, Decimal, Date, URL, UUID, Data, and their optionals). Other values remain visible but are not offered as prospective assignments. Compound objects and collections remain navigable; live graph topology is not edited. For separately hosted search controls, set `showsChangedFilter: false` because a live session has no detached comparison baseline.
+The live editor supports standard value-semantic scalar operands (Boolean, text, integer and floating point, Decimal, Date, URL, UUID, Data, and their optionals). Other operands have no prospective assignment unless an eligible descendant can be addressed. Live graph topology is not edited. Both modes use standard value controls and the shared field binding; prospective writes are checked at the normal binding write events. A rejection is shown inline without assignment. Both display overlay feedback independently from the writable control. For separately hosted live search controls, set `showsChangedFilter: false` and `includesInvariantValidation: false`; the live session has neither a detached comparison baseline nor full candidate validation.
 
 ## Ownership and dependencies
 
@@ -61,7 +61,7 @@ The editor provides controls for text, numbers, dates, URLs, colors, booleans, e
 
 Array actions resolve the **current** collection position when invoked, rather than trusting an old row index. Sets and dictionary entries apply uniqueness checks; some collection insertions are unavailable when valid choices are exhausted. Invalid numeric or URL drafts remain in the editing control until a valid value can be committed; they do not overwrite the bound model with invalid data.
 
-The editor projects `sbjProperties` on the `SBJStructured` type according to `SBJTraversalOptions`, whether stored or computed. Read/write properties are editable; immutable and read-only computed properties are hidden by default. Set `traversalOptions: .all` to display them using read-only presentation. Codable is not required. Report documents the complete published definition, including presentation-excluded fields. Both consumers use the same canonical metadata.
+The editor projects `sbjProperties` on the `SBJStructured` type according to `SBJTraversalOptions`, whether stored or computed. The editor discovers `.all` by default; `.editor` limits discovery to writable declarations. Actual row inclusion is common to both modes, independent of discovery options: editing operations and navigation to reachable operations only. Read-only values remain available in the definition report. Codable is not required. Report documents the complete published definition, including presentation-excluded fields. Both consumers use the same canonical metadata.
 
 ### Standalone fields
 

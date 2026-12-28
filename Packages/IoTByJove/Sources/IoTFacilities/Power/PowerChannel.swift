@@ -102,6 +102,7 @@ public final class PowerChannel<Outcome>: ControlRequesting, @MainActor SBJProsp
 	}
 
 	public var isAvailable: Bool { available() }
+	@SBJFieldPresentation(excludeFrom: .editor)
 	public var feedback: Double? { read() }
 
 	private static var isAvailableNomenclature: SBJNomenclature {
@@ -122,6 +123,7 @@ public final class PowerChannel<Outcome>: ControlRequesting, @MainActor SBJProsp
 	private static var controlNomenclature: SBJNomenclature {
 		.init(title: "Power", summary: "Requested power in percent. Motor range is -100 to 100; lighting range is 0 to 100. Not measured feedback.")
 	}
+	@SBJFieldPresentation(excludeFrom: .editor)
 	@SBJNumber(range: -100...100)
 	public var control: Double {
 		get { requested }

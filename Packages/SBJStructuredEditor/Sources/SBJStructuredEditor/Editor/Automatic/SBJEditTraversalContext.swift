@@ -87,6 +87,12 @@ public struct SBJEditorRowStatus: Hashable, Sendable {
 		self.hasContent = hasContent
 		self.isInvalid = isInvalid
 	}
+
+	func includingAssignmentFailure(_ failure: String?) -> Self {
+		var result = self
+		result.isInvalid = isInvalid || failure != nil
+		return result
+	}
 }
 
 public enum SBJEditorNomenclaturePlacement: Hashable, Sendable {
@@ -99,10 +105,13 @@ public struct SBJEditorBranchContext: Hashable, Sendable {
 	/// Inherited presentation filter; unlike row status, it survives descent.
 	public var atomicityOverride: Bool? = nil
 	var liveAccess: SBJEditorLiveAccess? = nil
+	/// Active reference occurrences; shared owners on different paths remain visible.
+	var referenceAncestors: Set<ObjectIdentifier> = []
 	/// The value row also has a deferred component disclosure.
 	var componentDisclosure = false
-	/// An immutable binding can expose components for inspection, not mutation.
+	/// An immutable binding cannot replace a value; reference-property access is evaluated independently.
 	var readOnlyInspection = false
+	var canReplaceValue: Bool { liveAccess == nil && !readOnlyInspection }
 	public var traversalOptions: SBJTraversalOptions
 	public var searchCriteria: SBJStructuralSearchCriteria
 	public var placement: SBJEditorRowPlacement
@@ -118,7 +127,7 @@ public struct SBJEditorBranchContext: Hashable, Sendable {
 		nomenclaturePlacement: SBJEditorNomenclaturePlacement = .overlay,
 		traversalOptions: SBJTraversalOptions = .editor
 	) {
-		self.traversalOptions = traversalOptions
+		self.traversalOptions = traversalOptions.union(.editorPresentation)
 		self.searchCriteria = searchCriteria
 		self.placement = placement
 		self.status = status
@@ -165,6 +174,7 @@ public struct SBJEditorBranchContext: Hashable, Sendable {
 	public var child: Self {
 		var result = Self(searchCriteria: searchCriteria, traversalOptions: traversalOptions)
 		result.liveAccess = liveAccess
+		result.referenceAncestors = referenceAncestors
 		result.readOnlyInspection = readOnlyInspection
 		return result
 	}

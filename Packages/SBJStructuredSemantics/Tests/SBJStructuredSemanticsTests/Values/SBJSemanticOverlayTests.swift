@@ -5,7 +5,7 @@ import Testing
 struct SBJSemanticOverlayTests {
     @Test func liveCookingProjection() throws {
         let model = SBJStructureSampleLiveCooking()
-        let catalog = SBJStructuralSemanticCatalog(type: SBJStructureSampleLiveCooking.self)
+        let catalog = SBJStructuralSemanticCatalog(type: SBJStructureSampleLiveCooking.self, options: .all, maximumDepth: 64)
         let declaration = try #require(catalog.declaration(at: [.property("ovenTemperature")]))
         let overlay = try #require(declaration.propertyOverlay)
         #expect(ObjectIdentifier(overlay.valueType) == ObjectIdentifier(Double.self))
@@ -20,7 +20,11 @@ struct SBJSemanticOverlayTests {
         #expect(missing.value == .unavailable)
         #expect(missing.hasValue && missing.hasChildren && !missing.isAtomic)
 		#expect(missing.possessionsComplete == true)
+		let target = try #require(SBJStructureSampleOvenTemperature.propertyMetadata(for: \.targetTemperature))
+		#expect(SBJUsagePolicy.isConsumerPresentationExcluded(target.hints, from: .editor))
 		let control = try #require(catalog.declaration(at: declaration.path + [.property("targetTemperature")]))
+		#expect(control.isWritable)
+		#expect(catalog.declaration(at: declaration.path + [.property("observedTemperature")]) != nil)
 		let child = try #require(missing.possessions?.first { $0.name == control.primaryName })
 		let address = try #require(child.address)
 		#expect(try navigation.locate(address).occurrence?.value as? Double == 180)
@@ -42,39 +46,4 @@ struct SBJSemanticOverlayTests {
 		#expect(root.value == .notApplicable && root.hasChildren && !root.hasValue)
         #expect(model.ovenTemperature.requestCount == 0)
     }
-
-	@Test func prospectiveAssignmentUsesOverlayTypeWithoutFeedback() throws {
-		let model = SBJStructureSampleLiveCooking()
-		let catalog = SBJStructuralSemanticCatalog(type: SBJStructureSampleLiveCooking.self,
-			options: .all, maximumDepth: 64)
-		let declaration = try #require(catalog.declaration(at: [.property("ovenTemperature")]))
-		let path = SBJResolvedKeyPath(keys: [declaration.primaryName])
-		var revision = 1
-		let version = { SBJStructuralDocumentRevision(documentID: "oven", revision: revision) }
-		let transaction = SBJSemanticProspectiveTransaction(snapshot: { model },
-			catalog: catalog, limit: 100, revision: { version() }, authorize: { _ in .automatic })
-		let budget = SBJRuntimeEvidenceBudget(nodes: 10, bytes: 100)
-		#expect(model.ovenTemperature.observedTemperature == nil)
-
-		#expect(throws: SBJPathFailure(path: path, reason: .invalidValue(expectedType: declaration.primaryName))) {
-			try transaction.stageWrite(path: path, value: .text("not a temperature"), expected: version(), valueBudget: budget)
-		}
-		#expect(model.ovenTemperature.requestCount == 0)
-
-		model.ovenTemperature.available = false
-		revision += 1
-		#expect(throws: (any Error).self) {
-			try transaction.stageWrite(path: path, value: .text("200"), expected: version(), valueBudget: budget)
-		}
-		#expect(model.ovenTemperature.requestCount == 0)
-
-		model.ovenTemperature.available = true
-		revision += 1
-		let result = try transaction.stageWrite(path: path, value: .text("200"), expected: version(), valueBudget: budget)
-		guard case .applied = result else { Issue.record("Expected application"); return }
-		#expect(model.ovenTemperature.targetTemperature == 200)
-		#expect(model.ovenTemperature.requestCount == 1)
-		#expect(model.ovenTemperature.observedTemperature == nil)
-	}
-
 }

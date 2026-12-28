@@ -7,7 +7,8 @@ import SwiftUI
 enum SBJStructuralFieldProjection {
 	static func fields<Root: SBJMutableStructure>(of type: Root.Type, traversalOptions: SBJTraversalOptions = .editor) -> [SBJEditorPropertyDescriptor<Root>] {
 		let visitor = SBJStructuralFieldCollector<Root>()
-		for property in type.sbjProperties.filter({ traversalOptions.includes($0) }) {
+		let options = traversalOptions.union(.editorPresentation)
+		for property in type.sbjProperties.filter({ options.includes($0) }) {
 			property.visitTypedProperty(with: visitor)
 		}
 		return visitor.descriptors
@@ -23,11 +24,7 @@ private final class SBJStructuralFieldCollector<Root: SBJMutableStructure>: @pre
 			guard case .fieldPresentation(let value) = hint else { return nil }
 			return value.autoExpand ? .autoOpen : .closed
 		}.first ?? .closed
-		if metadata.access == .readWrite, let writable = keyPath as? WritableKeyPath<Root, Value> {
-			descriptors.append(.init(metadata: metadata, keyPath: writable, disclosureMode: disclosure))
-		} else {
-			descriptors.append(.init(metadata: metadata, readOnly: keyPath))
-		}
+		descriptors.append(.init(metadata: metadata, keyPath: keyPath, disclosureMode: disclosure))
 	}
 }
 #endif

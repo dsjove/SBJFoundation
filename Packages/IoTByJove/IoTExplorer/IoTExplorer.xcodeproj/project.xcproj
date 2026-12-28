@@ -19,6 +19,9 @@
       "path": "../../SBJStructuredAI",
     }, {
       "kind": "local",
+      "path": "../../SBJStructuredEditor",
+    }, {
+      "kind": "local",
       "path": "../../IoTByJove",
     }, {
       "kind": "local",
@@ -82,6 +85,10 @@
         }, {
           "package": "SBJStructuredAI",
           "product-name": "SBJStructuredAI",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "SBJStructuredEditor",
+          "product-name": "SBJStructuredEditor",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],

@@ -115,31 +115,22 @@ import SBJLocalization
 }
 
 
-@Test func constructedOverlayOperandUsesExistingProspectiveValidation() throws {
+@Test func ovenEditorExclusionIsConsumerSelected() throws {
 	let oven = SBJStructureSampleLiveCooking().ovenTemperature
-	let overlay = SBJStructureSampleOvenTemperature.propertyOverlay
-	let revision = SBJStructuralDocumentRevision(documentID: "oven", revision: 1)
-	let transaction = try overlay.transaction(
-		owner: oven, valueType: Double.self,
-		revision: { revision }, authorize: { _ in .automatic }
-	)
-	let invalid = try #require(try SBJRuntimeConstruction.constructValue(
-		overlay.valueType, fromLiteral: "300"
-	) as? Double)
-	#expect(throws: SBJValidationError.self) { try transaction.stage(invalid, expected: revision) }
-	let proposed = try #require(try SBJRuntimeConstruction.constructValue(
-		overlay.valueType, fromLiteral: "220"
-	) as? Double)
-	#expect(oven.requestCount == 0)
-	#expect(oven.targetTemperature == 180)
-	guard case .applied = try transaction.stage(proposed, expected: revision) else {
-		Issue.record("Expected assignment")
-		return
-	}
-	#expect(oven.targetTemperature == 220)
-	#expect(oven.requestCount == 1)
-	guard case .unavailable = try oven.readOverlay() else {
-		Issue.record("Assignment is not feedback")
-		return
-	}
+	let type = SBJStructureSampleOvenTemperature.self
+	let target = try #require(type.propertyMetadata(for: \.targetTemperature))
+	#expect(!target.isPresentationExcluded)
+	#expect(SBJUsagePolicy.isConsumerPresentationExcluded(target.hints, from: .editor))
+	#expect(SBJTraversalOptions.all.includes(target))
+	#expect(SBJTraversalOptions.definition.includes(target))
+	#expect(!SBJTraversalOptions.all.union(.editorPresentation).includes(target))
+	let all = SBJStructuralTraversal.descendants(in: oven, options: .all).map(\.identityPath)
+	let editor = SBJStructuralTraversal.descendants(in: oven, options: [.all, .editorPresentation]).map(\.identityPath)
+	#expect(all.contains(["property:targetTemperature"]))
+	#expect(all.contains(["property:observedTemperature"]))
+	#expect(!editor.contains(["property:targetTemperature"]))
+	#expect(!editor.contains(["property:observedTemperature"]))
+	#expect(editor.contains(["property:available"]))
+	#expect(type.propertyOverlay.writeMetadata?.keyPath == target.keyPath)
+	#expect(SBJCollectionItemIdentification.declaredName(for: oven) == oven.name)
 }

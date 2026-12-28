@@ -35,16 +35,18 @@ struct SBJSingleLineTextEditor: View {
 
 	@ViewBuilder
 	private var field: some View {
-		let base = TextField("", text: $value)
-			.sbjSingleLineField(isFocused: $isFocused)
-			.sbjTextInput(presentation)
-			.sbjEditorAccessibleControl(label: label, status: rowStatus)
-				.invalidDecoration(invalid)
+		SBJEditorDraftField(value: $value, isFocused: $isFocused, parse: { $0 }, format: { $0 }) { text, _ in
+			let base = TextField("", text: text)
+				.sbjSingleLineField(isFocused: $isFocused)
+				.sbjTextInput(presentation)
+				.sbjEditorAccessibleControl(label: label, status: rowStatus)
+				.invalidDecoration(rowStatus.isInvalid || invalid)
 
-		if let sizing = SBJTextFieldSizing.singleLine(maximumLength: maximumLength) {
-			base.sbjPreferredFieldWidth(sizing)
-		} else {
-			base
+			if let sizing = SBJTextFieldSizing.singleLine(maximumLength: maximumLength) {
+				base.sbjPreferredFieldWidth(sizing)
+			} else {
+				base
+			}
 		}
 	}
 

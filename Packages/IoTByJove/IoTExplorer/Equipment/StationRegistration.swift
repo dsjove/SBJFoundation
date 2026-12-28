@@ -3,7 +3,6 @@ import SwiftUI
 import IoTByJove
 import IoTFacilities
 import IoTVendors
-import SBJLocalization
 
 extension FacilityRegistration where Service == BLEServiceIdentity, Device == BLEDevice {
 	/// One installed Arduino station, with a single logical facility by default.
@@ -17,7 +16,6 @@ extension FacilityRegistration where Service == BLEServiceIdentity, Device == BL
 			let session = StationComponents.session(device: device, locations: storage.locations)
 			session.facility(icon: .arduino, report: { .init(reader: $0.rfid, device: device) })
 				.presentedComponents { components, context in
-					Button(IoTNomenclature.iotDisconnect.title, action: context.disconnect)
 					ArduinoMatrixControls(display: components.matrix, context: context)
 					DockingStatusView(docking: components.docking)
 				} report: { components, context in

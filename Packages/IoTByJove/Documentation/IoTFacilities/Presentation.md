@@ -22,7 +22,6 @@ With a live BLE component group, use `presentedComponents` to handle the availab
 ```swift
 session.facility(icon: .arduino)
 	.presentedComponents { components, context in
-		Button("Disconnect", action: context.disconnect)
 		ArduinoMatrixControls(display: components.matrix, context: context)
 	} report: { components, _ in
 		RFIDReaderView(reader: components.reader)
@@ -30,13 +29,13 @@ session.facility(icon: .arduino)
 	}
 ```
 
-The helpers do not require a layout convention. Each facility may choose a different subset, order or custom view; the session owns the original components. Live view state is keyed to the physical generation so a replacement connection does not inherit the previous editor draft. For a stable multi-device group, `presented` exposes the concrete component facility directly.
+The shared navigation shell owns its Disconnect action, before the report toggle. Do not duplicate it in component control builders. A standalone FacilityControlView presents its own disconnect action by default. The helpers do not require a layout convention. Each facility may choose a different subset, order or custom view; the session owns the original components. Live view state is keyed to the physical generation so a replacement connection does not inherit the previous editor draft. For a stable multi-device group, `presented` exposes the concrete component facility directly.
 
 The context binds power through the normal request method and checks current host admission. Facility-aware PowerPanel, ArduinoMatrixControls and JoveControllerControls use the context for controls, calibration and explicit writes. When editing a component of a multi-peripheral facility, pass that component's physical device explicitly to ArduinoMatrixControls for characteristic capability checks. These checks are observations and cannot prove delivery. Direct low-level controls remain available to consumers who own their own admission policy.
 
 ## Reusable controls
 
-Power panels distinguish requested settings, delivery and measured feedback. See [power capabilities](PowerCapabilities.md). RFIDReaderView displays the current sample without assigning tags or inferring what a tag means. The Arduino editor operates on a local draft; drawing, loading reported feedback and exporting do not transmit. Only Apply requests a hardware write. Characteristic inspection uses the existing inventory and cache with no automatic read or write. Reported labels and vendor API names remain independent operations.
+Power panels distinguish requested settings, delivery and measured feedback. See [power capabilities](PowerCapabilities.md). RFIDReaderView displays the current sample without assigning tags or inferring what a tag means. The Arduino editor operates on a local draft; drawing, refreshing from reported feedback and exporting do not transmit. One export sheet selects a native-size monochrome BMP, ASCII art or source format and shares it using the system share interface; all reflect the local draft. Multiple transfer representations support receiver compatibility, not application-defined format selection. Export, Refresh and Apply share the same action row. Only Apply requests a hardware write. Characteristic inspection uses the existing inventory and cache with no automatic read or write. Reported labels and vendor API names remain independent operations.
 
 Use the [presentation sources](../../Sources/IoTFacilities/Presentation) directly or refer to [Explorer](../IoTExplorer/Explorer.md) for application integration.
 

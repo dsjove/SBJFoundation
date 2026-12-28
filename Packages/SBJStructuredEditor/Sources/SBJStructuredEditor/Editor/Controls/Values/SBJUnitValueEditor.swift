@@ -8,6 +8,7 @@ public enum SBJUnitValueEditorMode: Sendable, Hashable {
 }
 
 #if !os(tvOS) && !os(watchOS)
+import Foundation
 import SwiftUI
 
 protocol _SBJUnitValueEditorValue {
@@ -95,25 +96,23 @@ struct SBJPairedUnitValueEditor<Unit: UnitType>: View {
 	let labelIsUnknown: Bool
 	let editor: SBJUnitValueEditorMode
 	let unitSystem: MeasurementSystem?
+	@Environment(\.locale) private var locale
+	@FocusState private var firstFocused: Bool
+	@FocusState private var secondFocused: Bool
 
 	var body: some View {
 		SBJEditorLabeledField(label: label, labelIsUnknown: labelIsUnknown) {
 			HStack(spacing: 8) {
-				TextField("", value: $value.first, format: .number)
-					.sbjSingleLineField()
-					.frame(width: 92)
-					.multilineTextAlignment(.trailing)
-					.accessibilityLabel("\(label): \(SBJStructuredEditorNomenclature.editorFirstUnitValue.title)")
+				numberField($value.first, focus: $firstFocused,
+					accessibilityLabel: "\(label): \(SBJStructuredEditorNomenclature.editorFirstUnitValue.title)")
 				if value.second != nil {
 					Text("–")
 						.foregroundStyle(.secondary)
-					TextField("", value: Binding<Double>(
+					numberField(Binding<Double>(
 						get: { value.second ?? 0 },
-						set: { value.second = $0 }), format: .number)
-						.sbjSingleLineField()
-						.frame(width: 92)
-						.multilineTextAlignment(.trailing)
-						.accessibilityLabel("\(label): \(SBJStructuredEditorNomenclature.editorSecondUnitValue.title)")
+						set: { if value.second != nil { value.second = $0 } }),
+						focus: $secondFocused,
+						accessibilityLabel: "\(label): \(SBJStructuredEditorNomenclature.editorSecondUnitValue.title)")
 				}
 				if editor == .editable {
 					SBJSelectionMenu(
@@ -138,6 +137,23 @@ struct SBJPairedUnitValueEditor<Unit: UnitType>: View {
 				.buttonStyle(.borderless)
 				.accessibilityLabel("\((value.second == nil ? SBJStructuredEditorNomenclature.editorAddSecondUnitValue : SBJStructuredEditorNomenclature.editorRemoveSecondUnitValue).title): \(label)")
 			}.fixedSize(horizontal: true, vertical: false)
+		}
+	}
+
+	private func numberField(
+		_ number: Binding<Double>,
+		focus: FocusState<Bool>.Binding,
+		accessibilityLabel: String
+	) -> some View {
+		SBJEditorDraftField(value: number, isFocused: focus,
+			parse: { try? FloatingPointFormatStyle<Double>.number.locale(locale).parseStrategy.parse($0) },
+			format: { $0.formatted(.number.locale(locale)) }) { text, parsed in
+			TextField("", text: text)
+				.sbjSingleLineField(isFocused: focus)
+				.frame(width: 92)
+				.multilineTextAlignment(.trailing)
+				.accessibilityLabel(accessibilityLabel)
+				.invalidDecoration(parsed == nil)
 		}
 	}
 

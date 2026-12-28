@@ -8,8 +8,6 @@ struct SBJDataEditor: View {
 	@Binding var value: Data
 	let focusRequest: SBJEditorFocusRequest?
 	let labelIsUnknown: Bool
-	@State private var text = ""
-	@State private var errorMessage: String?
 	@Environment(\.locale) private var locale
 	@FocusState private var isFocused: Bool
 
@@ -25,47 +23,28 @@ struct SBJDataEditor: View {
 					.font(.caption)
 					.foregroundStyle(.secondary)
 			}
-			TextEditor(text: Binding(
-				get: { text },
-				set: { newValue in
-					text = newValue
-					do {
-						value = try newValue.sbjHexData()
-						errorMessage = nil
-					} catch {
-						errorMessage = error.localizedDescription
-					}
+			SBJEditorDraftField(value: $value, isFocused: $isFocused,
+				parse: { try? $0.sbjHexData() }, format: { $0.sbjHexFormat() },
+				submitOnReturn: false) { text, parsed in
+				TextEditor(text: text)
+					.font(.system(.body, design: .monospaced))
+					.sbjMultilineField(isFocused: $isFocused, minHeight: 90)
+					.sbjEditorAccessibleControl(label: label, status: rowStatus)
+					.invalidDecoration(rowStatus.isInvalid || parsed == nil)
+				if parsed == nil, let errorMessage = parseError(text.wrappedValue) {
+					Text(errorMessage)
+						.font(.caption)
+						.foregroundStyle(SBJUIAppearance.invalidColor)
 				}
-			))
-			.font(.system(.body, design: .monospaced))
-			.sbjMultilineField(isFocused: $isFocused, minHeight: 90)
-			.sbjEditorAccessibleControl(label: label, status: rowStatus)
-			.invalidDecoration(errorMessage != nil)
-			if let errorMessage {
-				Text(errorMessage)
-					.font(.caption)
-					.foregroundStyle(SBJUIAppearance.invalidColor)
 			}
 		}
 		.accessibilityValue(byteCountDescription)
-		.onAppear {
-			text = value.sbjHexFormat()
-			focusRequest?.claim($isFocused)
-		}
-		.onChange(of: value) { _, newValue in
-			// An external model change should be reflected unless the user is editing.
-			if !isFocused {
-				text = newValue.sbjHexFormat()
-				errorMessage = nil
-			}
-		}
-		.onChange(of: isFocused) { _, focused in
-			if !focused {
-				// Restore the last valid model value after an invalid draft.
-				text = value.sbjHexFormat()
-				errorMessage = nil
-			}
-		}
+		.onAppear { focusRequest?.claim($isFocused) }
+	}
+
+	private func parseError(_ text: String) -> String? {
+		do { _ = try text.sbjHexData(); return nil }
+		catch { return error.localizedDescription }
 	}
 
 	private var byteCountDescription: String {

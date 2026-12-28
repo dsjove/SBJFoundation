@@ -926,24 +926,24 @@ public enum SBJStructureGeneration {
 
 
 
-	private static func fieldPresentations(on variable: VariableDeclSyntax) -> [(autoExpand: String, exclude: String, atomic: String)] {
-		var result: [(autoExpand: String, exclude: String, atomic: String)] = []
+	private static func fieldPresentations(on variable: VariableDeclSyntax) -> [(autoExpand: String, exclude: String, atomic: String, excludeFrom: String)] {
+		var result: [(autoExpand: String, exclude: String, atomic: String, excludeFrom: String)] = []
 		for element in variable.attributes {
 			guard case .attribute(let attribute) = element,
 				  attribute.attributeName.trimmedDescription == "SBJFieldPresentation" else { continue }
-			var values = ["autoExpand": "false", "exclude": "false", "atomic": "nil"]
+			var values = ["autoExpand": "false", "exclude": "false", "atomic": "nil", "excludeFrom": "nil"]
 			if let arguments = attribute.arguments, case .argumentList(let list) = arguments {
 				for argument in list {
 					guard let label = argument.label?.text, values[label] != nil else { continue }
 					values[label] = argument.expression.trimmedDescription
 				}
 			}
-			result.append((values["autoExpand"]!, values["exclude"]!, values["atomic"]!))
+			result.append((values["autoExpand"]!, values["exclude"]!, values["atomic"]!, values["excludeFrom"]!))
 		}
 		return result
 	}
 
-	private static func fieldPresentation(on variable: VariableDeclSyntax) -> (autoExpand: String, exclude: String, atomic: String)? {
+	private static func fieldPresentation(on variable: VariableDeclSyntax) -> (autoExpand: String, exclude: String, atomic: String, excludeFrom: String)? {
 		fieldPresentations(on: variable).first
 	}
 
@@ -1752,11 +1752,11 @@ public enum SBJStructureGeneration {
 
 		let fieldPresentations = fieldPresentations(on: variable)
 		if let presentation = fieldPresentations.first {
-			hintMetadata.append(".fieldPresentation(SBJFieldPresentationValue(autoExpand: \(presentation.autoExpand), exclude: \(presentation.exclude)\(presentation.atomic == "nil" ? "" : ", atomic: " + presentation.atomic)))")
+			hintMetadata.append(".fieldPresentation(SBJFieldPresentationValue(autoExpand: \(presentation.autoExpand), exclude: \(presentation.exclude)\(presentation.atomic == "nil" ? "" : ", atomic: " + presentation.atomic)\(presentation.excludeFrom == "nil" ? "" : ", excludeFrom: " + presentation.excludeFrom)))")
 		}
 		if (isArrayType(binding.typeAnnotation?.type.trimmedDescription ?? "") || isSetType(binding.typeAnnotation?.type.trimmedDescription ?? "")), fieldPresentations.count > 1 {
 			let element = fieldPresentations[1]
-			hintMetadata.append(".elementFieldPresentation(SBJFieldPresentationValue(autoExpand: \(element.autoExpand), exclude: \(element.exclude)\(element.atomic == "nil" ? "" : ", atomic: " + element.atomic)))")
+			hintMetadata.append(".elementFieldPresentation(SBJFieldPresentationValue(autoExpand: \(element.autoExpand), exclude: \(element.exclude)\(element.atomic == "nil" ? "" : ", atomic: " + element.atomic)\(element.excludeFrom == "nil" ? "" : ", excludeFrom: " + element.excludeFrom)))")
 		}
 		if hasAnnotation("SBJStringPresentation", on: variable) {
 			let textInput = textInputOptions(on: variable)

@@ -14,6 +14,7 @@ public struct FacilityBrowser: View {
 	private let setScanning: @MainActor (Bool) -> Void
 	private let reset: (@MainActor () -> Void)?
 	private let resetting: Bool
+	private let editStructure: (@MainActor () -> Void)?
 
 	public init(
 		client: BLEClient,
@@ -23,7 +24,8 @@ public struct FacilityBrowser: View {
 		locations: RFIDLocations? = nil,
 		setScanning: (@MainActor (Bool) -> Void)? = nil,
 		reset: (@MainActor () -> Void)? = nil,
-		resetting: Bool = false
+		resetting: Bool = false,
+		editStructure: (@MainActor () -> Void)? = nil
 	) {
 		self.client = client
 		self.repository = repository
@@ -33,6 +35,7 @@ public struct FacilityBrowser: View {
 		self.setScanning = setScanning ?? { repository.setScanning($0) }
 		self.reset = reset
 		self.resetting = resetting
+		self.editStructure = editStructure
 	}
 
 	public var body: some View {
@@ -75,42 +78,56 @@ public struct FacilityBrowser: View {
 
 	private var scanner: some View {
 		let action = repository.scanning ? IoTNomenclature.iotPauseScan : IoTNomenclature.iotScan
-		return HStack(spacing: 8) {
-			Button {
-				setScanning(!repository.scanning)
-			} label: {
-				Label<Text, Image>(action)
-					.labelStyle(.iconOnly)
-					.frame(minWidth: 32, minHeight: 32)
-			}
-			.accessibility(action)
-			#if os(macOS)
-			.help(action.title)
-			#endif
-			#if os(watchOS)
-			.disabled(busy || resetting)
-			#else
-			.disabled(resetting)
-			#endif
-			if let reset {
-				let resetAction = IoTNomenclature.iotResetScan
-				Button(action: reset) {
-					Label<Text, Image>(resetAction)
-						.labelStyle(.iconOnly)
-						.frame(minWidth: 32, minHeight: 32)
-				}
-				.accessibility(resetAction)
-				#if os(macOS)
-				.help(resetAction.summary ?? resetAction.title)
-				#endif
-				.disabled(resetting)
-			}
+		return VStack(alignment: .leading, spacing: 6) {
 			Text(resetting ? "Resetting scanner…" : scanStatus)
 				.font(.caption)
 				.foregroundStyle(.secondary)
 				.lineLimit(nil)
 				.fixedSize(horizontal: false, vertical: true)
 				.frame(maxWidth: .infinity, alignment: .leading)
+			HStack(spacing: 8) {
+				Button {
+					setScanning(!repository.scanning)
+				} label: {
+					Label<Text, Image>(action)
+						.labelStyle(.iconOnly)
+						.frame(minWidth: 32, minHeight: 32)
+				}
+				.accessibility(action)
+				#if os(macOS)
+				.help(action.title)
+				#endif
+				#if os(watchOS)
+				.disabled(busy || resetting)
+				#else
+				.disabled(resetting)
+				#endif
+				if let reset {
+					let resetAction = IoTNomenclature.iotResetScan
+					Button(action: reset) {
+						Label<Text, Image>(resetAction)
+							.labelStyle(.iconOnly)
+							.frame(minWidth: 32, minHeight: 32)
+					}
+					.accessibility(resetAction)
+					#if os(macOS)
+					.help(resetAction.summary ?? resetAction.title)
+					#endif
+					.disabled(resetting)
+				}
+				if let editStructure {
+					Button(action: editStructure) {
+						Label("Structure editor", systemImage: "list.bullet.indent")
+							.labelStyle(.iconOnly)
+							.frame(minWidth: 32, minHeight: 32)
+					}
+					#if os(macOS)
+					.help("Edit the live object graph")
+					#endif
+					.disabled(resetting)
+				}
+				Spacer(minLength: 0)
+			}
 		}
 	}
 

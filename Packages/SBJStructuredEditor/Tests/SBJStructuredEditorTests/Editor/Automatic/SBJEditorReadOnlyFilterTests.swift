@@ -40,7 +40,7 @@ struct SBJEditorReadOnlyFilterTests {
 					let node = try #require(nodes.first { $0.name == name })
 					let item = try #require(node.children().first)
 					#expect(item.children().map(\.name) == expected)
-					#expect(item.context.branch.traversalOptions == (showsReadOnly ? .all : .editor))
+					#expect(item.context.branch.traversalOptions == (showsReadOnly ? SBJTraversalOptions.all.union(.editorPresentation) : .editor))
 				}
 			}
 		}
@@ -69,11 +69,9 @@ struct SBJEditorReadOnlyFilterTests {
 				registry: .init(), context: context
 			)
 			let rows = sbjEditorRows(roots: bound, presentationModel: presentation)
-			if showsReadOnly {
-				#expect(rows.contains { $0.name == "Derived" })
-			} else {
-				#expect(rows.isEmpty)
-			}
+			// Discovery may include read-only declarations, but the editor
+			// never presents them as editable rows or search results.
+			#expect(rows.isEmpty)
 		}
 	}
 }

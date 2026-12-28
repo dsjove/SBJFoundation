@@ -108,7 +108,8 @@ extension SBJColorPresentationValue: CustomStringConvertible {
 }
 extension SBJFieldPresentationValue: CustomStringConvertible {
 	public var description: String { SBJAnnotationText.join([
-		autoExpand ? "Auto expand" : nil, exclude ? "Excluded" : nil
+		autoExpand ? "Auto expand" : nil, exclude ? "Excluded" : nil,
+		excludeFrom?.contains(.editor) == true ? "Excluded from editor" : nil
 	].compactMap { $0 }) }
 }
 extension SBJArrayPresentationValue: CustomStringConvertible {

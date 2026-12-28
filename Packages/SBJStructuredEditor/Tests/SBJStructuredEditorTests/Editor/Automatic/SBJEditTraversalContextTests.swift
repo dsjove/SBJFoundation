@@ -59,7 +59,7 @@ struct SBJEditorBranchContextTests {
 
 		#expect(parent.branch.status.isChanged)
 		#expect(child.branch.searchCriteria == criteria)
-		#expect(child.branch.traversalOptions == .all)
+		#expect(child.branch.traversalOptions == SBJTraversalOptions.all.union(.editorPresentation))
 		#expect(child.branch.status == .init())
 		#expect(child.branch.placement == .normal)
 		#expect(child.branch.disclosureMode == .closed)

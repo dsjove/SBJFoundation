@@ -20,11 +20,14 @@ struct SBJMultilineTextEditor: View {
 				SBJEditorFieldName(text: label, isUnknown: labelIsUnknown)
 					.accessibilityHidden(true)
 			}
-			TextEditor(text: $value)
-				.sbjMultilineField(isFocused: $isFocused, minHeight: 84)
-				.sbjTextInput(presentation)
-				.sbjEditorAccessibleControl(label: label, status: rowStatus)
-				.invalidDecoration(invalid)
+			SBJEditorDraftField(value: $value, isFocused: $isFocused,
+				parse: { $0 }, format: { $0 }, submitOnReturn: false) { text, _ in
+				TextEditor(text: text)
+					.sbjMultilineField(isFocused: $isFocused, minHeight: 84)
+					.sbjTextInput(presentation)
+					.sbjEditorAccessibleControl(label: label, status: rowStatus)
+					.invalidDecoration(rowStatus.isInvalid || invalid)
+			}
 		}
 		.onAppear(perform: claimFocus)
 	}

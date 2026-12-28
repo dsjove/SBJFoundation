@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import IoTByJove
+import SBJLocalization
 
 /// Native navigation owns presentation; BLEFacilityHost owns retained device connections.
 @MainActor
@@ -8,6 +9,7 @@ public struct BLEFacilityNavigationView<Configuration: BLEFacilityConfiguration>
 	private let host: BLEFacilityHost<Configuration>
 	private let locations: RFIDLocations?
 	private let saveReportedName: (String?, UUID) -> Void
+	private let editStructure: (@MainActor () -> Void)?
 	@Binding private var discoveryVisible: Bool
 	@Binding private var discoveryWidth: Double
 	@Binding private var reportVisible: Bool
@@ -18,7 +20,8 @@ public struct BLEFacilityNavigationView<Configuration: BLEFacilityConfiguration>
 		discoveryVisible: Binding<Bool>,
 		discoveryWidth: Binding<Double>,
 		reportVisible: Binding<Bool>,
-		saveReportedName: @escaping (String?, UUID) -> Void
+		saveReportedName: @escaping (String?, UUID) -> Void,
+		editStructure: (@MainActor () -> Void)? = nil
 	) {
 		self.host = host
 		self.locations = locations
@@ -26,6 +29,7 @@ public struct BLEFacilityNavigationView<Configuration: BLEFacilityConfiguration>
 		_discoveryWidth = discoveryWidth
 		_reportVisible = reportVisible
 		self.saveReportedName = saveReportedName
+		self.editStructure = editStructure
 	}
 	#if !os(watchOS)
 	@State private var columns: NavigationSplitViewVisibility = .all
@@ -153,14 +157,24 @@ public struct BLEFacilityNavigationView<Configuration: BLEFacilityConfiguration>
 			locations: locations,
 			setScanning: host.setScanning,
 			reset: host.resetScanner,
-			resetting: host.resettingScanner
+			resetting: host.resettingScanner,
+			editStructure: editStructure
 		)
 	}
 
 	private var controlPane: some View {
 		controls
 			.toolbar {
-				ToolbarItem {
+				ToolbarItemGroup(placement: .primaryAction) {
+					if let active = host.session, active.entry.connectionState == .connected {
+						Button {
+							host.disconnect(active)
+						} label: {
+							Label(IoTNomenclature.iotDisconnect.title, systemImage: "bolt.slash")
+						}
+						.accessibility(IoTNomenclature.iotDisconnect)
+						.disabled(active.closing)
+					}
 					Button(action: toggleReport) {
 						Label("Device Report", systemImage: "list.bullet.rectangle")
 					}
@@ -183,7 +197,8 @@ public struct BLEFacilityNavigationView<Configuration: BLEFacilityConfiguration>
 		FacilityControlView(
 			context: host.viewContext(for: active),
 			closing: host.closing,
-			saveReportedName: { saveReportedName($0, entry.id.device) }
+			saveReportedName: { saveReportedName($0, entry.id.device) },
+			showsInlineDisconnect: false
 		)
 	}
 

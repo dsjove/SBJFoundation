@@ -5,11 +5,14 @@ import SBJLocalization
 @SBJStructure
 public final class SBJStructureSampleOvenTemperature: SBJProspectiveInvariantCheckable {
     public init() {}
+    public var name: String { "Oven" }
+    @SBJFieldPresentation(excludeFrom: .editor)
     public var observedTemperature: Double? = nil
     public var available = true
     public private(set) var requestCount = 0
     @SBJExclude private var target = 180.0
 
+    @SBJFieldPresentation(excludeFrom: .editor)
     @SBJNumber(range: 0...250)
     public var targetTemperature: Double {
         get { target }

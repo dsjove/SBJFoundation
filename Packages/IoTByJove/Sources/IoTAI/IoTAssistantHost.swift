@@ -8,12 +8,7 @@ public extension BLEFacilityHost where Configuration: SBJStructured {
 	/// schema, commit or external command handler is supplied.
 	@available(iOS 26.0, macOS 26.0, macCatalyst 26.0, visionOS 26.0, *)
 	func informationSource() -> SBJAIHost<Configuration> {
-		let source = FacilityDocument<Configuration> {
-			guard self.isActive, !self.resettingScanner else { return nil }
-			self.bindConnectionControls()
-			let root = self.configuration
-			return (root, root.repository)
-		}
+		let source = liveDocument()
 		return SBJAIHost(read: { source.read() }, transactionMode: .prospectiveAutomatic)
 	}
 }
