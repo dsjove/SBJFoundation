@@ -164,12 +164,12 @@ snapshotting Apple UI. It verifies:
 - default bundle-resource filenames derived from `displayName` with `sanitizedFilename(removeSpaces: true)`;
 - Foundation bundle-resource loading and content-type inference;
 - bundled structure-editor-core and structure-editor-search help availability;
-- recursive embedded-help expansion;
+- recursive embedded-help expansion and standalone fragment presentation without nesting document envelopes or duplicating the stylesheet;
 - built-in HTML/Markdown presenter selection;
 - construction of `SBJHelpLink(asset:)` on the current target (important for Catalyst compilation);
 - use of shared semantic image references for Help UI.
 
-Apple's own `HelpLink`, WebKit, and SwiftUI rendering behavior are not duplicated in unit tests.
+Apple's own `HelpLink`, WebKit, and SwiftUI rendering behavior are not duplicated in unit tests. On native macOS the shared Help sheet supplies a minimum and preferred viewport size independent of the presenter's intrinsic size; other platforms retain adaptive sheet sizing. Verify standalone fragment and full-document presentation, scrolling, dismissal and About navigation on native macOS and Mac Catalyst, including Help opened from another sheet.
 
 ## Semantic image tokens
 
@@ -230,5 +230,5 @@ The configuration includes common/help nomenclature by default; embedded help fr
 
 ## Shared stylesheet
 
-Every full help document loads the `SBJHelp` stylesheet via `<style>STYLE_SHEET</style>`. The canonical CSS is `SBJHelp/Sources/SBJHelp/Resources/Help.css`. The renderer creates the semantic `sbj-nomenclature` section, heading, title, summary, and details elements. Keep typography, spacing, and responsive/light-dark presentation in this shared stylesheet—not in a nomenclature string or app-specific HTML block. Partial embedded help fragments intentionally inherit their host document's stylesheet. `styleSheetAsset` remains an optional exceptional additional CSS input; it is **not** an invitation for each app to maintain a competing design.
+A help resource may be a complete HTML document or a fragment. Complete authored documents retain their envelope and load the `SBJHelp` stylesheet via `<style>STYLE_SHEET</style>`. A fragment rendered as standalone help automatically receives a document envelope with the shared stylesheet, escaped title, UTF-8 encoding and viewport metadata. Recursive embedding does not apply that envelope; embedded fragments inherit the host document's stylesheet. The canonical CSS is `SBJHelp/Sources/SBJHelp/Resources/Help.css`. The renderer creates the semantic `sbj-nomenclature` section, heading, title, summary, and details elements. Keep typography, spacing, and responsive/light-dark presentation in this shared stylesheet—not in a nomenclature string or app-specific HTML block. `styleSheetAsset` remains an optional exceptional additional CSS input; it is **not** an invitation for each app to maintain a competing design.
 

@@ -40,6 +40,48 @@ final class SBJHelpTests: XCTestCase {
 		XCTAssertFalse(overridden.contains("leaf content"))
 	}
 
+	func testStandaloneFragmentReceivesSharedDocumentEnvelope() throws {
+		let leaf = SBJBundledContentReference.help("Embedded Leaf", bundle: .module)
+		let renderer = SBJHelpTemplateRenderer(configuration: .testFixture())
+		let source = try XCTUnwrap(renderer.renderedSource(for: leaf, substitutions: ["TITLE": "A & B <Help>"]))
+		XCTAssertTrue(source.hasPrefix("<!doctype html>"))
+		XCTAssertTrue(source.contains("<title>A &amp; B &lt;Help&gt;</title>"))
+		XCTAssertTrue(source.contains("name=\"viewport\""))
+		XCTAssertTrue(source.contains("<style>"))
+		XCTAssertTrue(source.contains(".sbj-nomenclature"))
+		XCTAssertTrue(source.contains("<p>leaf content</p>"))
+		XCTAssertEqual(source.components(separatedBy: "<html>").count, 2)
+		XCTAssertEqual(source.components(separatedBy: "<style>").count, 2)
+	}
+
+	func testStandaloneFragmentWrapsOnlyAfterRecursiveEmbedding() throws {
+		let child = SBJBundledContentReference.help("Embedded Child", bundle: .module)
+		let leaf = SBJBundledContentReference.help("Embedded Leaf", bundle: .module)
+		var configuration = SBJHelpConfiguration.testFixture()
+		configuration.embeddedAssets = ["CHILD_LEAF": leaf]
+		let source = try XCTUnwrap(SBJHelpTemplateRenderer(configuration: configuration)
+			.renderedSource(for: child, substitutions: ["STYLE_SHEET": "body { color: red; }"]))
+		XCTAssertTrue(source.contains("<section><p>leaf content</p>"))
+		XCTAssertTrue(source.contains("<style>body { color: red; }</style>"))
+		XCTAssertEqual(source.components(separatedBy: "<html>").count, 2)
+		XCTAssertEqual(source.components(separatedBy: "<style>").count, 2)
+	}
+
+	func testCompleteDocumentKeepsAuthoredEnvelopeAndEmbeddedFragmentInheritsStyle() throws {
+		let parent = SBJBundledContentReference.help("Embedding Fixture", bundle: .module)
+		let leaf = SBJBundledContentReference.help("Embedded Leaf", bundle: .module)
+		var configuration = SBJHelpConfiguration.testFixture()
+		configuration.embeddedAssets = ["SBJ_STRUCTURE_EDITOR_SEARCH_HELP": leaf]
+		let source = try XCTUnwrap(SBJHelpTemplateRenderer(configuration: configuration)
+			.renderedSource(for: parent, substitutions: [:]))
+		XCTAssertTrue(source.hasPrefix("<!-- authored document -->"))
+		XCTAssertTrue(source.contains("<div id=\"embedded\"><p>leaf content</p>"))
+		XCTAssertTrue(source.contains(".sbj-nomenclature"))
+		XCTAssertEqual(source.components(separatedBy: "<html>").count, 2)
+		XCTAssertEqual(source.components(separatedBy: "<style>").count, 2)
+		XCTAssertFalse(source.contains("STYLE_SHEET"))
+	}
+
 	@available(macCatalyst 27.0, iOS 27.0, macOS 27.0, *)
 	@MainActor
 	func testBuiltInPresentersAreSelectedByContentType() {

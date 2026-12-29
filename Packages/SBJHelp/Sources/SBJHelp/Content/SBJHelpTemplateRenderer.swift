@@ -91,8 +91,40 @@ public struct SBJHelpTemplateRenderer {
 			var imageReplacements = extractHTMLImageSubstitutions(from: rendered)
 			imageReplacements.merge(extractSemanticImageSubstitutions(from: rendered)) { _, new in new }
 			rendered = rendered.replacingOccurrences(using: imageReplacements)
+			if embeddedStack.isEmpty {
+				rendered = standaloneHTML(
+					rendered,
+					title: replacements["TITLE"] ?? asset.displayName,
+					styleSheet: replacements["STYLE_SHEET"] ?? "")
+			}
 		}
 		return rendered
+	}
+
+	/// Complete authored documents own their envelope. A fragment presented
+	/// directly receives the shared document chrome; embedded fragments never do.
+	private func standaloneHTML(
+		_ source: String,
+		title: String,
+		styleSheet: String
+	) -> String {
+		// Recognize only the document prologue, not arbitrary markup in its body.
+		let documentStart = #"^\uFEFF?\s*(?:<!--[\s\S]*?-->\s*)*(?:<!doctype\s+html(?=[\s>])|<(?:html|head|body)(?=[\s/>]))"#
+		guard source.range(of: documentStart, options: [.regularExpression, .caseInsensitive]) == nil else { return source }
+		return """
+		<!doctype html>
+		<html>
+		<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>\(escapeHTML(title))</title>
+		<style>\(styleSheet)</style>
+		</head>
+		<body><main>
+		\(source)
+		</main></body>
+		</html>
+		"""
 	}
 
 

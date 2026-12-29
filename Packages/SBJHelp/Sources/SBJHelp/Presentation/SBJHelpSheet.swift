@@ -93,6 +93,13 @@ public struct SBJHelpSheet: View {
 					}
 				}
 		}
+		#if os(macOS)
+		// Native sheets derive their initial size from the presented view.
+		// Scrollable presenters (including WebKit) cannot supply a useful
+		// intrinsic document height. The sheet owns the viewport, not the format.
+		.frame(minWidth: 420, idealWidth: 640, maxWidth: .infinity,
+			   minHeight: 300, idealHeight: 540, maxHeight: .infinity)
+		#endif
 		.onAppear {
 			if
 				configuration.autoPresentAbout,
