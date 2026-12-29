@@ -71,12 +71,15 @@ struct SBJNativePathToolTests {
 	}
 
 	@available(iOS 27.0, macOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-	@Test func nativeResolveGuideDistinguishesNamesFromAssignedValues() throws {
+	@Test func nativeResolveGuidePreservesAllPossibleTargetKeys() throws {
 		let schema = try SBJNativePathSchema.parameters(for: .resolve)
 		let encoded = String(decoding: try JSONEncoder().encode(schema), as: UTF8.self)
-		#expect(encoded.contains("Names of the target and its owners"))
-		#expect(encoded.contains("Include names given by the user"))
-		#expect(encoded.contains("Exclude the value to set"))
+		#expect(encoded.contains("Include all possible target keys from the request"))
+		#expect(encoded.contains("including owner and property names"))
+		#expect(encoded.contains("Keep specific names, even when uncertain"))
+		#expect(encoded.contains("Do not replace them with general terms"))
+		#expect(encoded.contains("Use ownership order when known"))
+		#expect(!encoded.contains("Exclude the value to set"))
 		let keys = ["Olive oil", "Quantity", "3"]
 		let request = try SBJNativePathArguments.request(.resolve, GeneratedContent(properties: ["keys": keys]))
 		// The guide helps the model select keys; decoding preserves every

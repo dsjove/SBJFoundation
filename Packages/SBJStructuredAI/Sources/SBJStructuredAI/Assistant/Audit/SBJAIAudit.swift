@@ -20,7 +20,7 @@ public struct SBJAIAudit: Codable, Sendable {
 	}
 
 	/// Diagnostic implementation revision, not a persisted format version.
-	static let reportingRevision = 21
+	static let reportingRevision = 22
 
 	/// Exact first occurrence of a body that was displayed in chat.
 	/// UTF-16 offsets refer to the original, unformatted event payload.

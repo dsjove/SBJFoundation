@@ -836,7 +836,7 @@ extension SBJRuntimeSchemaActor {
 		return .init(id: proposal.id, content: .document(changes.map {
 			let label = $0.path.isEmpty ? "Root" : $0.path.joined(separator: " / ")
 			let address = counts[$0.path] == 1 ? label : label + " (" + $0.location.joined(separator: "/") + ")"
-			return .init(address: address, before: $0.before.map { String(reflecting: $0) }, after: $0.after.map { String(reflecting: $0) })
+			return .init(address: address, before: $0.before, after: $0.after)
 		}))
 	}
 

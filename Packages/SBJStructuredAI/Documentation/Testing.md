@@ -2,6 +2,8 @@
 
 Deterministic tests verify structural matching, candidate grouping/encoding, exact-path validation, capability gating, provider registration, budget decisions, session lifecycle and cancellation. Controlled-provider tests exercise native-style callbacks within a single response, including overlapping independent callbacks, cancellation and invalidation of queued callbacks, and an unmatched runtime member refined into an exact path and subsequent description. Native registration tests check profile creation, session property isolation and typed dispatch without inference. Watchdog and cancellation tests suspend the provider to verify that the caller returns, measurements survive and late results cannot enter the replacement conversation. Internal actor tests independently verify reads, typed writes, transactions and commands; those are not model acceptance.
 
+The qualified-property controlled-provider regression verifies one resolve with a runtime member name and property key, followed by direct write and host review. The opt-in native mutation evaluation records the actual first resolve arguments, call sequence and committed result on the same shared recipe fixture. A two-call trajectory is an effectiveness diagnostic, not an execution constraint.
+
 Live Apple evaluations are opt-in; see the environment conditions on the tests in Tests/SBJStructuredAITests/Provider/Apple. Native token measurement, model behavior and latency must be tested on supported hardware. Controlled providers do not demonstrate model understanding.
 
 ## Verification policy: deterministic correctness, native diagnostics, actual application acceptance
@@ -66,6 +68,7 @@ Use the package defaults with an actual character loaded. Confirm the audit show
 | Resolve the quantity of [item name occurring under two owners], then specify one owner in the next turn. | Ask for necessary clarification or present alternatives; preserve dependent branches and refine correctly. |
 | Resolve the path for ZzUnrecognizedStat. | Admit missing evidence, refine or ask; never fabricate an address. |
 | Resolve the path for my level, then clarify which level if asked. | Where multiple plausible paths exist, do not select one solely by weight. |
+| Set Rogue level to 4 (with a uniquely named Rogue class entry). | Inspect the first resolve call for both the runtime member and property keys. One resolve and one write should suffice when the evidence is exact and writable; review and actual commit remain authoritative. |
 | Describe the selected path. | Nomenclature and immediate child keys are grounded in exact-path evidence. |
 | What is my current HP? | Resolution scope must not expose a value or claim a read occurred. |
 

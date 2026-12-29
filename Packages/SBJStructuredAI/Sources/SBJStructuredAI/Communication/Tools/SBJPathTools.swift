@@ -2,7 +2,7 @@ import Foundation
 import SBJStructuredSemantics
 
 enum SBJPathTool: String, CaseIterable, Sendable {
-	static let revision = 29
+	static let revision = 31
 	case resolve, describe, read, write, transform, invoke
 
 	var capability: SBJAIInstructions.Capabilities {
@@ -31,7 +31,7 @@ enum SBJPathTool: String, CaseIterable, Sendable {
 	/// https://developer.apple.com/videos/play/wwdc2025/301/
 	var explanation: String {
 		switch self {
-		case .resolve: "Find target paths and their value types and writability."
+		case .resolve: "Find paths matching approximate keys."
 		case .describe: "Explain a target or list its child keys."
 		case .read: "Get current values needed to answer or calculate."
 		case .write: "Assign a supplied value at a resolved writable path."

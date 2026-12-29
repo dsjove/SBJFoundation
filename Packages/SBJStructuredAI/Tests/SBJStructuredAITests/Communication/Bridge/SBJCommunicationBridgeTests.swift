@@ -160,7 +160,7 @@ struct SBJCommunicationBridgeTests {
 		#expect(configuration.instructions.contains("Finishing ingredient:"))
 		#expect(configuration.instructions.contains("Finishing ingredient: [Garnish, Topping]") == aliases)
 		#expect(configuration.instructions.contains("Use DataDefinition aliases to find primary names.") == aliases)
-		#expect(configuration.instructions.contains("Include target names from the user in resolve, even when absent from DataDefinition."))
+		#expect(configuration.instructions.contains("Include names even when absent from DataDefinition."))
 		#expect(!configuration.instructions.contains("stock-001"))
 		let session = try #require(provider.sessions.first)
 		let input = try #require(session.inputs.first)

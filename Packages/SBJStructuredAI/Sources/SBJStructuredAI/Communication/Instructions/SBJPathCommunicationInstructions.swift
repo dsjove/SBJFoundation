@@ -13,7 +13,7 @@
 /// turn discovery into a mandatory fixed workflow.
 /// https://developer.apple.com/documentation/technotes/tn3193-managing-the-on-device-foundation-model-s-context-window
 struct SBJPathCommunicationInstructions {
-	static let revision = 42
+	static let revision = 44
 	struct Context {
 		let capabilities: SBJAIInstructions.Capabilities
 		let domainInstructions: String
@@ -35,13 +35,10 @@ struct SBJPathCommunicationInstructions {
 		let tools = SBJPathTool.available(capabilities: capabilities, prospective: context.prospectiveAutomatic)
 		var guidance: [String] = []
 		if tools.contains(.resolve) {
-			guidance.append("Use resolve for target names, not values to set. Refine unmatched or unrecognized names. Try a single key if needed.")
+			guidance.append("Resolve related keys together in one request. Refine unmatched or unrecognized keys when needed.")
 		}
 		if tools.contains(.write) {
-			guidance.append("To set a supplied value, use write at the intended exactAddress with valueWritable=true. Resolve the target if needed. Write validates the assignment.")
-			if tools.contains(.describe) && tools.contains(.read) {
-				guidance.append("Go straight from resolve to write for this assignment. Skip describe and read.")
-			}
+			guidance.append("To set a supplied value, use write at the intended exactAddress with valueWritable=true. Write validates the assignment without a read or describe.")
 		}
 		if tools.contains(.describe) {
 			guidance.append("Use describe for missing meaning or child names, not to confirm a resolved path.")
@@ -51,7 +48,7 @@ struct SBJPathCommunicationInstructions {
 		}
 		if capabilities.contains(.staticDiscovery) {
 			guidance.append("fullMatch means all supplied keys matched. complete=false means more matches may exist. If a complete result has just one candidate and it is exactAddress, there is one match at that coverage.")
-			guidance.append("Use exactAddress paths. groupedAddresses are choices, not exact paths. Ask the user if the target is unclear.")
+			guidance.append("Use exactAddress paths. groupedAddresses are choices, not exact paths. Refine with user-supplied keys or ask the user to choose.")
 			guidance.append("Copy exact paths. Each path selects one thing. [] is the root. String keys are literal; integer positions start at 1.")
 			guidance.append("Append a unique key from a complete member list. Use positions only in a complete list with ordered=true.")
 			guidance.append("hasValue=true means a direct value exists. valueType and valueSummary describe it. valueWritable=true marks assignment support.")
@@ -78,7 +75,7 @@ struct SBJPathCommunicationInstructions {
 			guidance.append("Use describe to find a command on its receiver. Use invoke with the exact signature and arguments. Dispatch does not confirm execution.")
 		}
 		if (capabilities.contains(.mutations) && !context.prospectiveAutomatic) || capabilities.contains(.commands) {
-			guidance.append("Await required host approval. A proposal is not a commit. Conversation is not approval.")
+			guidance.append("awaitingReview means proposed, not executed. Tell the user to review the proposal in the app. Conversation is not host approval. Report completion only after successful execution.")
 		}
 		if capabilities.contains(.mutations) || capabilities.contains(.commands) {
 			guidance.append("Never retry an indeterminate outcome.")

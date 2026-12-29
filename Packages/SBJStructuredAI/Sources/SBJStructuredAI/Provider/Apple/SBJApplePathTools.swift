@@ -74,7 +74,7 @@ struct SBJNativePathSchema {
 		let root: D
 		switch tool {
 		case .resolve:
-			root = object("ResolveArguments", [property("keys", array(text), description: "Names of the target and its owners. Include names given by the user. Exclude the value to set.")])
+			root = object("ResolveArguments", [property("keys", array(text), description: "Include all possible target keys from the request, including owner and property names. Keep specific names, even when uncertain. Do not replace them with general terms. Use ownership order when known.")])
 		case .transform:
 			let operations = SBJNativeTransformationKind.allCases
 			let alternatives = operations.map { operation in

@@ -4,6 +4,9 @@ import Foundation
 import SBJLocalization
 import SBJHelp
 import SBJFileResources
+#if !os(watchOS) && !os(tvOS) && (canImport(UIKit) || canImport(AppKit))
+import SBJUIVocabulary
+#endif
 #if os(macOS)
 import AppKit
 #elseif canImport(UIKit) && !os(watchOS) && !os(tvOS)
@@ -19,6 +22,7 @@ public struct SBJAssistantAuditView: View {
 	@State private var confirmsReset = false
 	@State private var query = ""
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
 	public init(
 		audit: SBJAIAudit,
@@ -33,9 +37,26 @@ public struct SBJAssistantAuditView: View {
 	}
 
 	public var body: some View {
+		#if !os(watchOS) && !os(tvOS) && (canImport(UIKit) || canImport(AppKit))
+		SBJSharePresentationHost { sharePresenter in
+			auditBody(share: SBJShareButton(
+				vocabulary.shareAudit,
+				presenter: sharePresenter,
+				prepare: { SBJSharePayload(export) }
+			) {
+				Label(vocabulary.shareAudit).labelStyle(.iconOnly)
+			}
+			.disabled(audit.events.isEmpty))
+		}
+		#else
+		auditBody(share: EmptyView())
+		#endif
+	}
+
+	private func auditBody<Share: View>(share: Share) -> some View {
 		ScrollViewReader { proxy in
 			VStack(alignment: .leading, spacing: 0) {
-				header
+				header(share: share)
 					.background(.background)
 					.zIndex(1)
 				#if !os(watchOS) && !os(tvOS)
@@ -63,19 +84,33 @@ public struct SBJAssistantAuditView: View {
 							Text(vocabulary.noSearchResults.title).foregroundStyle(.secondary).padding()
 						}
 						ForEach(matches) { event in
-							VStack(alignment: .leading, spacing: 0) {
-								eventRow(event, timing: timings[event.id], level: levels[event.id] ?? 0,
-										 chatReferences: chatReferences[event.id] ?? [])
-								Divider()
+							let level = levels[event.id] ?? 0
+							HStack(alignment: .top, spacing: 0) {
+								if level > 0 {
+									outlineMarker(level: level)
+								}
+								VStack(alignment: .leading, spacing: 0) {
+									eventRow(event, timing: timings[event.id], chatReferences: chatReferences[event.id] ?? [])
+									Divider()
+								}
 							}
-							.padding(.leading, CGFloat(levels[event.id] ?? 0) * 10)
 							.id(event.id)
 						}
 					}
 					.padding(.horizontal)
+					#if targetEnvironment(macCatalyst)
+					// Match the editor's hit-testable surface, including blank
+					// space, indentation and gaps between controls.
+					.frame(maxWidth: .infinity, alignment: .topLeading)
+					.background(Rectangle().fill(.background))
+					.contentShape(Rectangle())
+					#endif
 				}
 				.scrollIndicators(.visible)
 				.frame(maxWidth: .infinity, maxHeight: .infinity)
+				#if targetEnvironment(macCatalyst)
+				.contentShape(Rectangle())
+				#endif
 				.clipped()
 				.onChange(of: query) { _, _ in
 					if let first = vocabulary.auditEvents(audit, matching: query).first { proxy.scrollTo(first.id, anchor: .top) }
@@ -91,12 +126,13 @@ public struct SBJAssistantAuditView: View {
 		} message: { Text(vocabulary.resetConfirmationMessage.title) }
 	}
 
-	private var header: some View {
+	private func header<Share: View>(share: Share) -> some View {
 		VStack(alignment: .leading, spacing: 8) {
 			HStack {
 				Text(vocabulary.communicationAudit.title).font(.headline)
 				Spacer()
 				HStack {
+					share
 					#if !os(watchOS) && !os(tvOS)
 					SBJHelpButton(
 						asset: .assistantAuditHelp,
@@ -165,24 +201,40 @@ public struct SBJAssistantAuditView: View {
 			#endif
 	}
 
-	private func eventRow(_ event: SBJAIAudit.Event, timing: SBJAIAudit.RowTiming?, level: Int,
-						  chatReferences: [SBJAIAudit.ChatContentReference]) -> some View {
+	/// One hierarchy cue per indentation column, outside the row's content.
+	private func outlineMarker(level: Int) -> some View {
+		HStack(spacing: 0) {
+			ForEach(0..<level, id: \.self) { _ in
+				Image(symbol: vocabulary[dynamicMember: "audit.outlineBullet"].symbol ?? SBJAssistantAuditSymbology.outlineBullet)
+					.font(.system(size: 3))
+					.frame(width: 8)
+			}
+		}
+		#if !os(watchOS) && !os(tvOS) && (canImport(UIKit) || canImport(AppKit))
+		.foregroundStyle(SBJUIAppearance.hierarchyCueColor(colorSchemeContrast))
+		#else
+		.foregroundStyle(Color.secondary)
+		#endif
+		.fixedSize(horizontal: true, vertical: false)
+		.padding(.top, 10)
+		.accessibilityHidden(true)
+		.allowsHitTesting(false)
+	}
+
+	private func eventRow(
+		_ event: SBJAIAudit.Event,
+		timing: SBJAIAudit.RowTiming?,
+		chatReferences: [SBJAIAudit.ChatContentReference]
+	) -> some View {
 		let ranges = event.chatRanges(chatReferences)
 		let payload = ranges.isEmpty ? vocabulary.auditPayload(event) : event.payload
 		return VStack(alignment: .leading, spacing: 4) {
 			HStack(alignment: .top) {
-				if level > 0 {
-					Image(symbol: vocabulary[dynamicMember: "audit.outlineBullet"].symbol ?? SBJAssistantAuditSymbology.outlineBullet)
-						.font(.system(size: 5))
-						.foregroundStyle(.secondary)
-						.padding(.top, 4)
-						.accessibilityHidden(true)
-				}
 				routeIcon(event.kind)
 				Text(verbatim: vocabulary.auditTitle(event)).font(.caption).bold()
 				Spacer(minLength: 0)
 				#if os(macOS) || (canImport(UIKit) && !os(watchOS) && !os(tvOS))
-				Button(action: { copyPayload(payload) }) {
+				Button(action: { copyPayload(event.payload) }) {
 					Label(vocabulary.copyAuditPayload).labelStyle(.iconOnly)
 				}
 				.buttonStyle(.borderless)

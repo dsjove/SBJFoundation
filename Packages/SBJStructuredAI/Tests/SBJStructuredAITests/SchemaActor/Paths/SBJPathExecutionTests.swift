@@ -239,6 +239,13 @@ struct SBJPathExecutionTests {
 		let initial = document.content.servings
 		#expect(await actor.respond(toPath: .write(path: path, value: .signed(6))) == .write(.init(path: path, outcome: .awaitingReview)))
 		let first = try #require(actor.pendingReview)
+		guard case .document(let changes) = first.content else { throw TestFailure.unexpectedResponse }
+		let servingsTitle = try title([.property("servings")])
+		let change = try #require(changes.first { $0.address == servingsTitle })
+		#expect(change.before == .signed(Int64(initial)))
+		#expect(change.after == .signed(6))
+		#expect(change.before?.reviewText == String(initial))
+		#expect(change.after?.reviewText == "6")
 		#expect(document.content.servings == initial && document.commits == 0)
 		#expect(await actor.resolvePathReview(first.id, decision: .reject) == .write(.init(path: path, outcome: .rejected)))
 		#expect(actor.pendingReview == nil && document.commits == 0)

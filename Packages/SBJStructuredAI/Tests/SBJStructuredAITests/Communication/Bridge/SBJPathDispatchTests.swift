@@ -322,6 +322,41 @@ struct SBJPathDispatchTests {
 		#expect(document.commits == 0)
 	}
 
+	@Test func qualifiedPropertyResolvesAndWritesWithoutSupplementalDiscovery() async throws {
+		let document = Document()
+		let ingredient = try #require(document.content.ingredients.first)
+		let catalog = SBJSchemaActor(type: SBJStructureSampleModel.self, options: .all, maximumDepth: 64).catalog
+		let collection = try #require(catalog.declarations.first { $0.path == [.property("ingredients")] }).primaryName
+		let quantity = try #require(catalog.declarations.first { $0.path == [.property("ingredients"), .member, .property("quantity")] }).primaryName
+		let path = SBJResolvedKeyPath(keys: [collection, ingredient.name, quantity])
+		let provider = ControlledProvider()
+		provider.structuralToolsEnabled = true
+		provider.measuredRegistrationTokens = 500
+		provider.measuredTextTokens = 30
+		provider.callbackScript = { _, execute in
+			let response = try await execute(.init(id: "resolve", name: "resolve", request: .resolve(keys: [ingredient.name, quantity])))
+			guard case .resolve(let evidence) = response else { throw SBJAIError.unexpectedModelOutput }
+			let candidate = try #require(evidence.candidates.first { $0.containsResolvedPath(path) })
+			#expect(candidate.unmatchedKeys.isEmpty)
+			#expect(evidence.unrecognizedKeys.isEmpty)
+			let result = try await execute(.init(id: "write", name: "write", request: .write(path: path, value: .signed(4))))
+			#expect(result.encodingNode.flow.contains("awaitingReview"))
+			return .text("Awaiting review")
+		}
+		let host = SBJAIHost(read: { document.read() }, commit: { candidate, _ in
+			document.content = candidate; document.revision += 1; document.commits += 1
+		}, authorizeMethod: { _, _ in false }, commands: nil, mutationAuthorization: { _ in .review })
+		let assistant = SBJAssistant(host: host, configuration: .testFixture(
+			model: .provider(provider), knowledgeIntegration: .init(initialDisclosure: .discovery), toolScope: .full))
+		try await assistant.send("Set \(ingredient.name) quantity to 4.")
+		#expect(assistant.audit().events.filter { $0.kind == .actorRequest }.compactMap(\.toolName) == ["resolve", "write"])
+		#expect(document.commits == 0)
+		let review = try #require(assistant.pendingReview)
+		try await assistant.review(review.id, decision: .approve)
+		#expect(document.commits == 1)
+		#expect(document.content.ingredients.first?.quantity == 4)
+	}
+
 	@Test func autonomousResolutionReturnsEvidenceInsideSingleProviderExchange() async throws {
 		let document = Document()
 		let source = SBJSchemaActor(type: SBJStructureSampleModel.self, options: .all, maximumDepth: 64)

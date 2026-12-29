@@ -1,4 +1,5 @@
 import Foundation
+import SBJStructuredSemantics
 
 public enum SBJAssistantActivity: Sendable, Equatable {
 	case idle
@@ -39,8 +40,8 @@ public struct SBJAIReview: Sendable, Identifiable {
 
 	public struct Change: Sendable {
 		public let address: String
-		public let before: String?
-		public let after: String?
+		public let before: SBJSchemaValue?
+		public let after: SBJSchemaValue?
 	}
 }
 

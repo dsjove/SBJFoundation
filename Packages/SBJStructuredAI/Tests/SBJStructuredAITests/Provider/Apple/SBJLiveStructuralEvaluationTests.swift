@@ -188,6 +188,40 @@ struct SBJLiveStructuralEvaluationTests {
 	}
 
 	@Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_LIVE_MUTATION_TESTS")))
+	func nativeQualifiedPropertyWrite() async throws {
+		let document = ReviewDocument()
+		let ingredient = try #require(document.content.ingredients.first)
+		var expected = document.content.ingredients
+		expected[0].quantity = 4
+		let expectedIngredients = expected
+		let host = SBJAIHost(read: { document.read() }, commit: { candidate, _ in
+			// A diagnostic must not accept a mutation of a different ingredient.
+			guard candidate.ingredients == expectedIngredients else { throw SBJAIError.unexpectedModelOutput }
+			document.content = candidate; document.revision += 1; document.commits += 1
+		}, authorizeMethod: { _, _ in false }, commands: nil, mutationAuthorization: { _ in .review })
+		let subject = SBJAssistant(host: host, configuration: .init(toolScope: .full))
+		try #require(subject.availability == .ready)
+		let result = await run(.init(question: "Set \(ingredient.name) quantity to 4.", expectedEvidence: "awaitingReview", answerMarkers: []),
+			on: subject, label: "native/full/qualified-property")
+		try write([result], variable: "SBJ_QUALIFIED_MUTATION_REPORT", fallback: "/tmp/sbj-structuredai-qualified-mutation.json")
+		let calls = result.audit.events.filter { $0.kind == .actorRequest }
+		let first = try #require(calls.first)
+		// Effectiveness diagnostics: observe the initial argument capture and
+		// the actual trajectory, rather than inferring either from the answer.
+		#expect(first.toolName == "resolve")
+		#expect(first.payload.localizedCaseInsensitiveContains(ingredient.name))
+		#expect(first.payload.localizedCaseInsensitiveContains("quantity"))
+		#expect(calls.compactMap(\.toolName) == ["resolve", "write"])
+		#expect(result.error == nil)
+		#expect(result.answer?.isEmpty == false)
+		#expect(document.commits == 0)
+		let review = try #require(subject.pendingReview)
+		try await subject.review(review.id, decision: .approve)
+		#expect(document.commits == 1)
+		#expect(document.content.ingredients == expectedIngredients)
+	}
+
+	@Test(.enabled(if: SBJAITestEnvironment.current.isEnabled("SBJ_RUN_LIVE_MUTATION_TESTS")))
 	func nativeProspectiveOverlay() async throws {
 		let cooking = SBJStructureSampleLiveCooking()
 		let oven = cooking.ovenTemperature

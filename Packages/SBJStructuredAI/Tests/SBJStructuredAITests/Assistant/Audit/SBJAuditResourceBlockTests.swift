@@ -166,18 +166,12 @@ struct SBJAuditResourceBlockTests {
 		#expect(audit.matchingEvents("actorResponse").map { levels[$0.id] } == [4, 4, 1])
 	}
 
-	@Test func formattedAuditJSONPreservesRawObservationsAndLiteralValues() throws {
+	@Test func auditPayloadPreservesRawObservationsAndLiteralValues() throws {
 		let json = #"{"path":["Hello","Motor"],"value":12345678901234567890,"label":"[x] \"quoted\"","empty":[]}"#
 		let raw = "resolve\n" + json + "\nsearchComplete: true"
 		let event = SBJAIAudit.Event(id: UUID(), conversationID: UUID(), turnID: UUID(), exchangeID: UUID(),
 			timestamp: Date(), kind: .actorResponse, payload: raw)
-		let formatted = SBJAssistantVocabulary().auditPayload(event)
-		#expect(formatted.hasPrefix("resolve\n{\n"))
-		#expect(formatted.contains("\n  \"path\": [\n    \"Hello\""))
-		#expect(formatted.contains("12345678901234567890"))
-		#expect(formatted.contains(#""label": "[x] \"quoted\"""#))
-		#expect(formatted.contains(#""empty": []"#))
-		#expect(formatted.hasSuffix("}\nsearchComplete: true"))
+		#expect(SBJAssistantVocabulary().auditPayload(event) == raw)
 		#expect(event.payload == raw)
 		let decoded = try JSONDecoder().decode(SBJAIAudit.self, from: JSONEncoder().encode(SBJAIAudit(events: [event])))
 		#expect(decoded.events.first?.payload == raw)

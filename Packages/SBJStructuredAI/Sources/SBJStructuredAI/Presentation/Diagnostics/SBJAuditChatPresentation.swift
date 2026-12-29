@@ -16,8 +16,7 @@ extension SBJAIAudit {
 }
 
 extension SBJAIAudit.Event {
-	/// Offsets are into the original payload. A chat body must not be
-	/// pretty-printed as technical JSON, even if the body itself is JSON.
+	/// Offsets are into the original payload; styling never rewrites it.
 	func chatRanges(_ references: [SBJAIAudit.ChatContentReference]) -> [Range<String.Index>] {
 		references.compactMap {
 			guard $0.eventID == id, $0.location >= 0, $0.length > 0,

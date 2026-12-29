@@ -87,7 +87,7 @@ public enum SBJAssistantNomenclature: SBJNomenclatureSet {
 		"done": .init(title: "Done", summary: "Close the inspector.", details: "Close the audit inspector without resetting the assistant.", symbol: .system("xmark")),
 		"emptyDescription": .init(title: "Start a conversation"),
 		"shareAudit": .init(title: "Share audit", details: "Share the complete chronological audit as JSON, including unfiltered events and original diagnostic payloads. Review private content first.", symbol: .system("square.and.arrow.up")),
-		"copyAuditPayload": .init(title: "Copy event payload", details: "Copy this row’s displayed payload (including readable JSON formatting), without its heading, timing or icons.", symbol: .system("doc.on.doc")),
+		"copyAuditPayload": .init(title: "Copy event payload", details: "Copy this event’s original payload, without its heading, timing or icons.", symbol: .system("doc.on.doc")),
 		"audit.endpoint.user": .init(title: "User", details: "The person requesting information or changes.", symbol: SBJAssistantAuditSymbology.user),
 		"audit.endpoint.assistant": .init(title: "Assistant", details: "The chat interface presenting messages and progress to the user.", symbol: SBJAssistantAuditSymbology.assistant),
 		"audit.endpoint.framework": .init(title: "Framework", details: "The framework coordinating sessions, structural tools, resource accounting and host authority.", symbol: SBJAssistantAuditSymbology.framework),
@@ -95,7 +95,7 @@ public enum SBJAssistantNomenclature: SBJNomenclatureSet {
 		"audit.endpoint.actor": .init(title: "Information source", details: "The internal information source that resolves, reads, validates or executes typed requests.", symbol: SBJAssistantAuditSymbology.actor),
 		"audit.endpoint.host": .init(title: "Host", details: "The application and its review or external effect boundary.", symbol: SBJAssistantAuditSymbology.host),
 		"audit.direction": .init(title: "Communication direction", details: "The first symbol identifies the sender; the arrow points toward the receiver. A single symbol indicates a local observation, not a message.", symbol: SBJAssistantAuditSymbology.direction),
-		"audit.outlineBullet": .init(title: "Indented observation", details: "A bullet marks the first line of a nested observation. Indentation groups correlated exchanges and does not represent object graph depth.", symbol: SBJAssistantAuditSymbology.outlineBullet),
+		"audit.outlineBullet": .init(title: "Indented observation", details: "A bullet occupies the indentation gutter of a nested observation. Indentation groups correlated exchanges and does not represent object graph depth.", symbol: SBJAssistantAuditSymbology.outlineBullet),
 		"audit.timing.eventGap": .init(title: "Time since preceding event in this turn or initialization", details: "A leading + means a chronological gap, not measured execution duration."),
 		"audit.timing.actor": .init(title: "Actor request to response", details: "Elapsed wall time between a correlated actor request and its response."),
 		"audit.timing.tool": .init(title: "Tool admission to encoded result", details: "Elapsed wall time from callback admission to the encoded result; not a hardware feedback measurement."),
@@ -193,7 +193,7 @@ public struct SBJAssistantVocabulary: Sendable, Equatable {
 		if event.kind == .progress, let phase = event.progress {
 			return progress(phase).title
 		}
-		return event.formattedPayload
+		return event.payload
 	}
 
 	func auditEvents(_ audit: SBJAIAudit, matching query: String) -> [SBJAIAudit.Event] {

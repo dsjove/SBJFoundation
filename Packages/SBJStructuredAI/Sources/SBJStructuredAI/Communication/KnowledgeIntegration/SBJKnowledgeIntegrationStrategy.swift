@@ -43,11 +43,9 @@ struct SBJKnowledgeIntegrationStrategy {
 				lines.append("Use DataDefinition aliases to find primary names.")
 			}
 			lines.append(capabilities.contains(.runtimeSelection)
-				? "Include target names from the user in resolve, even when absent from DataDefinition. They may be live member names."
-				: "Include target names from the user in resolve, even when absent from DataDefinition. They may be omitted declarations.")
-		} else {
-			lines.append("Use target names from the user and tools.")
+				? "Include names even when absent from DataDefinition. They may be live member names."
+				: "Include names even when absent from DataDefinition. They may be omitted declarations.")
 		}
-		return lines.joined(separator: "\n")
+		return lines.isEmpty ? nil : lines.joined(separator: "\n")
 	}
 }
