@@ -82,6 +82,7 @@ public struct SBJResolvedDeclaration: Sendable, Equatable {
 	public let valueWritable: Bool
 	public let optionalDepth: Int
 	public let valueSummary: String?
+	public let valueFormat: String?
 }
 
 private extension SBJResolvedDeclaration {
@@ -102,7 +103,8 @@ private extension SBJResolvedDeclaration {
 			hasChildren: node.hasChildren,
 			valueWritable: node.hasValue && declaration.supportsProjectedAssignment,
 			optionalDepth: overlay == nil ? declaration.optionalDepth : 0,
-			valueSummary: node.hasValue ? summary : nil
+			valueSummary: node.hasValue ? summary : nil,
+			valueFormat: node.hasValue ? declaration.valueFormat : nil
 		)
 	}
 }

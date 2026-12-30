@@ -40,7 +40,7 @@ struct SBJKnowledgeIntegrationStrategy {
 		}
 		if hasDataDefinition {
 			if configuration.vocabularyOptions?.aliases == true {
-				lines.append("Use DataDefinition aliases to find primary names.")
+				lines.append("Use DataDefinition aliases as hints for primary names on resolve or retry.")
 			}
 			lines.append(capabilities.contains(.runtimeSelection)
 				? "Include names even when absent from DataDefinition. They may be live member names."

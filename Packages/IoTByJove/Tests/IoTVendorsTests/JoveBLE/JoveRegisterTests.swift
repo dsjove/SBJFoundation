@@ -92,11 +92,34 @@ final class JoveRegisterTests: XCTestCase {
 		XCTAssertEqual(display.frame.reported, reported)
 		XCTAssertTrue(device.sent.isEmpty)
 
-		display.frame.send(draft) { _ in }
+		XCTAssertThrowsError(try display.precheck(\ArduinoDisplay.control, setting: draft, at: .root))
+		XCTAssertTrue(device.sent.isEmpty)
+		display.request(draft) { _ in }
 		XCTAssertEqual(device.sent.map(\.data), [draft.pack()])
+		XCTAssertEqual(display.requested, draft)
 		XCTAssertEqual(display.frame.reported, reported)
+		XCTAssertNotNil(display.delivery)
 		device.emit(draft.pack(), on: display.frame.feedbackAddress)
 		XCTAssertEqual(display.frame.reported, draft)
+	}
+
+	func testDisplayControlSendsOnceWhenWritable() throws {
+		let device = RegisterDevice()
+		let display = ArduinoDisplay(device: device)
+		let reported = ArduinoR4Matrix()
+		device.emit(reported.pack(), on: display.frame.feedbackAddress)
+		var draft = reported
+		draft[0, 0] = true
+		device.acceptsWrites = true
+		try display.precheck(\ArduinoDisplay.control, setting: draft, at: .root)
+		display.control = draft
+		XCTAssertEqual(device.sent.map(\.data), [draft.pack()])
+		XCTAssertEqual(display.requested, draft)
+		XCTAssertEqual(display.frame.reported, reported)
+		XCTAssertNotNil(display.delivery)
+		device.acceptsWrites = false
+		display.control = reported
+		XCTAssertEqual(device.sent.count, 1)
 	}
 
 	func testMatrixWireOrderAndShortFrame() {

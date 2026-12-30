@@ -2,7 +2,7 @@ import Foundation
 import SBJStructuredSemantics
 
 enum SBJPathTool: String, CaseIterable, Sendable {
-	static let revision = 31
+	static let revision = 32
 	case resolve, describe, read, write, transform, invoke
 
 	var capability: SBJAIInstructions.Capabilities {

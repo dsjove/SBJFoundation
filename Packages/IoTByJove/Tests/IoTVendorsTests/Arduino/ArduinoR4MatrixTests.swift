@@ -4,6 +4,29 @@ import IoTVendors
 import SBJStructure
 
 final class ArduinoR4MatrixTests: XCTestCase {
+	func testLosslessScalarRepresentationUsesCanonicalFrame() throws {
+		let art = """
+		..##........
+		...##.......
+		.#....###...
+		.#....#.#...
+		.##########.
+		############
+		..##....##..
+		............
+		"""
+		let matrix = try XCTUnwrap(ArduinoR4Matrix(art))
+		XCTAssertEqual(matrix.description, art)
+		XCTAssertEqual(ArduinoR4Matrix(matrix.description), matrix)
+		XCTAssertEqual(try ArduinoR4Matrix(unpack: matrix.pack()), matrix)
+		XCTAssertTrue(SBJStructuralType.isAtomic(ArduinoR4Matrix.self))
+		XCTAssertNil(ArduinoR4Matrix(art + "\n"))
+		XCTAssertNil(ArduinoR4Matrix(art.replacingOccurrences(of: ".", with: "0")))
+		XCTAssertNil(ArduinoR4Matrix(art.replacingOccurrences(of: "#", with: "X")))
+		XCTAssertNil(ArduinoR4Matrix("train"))
+		XCTAssertEqual(try SBJRuntimeConstruction.constructValue(ArduinoR4Matrix.self, fromLiteral: art) as? ArduinoR4Matrix, matrix)
+	}
+
 	func testPackAndUnpackRoundTrip() throws {
 		var matrix = ArduinoR4Matrix()
 		matrix[0, 0] = true

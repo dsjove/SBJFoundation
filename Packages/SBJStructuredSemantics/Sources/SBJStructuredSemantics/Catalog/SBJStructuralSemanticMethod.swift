@@ -17,7 +17,8 @@ public struct SBJStructuralSemanticMethod: Sendable {
 		var definitionsByType: [ObjectIdentifier: [SBJMethodDefinition]] = [:]
 		var result: [Self] = []
 		for owner in declarations {
-			guard let type = owner.declaredType as? any SBJMethodProviding.Type else { continue }
+			guard !(owner.declaredType is any SBJStructuralStringScalar.Type),
+				  let type = owner.declaredType as? any SBJMethodProviding.Type else { continue }
 			let key = ObjectIdentifier(type)
 			let definitions: [SBJMethodDefinition]
 			if let cached = definitionsByType[key] { definitions = cached }

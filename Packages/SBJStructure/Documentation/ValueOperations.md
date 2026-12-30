@@ -23,6 +23,12 @@ The existing named-member construction path (`SBJStructured.sbjConstructRuntime(
 
 This capability does not imply a new transaction mode or arbitrary construction authority. A consumer must still establish a valid exact destination, supply a stable typed operand, and apply the corresponding [structural transaction](StructuralTransactions.md) if required. No registry, native tool schema, semantic addresses or provider data types are part of construction.
 
+### Custom string scalars
+
+Use Swift's [LosslessStringConvertible](https://developer.apple.com/documentation/swift/losslessstringconvertible) contract for a domain value with a canonical reversible textual representation. Adopt SBJStructuralStringScalar when the value should be an opaque semantic scalar, with a Sendable destination and a compact static format description. Its failable initializer is the validator; its description must reconstruct the complete value. Keep business nomenclature on the type and containing properties. The format describes the full literal rather than describing a user interaction.
+
+The declaration remains typed as its actual Swift value. The existing literal construction entry point interprets a string against that metatype. No Codable intermediary, generated Swift execution or per-domain provider registration is involved. Explicit structural metadata, validation and stored-state comparison remain independent. If the scalar also needs detached transactions, supply the appropriate complete structural comparison contract. See [semantic design](SemanticDesign.md) and [Swift source export](SwiftSourceEncoding.md).
+
 ## Supported scalar and collection operations
 
 | Resolved Swift value | Operations |

@@ -126,6 +126,49 @@ struct SBJProspectivePathTests {
 		#expect(actor.pendingReview == nil)
 	}
 
+	@Test func customStringScalarUsesResolveAndGenericProspectiveWrite() async throws {
+		let root = SBJStructureSampleBinRoot()
+		let bin = root.bin
+		let source = SBJSchemaActor(type: SBJStructureSampleBinRoot.self, options: .all, maximumDepth: 16)
+		let host = SBJAIHost(read: {
+			SBJStructuralDocument(id: "bin", revision: bin.assignments, content: root)
+		}, transactionMode: .prospectiveAutomatic)
+		let actor = SBJRuntimeSchemaActor(source: source, host: host)
+		let owner = try #require(source.catalog.declaration(at: [.property("bin")]))
+		let path = SBJResolvedKeyPath(keys: [owner.primaryName])
+		let code = try #require(SBJStructureSampleBinCode("B\n7"))
+		let response = await actor.respond(toPath: .resolve(keys: path.keys))
+		guard case .resolve(let resolution) = response,
+			  case .object(let fields) = response.encodingNode,
+			  case .array(let candidates)? = fields["candidates"] else { Issue.record("Expected resolution"); return }
+		let index = try #require(resolution.candidates.firstIndex { $0.containsResolvedPath(path) })
+		let facts = try #require(resolution.declarations[index])
+		#expect(facts.hasValue && facts.valueWritable)
+		#expect(facts.valueFormat == SBJStructureSampleBinCode.stringFormat)
+		guard case .object(let candidate) = candidates[index] else { Issue.record("Expected candidate"); return }
+		#expect(candidate["valueFormat"] == .string(SBJStructureSampleBinCode.stringFormat))
+		#expect(bin.observed == nil && bin.assignments == 0)
+
+		guard case .failure = await actor.respond(toPath: .write(path: path, value: .text("B 7"))) else {
+			Issue.record("Malformed literal should fail"); return
+		}
+		#expect(bin.assignments == 0)
+		bin.available = false
+		guard case .failure = await actor.respond(toPath: .write(path: path, value: .text(code.description))) else {
+			Issue.record("Unavailable owner should reject"); return
+		}
+		#expect(bin.assignments == 0)
+		bin.available = true
+		#expect(await actor.respond(toPath: .write(path: path, value: .text(code.description))) == .write(.init(path: path, outcome: .applied)))
+		#expect(bin.control == code && bin.assignments == 1 && bin.observed == nil)
+		_ = await actor.respond(toPath: .resolve(keys: path.keys))
+		bin.observe(code)
+		guard case .read(let result) = await actor.respond(toPath: .read(path: path)) else {
+			Issue.record("Expected feedback"); return
+		}
+		#expect(result.content == .value(.text(code.description)))
+	}
+
     @Test func liveModeRegistersCompactWriteAndDispatchesWithoutReview() async throws {
         let cooking = SBJStructureSampleLiveCooking()
         let oven = cooking.ovenTemperature

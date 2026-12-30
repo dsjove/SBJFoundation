@@ -58,6 +58,29 @@ struct SBJSemanticValueTests {
 		#expect(SBJSchemaValue.read(Optional<Int>.none as Any, options: .all) == .null)
 	}
 	#if DEBUG
+	@Test func customStringScalarRoundTripAndOpaqueSemanticLeaf() throws {
+		let literal = "B\n7"
+		let code = try #require(SBJStructureSampleBinCode(literal))
+		let type = SBJStructureSampleBinCode.self
+		#expect(SBJSchemaValue.read(code, options: .all) == .text(literal))
+		#expect(SBJSchemaValue.text(literal).swiftOperand(as: type) as? SBJStructureSampleBinCode == code)
+		#expect(SBJSchemaValue.text(literal).swiftOperand(as: SBJStructureSampleBinCode?.self) as? SBJStructureSampleBinCode == code)
+		#expect(SBJSchemaValue.text("B 7").swiftOperand(as: type) == nil)
+		#expect(SBJSchemaValue.object(["aisle": .text("B"), "number": .signed(7)]).swiftOperand(as: type) == nil)
+		var budget = SBJRuntimeEvidenceBudget(nodes: 2, bytes: 2)
+		#expect(throws: SBJSemanticValueError.resourceLimit) {
+			try SBJSchemaValue.readBounded(code, options: .all, budget: &budget)
+		}
+		let catalog = SBJStructuralSemanticCatalog(type: type, options: .all, maximumDepth: 8)
+		let declaration = try #require(catalog.declaration(at: []))
+		#expect(declaration.kind == .leaf && declaration.hasValue && !declaration.hasChildren)
+		#expect(catalog.declarations.count == 1)
+		#expect(!type.sbjProperties.isEmpty)
+		let description = try SBJPathNavigation(catalog: catalog, source: .declarations, limit: 100).describe(.init(keys: []))
+		#expect(description.valueFormat == type.stringFormat)
+		#expect(description.children.isEmpty)
+	}
+
 	@Test func constructsDeclaredWritableSampleAndEnforcesConstraints() throws {
 		let value = SBJSchemaValue.object(["caloriesPerServing": .signed(500)])
 		let nutrition = try #require(value.swiftOperand(as: SBJStructureSampleNutrition.self) as? SBJStructureSampleNutrition)

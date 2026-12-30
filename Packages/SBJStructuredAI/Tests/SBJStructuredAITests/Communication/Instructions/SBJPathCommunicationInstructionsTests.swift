@@ -20,9 +20,10 @@ struct SBJPathCommunicationInstructionsTests {
 		#expect(dialogue.contains("fullMatch means all supplied keys matched"))
 		#expect(dialogue.contains("If a complete result has just one candidate and it is exactAddress, there is one match at that coverage"))
 		#expect(dialogue.contains("Append a unique key from a complete member list. Use positions only in a complete list with ordered=true"))
-		#expect(dialogue.contains("Refine unmatched or unrecognized keys when needed"))
+		#expect(dialogue.contains("Retry resolve if noMatch or partialMatch leaves the target unclear"))
+		#expect(dialogue.contains("Try different word forms or synonyms for unmatched or unrecognized keys"))
 		#expect(dialogue.contains("complete=false means more matches may exist"))
-		#expect(dialogue.contains("Refine with user-supplied keys or ask the user to choose"))
+		#expect(dialogue.contains("Refine with distinguishing keys or ask the user to choose"))
 		#expect(dialogue.contains("Use read only for a needed current value"))
 		#expect(dialogue.contains("Read also returns immediate member names"))
 		#expect(dialogue.contains("String keys are literal; integer positions start at 1"))
@@ -37,13 +38,13 @@ struct SBJPathCommunicationInstructionsTests {
 			let dialogue = try #require(instructions.contributions.first { $0.name == "communicationInstruction" }).text
 			#expect(dialogue.contains("Use describe for missing meaning or child names, not to confirm a resolved path"))
 			#expect(dialogue.contains("Use read only for a needed current value, such as a question or relative change"))
-			#expect(dialogue.contains("To set a supplied value, use write at the intended exactAddress with valueWritable=true"))
+			#expect(dialogue.contains("To set a value, use write at the intended exactAddress with valueWritable=true"))
 			#expect(dialogue.contains("hasValue=true means a direct value exists."))
 			#expect(!dialogue.contains("hasChildren"))
 			#expect(dialogue.contains("Use numbers for ordinary numeric values"))
 			#expect(dialogue.contains("Write validates the assignment without a read or describe."))
 			let routing = dialogue.split(separator: "\n")
-			let write = try #require(routing.firstIndex { $0.contains("To set a supplied value, use write") })
+			let write = try #require(routing.firstIndex { $0.contains("To set a value, use write") })
 			let describe = try #require(routing.firstIndex { $0.hasPrefix("Use describe") })
 			let read = try #require(routing.firstIndex { $0.hasPrefix("Use read") })
 			#expect(write < describe && write < read)
@@ -73,7 +74,7 @@ struct SBJPathCommunicationInstructionsTests {
 		let guidance = compose([.staticDiscovery, .runtimeSelection, .runtimeReads, .mutations, .commands]).text
 		#expect(guidance.contains("Use invoke"))
 		#expect(guidance.contains("Use transform"))
-		#expect(!guidance.contains("To set a supplied value, use write"))
+		#expect(!guidance.contains("To set a value, use write"))
 		#expect(!guidance.contains("Write validates the assignment without a read or describe."))
 		#expect(guidance.contains("Dispatch does not confirm execution"))
 	}
@@ -83,7 +84,7 @@ struct SBJPathCommunicationInstructionsTests {
 		let guidance = SBJPathCommunicationInstructions(context: .init(
 			capabilities: capabilities, domainInstructions: "", enablesNaturalConversation: true, verbosity: .concise,
 			knowledgeGuidance: nil, encodingGuidance: nil, dataDefinition: nil, prospectiveAutomatic: true)).instructions.text
-		#expect(guidance.contains("To set a supplied value, use write"))
+		#expect(guidance.contains("To set a value, use write"))
 		#expect(guidance.contains("Use invoke"))
 		#expect(!guidance.contains("Use transform"))
 		#expect(guidance.contains("awaitingReview means proposed, not executed"))
@@ -98,7 +99,7 @@ struct SBJPathCommunicationInstructionsTests {
 		for capabilities in [staticOnly, live] {
 			let disclosed = try #require(knowledge.pathGuidance(capabilities: capabilities, rootName: "Recipe", hasDataDefinition: true))
 			#expect(disclosed.contains("even when absent from DataDefinition"))
-			#expect(disclosed.contains("Use DataDefinition aliases to find primary names.") == aliases)
+			#expect(disclosed.contains("Use DataDefinition aliases as hints for primary names on resolve or retry.") == aliases)
 			#expect(disclosed.contains("Include names even when absent from DataDefinition"))
 			#expect(disclosed.contains("live member names") == capabilities.contains(.runtimeSelection))
 			#expect(disclosed.contains("omitted declarations") == !capabilities.contains(.runtimeSelection))
@@ -132,12 +133,13 @@ struct SBJPathCommunicationInstructionsTests {
 					#expect(!dialogue.contains("DataDefinition"))
 					#expect(instructions.text.contains("DataDefinition") == disclosed)
 					#expect(dialogue.contains("Use read") == capabilities.contains(.runtimeReads))
+					#expect(dialogue.contains("Create requested values as strings matching valueFormat") == capabilities.contains(.mutations))
 					#expect(dialogue.contains("host approval") == capabilities.contains(.mutations))
 					#expect(dialogue.contains("Write validates the assignment without a read or describe.") == capabilities.contains(.mutations))
 					#expect(!instructions.text.contains("Information Source"))
 					if capabilities.contains(.mutations) {
 						#expect(dialogue.contains("Use transform") )
-						#expect(dialogue.contains("To set a supplied value, use write"))
+						#expect(dialogue.contains("To set a value, use write"))
 					} else {
 						#expect(!dialogue.contains("atomic changes"))
 					}

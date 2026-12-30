@@ -119,7 +119,8 @@ public extension SBJStructured {
 	}
 
 	func sbjSwiftExpression(using encoder: SBJSwiftEncoder, nested: Bool) -> String {
-		SBJReferenceTraversal.visit(self, operation: .source, onCycle: "/* Cyclic reference cannot be reconstructed as a Swift value expression */") {
+		if let scalar = self as? any SBJStructuralStringScalar { return scalar.sbjStringScalarExpression }
+		return SBJReferenceTraversal.visit(self, operation: .source, onCycle: "/* Cyclic reference cannot be reconstructed as a Swift value expression */") {
 			guard Self.sbjHasCompleteStoredDefinition else {
 				return encoder.codableReconstructionExpression(for: self)
 					?? "/* No complete reconstruction for \(Self.self) */"

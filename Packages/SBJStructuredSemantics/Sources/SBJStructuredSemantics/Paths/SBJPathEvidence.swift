@@ -172,6 +172,7 @@ public struct SBJPathDescription: Sendable, Equatable {
 	public let hasValue: Bool
 	public let hasChildren: Bool
 	public let valueTypeName: String?
+	public let valueFormat: String?
 	public let isAtomic: Bool
 	/// Omitted for description without method disclosure.
 	public let methods: [SBJPathMethodDescription]
@@ -185,6 +186,7 @@ public struct SBJPathDescription: Sendable, Equatable {
 		hasValue: Bool = false,
 		hasChildren: Bool? = nil,
 		valueTypeName: String? = nil,
+		valueFormat: String? = nil,
 		isAtomic: Bool = false
 	) {
 		self.path = path
@@ -199,6 +201,7 @@ public struct SBJPathDescription: Sendable, Equatable {
 		self.hasValue = hasValue
 		self.hasChildren = hasChildren ?? !children.isEmpty
 		self.valueTypeName = valueTypeName
+		self.valueFormat = valueFormat
 		self.isAtomic = isAtomic
 	}
 }

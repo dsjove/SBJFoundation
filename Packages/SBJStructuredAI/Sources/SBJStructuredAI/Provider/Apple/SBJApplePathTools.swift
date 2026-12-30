@@ -62,7 +62,7 @@ struct SBJNativePathSchema {
 		func fields(_ operation: SBJNativeTransformationKind) -> [P] {
 			var fields = [property("path", path, description: "Exact path to the target")]
 			switch operation {
-			case .write: fields.append(property("value", value, description: "New value; use a number for numeric values, a string for exact precision"))
+			case .write: fields.append(property("value", value, description: "New value in the declared format; use a number for ordinary numeric values"))
 			case .remove: fields.append(property("member", component, optional: true, description: "Child key or position; omit to clear collection or optional"))
 			case .insert:
 				fields += [property("destination", destination(true)), property("value", value, optional: true, description: "Omit for the declared default")]
@@ -74,7 +74,7 @@ struct SBJNativePathSchema {
 		let root: D
 		switch tool {
 		case .resolve:
-			root = object("ResolveArguments", [property("keys", array(text), description: "Include all possible target keys from the request, including owner and property names. Keep specific names, even when uncertain. Do not replace them with general terms. Use ownership order when known.")])
+			root = object("ResolveArguments", [property("keys", array(text), description: "Include all possible target keys from the request, including owner and property names. Keep specific names, even when uncertain. Use primary names and ownership order when known.")])
 		case .transform:
 			let operations = SBJNativeTransformationKind.allCases
 			let alternatives = operations.map { operation in

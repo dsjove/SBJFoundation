@@ -46,6 +46,7 @@ private extension SBJResolutionCandidate {
 			fields["optionalDepth"] = .integer(declaration.optionalDepth)
 			if let type = declaration.valueType { fields["valueType"] = .string(type) }
 			if let summary = declaration.valueSummary, !summary.isEmpty { fields["valueSummary"] = .string(summary) }
+			if let format = declaration.valueFormat { fields["valueFormat"] = .string(format) }
 		}
 		return .object(fields)
 	}
@@ -80,6 +81,7 @@ extension SBJPathResponse {
 			// complete listing establishes a child address.
 			var fields: [String: N] = ["path": result.path.encodingNode, "nomenclature": encodeNomenclature(result.nomenclature),
 				"members": .list(result.children, N.string), "complete": .boolean(result.complete)]
+			if let format = result.valueFormat { fields["valueFormat"] = .string(format) }
 			if !result.methods.isEmpty {
 				fields["methods"] = .list(result.methods) { method in
 					var evidence: [String: N] = ["name": .string(method.name), "signature": .string(method.signature),

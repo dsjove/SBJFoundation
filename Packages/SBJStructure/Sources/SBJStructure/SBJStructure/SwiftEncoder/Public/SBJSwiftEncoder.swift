@@ -228,6 +228,9 @@ public struct SBJSwiftEncoder {
 		   let container = value as? any SBJStructuralValueContainer {
 			return containerExpression(container, kind: kind)
 		}
+		if let scalar = value as? any SBJStructuralStringScalar {
+			return scalar.sbjStringScalarExpression
+		}
 		if let representable = value as? any SBJSwiftExpressionRepresentable {
 			return representable.sbjSwiftExpression(using: self, nested: nested)
 		}

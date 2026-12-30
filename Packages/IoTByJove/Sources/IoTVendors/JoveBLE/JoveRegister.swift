@@ -21,6 +21,12 @@ public final class JoveRegister<Payload: IoTSerializable> {
 	public var hasContent: Bool { SBJContentCheck.hasContent(reported) }
 
 	public var hasControlAddress: Bool { controlAddress != nil }
+
+	/// Fail closed for prospective assignments without an observed writable endpoint.
+	/// Manual send retains its existing transport admission and outcome behavior.
+	var canSend: Bool {
+		active && device?.canWrite(controlAddress) == true
+	}
 	public var feedbackOrigin: FeedbackOrigin { reported == nil ? .unavailable : .received }
 
 	private static var feedbackAddressNomenclature: SBJNomenclature {
@@ -31,6 +37,9 @@ public final class JoveRegister<Payload: IoTSerializable> {
 	}
 	private static var reportedNomenclature: SBJNomenclature {
 		.init(title: "Reported value", summary: "Last completely decoded feedback payload; absent until received.", aliases: ["feedback"])
+	}
+	private static var canSendNomenclature: SBJNomenclature {
+		.init(title: "Can send", summary: "Current observed writable endpoint, not authorization or delivery.")
 	}
 	private static var feedbackOriginNomenclature: SBJNomenclature {
 		.init(title: "Feedback origin", summary: "Unavailable until a complete payload is decoded.")

@@ -87,7 +87,7 @@ public struct ArduinoMatrixControls: View {
 		draft = requested
 		applying = true
 		status = "Sending frame…"
-		display.frame.send(requested) { result in
+		display.request(requested) { result in
 			status = result.presentedValue
 			applying = false
 		}

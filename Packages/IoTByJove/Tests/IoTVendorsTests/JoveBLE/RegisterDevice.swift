@@ -11,6 +11,9 @@ final class RegisterDevice: BLECharacteristicAccess {
 	private var observers: [UUID: (DeviceAddress, @MainActor (Data) -> Void)] = [:]
 	private var reads: [DeviceAddress: Data] = [:]
 	private(set) var sent: [Sent] = []
+	var acceptsWrites = false
+
+	func canWrite(_ address: DeviceAddress?) -> Bool { acceptsWrites && address != nil }
 
 	func send(
 		data: Data,

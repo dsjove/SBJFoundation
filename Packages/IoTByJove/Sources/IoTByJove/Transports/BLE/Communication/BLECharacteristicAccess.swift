@@ -90,6 +90,8 @@ public enum BLEWriteResult: Sendable {
 /// cache, subscription callbacks and write completions belong to MainActor.
 @MainActor
 public protocol BLECharacteristicAccess: AnyObject {
+	/// Whether the transport currently observes this endpoint as writable.
+	func canWrite(_ address: DeviceAddress?) -> Bool
 	/// A supplied callback receives the actual outcome regardless of mode.
 	func send(
 		data: Data,
@@ -108,6 +110,8 @@ public protocol BLECharacteristicAccess: AnyObject {
 }
 
 public extension BLECharacteristicAccess {
+	func canWrite(_ address: DeviceAddress?) -> Bool { false }
+
 	func send(
 		data: Data,
 		to value: DeviceAddress,

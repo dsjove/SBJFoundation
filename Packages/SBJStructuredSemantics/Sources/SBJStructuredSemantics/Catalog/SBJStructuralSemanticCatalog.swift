@@ -42,7 +42,7 @@ public struct SBJStructuralSemanticDeclaration: Sendable {
 	public var hasValue: Bool { valueCapabilities.hasValue }
 	public var hasChildren: Bool {
 		valueCapabilities.hasChildren || kind == .enumeration ||
-			(kind == .optional && !isAtomic && unwrappedType is any SBJEnumCaseIdentifiable.Type)
+			(kind == .optional && !isAtomic && !(unwrappedType is any SBJStructuralStringScalar.Type) && unwrappedType is any SBJEnumCaseIdentifiable.Type)
 	}
 	public var isAtomic: Bool { valueCapabilities.isAtomic }
 	public var propertyOverlay: SBJSemanticPropertyOverlay? { valueCapabilities.propertyOverlay }
@@ -50,6 +50,12 @@ public struct SBJStructuralSemanticDeclaration: Sendable {
 	public var logicalValueType: Any.Type? { valueCapabilities.valueType }
 	/// Existing assignment type; full structural replacement remains distinct.
 	public var projectedValueType: Any.Type { logicalValueType ?? declaredType }
+	/// Literal grammar belongs to the actual value type, including an overlay's destination.
+	public var valueFormat: String? {
+		guard var type = logicalValueType else { return nil }
+		while case .optional(let wrapped)? = SBJStructuralType.container(of: type) { type = wrapped }
+		return (type as? any SBJStructuralStringScalar.Type)?.stringFormat
+	}
 	public var projectedConstraints: [SBJPropertyConstraint] { propertyOverlay?.constraints ?? constraints }
 	public var supportsProjectedAssignment: Bool {
 		!path.contains(.dictionaryKey) &&
@@ -214,12 +220,14 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 				case .set?: kind = .set
 				case .dictionary?: kind = .dictionary
 				default:
-					if type is any SBJStructuredEnum.Type || (type is any SBJEnumCaseIdentifiable.Type && !capabilities.isAtomic) { kind = .enumeration }
+					if type is any SBJStructuralStringScalar.Type { kind = .leaf }
+					else if type is any SBJStructuredEnum.Type || (type is any SBJEnumCaseIdentifiable.Type && !capabilities.isAtomic) { kind = .enumeration }
 					else if type is any SBJStructured.Type { kind = .structure }
 					else { kind = .leaf }
 				}
 			}
-			let enumeration = type as? any SBJEnumCaseIdentifiable.Type
+			let enumeration = kind == .leaf && type is any SBJStructuralStringScalar.Type
+				? nil : type as? any SBJEnumCaseIdentifiable.Type
 			let payloadCases = (type as? any SBJStructuredEnum.Type).map { casesWithPayloads($0) } ?? []
 			let cases = enumeration?.sbjCaseNames.map { name in
 				SBJStructuralSemanticCase(sourceName: name, nomenclature: enumeration?.sbjCaseNomenclature(for: name),
@@ -269,6 +277,7 @@ public struct SBJStructuralSemanticCatalog: Sendable {
 						attributes: attributes.member(constraints: projection.dictionaryValue.constraints, writable: true, collectionElement: true))
 				], complete: true)
 			default:
+				if type is any SBJStructuralStringScalar.Type { return .children([], complete: true) }
 				if let enumeration = type as? any SBJStructuredEnum.Type {
 					return .children(payloadChildren(enumeration, path: path, vocabulary: vocabulary, ancestors: next, attributes: attributes), complete: true)
 				} else if let structure = type as? any SBJStructured.Type {

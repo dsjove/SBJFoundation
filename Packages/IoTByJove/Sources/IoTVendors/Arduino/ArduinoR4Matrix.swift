@@ -279,3 +279,26 @@ public struct ArduinoR4Matrix: Equatable, Sendable, IoTSerializable {
 		return "\"\(name)\" : [\(elements)]\n"
 	}
 }
+
+// Keep structural metadata for inspection and the editor. Semantic consumers
+// see a single lossless string value, independently of the binary wire codec.
+extension ArduinoR4Matrix: SBJStructuralStringScalar {
+	public static let nomenclature = SBJNomenclature(
+		title: "LED matrix",
+		summary: "Monochrome LED image.",
+		aliases: ["pixel image", "matrix", "frame"]
+	)
+
+	public static let stringFormat = "ASCII art: 8 lines of 12 characters each. # = lit, . = dark. Top row first. Separate rows with newlines. No other characters."
+
+	public var description: String { exportASCIIArt() }
+
+	public init?(_ description: String) {
+		do {
+			try self.init(asciiArt: description)
+		} catch {
+			return nil
+		}
+		guard exportASCIIArt() == description else { return nil }
+	}
+}

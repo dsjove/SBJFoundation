@@ -17,6 +17,17 @@ public struct SwiftExportFixture: Codable, Equatable {
 }
 
 struct SBJSwiftEncoderTests {
+	#if DEBUG
+	@Test func stringScalarExportsItsLosslessInitializer() throws {
+		let value = try #require(SBJStructureSampleBinCode("A\n4"))
+		#expect(SBJStructuralType.isAtomic(SBJStructureSampleBinCode.self))
+		let encoder = SBJSwiftEncoder()
+		let expected = "SBJStructureSampleBinCode(\(String(reflecting: value.description)))!"
+		#expect(encoder.expression(for: value) == expected)
+		#expect(value.sbjSwiftExpression(using: encoder, nested: false) == expected)
+	}
+	#endif
+
 	@Test func exportsStructuredValueUsingDesignatedInitializerOrder() {
 		let value = SwiftExportFixture(name: "sample", tags: ["beta", "alpha"], values: ["two": 2, "one": 1])
 		let source = SBJSwiftEncoder().encode(value, named: "sample value")

@@ -77,7 +77,7 @@ struct SBJNativePathToolTests {
 		#expect(encoded.contains("Include all possible target keys from the request"))
 		#expect(encoded.contains("including owner and property names"))
 		#expect(encoded.contains("Keep specific names, even when uncertain"))
-		#expect(encoded.contains("Do not replace them with general terms"))
+		#expect(!encoded.contains("Do not replace them with general terms"))
 		#expect(encoded.contains("Use ownership order when known"))
 		#expect(!encoded.contains("Exclude the value to set"))
 		let keys = ["Olive oil", "Quantity", "3"]

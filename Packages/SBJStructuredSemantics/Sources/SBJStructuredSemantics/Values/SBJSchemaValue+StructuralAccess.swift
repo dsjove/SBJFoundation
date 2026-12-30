@@ -55,6 +55,10 @@ public extension SBJSchemaValue {
 			guard [value.red, value.green, value.blue, value.opacity].allSatisfy(\.isFinite) else { return nil }
 			return .object(["red": .number(value.red), "green": .number(value.green), "blue": .number(value.blue), "opacity": .number(value.opacity)])
 		}
+		if let value = value as? any SBJStructuralStringScalar {
+			let text = value.description
+			return budget.consume(nodes: 0, bytes: text.utf8.count) ? .text(text) : nil
+		}
 		if let value = value as? any SBJSchemaMeasurement { return value.schemaMeasurement }
 		if let unit = value as? any UnitType { return .text(unit.symbol) }
 		if let associated = value as? any SBJStructuredEnum {
@@ -139,6 +143,10 @@ public extension SBJSchemaValue {
 		case .number(let value) where type == Decimal.self && value.isFinite: return Self.decimalOperand(String(value))
 		case .text(let value) where type == Decimal.self: return Self.decimalOperand(value)
 		default: break
+		}
+		if type is any SBJStructuralStringScalar.Type {
+			guard case .text(let literal) = self else { return nil }
+			return try? SBJRuntimeConstruction.constructValue(type, fromLiteral: literal)
 		}
 		if let enumeration = type as? any CaseIterable.Type { return enumOperand(enumeration) }
 		if let structure = type as? any SBJMutableStructure.Type { return structuredOperand(structure) }

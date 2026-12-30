@@ -144,12 +144,13 @@ public extension SBJStructuralType {
 		var unwrapped = type
 		while case .optional(let wrapped)? = container(of: unwrapped) { unwrapped = wrapped }
 		let atomic = isAtomic(type, override: atomicOverride)
+		let stringScalar = unwrapped is any SBJStructuralStringScalar.Type
 		let overlay = (unwrapped as? any SBJStructuralPropertyOverlay.Type).map { SBJStructuralOverlayMetadata($0) }
 		let leaf = container(of: unwrapped) == nil &&
 			(!(unwrapped is any SBJStructured.Type) && !(unwrapped is any SBJStructuredEnum.Type))
-		let hasValue = atomic || overlay != nil || leaf
+		let hasValue = atomic || overlay != nil || leaf || stringScalar
 		return .init(isAtomic: atomic, valueType: overlay?.valueType ?? (hasValue ? type : nil),
-			hasChildren: !SBJStructuralTraversal.childTypes(of: unwrapped, options: options).isEmpty,
+			hasChildren: !stringScalar && !SBJStructuralTraversal.childTypes(of: unwrapped, options: options).isEmpty,
 			propertyOverlay: overlay)
 	}
 }

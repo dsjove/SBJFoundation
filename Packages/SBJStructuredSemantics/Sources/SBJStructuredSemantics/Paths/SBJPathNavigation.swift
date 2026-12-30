@@ -266,6 +266,7 @@ public struct SBJPathNavigation {
 					 hasValue: node.hasValue,
 					 hasChildren: node.hasChildren,
 					 valueTypeName: node.enumCase == nil ? node.declaration.logicalValueType.map { String(describing: $0) } : nil,
+					 valueFormat: node.enumCase == nil ? node.declaration.valueFormat : nil,
 					 isAtomic: node.enumCase == nil && node.declaration.isAtomic)
 	}
 

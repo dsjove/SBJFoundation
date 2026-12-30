@@ -11,6 +11,7 @@ public extension SBJStructuralType {
         if container(of: type) != nil { return false }
         return type is any SBJAtomicStructuralValue.Type
             || type is any SBJStructuralScalar.Type
+            || type is any SBJStructuralStringScalar.Type
     }
 
     /// Property overrides apply to the occurrence, not to its type or descendants.

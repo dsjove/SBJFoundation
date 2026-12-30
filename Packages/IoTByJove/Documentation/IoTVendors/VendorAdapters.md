@@ -16,7 +16,7 @@ Cube power requests always use the existing feedback response window, not a sele
 
 ## Direct BLE and Arduino
 
-[JoveRegister](../../Sources/IoTVendors/JoveBLE/JoveRegister.swift) retains independent reported state and write completions. The [Jove controls](../../Sources/IoTVendors/JoveBLE/JoveControls.swift) and [Arduino display](../../Sources/IoTVendors/Arduino/ArduinoDisplay.swift) own their address declarations, types and scaling. Only complete payloads update feedback. No register declaration authorizes a write. See [facility composition](../IoTFacilities/Facilities.md) for lifecycle and [presentation](../IoTFacilities/Presentation.md) for matrix editing and power controls.
+[JoveRegister](../../Sources/IoTVendors/JoveBLE/JoveRegister.swift) retains independent reported state and write completions. The [Jove controls](../../Sources/IoTVendors/JoveBLE/JoveControls.swift) and [Arduino display](../../Sources/IoTVendors/Arduino/ArduinoDisplay.swift) own their address declarations, types and scaling. Only complete payloads update feedback. The Arduino matrix also declares a strict lossless string scalar literal, separate from the permissive ASCII-art import and the hardware wire codec. Display’s property overlay reads reported feedback and assigns a complete typed frame through its shared request path; prospective admission requires the current register endpoint to be writable. No register declaration authorizes a write. See [facility composition](../IoTFacilities/Facilities.md) for lifecycle and [presentation](../IoTFacilities/Presentation.md) for matrix editing and power controls.
 
 ## Power Functions
 

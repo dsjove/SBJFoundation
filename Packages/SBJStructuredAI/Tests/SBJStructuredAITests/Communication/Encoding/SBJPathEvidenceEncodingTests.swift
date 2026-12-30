@@ -74,7 +74,7 @@ struct SBJPathEvidenceEncodingTests {
 		let candidate = try SBJResolutionCandidate(path: [.key("Temperature")], weight: 1, unmatchedKeys: [], resolved: true, complete: true)
 		let evidence = SBJPathResolutionEvidence(
 			.init(candidates: [candidate], unrecognizedKeys: [], searchComplete: true),
-			declarations: [0: .init(valueType: "Double", hasChildren: true, valueWritable: true, optionalDepth: 0, valueSummary: "Requested temperature")]
+			declarations: [0: .init(valueType: "Double", hasChildren: true, valueWritable: true, optionalDepth: 0, valueSummary: "Requested temperature", valueFormat: nil)]
 		)
 		#expect(SBJPathResponse.resolve(evidence).encodingNode == .object([
 			"status": .string("fullMatch"),

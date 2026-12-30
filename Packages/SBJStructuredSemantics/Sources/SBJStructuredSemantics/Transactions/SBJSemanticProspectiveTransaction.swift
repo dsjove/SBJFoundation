@@ -68,7 +68,8 @@ public final class SBJSemanticProspectiveTransaction {
 
     /// Register a stable value operand type for dynamic schema assignment.
     /// Swift cannot discover Sendable conformance from an erased metatype.
-    /// Register domain values during configuration, in the same isolation domain.
+    /// String scalars provide a discoverable Sendable contract. Register other
+    /// domain values during configuration, in the same isolation domain.
     public func registerOperand<Value: Sendable>(_ type: Value.Type) {
         operandDispatch[ObjectIdentifier(type)] = { transaction, node, navigation, path, schema, expected in
             try transaction.stageResolved(node, navigation: navigation, path: path,
@@ -80,7 +81,19 @@ public final class SBJSemanticProspectiveTransaction {
         expected: SBJStructuralDocumentRevision,
         valueBudget: SBJRuntimeEvidenceBudget) throws -> SBJSemanticProspectiveResult {
         try withResolvedWrite(path: path, value: value, expected: expected, valueBudget: valueBudget) { node, navigation in
-            guard let dispatch = self.operandDispatch[ObjectIdentifier(node.declaration.projectedValueType)] else {
+            let type = node.declaration.projectedValueType
+            let identity = ObjectIdentifier(type)
+            // The exact admitted destination supplies the Sendable metatype.
+            // No domain registration or inspection of live values is needed.
+            if self.operandDispatch[identity] == nil {
+                let scalarType: Any.Type
+                if case .optional(let wrapped)? = SBJStructuralType.container(of: type) { scalarType = wrapped }
+                else { scalarType = type }
+                if let scalar = scalarType as? any SBJStructuralStringScalar.Type {
+                    self.registerScalar(scalar)
+                }
+            }
+            guard let dispatch = self.operandDispatch[identity] else {
                 throw SBJPathFailure(path: path, reason: .unsupportedOperation)
             }
             return try dispatch(self, node, navigation, path, value, expected)
