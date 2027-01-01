@@ -147,13 +147,17 @@ The [facility guide](Documentation/IoTFacilities/Facilities.md) covers several p
 
 ### Assemble an application
 
-Use [BLEFacilityHost](Sources/IoTFacilities/Hosting/BLEFacilityHost.swift) for connection selection, lifecycle, discovery and reset; supply an installation implementing its configuration contract and a rebuild closure. Use [BLEFacilityNavigationView](Sources/IoTFacilities/Presentation/Facility/BLEFacilityNavigationView.swift) or assemble your own browser, selected facility controls and reports. Persistence remains your application's responsibility. The host records time-stamped events without requiring AI.
+Use [BLEFacilityHost](Sources/IoTFacilities/Hosting/BLEFacilityHost.swift) for connection selection, lifecycle, discovery and reset; supply an installation implementing its configuration contract and a rebuild closure. Use [BLEFacilityNavigationView](Sources/IoTFacilities/Presentation/Facility/BLEFacilityNavigationView.swift) or assemble your own browser, selected facility controls and reports. Persistence remains your application's responsibility. Inject an optional [facility registry](Documentation/IoTFacilities/Registration.md) to associate durable logical identities, labels, RFID tags and images without changing the composition model. The host records time-stamped events without requiring AI.
 
 A docking sensor can be a standalone `DockingFacility` or a member of a larger station. Supply the firmware address and decoding policy using the scoped `docking(at:decode:)` factory, and choose `DockingStatusView` for its presentation. [Explorer's station configuration](IoTExplorer/Equipment/StationRegistration.swift) demonstrates a station built from an Arduino matrix, RFID reader, optional PF route and docking feedback.
 
 ## 4. Add AI only if you need it
 
 Select `IoTAI` for an assistant. A structured installation configuration supplies its actual facilities to SBJStructuredAI using `host.informationSource()`. Typed `FacilityGroup` declarations retain structural vocabulary independently of discovery. The integration supports resolution, description, reading and prospectively validated live property assignment through shared tools. The application selects tool scope and traversal order; the host admits each live change. See the [AI guide](Documentation/IoTAI/AI.md). Neither discovery nor presentation requires AI.
+
+## Arduino firmware
+
+The [Arduino directory](Arduino/README.md) contains the migrated Train Station firmware, its dependencies, build/upload commands and host tests. See the [station protocol and review](Documentation/Arduino/Station.md).
 
 ## Find the implementation
 
@@ -174,7 +178,7 @@ Read [the domain problem](Documentation/DomainProblem.md) for the design trade-o
 - [Testing](Documentation/Testing.md) — automated and hardware verification.
 - **IoTByJove:** [transport architecture](Documentation/IoTByJove/Architecture.md), [public interfaces](Documentation/IoTByJove/PublicInterfaces.md), [device property factories](Documentation/IoTByJove/DeviceProperty.md), [transport testing](Documentation/IoTByJove/Testing.md).
 - **IoTVendors:** [adapter contracts](Documentation/IoTVendors/VendorAdapters.md), [Circuit Cubes protocol](Documentation/IoTVendors/Circuit%20Cubes.pdf), [vendor testing](Documentation/IoTVendors/Testing.md).
-- **IoTFacilities:** [facility registration and ownership](Documentation/IoTFacilities/Facilities.md), [power capabilities](Documentation/IoTFacilities/PowerCapabilities.md), [Power Functions composition](Documentation/IoTFacilities/PowerFunctions.md), [presentation](Documentation/IoTFacilities/Presentation.md), [facility testing](Documentation/IoTFacilities/Testing.md).
+- **IoTFacilities:** [facility registration and ownership](Documentation/IoTFacilities/Facilities.md), [installation registry](Documentation/IoTFacilities/Registration.md), [power capabilities](Documentation/IoTFacilities/PowerCapabilities.md), [Power Functions composition](Documentation/IoTFacilities/PowerFunctions.md), [presentation](Documentation/IoTFacilities/Presentation.md), [facility testing](Documentation/IoTFacilities/Testing.md).
 - **IoTAI:** [assistant integration](Documentation/IoTAI/AI.md), [assistant testing](Documentation/IoTAI/Testing.md).
 - **IoT Explorer:** [sample integration](Documentation/IoTExplorer/Explorer.md), [application acceptance](Documentation/IoTExplorer/Testing.md).
 

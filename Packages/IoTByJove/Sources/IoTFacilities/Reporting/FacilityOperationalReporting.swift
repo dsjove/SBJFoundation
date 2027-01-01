@@ -14,7 +14,7 @@ public struct FacilityOperationalStatus {
 	public let outputs: [OutputStatus]
 	public let battery: String?
 	public let canStop: Bool
-	public let sighting: RFIDLocations.Sighting?
+	public let rfidObservation: RFIDObservation?
 
 	public init(
 		sessionID: UUID? = nil,
@@ -22,14 +22,14 @@ public struct FacilityOperationalStatus {
 		outputs: [OutputStatus] = [],
 		battery: String? = nil,
 		canStop: Bool = false,
-		sighting: RFIDLocations.Sighting? = nil
+		rfidObservation: RFIDObservation? = nil
 	) {
 		self.sessionID = sessionID
 		self.revisions = revisions
 		self.outputs = outputs
 		self.battery = battery
 		self.canStop = canStop
-		self.sighting = sighting
+		self.rfidObservation = rfidObservation
 	}
 }
 

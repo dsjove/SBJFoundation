@@ -7,29 +7,35 @@ import SBJLocalization
 @MainActor
 public struct BLEFacilityNavigationView<Configuration: BLEFacilityConfiguration>: View {
 	private let host: BLEFacilityHost<Configuration>
-	private let locations: RFIDLocations?
 	private let saveReportedName: (String?, UUID) -> Void
 	private let editStructure: (@MainActor () -> Void)?
+	private let editRegistry: (@MainActor () -> Void)?
+	private let saveFacilityName: ((String?, FacilityEntry.ID) -> Void)?
+	private let canEditReportedName: Bool
 	@Binding private var discoveryVisible: Bool
 	@Binding private var discoveryWidth: Double
 	@Binding private var reportVisible: Bool
 
 	public init(
 		host: BLEFacilityHost<Configuration>,
-		locations: RFIDLocations?,
 		discoveryVisible: Binding<Bool>,
 		discoveryWidth: Binding<Double>,
 		reportVisible: Binding<Bool>,
 		saveReportedName: @escaping (String?, UUID) -> Void,
-		editStructure: (@MainActor () -> Void)? = nil
+		editStructure: (@MainActor () -> Void)? = nil,
+		editRegistry: (@MainActor () -> Void)? = nil,
+		saveFacilityName: ((String?, FacilityEntry.ID) -> Void)? = nil,
+		canEditReportedName: Bool = true
 	) {
 		self.host = host
-		self.locations = locations
 		_discoveryVisible = discoveryVisible
 		_discoveryWidth = discoveryWidth
 		_reportVisible = reportVisible
 		self.saveReportedName = saveReportedName
 		self.editStructure = editStructure
+		self.editRegistry = editRegistry
+		self.saveFacilityName = saveFacilityName
+		self.canEditReportedName = canEditReportedName
 	}
 	#if !os(watchOS)
 	@State private var columns: NavigationSplitViewVisibility = .all
@@ -154,11 +160,11 @@ public struct BLEFacilityNavigationView<Configuration: BLEFacilityConfiguration>
 			repository: host.configuration.repository,
 			selection: selection,
 			busy: host.selectionBlocked,
-			locations: locations,
 			setScanning: host.setScanning,
 			reset: host.resetScanner,
 			resetting: host.resettingScanner,
-			editStructure: editStructure
+			editStructure: editStructure,
+			editRegistry: editRegistry
 		)
 	}
 
@@ -176,9 +182,9 @@ public struct BLEFacilityNavigationView<Configuration: BLEFacilityConfiguration>
 						.disabled(active.closing)
 					}
 					Button(action: toggleReport) {
-						Label("Device Report", systemImage: "list.bullet.rectangle")
+						Label("Device Information", systemImage: "list.bullet.rectangle")
 					}
-					.accessibilityLabel(reportPresentation.wrappedValue ? "Hide Device Report" : "Show Device Report")
+					.accessibilityLabel(reportPresentation.wrappedValue ? "Hide Device Information" : "Show Device Information")
 				}
 			}
 	}
@@ -197,8 +203,12 @@ public struct BLEFacilityNavigationView<Configuration: BLEFacilityConfiguration>
 		FacilityControlView(
 			context: host.viewContext(for: active),
 			closing: host.closing,
-			saveReportedName: { saveReportedName($0, entry.id.device) },
-			showsInlineDisconnect: false
+			saveReportedName: { name in
+				if let saveFacilityName { saveFacilityName(name, entry.id) }
+				else { saveReportedName(name, entry.id.device) }
+			},
+			showsInlineDisconnect: false,
+			canEditReportedName: canEditReportedName
 		)
 	}
 

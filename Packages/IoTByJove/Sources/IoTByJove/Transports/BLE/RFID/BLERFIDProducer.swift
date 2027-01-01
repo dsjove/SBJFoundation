@@ -44,9 +44,9 @@ public final class BLERFIDProducer: RFIDProducing {
 	/// An active reader with no valid tag has no observed tag content.
 	public var hasContent: Bool { currentRFID?.hasContent ?? false }
 
-	private static let currentRFIDNomenclature = SBJNomenclature(title: "Current RFID sample", summary: "Latest sample, cleared after reader silence or reset.")
+	private static let currentRFIDNomenclature = SBJNomenclature(title: "Current RFID sample", summary: "Latest sample, cleared by empty reader feedback, an optional host silence deadline, or reset.")
 	private static let noiseThresholdMSNomenclature = SBJNomenclature(title: "Repeat threshold", summary: "Reader milliseconds between distinct sightings; negative values behave as zero.")
-	private static let silenceThresholdSecsNomenclature = SBJNomenclature(title: "Silence threshold", summary: "Seconds before clearing the sample; nonpositive or nonfinite values disable expiration.")
+	private static let silenceThresholdSecsNomenclature = SBJNomenclature(title: "Host silence threshold", summary: "Fallback seconds before clearing the sample locally; nonpositive or nonfinite values disable host expiration when the reader manages its own clock.")
 
 	public init(
 		device: any BLECharacteristicAccess,

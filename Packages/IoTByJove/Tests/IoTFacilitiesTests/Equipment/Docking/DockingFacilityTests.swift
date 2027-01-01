@@ -35,6 +35,19 @@ final class DockingFacilityTests: XCTestCase {
 		XCTAssertFalse(dock.hasContent)
 		XCTAssertEqual(source.writes, 0)
 	}
+	func testUnavailableStationSensorClearsChargingFeedback() {
+		let source = DockingSource()
+		let register = JoveRegister<UInt8>(device: source, feedback: DeviceAddress(), control: nil)
+		let dock = DockingFeedback(register: register, decode: DockingState.init(rawValue:))
+		source.emit(2)
+		XCTAssertEqual(dock.state, .charging)
+		// Firmware default without configured docking hardware.
+		source.emit(0xff)
+		XCTAssertNil(dock.state)
+		XCTAssertEqual(dock.reportedCode, 0xff)
+		XCTAssertEqual(source.writes, 0)
+	}
+
 	func testStandaloneDockingRegistrationOwnsOnlyItsPhysicalLease() throws {
 		let device = BLEDevice(preview: "Dock")
 		let repository = FacilityRepository()

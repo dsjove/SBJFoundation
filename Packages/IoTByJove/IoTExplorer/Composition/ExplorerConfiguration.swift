@@ -8,11 +8,10 @@ import SBJStructure
 @MainActor
 @SBJStructure(structuralEquivalence: false)
 final class ExplorerConfiguration: BLEFacilityConfiguration {
-	@SBJExclude let repository = FacilityRepository()
-	private let storage = ExplorerStorage()
+	@SBJExclude let repository: FacilityRepository
+	private let storage: ExplorerStorage
 	@SBJExclude let client: BLEClient
 	@SBJExclude let system: FacilitySystem
-	@SBJExclude var locations: RFIDLocations { storage.locations }
 
 	let cubes: BLEFacilityGroup<CircuitCubeFacility>
 	let stations: BLEFacilityGroup<ComponentFacility<StationComponents?>>
@@ -29,9 +28,10 @@ final class ExplorerConfiguration: BLEFacilityConfiguration {
 	private static let scanningNomenclature = IoTNomenclature.iotScanningRequested
 	private static let radioStateNomenclature = IoTNomenclature.iotBleRadio
 
-	init() {
-		let storage = self.storage
-		let repository = self.repository
+	init(storage: ExplorerStorage) {
+		self.storage = storage
+		let repository = FacilityRepository(registry: storage.registry)
+		self.repository = repository
 		let cubes = BLEFacilityGroup<CircuitCubeFacility>(repository: repository, registrations: [
 			.explorerCube(storage: storage)
 		])
@@ -52,21 +52,17 @@ final class ExplorerConfiguration: BLEFacilityConfiguration {
 		self.controllers = controllers
 		self.inspectors = inspectors
 		let scanner = repository.addBLE(
-			cubes.registrations + stations.registrations + controllers.registrations + inspectors.registrations,
-			prepare: storage.restoreName
+			cubes.registrations + stations.registrations + controllers.registrations + inspectors.registrations
 		)
 		client = scanner
 		system = FacilitySystem(
 			repository: repository,
-			locations: storage.locations,
 			radio: { scanner.radioState.presentedValue },
 			disclose: { !$0.isSerialNumber }
 		)
 	}
 
-	func saveReportedName(_ name: String?, device: UUID) { storage.saveReportedName(name, device: device) }
-
-	func save() { storage.saveTags() }
+	func save() { storage.save() }
 }
 
 typealias ExplorerController = BLEFacilityHost<ExplorerConfiguration>

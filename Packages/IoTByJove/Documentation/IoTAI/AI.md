@@ -29,7 +29,7 @@ The shared AI package registers the generic tools according to model capabilitie
 
 The live facility Connected property reads observed connection state; writing true or false requests the existing host connection lifecycle, including normal shutdown. PowerChannel exposes its structural property overlay: reads obtain feedback, writes reach the existing control setter. Children remain inspectable, including requested power and observed feedback. For these owners, prospective validation checks the proposed value and current admission before any setter executes. Valid assignments use the live host’s automatic transaction mode without a detached copy or review sheet. The Arduino Display similarly reads reported frames and writes complete typed image values through its existing register send; its custom scalar format is discoverable with the same generic tooling. The normal UI and AI use the same request paths and transport codecs. This does not grant arbitrary method invocation, calibration, or device-specific command routes.
 
-Requested settings, delivery receipts and measured feedback remain distinct. An RFID sighting is not evidence of current connectivity. See [power capabilities](../IoTFacilities/PowerCapabilities.md) and [facility ownership](../IoTFacilities/Facilities.md).
+Requested settings, delivery receipts and measured feedback remain distinct. Current RFID feedback is not evidence of tagged equipment connectivity. No historical location is inferred when the reader clears or disconnects. See [power capabilities](../IoTFacilities/PowerCapabilities.md) and [facility ownership](../IoTFacilities/Facilities.md).
 
 ## Presentation
 

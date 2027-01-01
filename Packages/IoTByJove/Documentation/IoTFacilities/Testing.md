@@ -6,7 +6,7 @@ Tests use in-memory scanner sources and the production repository to exercise ma
 
 - Connect configured equipment with unloaded motors. Verify independent and coordinated outputs, inversion, threshold behavior on both sides of the boundary, lighting range, omitted ports and monitoring-only profiles. Adjust a threshold during a nonzero request and check reapplication; changing it at zero must not regenerate a pending stop.
 - Confirm stop and disconnect use their distinct paths; abrupt link loss makes the result uncertain. Confirm retained controls from a removed session cannot issue new commands. For Power Functions check duplicate or overlapping roster assignments, tag identity and transmitter loss.
-- Exercise RFID assignment and independent reader samples; an inactive tagged device can have a historical sighting but not an active command route.
+- Exercise RFID assignment and independent reader samples; an inactive tagged device may have a current report at a connected reader but not an active command route; empty feedback or disconnect removes the report without editing the registry.
 - Verify an inspector presents the declared capabilities and cached feedback without automatic reads, writes or subscriptions. Check that reported name changes do not write vendor names.
 - Verify display feedback populates an unedited draft; drawing, movement, exporting and loading feedback never write. Only Apply requests transmission. Subsequent feedback remains independently visible.
 
@@ -25,3 +25,12 @@ The composition integration tests also verify that a presentation is associated 
 Scoped lifetime tests verify reverse cleanup order, one generation across shared logical roles, deferred live view construction, replacement view identity, and rejection of operations through retired components. Scoped relay and RFID regressions verify that a retained relay stays unavailable after another generation connects, and that a retired reader cannot update the observation registry. Facility context bindings reject requests when host admission changes or an entry releases ownership. Test component views on supported Apple destinations, including draft reset on reconnection and direct controller calibration.
 
 Verify docking feedback distinguishes absent, unrecognized, undocked and charging observations without writing; verify registration and shared session teardown. Test the event log with explicit timestamps, repeated messages and capacity. On each supported UI destination verify the optional host, browser, control and report surfaces, including reset, saved labels and navigation-owned connection release.
+
+
+### Facility registry
+
+`FacilityRegistryTests` covers typed stable identities, label and binding independence,
+scoped role collisions, exact UID bytes, atomic rejection, passive RFID registrations,
+current observations with no registry mutation, durable-snapshot publication authorization (including
+the empty-table distinction), record coding and malformed images. Exercise the
+application document and real persistence confirmation using [Explorer acceptance](../IoTExplorer/Testing.md).

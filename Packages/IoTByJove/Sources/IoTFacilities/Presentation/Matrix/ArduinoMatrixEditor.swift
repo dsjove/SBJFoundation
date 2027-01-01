@@ -7,15 +7,21 @@ import CoreTransferable
 import Foundation
 #endif
 
-/// Edits a local frame. Neither drawing nor shifting sends hardware commands.
+/// Edits a local draft in Sketch and Move. Draw optionally forwards complete
+/// frames to an application-supplied live endpoint; the editor owns no device.
 @MainActor
 public struct ArduinoMatrixEditor: View {
-	@Binding private var matrix: ArduinoR4Matrix
-	private let refresh: (() -> Void)?
+	@Binding private var draft: ArduinoR4Matrix
+	private let refresh: (@MainActor () -> Void)?
 	private let canRefresh: Bool
-	private let apply: (() -> Void)?
+	private let apply: (@MainActor () -> Void)?
 	private let canApply: Bool
-	@State private var mode: ArduinoMatrixGesture.Mode = .draw
+	private let highlightApply: Bool
+	private let draw: (@MainActor (ArduinoR4Matrix) -> Void)?
+	private let cancelDraw: @MainActor () -> Void
+	private let canDraw: Bool
+	private let canEdit: Bool
+	@State private var mode: ArduinoMatrixGesture.Mode = .sketch
 	@State private var wrap = true
 	#if !os(tvOS) && !os(watchOS)
 	@State private var exporting = false
@@ -28,51 +34,60 @@ public struct ArduinoMatrixEditor: View {
 
 	public init(
 		frame: Binding<ArduinoR4Matrix>,
-		refresh: (() -> Void)? = nil,
+		refresh: (@MainActor () -> Void)? = nil,
 		canRefresh: Bool = true,
-		apply: (() -> Void)? = nil,
-		canApply: Bool = true
+		apply: (@MainActor () -> Void)? = nil,
+		canApply: Bool = true,
+		highlightApply: Bool = false,
+		draw: (@MainActor (ArduinoR4Matrix) -> Void)? = nil,
+		cancelDraw: @escaping @MainActor () -> Void = {},
+		canDraw: Bool = true,
+		canEdit: Bool = true
 	) {
-		_matrix = frame
+		_draft = frame
 		self.refresh = refresh
 		self.canRefresh = canRefresh
 		self.apply = apply
 		self.canApply = canApply
+		self.highlightApply = highlightApply
+		self.draw = draw
+		self.cancelDraw = cancelDraw
+		self.canDraw = canDraw
+		self.canEdit = canEdit
+	}
+
+	private var liveAvailable: Bool { draw != nil && canDraw }
+
+	/// All edit tools use the same complete-frame path. Selecting a mode,
+	/// reading feedback, refreshing or exporting never transmits a frame.
+	private var matrix: ArduinoR4Matrix {
+		get { draft }
+		nonmutating set {
+			guard canEdit, newValue != draft else { return }
+			draft = newValue
+			if mode.sendsLiveFrame && liveAvailable { draw?(newValue) }
+		}
+	}
+
+	private func selectMode(_ next: ArduinoMatrixGesture.Mode) {
+		guard next != mode, next != .draw || liveAvailable else { return }
+		if mode.sendsLiveFrame { cancelDraw() }
+		mode = next
+		#if !os(tvOS) && !os(watchOS)
+		resetGesture()
+		#endif
 	}
 
 	public var body: some View {
 		VStack(spacing: 8) {
-			matrixSurface
-			fillControls
-			moveControls
-			#if !os(tvOS) && !os(watchOS)
-			Picker("Tool", selection: $mode) {
-				Label("Draw", systemImage: "pencil").tag(ArduinoMatrixGesture.Mode.draw)
-				Label("Move", systemImage: "arrow.up.and.down.and.arrow.left.and.right").tag(ArduinoMatrixGesture.Mode.scroll)
-			}
-			.pickerStyle(.segmented)
-			.labelsHidden()
-			.frame(maxWidth: 180)
-			#endif
-			HStack {
-				#if !os(tvOS) && !os(watchOS)
-				Button { exporting = true } label: {
-					Label("Export matrix", systemImage: "square.and.arrow.up")
-						.labelStyle(.iconOnly)
-				}
-				#if os(macOS)
-				.help("Export matrix")
-				#endif
-				#endif
-				if let refresh {
-					Button("Refresh", action: refresh)
-						.disabled(!canRefresh)
-				}
-				if let apply {
-					Button("Apply", action: apply)
-						.disabled(!canApply)
-				}
-			}
+			matrixSurface.disabled(!canEdit)
+			editorTools
+		}
+		.onChange(of: liveAvailable) { _, available in
+			if !available, mode == .draw { selectMode(.sketch) }
+		}
+		.onDisappear {
+			if mode == .draw { cancelDraw() }
 		}
 		#if !os(tvOS) && !os(watchOS)
 		.sheet(isPresented: $exporting) {
@@ -113,7 +128,6 @@ public struct ArduinoMatrixEditor: View {
 		.onChange(of: dragging) { _, active in
 			if !active { resetGesture() }
 		}
-		.onChange(of: mode) { _, _ in resetGesture() }
 		#endif
 	}
 
@@ -144,86 +158,188 @@ public struct ArduinoMatrixEditor: View {
 	}
 	#endif
 
-	private var fillControls: some View {
+	private var editorTools: some View {
 		ViewThatFits(in: .horizontal) {
-			HStack {
-				Button("Clear") { matrix.fill(.off) }
-				Button("Fill") { matrix.fill(.on) }
-				Button("Invert") { matrix.fill(.toggle) }
-				Button("Random") { matrix.fill(.random) }
+			HStack(alignment: .top, spacing: 8) {
+				fillControls.disabled(!canEdit)
+				moveControls.disabled(!canEdit)
+				modeControls
+				actionControls
 			}
-			VStack {
-				HStack {
-					Button("Clear") { matrix.fill(.off) }
-					Button("Fill") { matrix.fill(.on) }
+			VStack(spacing: 6) {
+				HStack(alignment: .top, spacing: 8) {
+					fillControls.disabled(!canEdit)
+					modeControls
+					actionControls
 				}
-				HStack {
-					Button("Invert") { matrix.fill(.toggle) }
-					Button("Random") { matrix.fill(.random) }
-				}
+				moveControls.disabled(!canEdit)
 			}
 		}
 		.controlSize(.small)
+	}
+
+	private var fillControls: some View {
+		Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+			GridRow {
+				toolButton("Clear", icon: "rectangle.dashed") { matrix.fill(.off) }
+				toolButton("Fill", icon: "rectangle.fill") { matrix.fill(.on) }
+			}
+			GridRow {
+				toolButton("Invert", icon: "circle.lefthalf.filled") { matrix.fill(.toggle) }
+				toolButton("Random", icon: "dice") { matrix.fill(.random) }
+			}
+			GridRow {
+				toolButton("Mirror horizontally", icon: "arrow.left.and.right") { matrix.flip(true, false) }
+				toolButton("Mirror vertically", icon: "arrow.up.and.down") { matrix.flip(false, true) }
+			}
+		}
 	}
 
 	private var moveControls: some View {
-		ViewThatFits(in: .horizontal) {
-			HStack {
-				horizontalMoves
-				verticalMoves
-				wrapToggle
+		Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+			GridRow {
+				shiftButton("Shift up and left", icon: "arrow.up.left", columns: -1, rows: -1)
+				shiftButton("Shift up", icon: "arrow.up", columns: 0, rows: -1)
+				shiftButton("Shift up and right", icon: "arrow.up.right", columns: 1, rows: -1)
 			}
-			VStack {
-				horizontalMoves
-				HStack {
-					verticalMoves
-					wrapToggle
-				}
-			}
-			VStack {
-				horizontalMoves
-				verticalMoves
+			GridRow {
+				shiftButton("Shift left", icon: "arrow.left", columns: -1, rows: 0)
 				wrapToggle
+				shiftButton("Shift right", icon: "arrow.right", columns: 1, rows: 0)
+			}
+			GridRow {
+				shiftButton("Shift down and left", icon: "arrow.down.left", columns: -1, rows: 1)
+				shiftButton("Shift down", icon: "arrow.down", columns: 0, rows: 1)
+				shiftButton("Shift down and right", icon: "arrow.down.right", columns: 1, rows: 1)
 			}
 		}
-		.controlSize(.small)
+	}
+
+	// This is a symbol image in the package asset catalog, not a system-name
+	// lookup. It shares the native symbol sizing and foreground treatment.
+	private var wrapIcon: Image {
+		Image("matrix.wrap", bundle: .module)
+			.renderingMode(.template)
 	}
 
 	private var wrapToggle: some View {
-		Toggle("Wrap", isOn: $wrap)
-			.fixedSize(horizontal: true, vertical: false)
+		#if os(tvOS)
+		toolButton("Wrap", icon: wrapIcon, selected: wrap) { wrap.toggle() }
+			.accessibilityValue(wrap ? Text("On") : Text("Off"))
+		#else
+		Toggle(isOn: $wrap) {
+			toolLabel("Wrap", icon: wrapIcon)
+		}
+		.toggleStyle(.button)
+		#if os(macOS)
+		.help("Wrap")
+		#endif
+		#endif
 	}
 
-	private var horizontalMoves: some View {
-		HStack {
-			shiftButton("Shift left", icon: "arrow.left", columns: true, increment: -1)
-			shiftButton("Shift right", icon: "arrow.right", columns: true, increment: 1)
-			Button { matrix.flip(true, false) } label: {
-				Label("Mirror horizontally", systemImage: "arrow.left.and.right").labelStyle(.iconOnly)
+	private var modeControls: some View {
+		Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+			GridRow {
+				toolButton("Sketch", icon: "pencil", selected: mode == .sketch) {
+					selectMode(.sketch)
+				}
+			}
+			if draw != nil {
+				GridRow {
+					toolButton("Draw", icon: "pencil.tip", selected: mode == .draw) {
+						selectMode(.draw)
+					}
+					.disabled(!liveAvailable)
+				}
+			}
+			#if !os(tvOS) && !os(watchOS)
+			GridRow {
+				toolButton("Move", icon: "arrow.up.and.down.and.arrow.left.and.right", selected: mode == .move) {
+					selectMode(.move)
+				}
+			}
+			#endif
+		}
+	}
+
+	private var actionControls: some View {
+		Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+			#if !os(tvOS) && !os(watchOS)
+			GridRow {
+				toolButton("Share", icon: "square.and.arrow.up") { exporting = true }
+			}
+			#endif
+			if let refresh {
+				GridRow {
+					toolButton("Refresh", icon: "arrow.clockwise") { refresh() }
+						.disabled(!canRefresh)
+				}
+			}
+			if let apply {
+				GridRow {
+					toolButton("Apply", icon: "checkmark", highlighted: highlightApply) { apply() }
+						.accessibilityValue(highlightApply ? Text("Changes pending") : Text(""))
+						.disabled(!canApply)
+				}
 			}
 		}
 	}
 
-	private var verticalMoves: some View {
-		HStack {
-			shiftButton("Shift up", icon: "arrow.up", columns: false, increment: -1)
-			shiftButton("Shift down", icon: "arrow.down", columns: false, increment: 1)
-			Button { matrix.flip(false, true) } label: {
-				Label("Mirror vertically", systemImage: "arrow.up.and.down").labelStyle(.iconOnly)
+	private func toolLabel(_ title: LocalizedStringKey, icon: Image) -> some View {
+		Label {
+			Text(title)
+		} icon: {
+			icon
+				.frame(width: 24, height: 24)
+		}
+		.labelStyle(.iconOnly)
+	}
+
+	private func toolButton(
+		_ title: LocalizedStringKey,
+		icon: String,
+		selected: Bool = false,
+		highlighted: Bool = false,
+		action: @escaping @MainActor () -> Void
+	) -> some View {
+		toolButton(title, icon: Image(systemName: icon), selected: selected, highlighted: highlighted, action: action)
+	}
+
+	private func toolButton(
+		_ title: LocalizedStringKey,
+		icon: Image,
+		selected: Bool = false,
+		highlighted: Bool = false,
+		action: @escaping @MainActor () -> Void
+	) -> some View {
+		let button = Button(action: action) {
+			toolLabel(title, icon: icon)
+		}
+		return Group {
+			if selected {
+				button.buttonStyle(.borderedProminent)
+					.accessibilityAddTraits(.isSelected)
+			} else if highlighted {
+				button.buttonStyle(.borderedProminent)
+			} else {
+				button.buttonStyle(.bordered)
 			}
 		}
+		#if os(macOS)
+		.help(Text(title))
+		#endif
 	}
 
 	private func shiftButton(
-		_ title: String,
+		_ title: LocalizedStringKey,
 		icon: String,
-		columns: Bool,
-		increment: Int
+		columns: Int,
+		rows: Int
 	) -> some View {
-		Button {
-			matrix.scroll(columns, increment, wrap ? nil : false)
-		} label: {
-			Label(title, systemImage: icon).labelStyle(.iconOnly)
+		toolButton(title, icon: icon) {
+			var frame = matrix
+			frame.move(columns: columns, rows: rows, wrap: wrap)
+			if frame != matrix { matrix = frame }
 		}
 	}
 }

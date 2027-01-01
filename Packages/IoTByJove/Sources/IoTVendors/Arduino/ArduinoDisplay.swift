@@ -1,3 +1,4 @@
+import Foundation
 import IoTByJove
 import Observation
 import SBJLocalization
@@ -12,6 +13,22 @@ public final class ArduinoDisplay: @MainActor SBJStructuralPropertyOverlay, @Mai
 	}
 
 	public let frame: JoveRegister<ArduinoR4Matrix>
+	public let liveAddress = DeviceAddress(component: JoveComponent.display, category: JoveCategory.power,
+		subCategory: EmptySubCategory(1), channel: PropertyChannel.control)
+	public var canSendLive: Bool { active && device?.canWrite(liveAddress) == true }
+	@ObservationIgnored private weak var device: (any BLECharacteristicAccess)?
+	private var active = true
+	@ObservationIgnored private var busy = false
+	@ObservationIgnored private var cooldown: Task<Void, Never>?
+	private struct Pending {
+		let value: ArduinoR4Matrix
+		let live: Bool
+		let allowed: @MainActor () -> Bool
+		let completion: @MainActor (BLEWriteResult) -> Void
+	}
+	@ObservationIgnored private var pending: Pending?
+	private static let liveAddressNomenclature = SBJNomenclature(title: "Live display endpoint", summary: "Direct frame update without a transition.")
+	private static let canSendLiveNomenclature = SBJNomenclature(title: "Live drawing available", summary: "The current device exposes a direct frame endpoint.")
 	public var hasContent: Bool { frame.hasContent }
 
 	public static let nomenclature = SBJNomenclature(
@@ -56,21 +73,105 @@ public final class ArduinoDisplay: @MainActor SBJStructuralPropertyOverlay, @Mai
 	/// Both manual and prospective assignment use the existing register send.
 	/// Do not update reported feedback or treat transport delivery as feedback.
 	@SBJExclude
-	public func request(_ value: ArduinoR4Matrix, completion: @escaping @MainActor (BLEWriteResult) -> Void) {
+	public func request(_ value: ArduinoR4Matrix, allowed: @escaping @MainActor () -> Bool = { true }, completion: @escaping @MainActor (BLEWriteResult) -> Void) {
+		enqueue(.init(value: value, live: false, allowed: allowed, completion: completion))
+	}
+
+	/// Coalesce only waiting frames. At most one BLE write is outstanding and
+	/// direct frames are paced to at most 20 per second, without a task per pixel.
+	@SBJExclude
+	public func requestLive(
+		_ value: ArduinoR4Matrix,
+		allowed: @escaping @MainActor () -> Bool = { true },
+		completion: @escaping @MainActor (BLEWriteResult) -> Void = { _ in }
+	) {
+		guard pending?.live != false, canSendLive, allowed() else { completion(.notSent(.unsupported)); return }
+		enqueue(.init(value: value, live: true, allowed: allowed, completion: completion))
+	}
+
+	private func enqueue(_ command: Pending) {
+		guard active else { command.completion(.notSent(.disconnected)); return }
+		let previous = pending
+		pending = command
+		previous?.completion(.notSent(.replaced))
+		drain()
+	}
+
+	private func drain() {
+		guard active, !busy, let command = pending else { return }
+		pending = nil
+		guard command.allowed(), !command.live || canSendLive else {
+			command.completion(.notSent(.rejected))
+			drain()
+			return
+		}
+		busy = true
 		requestRevision &+= 1
 		let revision = requestRevision
-		requested = value
+		requested = command.value
 		delivery = nil
-		frame.send(value) { [weak self] result in
-			if let self, self.requestRevision == revision { self.delivery = result }
-			completion(result)
+		let finish: @MainActor (BLEWriteResult) -> Void = { [weak self] result in
+			guard let self, self.active, revision == self.requestRevision else {
+				command.completion(.notSent(.disconnected))
+				return
+			}
+			self.delivery = result
+			command.completion(result)
+			guard self.active, revision == self.requestRevision else { return }
+			if command.live {
+				self.cooldown = Task { @MainActor [weak self] in
+					do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
+					guard let self, self.active else { return }
+					self.cooldown = nil
+					self.busy = false
+					self.drain()
+				}
+			} else {
+				self.busy = false
+				self.drain()
+			}
+		}
+		if command.live {
+			guard let device else { finish(.notSent(.disconnected)); return }
+			device.send(data: command.value.pack(), to: liveAddress, mode: .withResponse, confirmed: finish)
+		} else {
+			frame.send(command.value, mode: .withResponse, completion: finish)
 		}
 	}
 
+	@SBJExclude
+	public func cancelPendingLive() {
+		guard let command = pending, command.live else { return }
+		pending = nil
+		command.completion(.notSent(.replaced))
+	}
+
+	/// Retire requests on service loss, even when the same component will
+	/// survive service rediscovery. Late transport completions cannot drain it.
+	@SBJExclude
+	public func resetRequests() {
+		requestRevision &+= 1
+		cooldown?.cancel()
+		cooldown = nil
+		busy = false
+		let command = pending
+		pending = nil
+		command?.completion(.notSent(.disconnected))
+	}
+
+	@SBJExclude
+	public func invalidate() {
+		active = false
+		resetRequests()
+		frame.invalidate()
+	}
+
 	public init(device: any BLECharacteristicAccess) {
+		self.device = device
 		let address = DeviceAddress(component: JoveComponent.display, category: JoveCategory.power)
 		if let peripheral = device as? BLEDevice {
 			peripheral.registerCharacteristicNomenclature(Self.frameNomenclature, for: address)
+			peripheral.registerCharacteristicNomenclature(Self.liveAddressNomenclature, for: liveAddress)
 		}
 		frame = .init(device: device, feedback: address, control: address)
 	}

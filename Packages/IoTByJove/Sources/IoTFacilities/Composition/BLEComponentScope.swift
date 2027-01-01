@@ -27,6 +27,16 @@ public final class BLEComponentScope {
 		if isActive { cleanup.append(action) } else { action() }
 	}
 
+	/// Device-owned readiness, not a view appearance or a discovery callback.
+	/// The callback runs again if the device loses and rediscovers its service.
+	public func onConnection(_ action: @escaping @MainActor (ConnectionState) -> Void) {
+		let token = device.observeConnection { [weak self] state in
+			guard self?.isActive == true else { return }
+			action(state)
+		}
+		onRelease { token.cancel() }
+	}
+
 	func release() {
 		guard isActive else { return }
 		isActive = false

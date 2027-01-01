@@ -13,7 +13,8 @@ extension FacilityRegistration where Service == BLEServiceIdentity, Device == BL
 	) -> Self {
 		Self(service) { device in
 			JoveControllerFacility(device: device, motor: motor, lighting: true, relay: relay)
-				.presented(controls: JoveControllerControls.init) { facility, _ in
+				.presented { facility, context in
+					JoveControllerControls(facility: facility, context: context)
 					JoveControllerCalibrationReport(facility: facility)
 				}
 		}

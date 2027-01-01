@@ -174,3 +174,13 @@ Declare the groups on the actual installation configuration. A structured config
 ## Docking feedback
 
 A docking component is read-only. The installation chooses the sensor address and maps the received byte to a `DockingState`; unknown codes and missing observations are distinct from a reported undocked state. A scoped factory retires the underlying register when the last lease is released. Use `BLEFacilityRegistration.docking(_:address:decode:)` for a standalone docking facility, or a typed session and `scope.docking(at:decode:)` to embed it in a larger station. Select its view independently of the sensor encoding. No implicit charging command is provided.
+
+Device-managed setup may use `scope.onConnection { state in ... }` to synchronize configuration after readiness and to cancel on loss. The scope owns the subscription and releases it with the component generation. Explorer uses this for the [station RFID registry](../Arduino/Station.md).
+
+
+## Installation registrations
+
+An application may inject a `FacilityRegistry` into its repository, independently
+of resolved composition and component leases. The registry owns logical identity,
+metadata, optional RFID and explicit association; it neither constructs facilities
+nor changes transport routing. See [registration](Registration.md).

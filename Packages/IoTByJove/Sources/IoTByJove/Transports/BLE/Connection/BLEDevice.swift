@@ -37,6 +37,26 @@ public final class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAcc
 	private var notificationStates: [BLEAddress: BLENotificationState] = [:]
 
 	public private(set) var connectionState: ConnectionState = .disconnected()
+	@ObservationIgnored private var connectionObservers: [UUID: @MainActor (ConnectionState) -> Void] = [:]
+
+	/// Setup callbacks execute on MainActor only after discovery has installed
+	/// the inventory, and again after rediscovery. Callers own cancellation.
+	@SBJExclude
+	public func observeConnection(_ receive: @escaping @MainActor (ConnectionState) -> Void) -> DeviceSubscription {
+		let id = UUID()
+		connectionObservers[id] = receive
+		receive(connectionState)
+		return DeviceSubscription { [weak self] in self?.connectionObservers[id] = nil }
+	}
+
+	private func transition(to state: ConnectionState) {
+		connectionState = state
+		let snapshot = connectionObservers
+		for (id, observer) in snapshot where connectionObservers[id] != nil {
+			guard connectionState == state else { break }
+			observer(state)
+		}
+	}
 	public nonisolated let names: DeviceNames
 	public private(set) var peripheralName: String?
 	func updateNames(advertised: String?, peripheral: String?) {
@@ -115,7 +135,7 @@ public final class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAcc
 	/// This is a capability observation, not permission or a delivery guarantee.
 	@SBJExclude
 	public func canWrite(_ address: DeviceAddress?) -> Bool {
-		guard connectionState == .connected, let address else { return false }
+		guard !closing, connectionState == .connected, let address else { return false }
 		let identity = service.characteristic(for: address)
 		return discoveredCharacteristics.contains {
 			$0.identity == identity && !$0.ambiguous &&
@@ -126,7 +146,7 @@ public final class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAcc
 	public func connect() {
 		guard !detached, connectionState.isDisconnected else { return }
 		notificationStates.removeAll()
-		connectionState = .connecting()
+		transition(to: .connecting())
 		guard let radio else {
 			makeConnection(true)
 			return
@@ -273,7 +293,7 @@ public final class BLEDevice: NSObject, DeviceIdentifiable, BLECharacteristicAcc
 			endSession(failure)
 		case .connecting, .connected:
 			guard !closing, case .connecting = connectionState else { return }
-			connectionState = state
+			transition(to: state)
 		}
 	}
 }
@@ -329,9 +349,9 @@ extension BLEDevice {
 		valueFailures.removeAll()
 		readings.removeAll()
 		notificationStates.removeAll()
-		connectionState = .disconnected(cause)
 		let pending = completions
 		completions.removeAll()
+		transition(to: .disconnected(cause))
 		for completion in pending.values { completion(.notSent(.disconnected)) }
 	}
 
@@ -341,11 +361,11 @@ extension BLEDevice {
 		case .publish(.nameChanged(_, let value)) where !closing:
 			updateNames(advertised: nil, peripheral: value)
 		case .publish(.progress(_, let stage)) where !closing:
-			connectionState = .connecting(stage)
+			transition(to: .connecting(stage))
 		case .publish(.ready(_, let snapshot)) where !closing:
 			inventory = snapshot
 			for key in routes.keys { submitInterest(key, session: attempt) }
-			connectionState = .connected
+			transition(to: .connected)
 		case .publish(.ended(_, let failure)):
 			endSession(failure)
 		case .rejected(.connect, _):
@@ -355,7 +375,7 @@ extension BLEDevice {
 			valueFailures.removeAll()
 			readings.removeAll()
 			notificationStates.removeAll()
-			connectionState = .connecting(.discovering)
+			transition(to: .connecting(.discovering))
 			// The same FIFO carries all commands submitted against the old inventory.
 			if radio?.submit(.command(.rediscover(attempt))) != true {
 				endSession(ConnectionError(.unavailable, progress: .discovering))

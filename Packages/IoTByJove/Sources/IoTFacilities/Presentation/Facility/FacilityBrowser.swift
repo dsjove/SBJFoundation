@@ -10,32 +10,32 @@ public struct FacilityBrowser: View {
 	private let repository: FacilityRepository
 	@Binding private var selection: FacilityEntry.ID?
 	private let busy: Bool
-	private let locations: RFIDLocations?
 	private let setScanning: @MainActor (Bool) -> Void
 	private let reset: (@MainActor () -> Void)?
 	private let resetting: Bool
 	private let editStructure: (@MainActor () -> Void)?
+	private let editRegistry: (@MainActor () -> Void)?
 
 	public init(
 		client: BLEClient,
 		repository: FacilityRepository,
 		selection: Binding<FacilityEntry.ID?>,
 		busy: Bool = false,
-		locations: RFIDLocations? = nil,
 		setScanning: (@MainActor (Bool) -> Void)? = nil,
 		reset: (@MainActor () -> Void)? = nil,
 		resetting: Bool = false,
-		editStructure: (@MainActor () -> Void)? = nil
+		editStructure: (@MainActor () -> Void)? = nil,
+		editRegistry: (@MainActor () -> Void)? = nil
 	) {
 		self.client = client
 		self.repository = repository
 		_selection = selection
 		self.busy = busy
-		self.locations = locations
 		self.setScanning = setScanning ?? { repository.setScanning($0) }
 		self.reset = reset
 		self.resetting = resetting
 		self.editStructure = editStructure
+		self.editRegistry = editRegistry
 	}
 
 	public var body: some View {
@@ -126,6 +126,17 @@ public struct FacilityBrowser: View {
 					#endif
 					.disabled(resetting)
 				}
+				if let editRegistry {
+					Button(action: editRegistry) {
+						Label("Facility Registry", systemImage: "list.bullet.rectangle.portrait")
+							.labelStyle(.iconOnly)
+							.frame(minWidth: 32, minHeight: 32)
+					}
+					#if os(macOS)
+					.help("Facility Registry")
+					#endif
+					.disabled(resetting)
+				}
 				Spacer(minLength: 0)
 			}
 		}
@@ -133,17 +144,19 @@ public struct FacilityBrowser: View {
 
 	@ViewBuilder
 	private var status: some View {
-		if let locations, !locations.assignments.isEmpty {
-			Section("Last RFID sightings") {
-				ForEach(locations.assignments.keys.sorted(by: { $0.uuidString < $1.uuidString }), id: \.self) { id in
-					if let sighting = locations.lastSeen(id) {
-						VStack(alignment: .leading) {
-							Text("\(locations.names[id] ?? "Device") · \(id.uuidString.prefix(6))")
-							Text("\(sighting.location) · Reader \(sighting.sample.rfid.reader)")
-							Text(sighting.sample.date, style: .relative)
-								.foregroundStyle(.secondary)
+		let reports = Dictionary(grouping: repository.currentRFIDObservations) { $0.sample.rfid.id }
+		if !reports.isEmpty {
+			Section("Current RFID") {
+				ForEach(reports.keys.sorted { $0.lexicographicallyPrecedes($1) }, id: \.self) { tag in
+					let record = repository.registry?.record(tag: tag)
+					let locations = Set((reports[tag] ?? []).map {
+						"\($0.location) · Reader \($0.sample.rfid.reader)"
+					})
+					VStack(alignment: .leading, spacing: 2) {
+						Text(record.map { repository.displayName(for: $0) } ?? tag.sbjHexFormat())
+						ForEach(locations.sorted(), id: \.self) { location in
+							Text(location).font(.caption).foregroundStyle(.secondary)
 						}
-						.font(.caption)
 					}
 				}
 			}
@@ -158,8 +171,8 @@ public struct FacilityBrowser: View {
 	private func row(_ entry: FacilityEntry) -> some View {
 		VStack(alignment: .leading, spacing: 4) {
 			HStack {
-				entry.facility.icon.image
-					.resizable().scaledToFit().frame(width: 32, height: 32)
+				FacilityRegistryIcon(record: entry.registration, fallback: entry.facility.icon)
+					.frame(width: 32, height: 32)
 					.accessibilityHidden(true)
 				Text(entry.name)
 			}

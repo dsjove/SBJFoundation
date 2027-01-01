@@ -18,6 +18,8 @@ public final class FacilityEntry: Identifiable, Hashable {
 	public let facility: any Facility
 	let presentation: FacilityPresentation?
 	private let link: FacilityConnection
+	private let registry: FacilityRegistry?
+	private var registryAppliedName = false
 	package let incarnation = UUID()
 	private var leaseGeneration: UInt64 = 0
 	package var leaseRevision: UInt64 { leaseGeneration }
@@ -26,7 +28,13 @@ public final class FacilityEntry: Identifiable, Hashable {
 	public private(set) var isRemoved = false
 	public private(set) var isActive = false
 	var hasConnectionOwner: Bool { link.isLeased }
-	public var name: String { facility.name }
+	public var registration: FacilityRegistryRecord? { registry?.record(for: id) }
+	public var usesRegistry: Bool { registry != nil }
+	public var name: String { registration?.name ?? facility.name }
+	public var reportedName: String? {
+		if usesRegistry { return registration?.name }
+		return names.reported
+	}
 	public var names: DeviceNames { facility.names }
 	public var nomenclature: SBJNomenclature { facility.nomenclature }
 	public var connectionState: ConnectionState {
@@ -36,13 +44,30 @@ public final class FacilityEntry: Identifiable, Hashable {
 	init(
 		scanner: UUID,
 		device: UUID,
-		definition: FacilityDefinition
+		definition: FacilityDefinition,
+		registry: FacilityRegistry? = nil
 	) {
 		let model = definition.facility
 		presentation = definition.presentation
 		id = ID(scanner: scanner, device: device, facility: model.id)
 		facility = model
 		link = model.connection
+		self.registry = registry
+		refreshRegisteredName()
+	}
+
+	/// Full-device and independently composed facilities own their names.
+	/// A projected BLE role shares the peripheral's DeviceNames; only the
+	/// entry gets the registry label, never its sibling roles.
+	func refreshRegisteredName() {
+		guard usesRegistry, facility.bleDevice == nil || id.facility == id.device else { return }
+		if let name = registration?.name {
+			registryAppliedName = true
+			names.reported = name
+		} else if registryAppliedName {
+			registryAppliedName = false
+			names.reported = nil
+		}
 	}
 
 	public func connect() {

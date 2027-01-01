@@ -18,9 +18,8 @@ public struct RFIDReaderView: View {
 			if let sample = reader.currentRFID {
 				Text("Reader \(sample.rfid.reader) · Pass \(sample.count)")
 				Text(verbatim: sample.rfid.id.sbjHexFormat()).font(.caption.monospaced())
-				Text(sample.date, style: .time)
 			} else {
-				Text("Waiting for a tag…").foregroundStyle(.secondary)
+				Text("Unknown").foregroundStyle(.secondary)
 			}
 		}
 		.frame(maxWidth: .infinity, alignment: .leading)

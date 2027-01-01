@@ -6,12 +6,21 @@ import Observation
 @MainActor
 @Observable
 public final class FacilityRepository {
+	public let registry: FacilityRegistry?
+	@ObservationIgnored private var registryObservation: DeviceSubscription?
 	private var sources: [any FacilitySource] = []
 	private var compositions: [any CompositionSource] = []
 	@ObservationIgnored private var reconciling = false
 	@ObservationIgnored private var needsReconciliation = false
 	public private(set) var scanning = false
 	public var scanners: [any DeviceScanning] { sources.map { $0.scanner } }
+
+	/// Presentation fallback for passive and offline registrations without a label.
+	public func displayName(for record: FacilityRegistryRecord) -> String {
+		record.name ?? facilities.first {
+			record.binding?.matches(facility: $0.id.facility, sourceDevice: $0.id.device) == true
+		}?.name ?? record.identity.title
+	}
 
 	/// Sorting reads the current observable names, so a rename needs no new scan.
 	public var facilities: [FacilityEntry] {
@@ -42,7 +51,13 @@ public final class FacilityRepository {
 		}
 	}
 
-	public init() {}
+	public init(registry: FacilityRegistry? = nil) {
+		self.registry = registry
+		registryObservation = registry?.observeChanges { [weak self] in
+			guard let self else { return }
+			for entry in self.operationalEntries { entry.refreshRegisteredName() }
+		}
+	}
 
 	/// Configuration runs once. The application can expose this as one named factory.
 	public convenience init(_ configure: @MainActor (FacilityRepository) -> Void) {
@@ -60,7 +75,7 @@ public final class FacilityRepository {
 	) -> Bool {
 		guard !sources.contains(where: { $0.scanner === scanner }) else { return false }
 		let source = ScannerSource(
-			scanner, presentsFacilities: presentFacilities, make: make,
+			scanner, presentsFacilities: presentFacilities, registry: registry, make: make,
 			changed: { [weak self] in self?.reconcileCompositions() }
 		)
 		sources.append(source)
@@ -80,7 +95,7 @@ public final class FacilityRepository {
 		@FacilityBuilder make: @escaping @MainActor (Components, FacilityConnection) -> [FacilityDefinition]
 	) -> Bool {
 		guard !compositions.contains(where: { $0.id == id }) else { return false }
-		compositions.append(ResolvedComposition(id: id, resolve: resolve, make: make))
+		compositions.append(ResolvedComposition(id: id, registry: registry, resolve: resolve, make: make))
 		reconcileCompositions()
 		return true
 	}
@@ -179,6 +194,7 @@ private final class ScannerSource<S: DeviceScanner>: FacilitySource {
 
 	private let scope = UUID()
 	private let client: S
+	private let registry: FacilityRegistry?
 	private let make: @MainActor (S.Device) -> [FacilityDefinition]
 	private let changed: @MainActor () -> Void
 	let presentsFacilities: Bool
@@ -192,11 +208,13 @@ private final class ScannerSource<S: DeviceScanner>: FacilitySource {
 	init(
 		_ client: S,
 		presentsFacilities: Bool,
+		registry: FacilityRegistry?,
 		make: @escaping @MainActor (S.Device) -> [FacilityDefinition],
 		changed: @escaping @MainActor () -> Void
 	) {
 		self.client = client
 		self.presentsFacilities = presentsFacilities
+		self.registry = registry
 		self.make = make
 		self.changed = changed
 	}
@@ -255,7 +273,7 @@ private final class ScannerSource<S: DeviceScanner>: FacilitySource {
 			var ids: Set<UUID> = []
 			let created = make(device).compactMap { definition -> FacilityEntry? in
 				guard ids.insert(definition.facility.id).inserted else { return nil }
-				return FacilityEntry(scanner: scope, device: device.id, definition: definition)
+				return FacilityEntry(scanner: scope, device: device.id, definition: definition, registry: registry)
 			}
 			guard !stopped else {
 				for entry in created { entry.remove() }
@@ -305,6 +323,7 @@ private protocol CompositionSource: AnyObject, Sendable {
 private final class ResolvedComposition<Components>: CompositionSource {
 	let id: UUID
 	private let scope = UUID()
+	private let registry: FacilityRegistry?
 	private let resolve: @MainActor (FacilityResolver) -> Components?
 	private let make: @MainActor (Components, FacilityConnection) -> [FacilityDefinition]
 	@ObservationIgnored private var dependencies: [FacilityEntry] = []
@@ -316,10 +335,12 @@ private final class ResolvedComposition<Components>: CompositionSource {
 
 	init(
 		id: UUID,
+		registry: FacilityRegistry?,
 		resolve: @escaping @MainActor (FacilityResolver) -> Components?,
 		make: @escaping @MainActor (Components, FacilityConnection) -> [FacilityDefinition]
 	) {
 		self.id = id
+		self.registry = registry
 		self.resolve = resolve
 		self.make = make
 	}
@@ -340,7 +361,7 @@ private final class ResolvedComposition<Components>: CompositionSource {
 		var seen: Set<UUID> = []
 		let created = make(components, connection).compactMap { definition -> FacilityEntry? in
 			guard seen.insert(definition.facility.id).inserted else { return nil }
-			return FacilityEntry(scanner: scope, device: id, definition: definition)
+			return FacilityEntry(scanner: scope, device: id, definition: definition, registry: registry)
 		}
 		guard !stopped, required.allSatisfy({ !$0.isRemoved }) else {
 			for entry in created { entry.remove() }

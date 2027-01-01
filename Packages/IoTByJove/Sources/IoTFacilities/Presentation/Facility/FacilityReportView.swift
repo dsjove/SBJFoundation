@@ -21,7 +21,7 @@ public struct FacilityReportView: View {
 
 	public var body: some View {
 		ScrollView { reportPane.padding(6) }
-			.navigationTitle("Device Report")
+			.navigationTitle("Device Information")
 			.disabled(closing)
 	}
 
@@ -32,10 +32,6 @@ public struct FacilityReportView: View {
 			} else {
 				Text(entry.name).font(.headline)
 				Text(entry.connectionState.presentedValue)
-			}
-			if let presentation = entry.presentation {
-				Divider()
-				presentation.report(context)
 			}
 			if let status = system.report(selected: entry.id).status.devices.first(where: { $0.selected }) {
 				OutputReportView(outputs: status.requestedOutputs, battery: status.battery)

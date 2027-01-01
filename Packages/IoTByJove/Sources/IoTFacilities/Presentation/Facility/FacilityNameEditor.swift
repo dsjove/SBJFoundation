@@ -6,12 +6,17 @@ import IoTByJove
 public struct FacilityNameEditor: View {
 	private let facility: any Facility
 	private let saveReported: (String?) -> Void
+	private let managesReportedName: Bool
+	private let canEditReportedName: Bool
 	@State private var reportedDraft: String
 
-	public init(facility: any Facility, saveReported: @escaping (String?) -> Void = { _ in }) {
+	public init(facility: any Facility, managesReportedName: Bool = false, registeredName: String? = nil, canEditReportedName: Bool = true,
+		saveReported: @escaping (String?) -> Void = { _ in }) {
 		self.facility = facility
 		self.saveReported = saveReported
-		_reportedDraft = State(initialValue: facility.names.reported ?? "")
+		self.managesReportedName = managesReportedName
+		self.canEditReportedName = canEditReportedName
+		_reportedDraft = State(initialValue: (managesReportedName ? registeredName : facility.names.reported) ?? "")
 	}
 
 	public var body: some View {
@@ -22,16 +27,18 @@ public struct FacilityNameEditor: View {
 				TextField("Application label", text: $reportedDraft)
 				HStack {
 					Button("Apply label") {
-						named.reported = reportedDraft
-						saveReported(named.reported)
+						let name = DeviceNames.usable(reportedDraft)
+						if !managesReportedName { named.reported = name }
+						saveReported(name)
 					}
 					Button("Clear") {
-						named.reported = nil
+						if !managesReportedName { named.reported = nil }
 						reportedDraft = ""
 						saveReported(nil)
 					}
 				}
 			}
+			.disabled(!canEditReportedName)
 			if named.canReadAPIName || named.canWriteAPIName {
 				Divider()
 				APINameEditor(api: named)

@@ -13,7 +13,7 @@ repository.addBLE([
 ])
 ```
 
-Use a trailing report view builder when a separate report is useful, or replace the standard view with an ordinary SwiftUI builder. Both builders receive the concrete facility and an explicit FacilityViewContext. They are evaluated only when rendered, not during discovery. A bare facility needs no presentation. View erasure is internal to the heterogeneous repository boundary; applications select views through the typed builders.
+Replace the standard view with an ordinary SwiftUI builder. Device Information is a generic, read-only identity, output and characteristic inspector; facility-specific renderers and controls belong on the main page. Existing two-builder presentation calls remain source compatible and render their second builder after the controls on the main page. Builders receive the concrete facility and an explicit FacilityViewContext. They are evaluated only when rendered, not during discovery. A bare facility needs no presentation. View erasure is internal to the heterogeneous repository boundary; applications select views through the typed builders.
 
 ## Compose component views
 
@@ -22,10 +22,8 @@ With a live BLE component group, use `presentedComponents` to handle the availab
 ```swift
 session.facility(icon: .arduino)
 	.presentedComponents { components, context in
-		ArduinoMatrixControls(display: components.matrix, context: context)
-	} report: { components, _ in
 		RFIDReaderView(reader: components.reader)
-		ArduinoDisplayView(display: components.matrix)
+		ArduinoMatrixControls(display: components.matrix, context: context)
 	}
 ```
 
@@ -35,10 +33,10 @@ The context binds power through the normal request method and checks current hos
 
 ## Reusable controls
 
-Power panels distinguish requested settings, delivery and measured feedback. See [power capabilities](PowerCapabilities.md). RFIDReaderView displays the current sample without assigning tags or inferring what a tag means. The Arduino editor operates on a local draft; drawing, refreshing from reported feedback and exporting do not transmit. One export sheet selects a native-size monochrome BMP, ASCII art or source format and shares it using the system share interface; all reflect the local draft. Multiple transfer representations support receiver compatibility, not application-defined format selection. Export, Refresh and Apply share the same action row. Only Apply requests a hardware write. Characteristic inspection uses the existing inventory and cache with no automatic read or write. Reported labels and vendor API names remain independent operations.
+Power panels distinguish requested settings, delivery and measured feedback. See [power capabilities](PowerCapabilities.md). RFIDReaderView displays the current sample without assigning tags or inferring what a tag means. ArduinoRFIDTimeoutControls edits a firmware-owned timeout explicitly, displays the reported duration in minutes:seconds using the shared SBJStructure formatter, accepts seconds or minutes:seconds and uses the facility context for admission. Resolve it from the same Arduino reader component in the physical session; it does not own an app timer or a registry. The Arduino matrix editor operates on a local draft by default. Once the device reports the submitted frame, the draft clears and subsequent RFID-driven device feedback is visible automatically. A differing unsent sketch remains available until Refresh or Apply. Sketch paints locally; Draw uses the same editing operations but submits each changed frame through the coalesced direct-frame endpoint. Move translates the local draft, with the eight-direction pad sharing movement semantics. Draw is available only when the direct endpoint is writable; selecting a mode does not transmit anything by itself. Compact icon grids group frame editing and mirroring, eight-direction translation with a center wrap toggle, the Sketch/Draw/Move stack, and an adjacent Share/Refresh/Apply stack. Clear and Fill use rectangular system symbols. The center Wrap toggle uses the custom monochrome `matrix.wrap` symbol from the IoTFacilities asset catalog, depicting one circle split across opposite edges of the matrix. Sharing and refreshing do not transmit, and Apply requests an animated hardware write and is highlighted when a local draft differs from reported device feedback. One export sheet selects a native-size monochrome BMP, ASCII art or source format and shares it using the system share interface; all reflect the local draft. Multiple transfer representations support receiver compatibility, not application-defined format selection. Characteristic inspection uses the existing inventory and cache with no automatic read or write. Reported labels and vendor API names remain independent operations.
 
 Use the [presentation sources](../../Sources/IoTFacilities/Presentation) directly or refer to [Explorer](../IoTExplorer/Explorer.md) for application integration.
 
 ## Build the application shell
 
-Compose the individual `FacilityBrowser`, `FacilityControlView` and `FacilityReportView`, or use the optional `BLEFacilityNavigationView` with an application-configured host. Layout preference bindings and name persistence are supplied explicitly. The host can present `FacilityEventLogView` as a scrollable chronological event history or pass events to an optional assistant. Use `RFIDTagAssignmentView` with a registry, candidate predicate and persistence callback, and `RFIDLocationView` for one physical identity's historical location. `DockingStatusView` presents interpreted feedback without a write control.
+Compose the individual `FacilityBrowser`, `FacilityControlView` and `FacilityReportView`, or use the optional `BLEFacilityNavigationView` with an application-configured host. Layout preference bindings and name persistence are supplied explicitly. The host can present `FacilityEventLogView` as a scrollable chronological event history or pass events to an optional assistant. Use `FacilityRegistryView` for installation-wide registration management independent of discovery; it uses the same local matrix editor without a hardware route. The optional registry icon in `FacilityBrowser` and `FacilityControlView` prefers PNG, then matrix, then the facility default. The registry editor shows saved configuration only. The browser projects current RFID feedback from connected facilities; no history is maintained. `DockingStatusView` presents interpreted feedback without a write control.

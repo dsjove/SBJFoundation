@@ -30,8 +30,6 @@ public final class CircuitCubeFacility: StoppableFacility, BLEFacility, Facility
 
 	public let device: BLEDevice
 	public let wiring: CircuitCubeWiring
-	private let locations: RFIDLocations?
-	public var lastSeen: RFIDLocations.Sighting? { locations?.lastSeen(id) }
 	public var id: UUID { device.id }
 	public var name: String { names.displayName }
 	@SBJExclude public var icon: FacilityIcon { .circuitCube }
@@ -65,12 +63,10 @@ public final class CircuitCubeFacility: StoppableFacility, BLEFacility, Facility
 
 	public init(
 		device: BLEDevice,
-		wiring: CircuitCubeWiring,
-		locations: RFIDLocations? = nil
+		wiring: CircuitCubeWiring
 	) {
 		self.device = device
 		self.wiring = wiring
-		self.locations = locations
 	}
 
 	private func open() {
@@ -105,11 +101,10 @@ public final class CircuitCubeFacility: StoppableFacility, BLEFacility, Facility
 
 public extension FacilityRegistration where Service == BLEServiceIdentity, Device == BLEDevice {
 	static func circuitCube(
-		wiring: CircuitCubeWiring,
-		locations: RFIDLocations? = nil
+		wiring: CircuitCubeWiring
 	) -> Self {
 		Self(CircuitCube.Service, hardwareName: "Circuit Cube") { device in
-			[CircuitCubeFacility(device: device, wiring: wiring, locations: locations)]
+			[CircuitCubeFacility(device: device, wiring: wiring)]
 		}
 	}
 }

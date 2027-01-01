@@ -28,7 +28,7 @@ final class FacilityCompositionTests: XCTestCase {
 		let wiring = try CircuitCubeWiring([
 			.init("motor", title: "Motor", role: .motor(idlePercent: 10), ports: [.a])
 		])
-		let model = CircuitCubeFacility(device: device, wiring: wiring, locations: nil)
+		let model = CircuitCubeFacility(device: device, wiring: wiring)
 		var rendered: CircuitCubeFacility?
 		func controls(_ facility: CircuitCubeFacility) -> Text {
 			rendered = facility
@@ -151,7 +151,6 @@ final class FacilityCompositionTests: XCTestCase {
 		let repository = FacilityRepository()
 		let scanner = CompositionScanner()
 		let device = BLEDevice(preview: "Reader")
-		let locations = RFIDLocations()
 		scanner.devices = [device]
 		let address = DeviceAddress(
 			component: JoveComponent.system,
@@ -161,7 +160,7 @@ final class FacilityCompositionTests: XCTestCase {
 		)
 		repository.addScanner(scanner) { device in
 			BLEComponentSession(device: device) { scope in
-				scope.rfid(at: address, recordingIn: locations, location: "Reader")
+				scope.rfid(at: address)
 			}.facility(icon: .generic, report: { .init(reader: $0, device: device) })
 		}
 		let entry = try XCTUnwrap(repository.facilities.first)
@@ -169,15 +168,15 @@ final class FacilityCompositionTests: XCTestCase {
 		entry.connect()
 		device.updatePreviewConnection(.connected)
 		let reader = try XCTUnwrap(model.components)
-		XCTAssertNil(model.operationalStatus.sighting)
+		XCTAssertNil(model.operationalStatus.rfidObservation)
 		reader.receive(.init(reader: 1, timeStampMS: 0, id: Data([7])))
-		XCTAssertEqual(locations.latest?.station, device.id)
-		XCTAssertEqual(model.operationalStatus.sighting?.sample.rfid.id, Data([7]))
+		XCTAssertEqual(repository.currentRFIDObservations.first?.station, device.id)
+		XCTAssertEqual(model.operationalStatus.rfidObservation?.sample.rfid.id, Data([7]))
 		entry.disconnect()
-		XCTAssertNil(model.operationalStatus.sighting)
+		XCTAssertNil(model.operationalStatus.rfidObservation)
 		reader.receive(.init(reader: 1, timeStampMS: 0, id: Data([8])))
 		XCTAssertNil(reader.currentRFID)
-		XCTAssertEqual(locations.latest?.sample.rfid.id, Data([7]))
+		XCTAssertTrue(repository.currentRFIDObservations.isEmpty)
 		repository.shutdown()
 	}
 
@@ -189,7 +188,7 @@ final class FacilityCompositionTests: XCTestCase {
 		let wiring = try CircuitCubeWiring([
 			.init("motor", title: "Motor", role: .motor(idlePercent: 10), ports: [.a])
 		])
-		let model = CircuitCubeFacility(device: device, wiring: wiring, locations: nil)
+		let model = CircuitCubeFacility(device: device, wiring: wiring)
 		repository.addScanner(scanner) { _ in model }
 		let entry = try XCTUnwrap(repository.facilities.first)
 		entry.connect()
@@ -219,7 +218,6 @@ final class FacilityCompositionTests: XCTestCase {
 		let reader = BLEDevice(preview: "Reader")
 		let assemblyID = UUID()
 		let facilityID = UUID()
-		let locations = RFIDLocations()
 		var constructions = 0
 
 		repository.addScanner(displays, presentFacilities: false) {
@@ -227,7 +225,7 @@ final class FacilityCompositionTests: XCTestCase {
 		}
 		repository.addScanner(readers, presentFacilities: false) {
 			RFIDStation(
-				device: $0, location: "Reader", locations: locations, address: .init(),
+				device: $0, location: "Reader", address: .init(),
 				hasDisplay: false, icon: .generic, forwardTo: nil
 			)
 		}
@@ -349,10 +347,9 @@ final class FacilityCompositionTests: XCTestCase {
 		let scanner = CompositionScanner()
 		let device = BLEDevice(preview: "Reader")
 		scanner.devices = [device]
-		let locations = RFIDLocations()
 		repository.addScanner(scanner, presentFacilities: false) {
 			RFIDStation(
-				device: $0, location: "Reader", locations: locations, address: .init(),
+				device: $0, location: "Reader", address: .init(),
 				hasDisplay: true, icon: .arduino, forwardTo: nil
 			)
 		}
@@ -391,7 +388,7 @@ final class FacilityCompositionTests: XCTestCase {
 			.init("motor", title: "Motor", role: .motor(idlePercent: 10), ports: [.a])
 		])
 		repository.addScanner(scanner, presentFacilities: false) {
-			CircuitCubeFacility(device: $0, wiring: wiring, locations: nil)
+			CircuitCubeFacility(device: $0, wiring: wiring)
 		}
 		let id = UUID()
 		repository.addComposition(id: id, resolve: { $0.require(CircuitCubeFacility.self, device: device.id) }) { cube, link in
@@ -403,7 +400,7 @@ final class FacilityCompositionTests: XCTestCase {
 		}
 		let entry = try XCTUnwrap(repository.facilities.first)
 		let panel = try XCTUnwrap(entry.facility as? ComponentFacility<CircuitCubeFacility>)
-		let system = FacilitySystem(repository: repository, locations: RFIDLocations(), radio: { "" }, disclose: { _ in false })
+		let system = FacilitySystem(repository: repository, radio: { "" }, disclose: { _ in false })
 		XCTAssertTrue(system.report(selected: nil).status.stopTargets.isEmpty)
 		entry.connect()
 		device.updatePreviewConnection(.connected)

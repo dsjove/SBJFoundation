@@ -11,7 +11,7 @@ The managed radio and UART fixtures exercise ordered connection attempts, readin
 - With a controllable GATT peripheral exercise notification and indication activation, final cancellation, rejected reads, delayed acknowledgment, failed writes, flow control and service invalidation. Confirm only current-session data and confirmations are admitted.
 - Exercise UART with a peer that sends unsolicited data before and after submission, delays feedback and fails acknowledgment. Verify independent devices do not block each other. Untagged late replies cannot be definitively correlated.
 - Exercise Bonjour discovery, disappearance and rediscovery with a known service. Verify endpoint changes and discovery shutdown. Exercise HTTP against a controlled origin and check coalescing, final request and failures.
-- Present valid, repeated and unknown RFID packets; verify sampling distinguishes reader changes, historical observations and a cleared detection.
+- Present valid, repeated and unknown RFID packets; verify sampling distinguishes reader changes, current observations and a cleared detection.
 
 Use the [transport architecture](Architecture.md) to interpret the ordering boundaries and [vendor tests](../IoTVendors/Testing.md) for hardware-specific protocols. The deterministic fixtures do not establish CoreBluetooth timing or physical delivery.
 

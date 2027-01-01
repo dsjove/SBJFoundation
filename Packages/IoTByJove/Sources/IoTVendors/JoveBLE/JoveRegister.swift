@@ -66,16 +66,20 @@ public final class JoveRegister<Payload: IoTSerializable> {
 		reported = value
 	}
 
-	public func send(_ value: Payload, completion: @escaping @MainActor (BLEWriteResult) -> Void) {
+	public func send(_ value: Payload, mode: BLEWriteMode = .withoutResponse, completion: @escaping @MainActor (BLEWriteResult) -> Void) {
 		guard active, let device else { completion(.notSent(.disconnected)); return }
 		guard let controlAddress else { completion(.notSent(.unsupported)); return }
-		device.send(data: value.pack(), to: controlAddress, confirmed: completion)
+		device.send(data: value.pack(), to: controlAddress, mode: mode, confirmed: completion)
 	}
+
+	/// Clear feedback on service loss without retiring the subscription.
+	@SBJExclude
+	public func resetFeedback() { reported = nil }
 
 	public func invalidate() {
 		active = false
 		token?.cancel()
 		token = nil
-		reported = nil
+		resetFeedback()
 	}
 }

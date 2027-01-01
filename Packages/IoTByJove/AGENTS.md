@@ -15,6 +15,52 @@ Keep permanent documentation in target-named subdirectories under Documentation,
 - Preserve hardware-verified wire bytes, timing, ordering, calibration and feedback semantics. Characterize existing behavior before changing it. Record any hardware checks that remain outstanding.
 - Defer consumer migrations. Treat SBJLego and Jove’s Landing as references for a future application rewrite.
 
-- Keep application AI instructions limited to conversational domain context. Describe command setpoints, observed feedback, connection state and historical sightings through owning structural nomenclature; admission and actual device behavior remain host-owned. Avoid speculative corrective instructions that duplicate those contracts.
+- Keep application AI instructions limited to conversational domain context. Describe command setpoints, observed feedback, connection state and current RFID observations through owning structural nomenclature; admission and actual device behavior remain host-owned. Avoid speculative corrective instructions that duplicate those contracts.
 
 - IoTExplorer expects regular assistant use while the live facility host is active. Opt in to initial session prewarming at assistant initialization and retain the compatible session across turns. Domain guidance describes the subject matter in terms a model already understands, not the name or identity of the application. Preserve the framework’s cancellation, admission, and incompatible-session safeguards.
+
+## Arduino / C++ conventions
+
+The original IOT Arduino code and `Arduino/TrainStation/.clang-format` are the
+local standard for embedded C++; the Swift tab-indentation convention does not
+apply here.
+
+- Use C++17, two-space indentation (no tabs), Allman braces for multi-line
+  declarations, functions and control blocks, readable operator spacing, and
+  `#pragma once` in headers. Small getters, trivial guards and enum values may
+  remain on one line as in the original code. Prefer descriptive names,
+  PascalCase types, camelCase operations, and underscore-prefixed private
+  instance storage. Use constructor initializer lists (leading commas), typed
+  enums, fixed-width integers, and bounded `std::array` values for embedded data.
+- Keep reusable hardware adapters independent of station policy and BLE
+  where practical. Use default traits and template composition for hardware
+  choices, pin assignments, timing, thresholds, and transport endpoints.
+  Put actual installation choices in `config.h`; keep `config_dft.h` compilable
+  with conservative defaults. Use `PinIO<PINIO_DISABLED_PIN, GpioMode::...>`
+  for absent or unverified hardware and `if constexpr` to omit all pin
+  initialization/read/write and detection for disabled devices. Never treat
+  a disabled pin's default return value as real feedback. Do not guess
+  electrical wiring, threshold, polarity, or safe idle levels.
+- Follow the existing lifecycle: construct objects without hardware I/O;
+  initialize from `begin()` in setup; poll cooperatively via the scheduler and
+  `TaskThunk`. Inject dependencies through traits or constructor arguments.
+  Keep device recovery in the adapter that owns the hardware. Put inferred
+  train presence and its timers in the station composition, not RFID, light
+  or docking adapters. Distinguish unavailable input from measured clear
+  and raw events from sustained levels.
+- Prefer state changes and unsigned elapsed `millis()` arithmetic to absolute
+  deadlines, sleeps or blocking loops. Use explicit debouncing/hysteresis
+  for noisy inputs. Keep BLE callbacks bounded, defer persistent writes to
+  the scheduler/main loop, validate exact wire lengths and ranges, report
+  applied feedback rather than optimistic requests, and preserve deployed
+  UUIDs, byte layouts, storage addresses, and hardware-tested behavior.
+  Do not persist transient sensor events or tag history.
+- Test pure algorithms with native C++ and integrated station behavior
+  against deterministic peripheral doubles. Exercise disabled hardware,
+  unknown/failure readings, timer rollover, concurrent events, noisy sensors,
+  storage corruption and one-shot publication. For a refactor of a working
+  station, compare identical input traces: GATT registration order, RFID
+  poll/recovery timing, matrix callback and BLE bytes. Disabled hardware must
+  produce no GPIO traffic. Do not add transport attributes merely to expose
+  internal state. Build the real PlatformIO
+  target and identify any physical verification still outstanding.

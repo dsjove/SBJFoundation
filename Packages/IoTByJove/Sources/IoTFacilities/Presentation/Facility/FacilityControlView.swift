@@ -7,6 +7,7 @@ public struct FacilityControlView: View {
 	private let context: FacilityViewContext
 	private let closing: Bool
 	private let showsInlineDisconnect: Bool
+	private let canEditReportedName: Bool
 	private let saveReportedName: (String?) -> Void
 	private var entry: FacilityEntry { context.entry }
 	private var disconnect: () -> Void { context.disconnect }
@@ -15,11 +16,13 @@ public struct FacilityControlView: View {
 		context: FacilityViewContext,
 		closing: Bool,
 		saveReportedName: @escaping (String?) -> Void,
-		showsInlineDisconnect: Bool = true
+		showsInlineDisconnect: Bool = true,
+		canEditReportedName: Bool = true
 	) {
 		self.context = context
 		self.closing = closing
 		self.showsInlineDisconnect = showsInlineDisconnect
+		self.canEditReportedName = canEditReportedName
 		self.saveReportedName = saveReportedName
 	}
 
@@ -64,7 +67,7 @@ public struct FacilityControlView: View {
 		#endif
 		.sheet(isPresented: $editingName) {
 			VStack {
-				FacilityNameEditor(facility: entry.facility) { name in
+				FacilityNameEditor(facility: entry.facility, managesReportedName: entry.usesRegistry, registeredName: entry.reportedName, canEditReportedName: canEditReportedName) { name in
 					saveReportedName(name)
 				}
 				Button("Done") { editingName = false }
@@ -111,7 +114,7 @@ public struct FacilityControlView: View {
 			if let presentation = entry.presentation {
 				presentation.controls(context)
 			} else {
-				entry.facility.icon.image.resizable().scaledToFit().frame(width: 96)
+				FacilityRegistryIcon(record: entry.registration, fallback: entry.facility.icon).frame(width: 96, height: 64)
 				Text("No configured controls").foregroundStyle(.secondary)
 			}
 		}

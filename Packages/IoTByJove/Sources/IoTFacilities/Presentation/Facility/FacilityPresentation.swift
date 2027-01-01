@@ -5,7 +5,6 @@ import SwiftUI
 @MainActor
 struct FacilityPresentation {
 	let controls: (FacilityViewContext) -> AnyView
-	let report: (FacilityViewContext) -> AnyView
 }
 
 public extension Facility {
@@ -13,16 +12,18 @@ public extension Facility {
 		@ViewBuilder controls: @escaping (Self, FacilityViewContext) -> Controls,
 		@ViewBuilder report: @escaping (Self, FacilityViewContext) -> Report
 	) -> FacilityDefinition {
-		FacilityDefinition(self, presentation: .init(
-			controls: { AnyView(controls(self, $0)) },
-			report: { AnyView(report(self, $0)) }
-		))
+		// Compatibility: existing custom report content belongs on the
+		// main facility page, not in the generic device information view.
+		presented { facility, context in
+			controls(facility, context)
+			report(facility, context)
+		}
 	}
 
 	func presented<Controls: View>(
 		@ViewBuilder controls: @escaping (Self, FacilityViewContext) -> Controls
 	) -> FacilityDefinition {
-		presented(controls: controls, report: { _, _ in EmptyView() })
+		FacilityDefinition(self, presentation: .init(controls: { AnyView(controls(self, $0)) }))
 	}
 }
 

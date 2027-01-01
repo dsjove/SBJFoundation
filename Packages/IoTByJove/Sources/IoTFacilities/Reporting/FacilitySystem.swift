@@ -5,25 +5,21 @@ import SBJLocalization
 
 @SBJStructure
 public struct LocationStatus: Codable, Equatable {
-	static let sightingNomenclature = SBJNomenclature(title: "Last RFID sighting", summary: "Historical evidence from a reader. Power and current location are unknown.")
+	static let observationNomenclature = SBJNomenclature(title: "Current RFID feedback", summary: "A currently reported tag at a connected reader. No inferred location or connection to the tagged equipment.")
 	public var equipment: String = ""
 	public var location: String = ""
 	public var reader: String = ""
-	public var received: String = ""
-	public var readerMilliseconds: String = ""
 	public var count: Int = 0
 	public var anotherRound: Bool = false
 
 	public init() {}
 
-	public init(equipment: String, sighting: RFIDLocations.Sighting) {
+	public init(equipment: String, observation: RFIDObservation) {
 		self.equipment = equipment
-		location = sighting.location
-		reader = String(sighting.sample.rfid.reader)
-		received = sighting.sample.date.ISO8601Format()
-		readerMilliseconds = String(sighting.sample.rfid.timestampMS)
-		count = sighting.sample.count
-		anotherRound = sighting.sample.anotherRound
+		location = observation.location
+		reader = String(observation.sample.rfid.reader)
+		count = observation.sample.count
+		anotherRound = observation.sample.anotherRound
 	}
 }
 
@@ -32,13 +28,12 @@ public struct SystemStatus: Codable, Equatable {
 	public var scanning: Bool = false
 	public var radio: String = ""
 	public var devices: [DeviceStatus] = []
-	public var sightings: [LocationStatus] = []
 	public var readerSamples: [LocationStatus] = []
 	public var stopTargets: [String] = []
 
 	public init() {}
 
-	private static let sightingsNomenclature = LocationStatus.sightingNomenclature
+	private static let readerSamplesNomenclature = LocationStatus.observationNomenclature
 	private static let devicesNomenclature = SBJNomenclature(title: "Discovered facilities", summary: "Includes disconnected and unselected devices.")
 	private static let stopTargetsNomenclature = SBJNomenclature(title: "Authorized All Off targets")
 
@@ -56,19 +51,16 @@ public struct SystemReport: Equatable {
 @MainActor
 public final class FacilitySystem {
 	private let repository: FacilityRepository
-	private let locations: RFIDLocations
 	private let id = UUID()
 	private let radio: @MainActor () -> String
 	private let disclose: @MainActor (BLECharacteristicReading) -> Bool
 
 	public init(
 		repository: FacilityRepository,
-		locations: RFIDLocations = RFIDLocations(),
 		radio: @escaping @MainActor () -> String = { "" },
 		disclose: @escaping @MainActor (BLECharacteristicReading) -> Bool = { _ in false }
 	) {
 		self.repository = repository
-		self.locations = locations
 		self.radio = radio
 		self.disclose = disclose
 	}
@@ -100,12 +92,14 @@ public final class FacilitySystem {
 				value.service = entry.nomenclature.title
 				value.connection = entry.connectionState.presentedValue
 			}
-			if visible, let sighting = operation?.sighting {
-				let assigned = locations.assignments.first { $0.value == sighting.sample.rfid.id }?.key
-				let equipment = assigned.flatMap { locations.names[$0] } ?? "Unassigned tag"
-				status.readerSamples.append(.init(equipment: equipment, sighting: sighting))
+			if visible, entry.connectionState == .connected, let observation = operation?.rfidObservation,
+				observation.sample.hasContent {
+				let record = repository.registry?.record(tag: observation.sample.rfid.id)
+				let equipment = record.map { repository.displayName(for: $0) } ?? "Unassigned tag"
+				status.readerSamples.append(.init(equipment: equipment, observation: observation))
 			}
 			value.setNames(entry.names)
+			value.reportedName = entry.reportedName
 			value.name = entry.name
 			value.connection = entry.connectionState.presentedValue
 			value.selected = selected == entry.id
@@ -122,11 +116,6 @@ public final class FacilitySystem {
 			}
 			if visible { status.devices.append(value) }
 			reports.append(DeviceReport(sessionID: token, revisions: operation?.revisions ?? [], status: value))
-		}
-		for device in locations.assignments.keys.sorted(by: { $0.uuidString < $1.uuidString }) {
-			guard let seen = locations.lastSeen(device) else { continue }
-			let name = entries.first { $0.id.device == device }?.name ?? locations.names[device] ?? "Device"
-			status.sightings.append(LocationStatus(equipment: "\(name) · \(device.uuidString.prefix(6))", sighting: seen))
 		}
 		return SystemReport(sessionID: id, status: status, reports: reports, targets: targets)
 	}

@@ -29,15 +29,11 @@ public final class PFDevice<M: PFMeta>: DeviceIdentifiable, PFDeviceTransmitter 
 	public var mode: PFMode { info.mode }
 	@SBJNumber(min: 0)
 	public var timeout: TimeInterval { info.timeout }
-	public var lastSeen: Date { pinged }
 
 	private static var namesNomenclature: SBJNomenclature { DeviceNames.nomenclature }
 	private static var channelNomenclature: SBJNomenclature { PFCommand.channelNomenclature }
 	private static var timeoutNomenclature: SBJNomenclature {
 		.init(title: "Presence timeout", summary: "Seconds without an RFID observation; zero disables expiry.")
-	}
-	private static var lastSeenNomenclature: SBJNomenclature {
-		.init(title: "Last sighting", summary: "Host time of the last presence observation, not proof of connection.")
 	}
 	private static var pfConnectionStateNomenclature: SBJNomenclature { IoTNomenclature.iotConnection }
 

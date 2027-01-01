@@ -5,6 +5,11 @@ import SBJStructure
 
 @MainActor
 final class PowerChannelTests: XCTestCase {
+	@MainActor
+	private final class Availability {
+		var value = true
+	}
+
 	func testStructuralCollectionUsesExistingOutputName() {
 		let channel = PowerChannel<BLEUARTOutcome>(
 			nomenclature: .init(title: "Motor"),
@@ -83,12 +88,12 @@ final class PowerChannelTests: XCTestCase {
 	}
 
 	func testProspectivePowerAdmissionDoesNotDispatch() throws {
-		var available = true
+		let available = Availability()
 		var commands: [Double] = []
 		let motor = PowerChannel<Bool>(
 			nomenclature: .init(title: "Motor"),
 			role: .motor(idlePercent: 25),
-			available: { available }
+			available: { available.value }
 		) { percent, completion in
 			commands.append(percent)
 			completion(true)
@@ -96,11 +101,11 @@ final class PowerChannelTests: XCTestCase {
 		try motor.precheck(\.control, setting: 100.0, at: .root)
 		XCTAssertThrowsError(try motor.precheck(\.control, setting: 101.0, at: .root))
 		XCTAssertThrowsError(try motor.precheck(\.control, setting: Double.nan, at: .root))
-		available = false
+		available.value = false
 		XCTAssertThrowsError(try motor.precheck(\.control, setting: 100.0, at: .root))
 		XCTAssertTrue(commands.isEmpty)
 		XCTAssertEqual(motor.requestRevision, 0)
-		available = true
+		available.value = true
 		try motor.precheck(\.control, setting: 100.0, at: .root)
 		motor.control = 100
 		XCTAssertEqual(commands, [100])

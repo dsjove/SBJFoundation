@@ -5,7 +5,21 @@ import IoTVendors
 /// models remain ordinary typed Swift values and can add other factories.
 public extension BLEComponentScope {
 	func matrix() -> ArduinoDisplay {
-		own(ArduinoDisplay(device: device)) { $0.frame.invalidate() }
+		own(ArduinoDisplay(device: device)) { $0.invalidate() }
+	}
+
+	/// A firmware-managed Arduino reader and its indexed timeout property share
+	/// the physical session and are retired together.
+	func arduinoRFID(
+		reader number: UInt8 = 0,
+		observe: (@MainActor (SampledRFIDDetection) -> Void)? = nil
+	) -> ArduinoRFIDReader {
+		let reader = own(ArduinoRFIDReader(device: device, reader: number)) { $0.invalidate() }
+		if let observe { _ = reader.observations.subscribe(observe) }
+		onConnection { state in
+			if state != .connected { reader.resetFeedback() }
+		}
+		return reader
 	}
 
 	func rfid(
@@ -20,6 +34,9 @@ public extension BLEComponentScope {
 			channel: address.channel
 		)) { $0.invalidate() }
 		if let observe { _ = reader.subscribe(observe) }
+		onConnection { state in
+			if state != .connected { reader.resetRFID() }
+		}
 		return reader
 	}
 
@@ -44,25 +61,11 @@ public extension BLEComponentScope {
 	}
 }
 
-public extension BLEComponentScope {
-	/// Record observations in the installation's registry only while connected.
-	func rfid(
-		at address: DeviceAddress,
-		recordingIn locations: RFIDLocations,
-		location: String
-	) -> BLERFIDProducer {
-		rfid(at: address) { [device] sample in
-			guard device.connectionState == .connected else { return }
-			locations.record(sample, station: device.id, location: location)
-		}
-	}
-}
-
 public extension FacilityOperationalStatus {
 	@MainActor
 	init(reader: BLERFIDProducer, device: BLEDevice) {
-		if let sample = reader.currentRFID {
-			self.init(sighting: .init(station: device.id, location: device.name, sample: sample))
+		if device.connectionState == .connected, let sample = reader.currentRFID {
+			self.init(rfidObservation: .init(station: device.id, location: device.name, sample: sample))
 		} else {
 			self.init()
 		}

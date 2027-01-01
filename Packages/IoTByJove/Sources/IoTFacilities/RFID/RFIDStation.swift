@@ -20,7 +20,6 @@ public struct RFIDStationComponents {
 public final class RFIDStation: BLEFacility, RFIDConsumer, FacilityOperationalReporting {
 	public let device: BLEDevice
 	public let location: String
-	private let locations: RFIDLocations
 	public var id: UUID { device.id }
 	@SBJExclude public let icon: FacilityIcon
 	public var connectionState: ConnectionState { device.connectionState }
@@ -55,7 +54,6 @@ public final class RFIDStation: BLEFacility, RFIDConsumer, FacilityOperationalRe
 	public init(
 		device: BLEDevice,
 		location: String,
-		locations: RFIDLocations,
 		address: DeviceAddress,
 		hasDisplay: Bool = false,
 		icon: FacilityIcon = .generic,
@@ -64,7 +62,6 @@ public final class RFIDStation: BLEFacility, RFIDConsumer, FacilityOperationalRe
 		downstream = consumer
 		self.device = device
 		self.location = location
-		self.locations = locations
 		self.address = address
 		self.hasDisplay = hasDisplay
 		self.icon = icon
@@ -72,13 +69,12 @@ public final class RFIDStation: BLEFacility, RFIDConsumer, FacilityOperationalRe
 
 	@SBJExclude public var operationalStatus: FacilityOperationalStatus {
 		guard device.connectionState == .connected, let sample = reader?.currentRFID else { return .init() }
-		return .init(sighting: .init(station: id, location: location, sample: sample))
+		return .init(rfidObservation: .init(station: id, location: location, sample: sample))
 	}
 
 	@SBJExclude
 	public func consumeRFID(_ detection: SampledRFIDDetection) {
 		guard reader != nil, device.connectionState == .connected else { return }
-		locations.record(detection, station: id, location: location)
 		downstream?.consumeRFID(detection)
 	}
 }
@@ -87,7 +83,6 @@ public extension FacilityRegistration where Service == BLEServiceIdentity, Devic
 	static func rfidStation(
 		_ service: BLEServiceIdentity,
 		address: DeviceAddress,
-		locations: RFIDLocations,
 		location: @escaping @MainActor (BLEDevice) -> String = { $0.name },
 		hasDisplay: Bool = false,
 		icon: FacilityIcon = .generic,
@@ -95,7 +90,7 @@ public extension FacilityRegistration where Service == BLEServiceIdentity, Devic
 	) -> Self {
 		Self(service) { device in
 			[RFIDStation(
-				device: device, location: location(device), locations: locations,
+				device: device, location: location(device),
 				address: address, hasDisplay: hasDisplay, icon: icon, forwardTo: consumer
 			)]
 		}

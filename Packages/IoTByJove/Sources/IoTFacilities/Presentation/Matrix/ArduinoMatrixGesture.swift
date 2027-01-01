@@ -4,8 +4,12 @@ import SBJLocalization
 /// One continuous editing gesture in matrix-cell coordinates, independent of SwiftUI.
 struct ArduinoMatrixGesture {
 	enum Mode: Hashable {
+		case sketch
 		case draw
-		case scroll
+		case move
+
+		/// Geometry is local; only Draw is an explicit live-editing mode.
+		var sendsLiveFrame: Bool { self == .draw }
 	}
 
 	private var paint: Bool?
@@ -21,7 +25,7 @@ struct ArduinoMatrixGesture {
 	) {
 		guard column.isFinite, row.isFinite else { return }
 		switch mode {
-		case .draw:
+		case .sketch, .draw:
 			guard column >= 0, column < Double(matrix.columns),
 				row >= 0, row < Double(matrix.rows) else {
 				previousCell = nil
@@ -33,7 +37,7 @@ struct ArduinoMatrixGesture {
 			let start = previousCell ?? cell
 			paintLine(from: start, to: cell, value: value, matrix: &matrix)
 			previousCell = cell
-		case .scroll:
+		case .move:
 			// Bound out-of-view coordinates before converting to integral offsets.
 			let x = column.clamped(to: -Double(matrix.columns)...Double(matrix.columns * 2))
 			let y = row.clamped(to: -Double(matrix.rows)...Double(matrix.rows * 2))
@@ -44,8 +48,7 @@ struct ArduinoMatrixGesture {
 			let dx = Int(x - anchor.column)
 			let dy = Int(y - anchor.row)
 			guard dx != 0 || dy != 0 else { return }
-			if dx != 0 { matrix.scroll(true, dx, wrap ? nil : false) }
-			if dy != 0 { matrix.scroll(false, dy, wrap ? nil : false) }
+			matrix.move(columns: dx, rows: dy, wrap: wrap)
 			// Preserve the fractional movement independently on both axes.
 			self.anchor = (anchor.column + Double(dx), anchor.row + Double(dy))
 		}
@@ -72,5 +75,18 @@ struct ArduinoMatrixGesture {
 			if twice >= dy { error += dy; x += sx }
 			if twice <= dx { error += dx; y += sy }
 		}
+	}
+}
+
+/// Shared local translation for the directional pad and the drag gesture.
+extension ArduinoR4Matrix {
+	mutating func move(
+		columns: Int,
+		rows: Int,
+		wrap: Bool
+	) {
+		let fill: Bool? = wrap ? nil : false
+		if columns != 0 { scroll(true, columns, fill) }
+		if rows != 0 { scroll(false, rows, fill) }
 	}
 }

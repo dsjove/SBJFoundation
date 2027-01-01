@@ -8,11 +8,40 @@ import SBJStructure
 
 @MainActor
 struct ContentView: View {
-	@State private var host = ExplorerController(
-		configuration: ExplorerConfiguration(),
-		navigationOwnsConnection: ContentView.navigationOwnsConnection,
-		rebuild: ExplorerConfiguration.init
-	)
+	private let storage = ExplorerStorage.shared
+
+	var body: some View {
+		Group {
+			if storage.loaded {
+				ExplorerWorkspace(storage: storage)
+			} else if let error = storage.error {
+				VStack(spacing: 12) {
+					Text("Installation could not be opened").font(.headline)
+					Text(error).font(.caption)
+					Button("Retry") { Task { await storage.load() } }
+				}.padding()
+			} else {
+				ProgressView("Opening installation…")
+			}
+		}
+		.task { await storage.load() }
+	}
+}
+
+@MainActor
+private struct ExplorerWorkspace: View {
+	private let storage: ExplorerStorage
+	@State private var host: ExplorerController
+	@State private var editingRegistry = false
+
+	init(storage: ExplorerStorage) {
+		self.storage = storage
+		_host = State(initialValue: ExplorerController(
+			configuration: ExplorerConfiguration(storage: storage),
+			navigationOwnsConnection: Self.navigationOwnsConnection,
+			rebuild: { ExplorerConfiguration(storage: storage) }
+		))
+	}
 	@AppStorage("Explorer.Layout.discoveryVisible") private var discoveryVisible = true
 	@AppStorage("Explorer.Layout.discoveryWidth") private var discoveryWidth = 230.0
 	@AppStorage("Explorer.Layout.reportVisible") private var reportVisible = false
@@ -37,18 +66,35 @@ struct ContentView: View {
 	private var navigation: some View {
 		BLEFacilityNavigationView(
 			host: host,
-			locations: host.configuration.locations,
 			discoveryVisible: $discoveryVisible,
 			discoveryWidth: $discoveryWidth,
 			reportVisible: $reportVisible,
-			saveReportedName: { host.configuration.saveReportedName($0, device: $1) },
-			editStructure: editStructure
+			saveReportedName: { _, _ in },
+			editStructure: editStructure,
+			editRegistry: { editingRegistry = true },
+			saveFacilityName: { storage.saveReportedName($0, entry: $1) },
+			canEditReportedName: storage.canEdit
 		)
 	}
 	@Environment(\.scenePhase) private var phase
 
 	var body: some View {
-		layout
+		VStack(spacing: 0) {
+			if let error = storage.error {
+				HStack {
+					Text("Registry: \(error)").font(.caption)
+					Button("Retry save") { storage.save() }
+				}.padding(6)
+			}
+			#if os(watchOS)
+			Text("Registry is read-only on Apple Watch").font(.caption)
+			#endif
+			layout
+		}
+			.sheet(isPresented: $editingRegistry) {
+				FacilityRegistryView(registry: storage.registry, repository: host.configuration.repository,
+					canEdit: storage.canEdit)
+			}
 			.onAppear { host.appear(active: phase == .active) }
 			.onChange(of: phase) { _, newPhase in
 				host.phaseChanged(active: newPhase == .active, background: newPhase == .background)
